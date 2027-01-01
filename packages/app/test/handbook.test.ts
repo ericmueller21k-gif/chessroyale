@@ -187,7 +187,7 @@ describe("the Handbook's numbers come from the settings", () => {
       "To win a prize you must finish at least one game played over the board and score more than 0 points.",
       "The prizes never go down once sign-up opens.",
       `Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results. The checks take up to ${WEEKLY_CUP.holdHours} hours.`,
-      "once paid, they stay as they were paid",
+      "If the prizes are already paid, a player who moves up gets the difference, and the other players keep what they were paid.",
       "no cash value",
       "We may cancel or move a week's event before it starts",
       "a canceled event pays no prizes",

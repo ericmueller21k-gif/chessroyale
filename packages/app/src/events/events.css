@@ -618,8 +618,12 @@
 .ev-prizes:has(.ev-prize-who) .ev-prize-place {
   width: 30px;
 }
+/* (Only the name gives up room, from its own width, so a long one is seen as too long and gets smaller: useFitLines.) */
+.ev-prizes:has(.ev-prize-who) .ev-prize > :not(.ev-prize-who) {
+  flex: none;
+}
 .ev-prizes:has(.ev-prize-who) .ev-prize-who {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1123,7 +1127,8 @@
     grid-template-areas: "pile place paid" "pile who who" "pile coins coins" "pile chest chest";
   }
   .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize {
-    grid-template-areas: "pile place paid" "pile who chest" "pile coins coins";
+    /* (The name has its row to itself, down to the box's edge; 1st's chest sits at the end of the coins' row.) */
+    grid-template-areas: "pile place paid" "pile who who" "pile coins coins";
     padding-block: 6px;
   }
   .ev-event .ev-prize-place {
@@ -1145,6 +1150,14 @@
   }
   .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize-chest::after {
     content: none;
+  }
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize-chest {
+    grid-area: coins;
+    justify-self: end;
+    margin-block: -4px;
+  }
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize.p1 .ev-prize-who {
+    min-height: 20px;
   }
   .ev-event .ev-prize .ev-pile {
     display: none;
@@ -1267,6 +1280,16 @@
 @media (min-width: 860px) and (min-height: 900px) {
   .ev-event .ev-body {
     --ev-coin: 26px;
+  }
+}
+/* (At the end, on a column this narrow, the winners' names and 1st's chest need the room beside the pile: it's drawn as small as a
+   laptop's, 18 of 26, and the boxes keep their size.) */
+@media (min-width: 860px) and (max-width: 1499px) and (min-height: 900px) {
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-prize {
+    grid-template-columns: 63px minmax(0, 1fr) auto;
+  }
+  .ev-event .ev-prizes:has(.ev-prize-who) .ev-cash {
+    transform: scale(0.69);
   }
 }
 @media (min-width: 1500px) and (min-height: 1000px) {

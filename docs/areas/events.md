@@ -71,8 +71,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   once, each its own guarded ledger op (`event:<event>:<ledger id>`), and the event is `done` (`signed_off_at`) once none is left. Sign-off
   is greyed while any prize's checks run. **A prize waits** (`WAITS_SQL`, read again inside the payment's own statement) while its winner's
   case is in review, pooled or locked, or a game is `unread`: the others are paid without it, and it's ready when the case closes or the
-  games are read. **Pay this prize anyway** (`payWaiting`) pays it sooner; the log says who. Until the last is paid the players' pages show
-  no payout status (`payoutShown`), so nobody can tell whose waits. **It pays what the person saw:** the card carries its prizes in a hidden field (`cardOf`), and a sign-off whose
+  games are read. **Pay this prize anyway** (`payWaiting`) pays it sooner; the log says who. The players' pages read Checking on every
+  prize until the last is paid (`payoutShown`), so nobody can tell whose waits. **It pays what the person saw:** the card carries its prizes in a hidden field (`cardOf`), and a sign-off whose
   prizes changed since (a ban, the cron) pays nothing and says "The prizes changed since you opened the page. Look again." **A struck
   player is never paid:** every statement that pays or gives a prize refuses one, and a sign-off that finds a struck player's prize that
   isn't void works the places out again and asks for that look. The players
@@ -84,11 +84,12 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   goes back through the checks once). That rework writes only while the event's `version` is the one it read, and reads again when
   another write landed first, so two disqualifications at once never undo each other. A strike and its undo bump the `version` in the
   same batch, so the finish (`finishEvent`) also writes nothing from a read a strike came after: the clock finishes it on its next step.
-  Rework knows its writes went in by its own line in `event_log` (`rework`, its token). **After it the prizes are final:** the places move up for the record and each paid prize's place
-  follows its player, nobody is paid more, and the struck player's paid prize goes void (never listed as a winner or Paid anywhere;
-  the coins stay with them until the take-back follow-up). Undo puts it back as it was; a player struck before the sign-off and cleared
-  after it gets their place's prize through the checks and a sign-off of its own, the paid prizes staying as paid, and nobody else gets
-  a prize while it waits.
+  Rework knows its writes went in by its own line in `event_log` (`rework`, its token). **Once prizes are paid** nothing is taken back: the struck
+  player's goes void (never listed as a winner or Paid; the coins stay with them until the take-back follow-up), and **whoever moves up is
+  owed the difference** in coins, and 1st's chest (`paid_coins`, `paid_chest`, `dueOf`). A person signs it off, after every other prize is
+  settled; it's one op for each account and event, ever (`event:<event>:<ledger id>:up`), so a second move up pays no more. When the struck
+  player was already paid, the card and the confirm name both players and the extra coins (`paidTwice`). Undo puts the struck player's prize
+  back; one cleared after the sign-off gets their place's prize through the checks and a sign-off of its own.
 - **The secret chest.** 1st place wins one chest per account, ever (`event_chests`, keyed by account; a second win pays the coins only).
   It holds one ride drawn at random from the rides the winner doesn't own yet (any ride if they own them all), in its normal colors (never
   one of the five crate riders, which come only from a boss crate's rider tile: Eric, Dec 5; `cupChestRides`),
@@ -163,7 +164,7 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 | `events` | Each week: start, status (scheduled, running, checking: over and waiting for its checks and sign-off, done: signed off, called_off, cancelled), rounds, the round being played and when it starts (`round_starts_at`), an admin's prize table or note, paid places, checked-in count, the first sign-off (`signed_off_at`), and `version` (a token the finish's and rework's guards read; a strike, its undo, rework, the finish, the sign-off and a reopening change it) | For good (Past winners) |
 | `event_entries` | Who signed up: name at sign-up, seed, sign-up and check-in times, paused, withdrawn, struck, final place | For good; on account deletion the row becomes "Deleted player" under a new id that names nobody (the standings stay whole) |
 | `event_games` | Each board: players, the game's code and its `ranked_1v1_games` id, result, how it ended, forfeit | For good; on account deletion the player's id is replaced the same way |
-| `event_payouts` | Each prize: place, coins, what's paid of them, chest, status (held: checks running, checked: waiting for sign-off, paid, void), the checks' note, whether games are unread (`unread`), who signed off, when | For good; on account deletion the id is replaced the same way |
+| `event_payouts` | Each prize: place, coins, what's paid of them, chest, status (held: checks running, checked: waiting for sign-off, paid, void), the checks' note, whether games are unread (`unread`), whether the chest was paid (`paid_chest`), who signed off, when | For good; on account deletion the id is replaced the same way |
 | `event_chests` | One per account: which event, when granted and opened, the ride | With the account (the ledger closes it on deletion) |
 | `event_log` | Admin actions, rework's line (its token), and the clock's lines: its step failed twice in a row, or a board's game didn't answer | For good (an account's id in it is replaced on deletion) |
 | `ranked_1v1_games.event` | The event's id on its games (null for ranked games) | As the game row |
@@ -215,7 +216,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
 - D1 is the truth; the clock only acts on it. Every write that moves an event on is guarded in its statement (a round claimed by its
   `round_at`, a result written only once, a prize paid only while held), so two wakes or a restart never double anything.
 - Nothing is paid before a person signs the event off, and the sign-off waits for fair play's checks of every prize (or their 72
-  hours). A winner with an open case is paid only by a press of their own. The sign-off pays only the prizes on the card the person read. Prizes are final once paid. A prize needs a game played over the board
+  hours). A winner with an open case is paid only by a press of their own. The sign-off pays only the prizes on the card the person read. A paid prize is never taken back, and only a
+  player who moves up is paid more, once. A prize needs a game played over the board
   and more than 0 points.
 - Never pay a struck player: the condition is inside every statement that pays or gives a prize, never only in the code that reads first.
   Anything worked out from a read and written later is guarded on what it read (the finish's and rework's `version`).
