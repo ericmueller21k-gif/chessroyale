@@ -931,6 +931,9 @@ export function App() {
     } else if (accountIn === false && wasIn.current) {
       wasIn.current = false;
       setLandingIn(true);
+      // (From Settings, where signing out is: its page would stay over the front page.)
+      setShowSettings(false);
+      if (location.pathname === "/settings") history.replaceState(null, "", "/");
     }
   }, [accountIn]);
   // (A guest where sign-in is set up plays only the bosses, Dec 14: an address that opens anything else (/shop, /town, /tower, /colosseum,
