@@ -18,6 +18,13 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 01 00:20Z.** ERIC's two big ones, both with helpers now (brief notes/briefs/anticheat-actor.md): a cheater who ACTS like a strong person (opening, staged slips, staged times) = "this is the biggest concern", wants a true FAQ answer, kept out of the tutorial; and his DECOY MOVE idea (show an obvious fake blunder, time the answer, go back to the real position; a toggle in 1 v 1, on if either player has it on). He was told: bots that really blunder and real blunders added up probably come first, his version as an extra mode, a mockup before anything is built, results told either way.
+  - Helpers: A (where the act goes wrong) session_01JuCWRtvUtPAo7R7XRwxhrQ claude/anticheat-actor; B (what moves can't tell: the examiner bot, other modes, a look at the top, what the act earns) session_01JuCWRskuu3ciAzxikPrFUv claude/anticheat-beyond-moves; C (decoy) session_01JuCWRrwwPNnJ21BazENsFt claude/anticheat-decoy. First findings about 01:20Z. The ideas helper is off the 2200 question (A has it; its container judges 45 players near 2200, 50 games each, until about 03:00Z).
+  - Crowd: a 1500 who plays sound moves but never the top three is seen by nothing in 50 v 50 (0 of 100). "Sound moves only" is tried after the final table.
+  - Duel: 409 real Lichess players, no habit of engine first choices early on at any rating → the lightest guard (4) likely; table coming.
+  - #1997 is at a291732fc now (one more small fix, read by me: same conditions as the first sending), watcher bhxu3a8lm; its helper is then done.
+  - Cup prize hold: claude/anticheat-modes 941631e46, review session_01JuCWRrwP9ohU3gkVzk8btU; the author (session_01JuCWRvVwKi8PHCK3Q5ZajN) adds: whoever moves up after a disqualification gets the difference and the chest; winners' names cut to "P…" on the Cup page. One push after the review, then the PR.
+
 - **Jan 01 00:10Z.** ERIC asked: can we catch somebody who sits at about 2200 on purpose, playing decent moves far from the engine's first choices? Told him what gives them away over 50 games, what would stay hard (a human-like engine), and that it's being tested. The ideas helper builds and measures it after its 01:00Z verdict; the exam helper checks its kept-back kinds against it.
   - fair-reviews df306e34b: reviewer finds nothing blocking; one small fix (`deepAt`) goes in the push that takes #1995's main in, then a last short look, then its PR.
   - 1 v 1 deeper check going back over the last 10 games when a player first reaches watch (Eric's picture of it): cost helper prices it, duel helper measures it.
