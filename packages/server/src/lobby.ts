@@ -112,6 +112,7 @@ import {
   helpsBy,
   RIDE_STAY,
 } from "@chessroyale/chess";
+import { duelJudgeVersion } from "@chessroyale/chess/duel";
 import { seatName } from "./text-filter.ts";
 import { seatIsFor, type SeatAccounts } from "./party-seats.ts";
 import { noteCrowdRound } from "./scoresheets-count.ts";
@@ -2488,7 +2489,7 @@ export class LobbyCore {
       case "chatPrefs":
         return this.chatPrefs(playerId, msg.off, msg.muted, msg.typed);
       case "speed":
-        return this.speed(playerId, msg.nps, msg.maiaSaved === true, msg.tablet === true);
+        return this.speed(playerId, msg.nps, msg.maiaSaved === true, msg.tablet === true, msg.build);
       case "maiaReady": {
         // (Its Maia is loaded: it may check the boss's Maia moves, and as the host play them, BOSS_CHECK. `off`: it failed since, N1.)
         const h = this.human(playerId);
@@ -5103,15 +5104,17 @@ export class LobbyCore {
     return Math.max(100_000, Math.floor(Math.min(cap, fit) / 100_000) * 100_000);
   }
 
-  /** A device's speed check (nodes per second). */
-  private speed(playerId: string, nps: unknown, maiaSaved = false, tablet = false) {
+  /** A device's speed check (nodes per second), and the judge's build its page runs. */
+  private speed(playerId: string, nps: unknown, maiaSaved = false, tablet = false, build?: unknown) {
     const h = this.human(playerId);
     if (!h || typeof nps !== "number" || !Number.isFinite(nps) || nps <= 0) return;
     if (maiaSaved) h.maiaSaved = true;
     // (Its own word with each speed report, so a seat taken back on another device is what that device says.)
     if (tablet) h.tablet = true;
     else delete h.tablet;
-    const d = (this.jr.devices[playerId] ??= { nps: 0, strikes: 0, jobs: 0, answered: 0 });
+    const named = typeof build === "string" && build.length <= 100 ? build : "";
+    const d = (this.jr.devices[playerId] ??= { nps: 0, strikes: 0, jobs: 0, answered: 0, build: named });
+    if (d.build !== named) d.build = "";
     d.nps = Math.round(Math.max(10_000, Math.min(this.jcfg.maxNps ?? JUDGES.maxNps, nps)));
     // (On the Maia brain, a speed check in after his battle began (a device that joined just before the start) missed the start's
     // draw of loaders: drawn now while fewer than BOSS_CHECK.loaders of those told are still here to check (at a time: told devices
@@ -5378,10 +5381,10 @@ export class LobbyCore {
   }
 
   /**
-   * Numbers far from the engine server's (`board`: as these judges sent them for `job`, never re-checked or trimmed since). Distance alone accuses nobody: an honest short
+   * Numbers far from the engine server's, or that two other devices contradict (`board`: as these judges sent them for `job`, never re-checked or trimmed since). Distance alone accuses nobody: an honest short
    * search can be that far off in a sharp position. So it counts for the match's bench only, which no player sees, and our host runs the
    * job again on the devices' own build (kind `own`, judge-replays.ts): numbers it gives too go on no record, others on these accounts'.
-   * With no queue or no such numbers kept, on none. docs/decisions/2027-01-01-own-build-before-a-strike.md.
+   * With no queue, no such numbers kept, or a page on another build (accountsOf), on none. docs/decisions/2027-01-01-own-build-before-a-strike.md.
    */
   private distant(judges: readonly string[], why: string, job: JudgeJob, board: JudgedBoard | null | undefined) {
     for (const j of judges) this.strike(j, why, true);
@@ -5391,9 +5394,14 @@ export class LobbyCore {
     this.io.replay?.({ id: `${match}:${job.id}~own:${judges.join("+")}`, kind: "own", match, accounts, fen: job.fen, moves: [], nodes: 0, job, board, why });
   }
 
-  /** These judges' accounts, each once (a judge with none has none to strike). */
+  /** Whether a device's page runs the judge's build our host would run its job on: another's honest numbers can differ from it. */
+  private ourBuild(id: string): boolean {
+    return this.r.judges?.devices[id]?.build === duelJudgeVersion();
+  }
+
+  /** The accounts of these judges our host's run can speak of, each once: none for a judge with no account, or on another build (ourBuild). */
   private accountsOf(judges: readonly string[]): string[] {
-    return [...new Set(judges.flatMap((j) => this.r.accounts?.[j] ?? []))];
+    return [...new Set(judges.flatMap((j) => (this.ourBuild(j) ? (this.r.accounts?.[j] ?? []) : [])))];
   }
 
   /** A device's answer to a job. */
@@ -5630,8 +5638,8 @@ export class LobbyCore {
    * minutes later with the engine server's own Stockfish and node count; agreed numbers JUDGES.soloBlame or more off its numbers, and
    * off our own run on the devices' build, strike `judges`' accounts on their fair-play record then (judge-replays.ts), and nothing else. The job's numbers score it now, as an unaudited
    * job's do, and nobody is marked unaudited, benched or unvouched for it: the day's budget running out is ours, never the players'. A
-   * judge with no account can't be struck, so it isn't queued for them. False with no queue (no hook), or when no judge has an account
-   * (nobody could be struck: the review of #1249, V4): the caller fails it closed as before.
+   * judge with no account, or whose page runs another build, can't be struck, so it isn't queued for them. False with no queue (no hook), or when
+   * nobody could be struck (the review of #1249, V4): the caller fails it closed as before.
    */
   private verifyAfter(kind: JudgeReplay["kind"], job: JudgeJob, judges: readonly string[], board: JudgedBoard, moves: string[], sent?: JudgedBoard | null): boolean {
     if (!this.io.replay) return false;
@@ -5828,14 +5836,14 @@ export class LobbyCore {
   /**
    * The two devices for a re-check of these moves (fewer: too few can), drawn as judges are (drawJudges: never two of one account, not this round's pair while others can), but no
    * speed counts over the median's and no class goes first: a claimed one, or answers that come at once, buys no better chance of being
-   * drawn (the second review of #1612). Never one whose own pick is re-checked, one with no account to strike, or
+   * drawn (the second review of #1612). Never one whose own pick is re-checked, one with no account to strike or on another build, or
    * one that had the job and hasn't answered it, or let a whole window pass before (`quiet`): it would hold this up too.
    */
   private drawCheckers(t: JudgeTask, moves: readonly string[]): string[] {
     const load = new Map<string, number>();
     for (const x of Object.values(this.r.judges?.tasks ?? {})) for (const j of x.check?.waiting ?? []) load.set(j, (load.get(j) ?? 0) + 1);
     const picks = this.r.scoreRequest?.jobs.find((j) => j.boardId === t.boardId)?.humanPicks ?? {};
-    const free = (id: string) => !!this.r.accounts?.[id] && !this.quiet(id) && !moves.includes(picks[id] ?? "") && (!t.tried.includes(id) || id in t.reports);
+    const free = (id: string) => !!this.r.accounts?.[id] && this.ourBuild(id) && !this.quiet(id) && !moves.includes(picks[id] ?? "") && (!t.tried.includes(id) || id in t.reports);
     return drawJudges(() => this.jrng(), this.judgeDevices().filter((d) => free(d.id)), 2, { ...this.jcfg, medianCap: 1 }, load, new Set(), undefined, this.apart);
   }
 
@@ -6294,7 +6302,10 @@ export class LobbyCore {
     }
   }
 
-  /** A third device's second opinion on a dispute: whichever judge it doesn't match exactly gets a strike. */
+  /**
+   * A third device's second opinion on a dispute: whichever judge it doesn't match is the odd one out. Two others alike prove nothing on
+   * an account by themselves either: our own run decides that, as for a distance (distant; Jan 1, the second review's A).
+   */
   private refereeAnswer(playerId: string, id: string, report: JudgeReport) {
     const ref = this.r.judges!.referees![id]!;
     if (ref.by !== playerId) return;
@@ -6328,7 +6339,7 @@ export class LobbyCore {
       this.afterJudging();
     }
     if (matches.length !== 1) return void console.log(`judges: second opinion on ${id} in ${this.r.code} matched ${matches.length ? "both" : "neither"}: no blame`);
-    for (const j of Object.keys(ref.boards)) if (j !== matches[0]) this.strike(j, `differed from two others on ${ref.job.id.replace(/~ref$/, "")}`);
+    for (const j of Object.keys(ref.boards)) if (j !== matches[0]) this.distant([j], `differed from two others on ${ref.job.id.replace(/~ref$/, "")}`, quickPart(ref.job), ref.boards[j]!);
   }
 
   /** The judges' timers: a late second judge, a judge that never answered, an engine server that never did. */

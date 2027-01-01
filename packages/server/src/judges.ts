@@ -34,6 +34,11 @@ export interface JudgeDevice {
    */
   nps: number;
   strikes: number;
+  /**
+   * The judge's build its page runs, as it names it with its speed check (duelJudgeVersion). "": none named, or two in one match (a reload
+   * after a deploy), so which one its numbers came from isn't known.
+   */
+  build?: string;
   /** Jobs it has been given, and answered. */
   jobs: number;
   answered: number;
@@ -467,7 +472,7 @@ export interface JudgeReplay {
   kind: "audit" | "lone" | "recheck" | "own";
   /** The match, as its own strikes name it (lobby-do.ts writeResult: "<code>:<created>"). */
   match: string;
-  /** The judges' accounts a failed replay strikes. */
+  /** The judges' accounts a failed replay strikes: only those whose pages run this build (lobby.ts accountsOf). */
   accounts: string[];
   fen: string;
   /** The request's moves, the board's best first (the groups' anchor), as the live check would have sent them. */

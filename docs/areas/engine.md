@@ -99,8 +99,8 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   of accounts already seen together that match (`pairAudits` 2: the review of #1194, S1; counted by pair, not by account: by account,
   70 to 75 of 80 rounds would be audited in a big lobby, its delta review's S2), also goes to the engine server (`audit:`), the
   round waiting for it (for such a pair it's asked at the first answer, `auditCertain`, and is their audit once the second agrees: Dec 31); its numbers score the job, and agreed numbers `soloBlame` (60 since Dec 5, 50 before) or more off it are a failed audit, a strike on
-  both. **A strike by distance** (an audit, a lone answer, a verdict with no third device) counts in the match alone until the residents'
-  host has run the job again on the devices' own build: the same numbers go on no record, others on the account's (`distant`, kind `own`
+  both. **A strike by numbers** (an audit, a lone answer, a dispute) counts in the match alone until the residents'
+  host has run the job again on the devices' own build: the same numbers go on no record, others on the account's, and only numbers of the same build are compared (`build`; `distant`, kind `own`
   of the queue below; Jan 1, [the decision](../decisions/2027-01-01-own-build-before-a-strike.md)). Audits and lone checks have their own slice of the day's searches (`ENGINE_SERVER.auditShare`, a third of
   `ENGINE_DAILY_SEARCHES`, the row `<day>:audit`, `checksCap`); Squads' checks of one party's word have theirs (`squadsShare`, a tenth,
   the row `<day>:squads`, `squadsCap`: Dec 17, so lone Squads lobbies never spend the audits'); every other search shares the rest. **Once the audits' slice is spent, they're

@@ -480,7 +480,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's
     release, 80 MB, checked by SHA-256) into `~/.cache/hunchess/` and runs `engine/server.mjs` on it locally at `nice` 10: the engine
     server's numbers exactly (`reports/judge-replay-parity.md`). One found too far off is listed again (`own`) and run on the app's own
-    build, about 2 s (counters `judges.ownAlike`, `ownDiffered`, `ownStale`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
+    build, about 1 s (counters `judges.ownAlike`, `ownDiffered`, `ownStale`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
     players (0.36 vCPU on average), 4,700 to 13,000 at 10,000, and about 1,300 and 9,000 more for the devices' re-checks (Dec 21); at 1,000 the evening backlog drains
     overnight, inside the 24-hour keep. **At 10,000 it may not fit:** up to 11.6 hours of audits, 8 of re-checks and the residents' own 6 pass 24 a
     day on one vCPU, so settle this host's size before then. Its

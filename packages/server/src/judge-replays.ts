@@ -21,18 +21,22 @@ export type { JudgeReplay } from "./judges.ts";
  * `own` (Jan 1; docs/decisions/2027-01-01-own-build-before-a-strike.md): distance from the engine server's deeper search accuses nobody by
  * itself, as an honest device's short search can be that far off. So the host runs the job again as the devices did (their build, their
  * node count: deterministic), and only numbers that differ from it are a strike on each judge's account (recordJudgeStrikes: a watch case,
- * a person looks), and nothing else. The lobby's own findings come here too (lobby.ts distant).
+ * a person looks), and nothing else. The lobby's own findings come here too (lobby.ts distant). Every check keeps the devices' build as it
+ * was queued: another by its answer, and nothing is struck.
  *
  * A job waits at most JUDGE_REPLAY.keepHours: a host that's off, down or behind just leaves the queue waiting, and past that a job is
  * deleted unreplayed and strikes no one. Each job is deleted as its verdict is written.
  */
 
-/** What an `own` check keeps beside the job: what was found, and the devices' build then (another by its answer: dropped, no strike). */
+/**
+ * What a check keeps beside the job (the `own` column): the devices' build as it was queued (another by its answer: dropped, no strike);
+ * an `own` check's finding (`why`); any other's numbers as the devices sent them (`sent`), which `own` compares once it becomes one.
+ */
 interface Own {
-  why: string;
   build: string;
+  why?: string;
+  sent?: JudgedBoard;
 }
-const ownOf = (why: string): string => JSON.stringify({ why, build: duelJudgeVersion() } satisfies Own);
 
 const HOUR = 3_600_000;
 const keepFrom = (now: number) => now - JUDGE_REPLAY.keepHours * HOUR;
@@ -51,7 +55,8 @@ export async function queueReplay(sql: Sql, r: JudgeReplay, now: number): Promis
     JSON.stringify(r.job),
     JSON.stringify(r.board),
     now,
-    r.kind === "own" ? ownOf(r.why ?? "") : r.sent ? JSON.stringify({ sent: r.sent }) : null,
+    // (A re-check's board is as sent: nothing has changed it since.)
+    JSON.stringify({ build: duelJudgeVersion(), ...(r.kind === "own" ? { why: r.why ?? "" } : { sent: r.kind === "recheck" ? r.board : r.sent }) } satisfies Own),
   );
 }
 
@@ -174,9 +179,10 @@ export async function replayVerdict(sql: Sql, body: unknown, now: number): Promi
       : row.kind === "recheck"
         ? `its re-check of close calls on ${job.id.replace(CHECK_ID, "")}, agreed with another device and replayed after: ${off.toFixed(1)} points off the engine server's`
         : `failed audit on ${job.id}, replayed after the day's checks were spent: the agreed numbers ${off.toFixed(1)} points off the engine server's`;
-  // (Our own run is compared with the numbers as the devices sent them, `sent`; a re-check's are. None kept: nothing to compare, no strike.)
-  const sent = row.kind === "recheck" ? board : (JSON.parse(row.own ?? "{}") as { sent?: JudgedBoard }).sent;
-  if (!sent) {
+  // (Our own run is compared with the numbers as the devices sent them, `sent`, on the build they were queued with. None kept, or a deploy
+  // of another build since: nothing to compare with, no strike.)
+  const { sent, build } = JSON.parse(row.own ?? "{}") as Partial<Own>;
+  if (!sent || build !== duelJudgeVersion()) {
     await done();
     countCall("judges.ownStale");
     return { ok: true, off, struck: 0 };
@@ -184,7 +190,7 @@ export async function replayVerdict(sql: Sql, body: unknown, now: number): Promi
   // (The quick part is what the board came from; a re-check's job, its `again`, is run whole.)
   await sql.run(
     "UPDATE judge_replays SET kind = 'own', own = ?, job = ?, board = ?, moves = '[]', created_at = ?, taken_at = NULL WHERE id = ?",
-    ownOf(why),
+    JSON.stringify({ build, why } satisfies Own),
     JSON.stringify(row.kind === "recheck" ? job : quickPart(job)),
     JSON.stringify(sent),
     now,

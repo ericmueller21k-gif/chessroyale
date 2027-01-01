@@ -823,8 +823,9 @@ export type ClientMessage =
    * Many judges: this device's engine speed (nodes per second), from its speed check on joining. `maiaSaved`: Maia's files are saved
    * on this device already (a phone may then be drawn to check the boss's Maia moves: BOSS_CHECK.loaders). `tablet`: a touchscreen
    * with a tablet-size screen (BOSS_CHECK.tabletSide): fast enough (tabletNps), it checks his Maia moves and hosts like a computer.
+   * `build`: the judge's build this page runs (duelJudgeVersion; an app from before Jan 1 names none).
    */
-  | { t: "speed"; nps: number; maiaSaved?: true; tablet?: true }
+  | { t: "speed"; nps: number; maiaSaved?: true; tablet?: true; build?: string }
   /** Many judges: this device's answer to one scoring job. */
   | { t: "judged"; key: string; id: string; report: JudgeReport }
   /** Many judges: this device's re-check of the job's close calls (a job's `recheck`, sent after its "judged"; or its `again`, alone). */
