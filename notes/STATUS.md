@@ -17,6 +17,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, ~01:50Z.** The full file (J1, claude/anticheat-full-file ed5519f0e, body notes/pr-body-anticheat-full-file.md) is with its reviewer session_01JuCWRtqy22fws6tXAtDFei (brief full-file-review.md). Order: fair-reviews merges first, then this (full-e2e), then the crowd's watch. The Readers' follow-up stays local with J1, comes as a patch by message, and goes on J1's own branch after the merge, with helper B's duelQuick line.
+  - #1997 joined with #1995 at e894ff08a, tests queued.
 - **Jan 1, ~01:45Z. Open question to Eric:** may the new 50 v 50 check (the held file) and the opening day limits go on the public GitHub? On yes: push both. The ideas helper was told to push its fitted numbers now (Eric: they can be public, and must not get lost); check with my own eyes that they're there, then tell him.
   - Opening check, early look (O1, final by 02:15Z): people rated 2200+ play one of their own earlier moves or a known one about 98% of the time in a line they've played right 3 or more times (11,785 moves), half within 1 s. Supply is the catch: a median of 2 such lines after 50 games and 7 after 100, nearly nobody has one played right 10 times. So the bar is 3 to 5 times, for people with 50 to 100 games.
   - Control Room part 2 at 6720e8cb0 (claude/control-players), all nine fixes, with its reviewer session_01JuCWRvcr3E9dgEmeqBfKA3; body notes/pr-body-control-players.md. **Before its PR: the trade window's gift line at every key size, and the "Not tradeable" reveal by eye.**
