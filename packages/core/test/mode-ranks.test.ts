@@ -8,6 +8,7 @@ import {
   crowdIsLast,
   crowdPairScore,
   crowdRankOf,
+  crowdStayed,
   crowdRanks,
   fieldUpdate,
   leaverBotSkill,
@@ -324,7 +325,8 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
     const stayed = crowdRanks(lobby.map((e) => (e.id === "gone" ? { ...e, left: false, perMoveAt: [] } : e)), NOW).get("gone")!;
     expect(gone.change.points!).toBeLessThan(0);
     expect(gone).toEqual(stayed);
-    expect(modeMatch(lobby[9]!.record!, crowdField(lobby[9]!, lobby, NOW), { first: false }, NOW, "crowd")).toEqual(gone);
+    const plain = modeMatch(lobby[9]!.record!, crowdField(lobby[9]!, lobby, NOW), { first: false }, NOW, "crowd")!;
+    expect({ ...plain, change: { ...plain.change, stayed: 9 } }).toEqual(gone);
     expect([crowdIsLast(lobby)(9), crowdIsLast(lobby)(10), crowdIsLast(lobby)(8)]).toEqual([true, true, false]);
   });
 
@@ -587,6 +589,28 @@ describe("mode ranks: one player's change, their own row fresh (the write)", () 
     expect(mine.next.games).toBe(22);
     expect(mine).toEqual(crowdRanks(lobby.map((e) => (e.id === "b" ? { ...e, record: fresh } : e)), NOW).get("b"));
     expect(mine).not.toEqual(all.get("b"));
+  });
+
+  it("50 v 50: the real opponents who stayed are those in the match or cut by the rules when yours ended; who left after that counts", () => {
+    const me = seat("me", 21, settled(1500), { party: "x" });
+    const others = [
+      seat("winner", 1, settled(1500)),
+      seat("cut", 30, settled(1500)),
+      seat("unplaced", 0, settled(1500)),
+      seat("leftBefore", 30.5, settled(1500), { left: true }),
+      seat("leftLater", 20.5, settled(1500), { left: true }),
+      seat("mine", 2, settled(1500), { party: "x" }),
+      seat("bot", 3, null),
+    ];
+    expect(crowdStayed(me, [me, ...others])).toBe(4);
+    const { change } = crowdRankOf("me", settled(1500), [me, ...others], NOW)!;
+    expect([change.opponents, change.stayed]).toEqual([5, 4]);
+    // (Ten opponents, one gone: a small match, its gain within the limit and measured against all ten as before.)
+    const ten = (left: boolean) => [seat("me", 1, settled(1500)), ...Array.from({ length: SMALL_CROWD.opponents }, (_, i) => seat(`o${i}`, i + 2, settled(1500), { left: left && i === 0 }))];
+    const [full, small] = [false, true].map((left) => crowdRankOf("me", settled(1500), ten(left), NOW, MODE_RANKS.crowd, SMALL_CROWD.pointsPerDay - 1)!);
+    expect(full!.change.points).toBeGreaterThan(1);
+    expect(small!.change).toMatchObject({ points: 1, opponents: SMALL_CROWD.opponents, stayed: SMALL_CROWD.opponents - 1 });
+    expect(small!.next.rating).toBe(full!.next.rating);
   });
 
   it("50 v 50's daily limit: a gain against fewer than SMALL_CROWD.opponents is cut to what's left, a loss and a bigger match never; the hidden rating as ever", () => {

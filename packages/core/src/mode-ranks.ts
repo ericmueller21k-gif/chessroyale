@@ -192,6 +192,8 @@ export function lastPlaceRule(seats: readonly PlacedSeat[]): (place: number) => 
 /** What one match did to a player's mode rank, for the result screen: RankChange, plus how many opponents counted. */
 export interface ModeChange extends RankChange {
   opponents: number;
+  /** 50 v 50: how many of them stayed (crowdStayed), which decides whether the match is a small one (SMALL_CROWD). */
+  stayed?: number;
 }
 
 /** One player's counted match: their record after it and what changed. */
@@ -317,7 +319,13 @@ export const crowdCounts = (entrants: readonly CrowdEntrant[]): boolean => entra
 export const crowdIsLast = (entrants: readonly CrowdEntrant[]): ((place: number) => boolean) =>
   lastPlaceRule(entrants.filter((e) => e.record !== null).map((e) => ({ place: e.place, stayed: !e.left })));
 
-/** Whether a 50 v 50 with this many real opponents (the player's field) is a small one, under the daily limit (SMALL_CROWD). */
+/**
+ * How many of a player's real opponents stayed in their match: in it to the end or cut by the rules, and not resigned, away, AFK or kicked
+ * before the player's own match ended. (Someone who left later than that is placed ahead of them: a leaver takes the last place open.)
+ */
+export const crowdStayed = (me: CrowdEntrant, entrants: readonly CrowdEntrant[]): number => entrants.filter((o) => inCrowdField(me, o) && (!o.left || o.place < me.place)).length;
+
+/** Whether a 50 v 50 with this many real opponents who stayed (crowdStayed) is a small one, under the daily limit (SMALL_CROWD). */
 export const isSmallCrowd = (opponents: number, c: typeof SMALL_CROWD = SMALL_CROWD): boolean => opponents < c.opponents;
 
 /**
@@ -330,8 +338,9 @@ export const smallCrowdCapped = (points: number, opponents: number, net: number,
 /** One real player's 50 v 50 change from `record` (their row) against the field, the match's last-place rule given (`net`: crowdRankOf). */
 function crowdRankFor(me: CrowdEntrant, record: ModeRecord, entrants: readonly CrowdEntrant[], now: number, isLast: (place: number) => boolean, m: ModeRankRules, s: RankSettings, net?: number): ModeDone | null {
   const finish = { first: me.place === 1, last: isLast(me.place) };
-  const field = crowdField(me, entrants, now, m, s);
-  return modeMatch(record, field, finish, now, "crowd", { m, s, ...(net === undefined ? {} : { cap: (points) => smallCrowdCapped(points, field.length, net) }) });
+  const stayed = crowdStayed(me, entrants);
+  const done = modeMatch(record, crowdField(me, entrants, now, m, s), finish, now, "crowd", { m, s, ...(net === undefined ? {} : { cap: (points) => smallCrowdCapped(points, stayed, net) }) });
+  return done && { next: done.next, change: { ...done.change, stayed } };
 }
 
 /**

@@ -356,6 +356,22 @@ describe("small 50 v 50s' daily limit (SMALL_CROWD)", () => {
     expect(await given(sql, me)).toBe(big + small.change.points!);
   });
 
+  it("10 opponents, one of them gone before the end: a small match, and the line says so; a row from before the count reads as it did", async () => {
+    const { sql, me } = await start();
+    const quit = (k: number, at: number) => recordCrowdResult(sql, me, result(codes[k]!, 1), at, at - MIN, work(field(1, opponents).map((e) => (e.place === opponents + 1 ? { ...e, left: true } : e))));
+    for (let k = 0; k < 3; k++) await quit(k, T0 + k * MIN);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+    expect((await gameRankOf(sql, me, codes[2], T0 - MIN, T0 + HOUR))!.limited).toBe(true);
+    // (Rank Protection's own number is all ten, as before.)
+    expect(await sql.all("SELECT DISTINCT rp_opponents, rp_stayed FROM results WHERE user_id = ?", me)).toEqual([{ rp_opponents: opponents, rp_stayed: opponents - 1 }]);
+    // Nobody gone: a big match, whatever the small ones gave, and no line.
+    expect((await play(sql, me, 3, T0 + 5 * MIN, opponents))!.change.points).toBeGreaterThan(0);
+    expect((await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
+    // Rows written before the count was kept: all their opponents, so these ten are big matches and use none of the limit.
+    await sql.run("UPDATE results SET rp_stayed = NULL WHERE user_id = ?", me);
+    expect((await play(sql, me, 4, T0 + 6 * MIN))!.change.points).toBeGreaterThan(0);
+  });
+
   it("a loss counts in full at the limit, and makes room for what it took", async () => {
     const { sql, me } = await start();
     for (let k = 0; k < 3; k++) await play(sql, me, k, T0 + k * MIN);
@@ -377,7 +393,7 @@ describe("small 50 v 50s' daily limit (SMALL_CROWD)", () => {
     expect(before).toBeLessThan(pointsPerDay);
     const at = T0 + 2 * MIN;
     // (The other lands whole at each point of this one's try: after its own row is read, and after the day's points are.)
-    for (const [i, cut] of [(q: string) => q.includes("FROM users u LEFT JOIN ranked_1v1"), (q: string) => q.includes("rp_opponents <")].entries()) {
+    for (const [i, cut] of [(q: string) => q.includes("FROM users u LEFT JOIN ranked_1v1"), (q: string) => q.includes("rp_opponents) <")].entries()) {
       const w = await start();
       await play(w.sql, w.me, 0, T0);
       await play(w.sql, w.me, 1, T0 + MIN, SMALL, 4);

@@ -50,6 +50,9 @@ export const MODE_RANKS_COLUMNS: { table: string; column: string; type: string }
   // members aren't measured against each other.
   { table: "results", column: "rp_opponents", type: "INTEGER" },
   { table: "results", column: "rp_party", type: "TEXT" },
+  // A 50 v 50's real opponents counted at the end of the match (Jan 1; core crowdStayed), for small matches' daily limit: NULL with no
+  // rp_opponents, and on every row from before (rp_opponents then).
+  { table: "results", column: "rp_stayed", type: "INTEGER" },
 ];
 
 /** A stored row of ranked_modes. */

@@ -184,6 +184,9 @@ function withLeaveFee(mode: RankMode, fresh: ModeRecord, done: ModeDone, leaving
   return { next, change, fee };
 }
 
+/** SQL: a result's real opponents as the daily limit counts them: those who stayed (rows from before it was kept: all of them). */
+const STAYED = "COALESCE(rp_stayed, rp_opponents)";
+
 /**
  * The rank points this player's small 50 v 50s (core isSmallCrowd) moved in the window before a match that ended `at`, losses and leaves'
  * fees taken off: what the daily limit (SMALL_CROWD) has already given. Never the match itself (its lobby and time); one of theirs that ended after
@@ -192,7 +195,7 @@ function withLeaveFee(mode: RankMode, fresh: ModeRecord, done: ModeDone, leaving
 export async function smallCrowdNet(sql: Sql, userId: string, lobby: string, at: number): Promise<number> {
   const row = await sql.first<{ net: number }>(
     `SELECT COALESCE(SUM(rp), 0) AS net FROM results
-     WHERE user_id = ? AND played_at > ? AND mode = 'crowd' AND online = 1 AND rp IS NOT NULL AND rp_opponents < ? AND NOT (lobby = ? AND played_at = ?)`,
+     WHERE user_id = ? AND played_at > ? AND mode = 'crowd' AND online = 1 AND rp IS NOT NULL AND ${STAYED} < ? AND NOT (lobby = ? AND played_at = ?)`,
     userId,
     at - SMALL_CROWD.windowHours * 3_600_000,
     SMALL_CROWD.opponents,
@@ -218,7 +221,7 @@ export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { l
     {
       rankOf: async (fresh) => {
         const done = crowdRankOf(work.playerId, fresh, work.entrants, at);
-        if (!done || !((done.change.points ?? 0) > 0) || !isSmallCrowd(done.change.opponents)) return done;
+        if (!done || !((done.change.points ?? 0) > 0) || !isSmallCrowd(done.change.stayed ?? done.change.opponents)) return done;
         return crowdRankOf(work.playerId, fresh, work.entrants, at, MODE_RANKS.crowd, await smallCrowdNet(sql, userId, r.lobby, at));
       },
       leave: work.leave,
@@ -269,7 +272,7 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
     const { next, change, fee } = withLeaveFee(mode, fresh.record, done, leaving);
     const write = rankWrite(mode, userId, key, next, fresh.record, `NOT ${RESULT_IN}`, userId, r.lobby, since);
     const pre = [write, ...(leaving ? [leaveMark(mode, userId, key, at, next.games, fee, IS_MINE, userId, key)] : [])];
-    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null }, work.etch);
+    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null, stayed: change.stayed ?? null }, work.etch);
     // In: this try's (or, its answer lost, an earlier one's: nothing more to do either way).
     if (await resultIn()) return { next, change };
     // (The account went meanwhile: nothing will go in.)
@@ -344,8 +347,8 @@ export const endRankWait = (sql: Sql, userId: string, lobby: string, since: numb
  */
 export async function gameRankOf(sql: Sql, userId: string, code: unknown, since: number, now = Date.now(), on: (mode: RankMode) => boolean = () => true): Promise<ModeRankResult | null> {
   if (typeof code !== "string" || !LOBBY_CODE.test(code)) return null;
-  const res = await sql.first<{ mode: string; played_at: number; rp: number | null; rp_opponents: number | null; rank_wait: number | null }>(
-    "SELECT mode, played_at, rp, rp_opponents, rank_wait FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1",
+  const res = await sql.first<{ mode: string; played_at: number; rp: number | null; stayed: number | null; rank_wait: number | null }>(
+    `SELECT mode, played_at, rp, ${STAYED} AS stayed, rank_wait FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1`,
     userId,
     code,
     since,
@@ -354,7 +357,7 @@ export async function gameRankOf(sql: Sql, userId: string, code: unknown, since:
   if (!res || !mode || !on(mode)) return null;
   const row = await sql.first<{ games: number; ladder: number | null; last_match: string | null }>("SELECT games, ladder, last_match FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode);
   const counted = row?.last_match === matchKey(code, res.played_at);
-  const small = counted && mode === "crowd" && res.rp !== null && res.rp >= 0 && res.rp_opponents !== null && isSmallCrowd(res.rp_opponents);
+  const small = counted && mode === "crowd" && res.rp !== null && res.rp >= 0 && res.stayed !== null && isSmallCrowd(res.stayed);
   const limited = small && (await smallCrowdNet(sql, userId, code, res.played_at)) + res.rp! >= SMALL_CROWD.pointsPerDay;
   return { mode: MODE_API_NAMES[mode], counted, rp: counted ? res.rp : null, rank: await modeRankOf(sql, mode, row, now), ...(limited ? { limited: true as const } : {}), ...(res.rank_wait === 1 ? { waiting: true as const } : {}) };
 }

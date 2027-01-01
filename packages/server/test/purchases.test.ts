@@ -105,7 +105,8 @@ describe("the migration, on a copy of the schema as it was before (live data, ev
     // (And a 50 v 50's rank points, NULL on every older row (no backfill): mode ranks PR 3, Nov 30. And whether a Squads rank is still
     // to come, NULL on every older row: mode ranks PR 4's review fixes, Dec 2.)
     // (And Rank Protection's share of a 50 v 50: its opponents and party, NULL on every older row: Dec 2.)
-    kept.results = kept.results!.map((r) => ({ ...(r as object), forms_beaten: null, rp: null, rank_wait: null, rp_opponents: null, rp_party: null }));
+    // (And its real opponents counted at the end, NULL on every older row: Jan 1.)
+    kept.results = kept.results!.map((r) => ({ ...(r as object), forms_beaten: null, rp: null, rank_wait: null, rp_opponents: null, rp_party: null, rp_stayed: null }));
 
     // (As a request runs it: the D1 binding, its batches.)
     const live = d1Sql(d1);
