@@ -5,7 +5,7 @@ import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { caseDetail, caseLine, casePage, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
-import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, raiseCase, reportPlayer, setCase } from "../src/fairplay.ts";
+import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, raiseCase, roomOnly, reportPlayer, setCase } from "../src/fairplay.ts";
 import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { fileNow } from "../src/fairplay-file.ts";
 import { retireResidents } from "../src/residents.ts";
@@ -929,6 +929,22 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     const asked = await agreed(s, line(104), T0 + 10 * MIN, { w: human, b: human });
     expect((await side(s.sql, asked, "w")).want).toBe("the player is at watch");
   });
+
+  for (const before of [false, true])
+    it(`PROBE: 1 v 1 reaching watch is written on the case ${before ? "already at watch by the room record alone" : "with none open (as today)"}`, async () => {
+      const s = await setup();
+      await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 2450, 60, 40, 20, 20, 0, ?)", s.ann.id, T0 - MIN);
+      if (before) await setCase(s.sql, s.ann.id, "watch", "detection", "the room record: 108 moves of 12 matches read 9 on an engine's best move, 9 with its 2nd and 3rd", T0 - MIN);
+      await agreed(s, line(140), T0);
+      await price(s.sql, { w: [0.4, 0.3], b: PLAIN }, T0 + 2 * MIN);
+      const r = (await duelRelevel(s.sql, s.ann.id, T0 + 3 * MIN))!;
+      await duelRelevel(s.sql, s.ann.id, T0 + 4 * MIN);
+      const log = await s.sql.all<{ action: string; reason: string }>("SELECT action, reason FROM fairplay_log WHERE user_id = ? ORDER BY id", s.ann.id);
+      console.log("DUEL WATCH", before, r.verdict.level, (await caseOf(s.sql, s.ann.id))?.status, "room only:", await roomOnly(s.sql, s.ann.id), JSON.stringify(log));
+      expect(r.verdict.level).toBe("watch");
+      expect(await roomOnly(s.sql, s.ann.id)).toBe(false);
+      expect(log.filter((l) => l.reason.startsWith("1 v 1") || !l.reason.startsWith("the room record")).length).toBe(1);
+    });
 
   it("a side it can't read is marked and waits behind its tier; after failTries it stops waiting", async () => {
     const s = await setup();
