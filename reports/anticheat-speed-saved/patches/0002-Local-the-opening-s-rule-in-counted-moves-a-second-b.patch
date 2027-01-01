@@ -1,0 +1,149 @@
+From 53264692b20352256ba75c40ea3cd6919fe52bee Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 23:45:18 +0000
+Subject: [PATCH 2/4] Local: the opening's rule in counted moves; a second
+ bank's crowd level
+
+Claude-Session: https://claude.ai/code/session_01JuCWRuLityjszPahDDxDSW
+---
+ packages/anticheat/src/duel-fairplay.ts     |  7 +++----
+ packages/core/src/settings.ts               |  2 +-
+ packages/sim/scripts/fairplay-bank.ts       |  4 +++-
+ packages/sim/scripts/fairplay-report-sim.ts | 18 ++++++++++++++----
+ 4 files changed, 21 insertions(+), 10 deletions(-)
+
+diff --git a/packages/anticheat/src/duel-fairplay.ts b/packages/anticheat/src/duel-fairplay.ts
+index 93f0bd169..ef3144a27 100644
+--- a/packages/anticheat/src/duel-fairplay.ts
++++ b/packages/anticheat/src/duel-fairplay.ts
+@@ -318,7 +318,6 @@ export function duelHumanClasses(m: Pick<DuelMove, "gap" | "near" | "human">, le
+ 
+ /** One counted move as the human-move check reads it. */
+ export interface DuelRatio {
+-  ply: number;
+   outcome: 0 | 1 | 2;
+   /** How much likelier an engine user is to play a move of this outcome here than a person at the level (the likelihood ratio). */
+   ratio: number;
+@@ -347,7 +346,7 @@ export function duelMoveRatio(m: DuelMove, level: number, d: DuelSettings = FAIR
+   const q0 = Math.max(c[0], h[0]);
+   const rest = c[1] + c[2];
+   const e = [q0, (c[1] * (1 - q0)) / rest, (c[2] * (1 - q0)) / rest];
+-  return { outcome, ratio: e[outcome]! / h[outcome]!, crit: h[2] >= d.human.critMistake, find: outcome === 0 && h[0] <= d.human.findMax, mistake: h[2], priced: !!m.human, above: false, anchored: false, ply: m.ply };
++  return { outcome, ratio: e[outcome]! / h[outcome]!, crit: h[2] >= d.human.critMistake, find: outcome === 0 && h[0] <= d.human.findMax, mistake: h[2], priced: !!m.human, above: false, anchored: false };
+ }
+ 
+ /**
+@@ -1015,12 +1014,12 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
+       const m = duelMixture(rs);
+       const all = deep && at.every((i) => read[i]!.deepRead);
+       // (A strong person's prepared opening is an engine's moves, and a deep read says so more surely than the devices' did. So a run it read
+-      // any of counts toward a review only when the moves after the opening stand on their own; the devices' numbers still count by theirs.)
++      // any of counts toward a review only when the moves after each game's first `late.moves` counted ones stand on their own; the devices' numbers still count by theirs.)
+       const late =
+         !A.late ||
+         !deep ||
+         !at.some((i) => read[i]!.deepRead) ||
+-        duelMixture(rs.filter((r) => r.ply >= FAIRPLAY.signals.bookPlies + A.late!.plies)).evidence >= A.late.share * duelAboveBar(A.deep, k);
++        duelMixture(at.flatMap((i) => past[i]!.slice(A.late!.moves))).evidence >= A.late.share * duelAboveBar(A.deep, k);
+       // (Their strength allowed for: an honest player's evidence a game grows with how far past the level they are.)
+       const drift = duelAboveDrift(read[at[0]!]!, k, d);
+       const run: Run = { evidence: m.evidence, bar: round2(duelAboveBar(all ? A.deep : A.review, k) + drift), watch: round2(duelAboveBar(A.watch, k) + drift), games: k, counted: rs.length, deep: all, p: m.p, at };
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index 64e81600b..125efd0d2 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -8242,7 +8242,7 @@ export const FAIRPLAY = {
+       watch: { start: 14, step: 2 },
+       drift: { from: 2600, per100: 0.7 },
+       late: null,
+-    } as { review: { start: number; step: number }; deep: { start: number; step: number }; watch: { start: number; step: number }; drift: { from: number; per100: number }; late: { plies: number; share: number } | null },
++    } as { review: { start: number; step: number }; deep: { start: number; step: number }; watch: { start: number; step: number }; drift: { from: number; per100: number }; late: { moves: number; share: number } | null },
+     /**
+      * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
+      * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
+diff --git a/packages/sim/scripts/fairplay-bank.ts b/packages/sim/scripts/fairplay-bank.ts
+index 0a4752576..e6575b008 100644
+--- a/packages/sim/scripts/fairplay-bank.ts
++++ b/packages/sim/scripts/fairplay-bank.ts
+@@ -26,6 +26,8 @@ export const BANK_FILE = root + "packages/sim/data/fairplay-bank.json.gz";
+ const MAX_PLY = 48;
+ const SHALLOW_DEPTH = 11;
+ const CHEAT_NODES = 1_000_000;
++/** The crowd's average level (BANK_CROWD: a second bank from stronger people's games). */
++const CROWD = Number(process.env.BANK_CROWD ?? 1500);
+ 
+ /** One analyzed position. Expected scores are the mover's (0-1); `sh[d]` are depth d's lines, internal units. */
+ export interface BankPosition {
+@@ -167,7 +169,7 @@ for (let g = worker; g < total; g += workers) {
+     for (let i = 0; i < 50; i++) {
+       const u1 = Math.max(1e-9, rng());
+       const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * rng());
+-      const elo = Math.max(1000, Math.min(2800, 1500 + 350 * z));
++      const elo = Math.max(1000, Math.min(2800, CROWD + 350 * z));
+       const d = Math.min(SHALLOW_DEPTH, pickDepth(elo));
+       const lines = sh[d] ?? sh[Math.max(...Object.keys(sh).map(Number))]!;
+       const m = skillPick(lines, elo, rand);
+diff --git a/packages/sim/scripts/fairplay-report-sim.ts b/packages/sim/scripts/fairplay-report-sim.ts
+index 97fa39f72..f4420e626 100644
+--- a/packages/sim/scripts/fairplay-report-sim.ts
++++ b/packages/sim/scripts/fairplay-report-sim.ts
+@@ -33,6 +33,8 @@ interface Kind {
+   prep?: number;
+   /** Only in this share of their games, 1 to `prep` / 2 moves of it, drawn evenly (unset: every game, all of it). */
+   prepShare?: number;
++  /** `prep` in moves the check counts (duelSkip), not plies: known theory and forced moves aside. */
++  prepCounted?: boolean;
+   cheat?: (p: PoolPos, own: string, level: number, on: boolean) => string | null;
+   gameShare?: number;
+   /** A new account whose first rating comes from their other modes: that rating (unset: 1500). */
+@@ -129,6 +131,11 @@ export function runReports(lib: PoolLib): void {
+     honestTop("Opening preparation twice as deep, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 16 }),
+     honestTop("Opening preparation 12 moves deep, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 24 }),
+     honestTop("Opening preparation in 3 games of 10, 1 to 8 moves deep (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 16, prepShare: 0.3 }),
++    // (Kinds 23 to 26: the same four, their preparation in counted moves.)
++    honestTop("4 counted moves prepared, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 4, prepCounted: true }),
++    honestTop("8 counted moves prepared, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 8, prepCounted: true }),
++    honestTop("12 counted moves prepared, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 12, prepCounted: true }),
++    honestTop("1 to 8 counted moves prepared in 3 games of 10 (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 8, prepShare: 0.3, prepCounted: true }),
+   );
+ 
+   // (REPORT_KINDS=6,12: only those kinds, their shares filling the numbers asked for.)
+@@ -162,12 +169,15 @@ export function runReports(lib: PoolLib): void {
+         const more = bank[Math.floor(rng() * bank.length)]!.filter((x) => x.ply >= FAIRPLAY.signals.bookPlies);
+         const own = clip(p.kind.level(p.base, i) + 100 * gauss(), 800, p.kind.pick === "skill" ? 3190 : 2600);
+         const on = !p.kind.gameShare || rng() < p.kind.gameShare;
+-        const prep = !p.kind.prep || p.kind.prepShare === undefined ? (p.kind.prep ?? 0) : rng() < p.kind.prepShare ? 2 * (1 + Math.floor((rng() * p.kind.prep) / 2)) : 0;
++        const prep = !p.kind.prep || p.kind.prepShare === undefined ? (p.kind.prep ?? 0) : rng() < p.kind.prepShare ? (p.kind.prepCounted ? 1 + Math.floor(rng() * p.kind.prep) : 2 * (1 + Math.floor((rng() * p.kind.prep) / 2))) : 0;
+         const moves: PoolPlayed["moves"] = [];
++        const input = { id: `g${i}`, at: day * DAY + (k + 1) * 3_600_000, score: 1, rating: p.me.rating, opp: p.me.rating, rd: p.me.rd, level, above, anchor: then?.r ?? null };
++        let known = p.kind.prepCounted ? prep : 0;
+         [...first, ...more].forEach((pos, j) => {
+           if (pos.ply % 2 !== color) return;
+           const mine = p.kind.pick === "skill" ? lib.skillMove(pos, own) : lib.maiaPick(pos, own);
+-          const prepared = j < first.length && pos.ply < FAIRPLAY.signals.bookPlies + prep ? pos.cheat[0]! : null;
++          const prepared = p.kind.prepCounted ? (known > 0 ? pos.cheat[0]! : null) : j < first.length && pos.ply < FAIRPLAY.signals.bookPlies + prep ? pos.cheat[0]! : null;
++          if (known > 0 && duelSkip(lib.gameOf({ moves: [{ pos, move: prepared! }], input }).moves[0]!) === null) known--;
+           moves.push({ pos, move: prepared ?? p.kind.cheat?.(pos, mine, own, on) ?? mine });
+         });
+         const opp = Math.max(700, p.me.rating + (rng() * 2 - 1) * 150);
+@@ -175,8 +185,7 @@ export function runReports(lib: PoolLib): void {
+         const draw = 0.1 * (1 - Math.abs(2 * e - 1));
+         const x = rng();
+         const score = x < e - draw / 2 ? 1 : x < e + draw / 2 ? 0.5 : 0;
+-        const at = day * DAY + (k + 1) * 3_600_000;
+-        const played: PoolPlayed = { moves, input: { id: `g${i}`, at, score, rating: p.me.rating, opp, rd: p.me.rd, level, above, anchor: then?.r ?? null } };
++        const played: PoolPlayed = { moves, input: { ...input, score, opp } };
+         // (Real games' length: cut before its (target + 1)th counted move.)
+         const t = target();
+         let c = 0;
+@@ -328,6 +337,7 @@ export function runReports(lib: PoolLib): void {
+       put(`${n} a day: past the range first, most suspicious of them first`, replay("rangeTop", n));
+       put(`${n} a day: the same, inside the range it may only clear`, replay("rangeTop", n, { clear: true }));
+       put(`${n} a day: past the range only, most suspicious first`, replay("rangeTop", n, { only: true }));
++      for (const set of (process.env.REPORT_SETS ?? "").split(";").filter(Boolean)) put(`${n} a day: past the range first, most suspicious of them first, ${set}`, replay("rangeTop", n, { d: lib.withSet(set.replaceAll("/", ",")) as Settings, name: set }));
+     }
+   else if (ROUND === "order")
+     for (const n of READS) {
+-- 
+2.43.0
+

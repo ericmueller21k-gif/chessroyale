@@ -1,0 +1,671 @@
+diff --git a/packages/anticheat/src/duel-fairplay.ts b/packages/anticheat/src/duel-fairplay.ts
+index 0fc6ebbc0..d1ea04a7a 100644
+--- a/packages/anticheat/src/duel-fairplay.ts
++++ b/packages/anticheat/src/duel-fairplay.ts
+@@ -1013,12 +1013,19 @@ function readGames(recent: readonly DuelGameInput[], deep: boolean, d: DuelSetti
+       if (rs.length < f.minCounted) continue;
+       const m = duelMixture(rs);
+       const all = deep && at.every((i) => read[i]!.deepRead);
++      // (A strong person's prepared opening is an engine's moves, and a deep read says so more surely than the devices' did. So a run it read
++      // any of counts toward a review only when the moves after each game's first `late.moves` counted ones stand on their own; the devices' numbers still count by theirs.)
++      const late =
++        !A.late ||
++        !deep ||
++        !at.some((i) => read[i]!.deepRead) ||
++        duelMixture(at.flatMap((i) => past[i]!.slice(A.late!.moves))).evidence >= A.late.share * duelAboveBar(A.deep, k);
+       // (Their strength allowed for: an honest player's evidence a game grows with how far past the level they are.)
+       const drift = duelAboveDrift(read[at[0]!]!, k, d);
+       const run: Run = { evidence: m.evidence, bar: round2(duelAboveBar(all ? A.deep : A.review, k) + drift), watch: round2(duelAboveBar(A.watch, k) + drift), games: k, counted: rs.length, deep: all, p: m.p, at };
+-      const cross = m.evidence >= run.bar;
++      const cross = late && m.evidence >= run.bar;
+       if (cross && !aboveReview) aboveRun = run;
+-      else if (!aboveReview && (!aboveRun || m.evidence - run.bar > aboveRun.evidence - aboveRun.bar)) aboveRun = run;
++      else if (late && !aboveReview && (!aboveRun || m.evidence - run.bar > aboveRun.evidence - aboveRun.bar)) aboveRun = run;
+       aboveReview ||= cross;
+       if (m.evidence >= run.watch && (!aboveWatchRun || m.evidence / run.watch > aboveWatchRun.evidence / aboveWatchRun.watch)) aboveWatchRun = run;
+     }
+@@ -1325,6 +1332,14 @@ export interface DuelDeepCandidate {
+   games: number | null;
+   rise: number | null;
+   endedAt: number;
++  /** The game is read past Maia's range, and how near the player's evidence is to a watch (duelNear). */
++  above?: boolean;
++  near?: number;
++}
++
++/** How near a player's evidence is to a watch, 1 being one: the nearest of the games' level, the fast path and the run past Maia's range. */
++export function duelNear(s: Pick<DuelVerdict["signals"], "evidence" | "fast" | "aboveRun">, d: DuelSettings = FAIRPLAY.duel): number {
++  return round2(Math.max(0, s.evidence / d.levels.watch, (s.fast?.evidence ?? 0) / d.fast.one, s.aboveRun ? s.aboveRun.evidence / s.aboveRun.watch : 0));
+ }
+ 
+ /**
+@@ -1346,14 +1361,20 @@ export function duelDeepTier(c: DuelDeepCandidate, d: DuelSettings = FAIRPLAY.du
+ }
+ 
+ /**
+- * Candidates in the deep check's order: tier first; within it, a side it failed on recently last (the oldest failure first), reported
+- * games first (a person is waiting), then the newest first.
++ * Candidates in the deep check's order: tier 0 first (a person is waiting), then games past Maia's range, where the devices' numbers tell
++ * an engine from a strong person worst (Dec 31): the most evidence first (`near`). Then the rest, tier first; within each, a side it failed
++ * on recently last (the oldest failure first), reported games first, then the newest first.
+  */
+ export function duelDeepOrder<T extends DuelDeepCandidate>(cs: readonly T[], d: DuelSettings = FAIRPLAY.duel): T[] {
+   const failed = (c: T) => (c.failedAt ?? null) !== null;
++  const tier = (c: T) => duelDeepTier(c, d);
++  const past = (c: T) => !!c.above && tier(c) > 0;
+   return [...cs].sort(
+     (a, b) =>
+-      duelDeepTier(a, d) - duelDeepTier(b, d) ||
++      Number(tier(a) > 0) - Number(tier(b) > 0) ||
++      Number(past(b)) - Number(past(a)) ||
++      (past(a) ? Number(failed(a)) - Number(failed(b)) || (b.near ?? 0) - (a.near ?? 0) : 0) ||
++      tier(a) - tier(b) ||
+       Number(failed(a)) - Number(failed(b)) ||
+       (failed(a) && failed(b) ? a.failedAt! - b.failedAt! : 0) ||
+       Number(b.reported) - Number(a.reported) ||
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index 851266036..125efd0d2 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -8241,7 +8241,8 @@ export const FAIRPLAY = {
+       deep: { start: 12, step: 1.5 },
+       watch: { start: 14, step: 2 },
+       drift: { from: 2600, per100: 0.7 },
+-    } as { review: { start: number; step: number }; deep: { start: number; step: number }; watch: { start: number; step: number }; drift: { from: number; per100: number } },
++      late: null,
++    } as { review: { start: number; step: number }; deep: { start: number; step: number }; watch: { start: number; step: number }; drift: { from: number; per100: number }; late: { moves: number; share: number } | null },
+     /**
+      * The human-move check (v2; Eric, Dec 1: "we know how real players at every level play"): each counted move against a person at the
+      * game's level, by Maia-3's chances (our residents' program prices each position at that level: [near the engine's best, good]; v1's
+diff --git a/packages/server/src/fairplay-duel.ts b/packages/server/src/fairplay-duel.ts
+index 8564ef2fd..a87fc84d0 100644
+--- a/packages/server/src/fairplay-duel.ts
++++ b/packages/server/src/fairplay-duel.ts
+@@ -21,14 +21,14 @@
+  * FAIRPLAY.enforcement lets detection: a watch, or a review.
+  */
+ import { FAIRPLAY, RANKED_1V1, duelControl, ratingForLoss } from "@chessroyale/core";
+-import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelKeep, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelKept, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
++import { duelAnchor, duelClocks, duelNear, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelKeep, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelKept, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
+ import { legalMoves } from "@chessroyale/chess";
+ import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
+ import type { JudgeReport } from "@chessroyale/chess";
+ import type { Sql, User } from "./accounts.ts";
+ import { LINKED_SQL, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
+ import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
+-import { SERVER_WAIT_SQL, WAIT_TIERS, raiseWaits } from "./fairplay-queue.ts";
++import { PAST_WAIT, SERVER_WAIT_SQL, WAIT_TIERS, raiseWaits } from "./fairplay-queue.ts";
+ import { ACCOUNT_THERE } from "./ledger.ts";
+ import { counted } from "./query-count.ts";
+ import { overloaded } from "./reads.ts";
+@@ -115,6 +115,8 @@ interface Stored {
+   dat?: number;
+   f?: number;
+   fl?: number;
++  /** Waiting for the deep check past Maia's range: how near the player's evidence was to a watch (core duelNear) when last worked out. */
++  near?: number;
+   /** Before Dec 1, simplified: the plies one device sent alone (no longer read: left out). */
+   u?: number[];
+ }
+@@ -474,7 +476,7 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(),
+     // (Settled with plies nobody scored, a side still waiting for the deep check: our program's late numbers count. The oldest of each
+     // tier, read along the index of the few waiting (accounts.ts makes it, AFTER_COLUMNS): sorting every one waiting read them all.)
+     const late = await sql.all<GameRow>(
+-      `SELECT * FROM (${WAIT_TIERS.map((k) => `SELECT * FROM (SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait = ${k} AND server_wait > 0 AND fair_at IS NOT NULL ORDER BY ended_at LIMIT ?1)`).join(" UNION ALL ")})
++      `SELECT * FROM (${[PAST_WAIT, ...WAIT_TIERS].map((k) => `SELECT * FROM (SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait = ${k} AND server_wait > 0 AND fair_at IS NOT NULL ORDER BY ended_at LIMIT ?1)`).join(" UNION ALL ")})
+        ORDER BY ended_at LIMIT ?1`,
+       RESIDENT_SCAN,
+     );
+@@ -838,6 +840,8 @@ async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, ver
+   if (!cand) return null;
+   const level = verdict && verdict.level !== "none" ? verdict.level : null;
+   if (level) cand.asked = 0;
++  // (Every game past Maia's range goes to it: Dec 31. At tier 2 when nothing else asks, so its wait ends with the others'.)
++  if (cand.above) cand.asked = Math.min(cand.asked ?? 3, 2);
+   const tier = duelDeepTier(cand);
+   const reason =
+     why ??
+@@ -849,11 +853,14 @@ async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, ver
+           ? `the player's 1 v 1 level: ${level}`
+           : tier === 1
+             ? "an upset"
++            : cand.above
++              ? "a game past Maia's range"
+             : tier === 2
+               ? "a new or fast-rising account"
+               : null);
+   if (!reason) return null;
+   await want(sql, row.id, c, reason, tier);
++  if (cand.above && verdict) await noteNear(sql, cand.userId, verdict);
+   return tier;
+ }
+ 
+@@ -865,7 +872,7 @@ async function want(sql: Sql, id: string, c: Color, why: string, tier: number):
+   await sql.run(
+     `UPDATE ranked_1v1_games SET
+        checked = CASE WHEN json_extract(checked, '$.${c}.want') IS NOT NULL AND json_extract(checked, '$.${c}.t') <= ?2 THEN checked ELSE json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2) END,
+-       server_wait = CASE WHEN server_wait > 0 AND server_wait <= ?2 + 1 THEN server_wait ELSE ?2 + 1 END
++       server_wait = MIN(CASE WHEN server_wait > 0 THEN server_wait ELSE 9 END, CASE WHEN ?2 > 0 AND json_extract(checked, '$.${c}.hi') = 1 THEN ${PAST_WAIT} ELSE ?2 + 1 END)
+      WHERE id = ?3`,
+     why,
+     tier,
+@@ -873,6 +880,17 @@ async function want(sql: Sql, id: string, c: Color, why: string, tier: number):
+   );
+ }
+ 
++/** A player's evidence (core duelNear) kept on their games past Maia's range that wait for the deep check: its list reads the most first. */
++async function noteNear(sql: Sql, userId: string, v: DuelVerdict): Promise<void> {
++  if (!v.signals.above) return;
++  for (const c of ["w", "b"] as const)
++    await sql.run(
++      `UPDATE ranked_1v1_games INDEXED BY ranked_1v1_games_wait SET checked = json_set(checked, '$.${c}.near', ?) WHERE server_wait = ${PAST_WAIT} AND server_wait > 0 AND ${c === "w" ? "white_id" : "black_id"} = ? AND json_extract(checked, '$.${c}.want') IS NOT NULL`,
++      duelNear(v.signals),
++      userId,
++    );
++}
++
+ // ---------------- The deep check (our residents' host) ----------------
+ 
+ /** One side for the deep check to read: the game's moves, the side's level (Maia's people at it pick the group and price it), the plies. */
+@@ -948,7 +966,7 @@ async function candidateOf(sql: Sql, row: GameRow, c: Color, now: number, look?:
+   // (A pooled player's games are deep-checked first, as a player in review's: HunChess AntiCheat, Dec 2.)
+   const reported = l.reported.has(`${userId}:${row.id.slice(0, 5)}`) || status === "review" || status === "pool";
+   const stored = (parseJson<Checks>(row.checked) ?? {})[c];
+-  const cand = { userId, reported, linked: l.linked.has(userId), asked: stored?.want ? (stored.t ?? null) : null, watch: status === "watch", failedAt: stored?.fl ?? null, won: scoreOf(row.result, c) === 1, rating: pre[c]?.r ?? null, opp: pre[other(c)]?.r ?? null, games: pre[c]?.g ?? null, rise: null as number | null, endedAt: row.ended_at };
++  const cand = { userId, reported, linked: l.linked.has(userId), asked: stored?.want ? (stored.t ?? null) : null, watch: status === "watch", failedAt: stored?.fl ?? null, above: stored?.hi === 1, near: stored?.near ?? 0, won: scoreOf(row.result, c) === 1, rating: pre[c]?.r ?? null, opp: pre[other(c)]?.r ?? null, games: pre[c]?.g ?? null, rise: null as number | null, endedAt: row.ended_at };
+   // (The rise only when it could change the tier: one read a player, once a pass.)
+   if (duelDeepTier(cand) === 3) {
+     if (!l.rise.has(userId)) l.rise.set(userId, await riseOf(sql, userId, now, l.rating.get(userId)));
+@@ -994,7 +1012,13 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
+     n,
+   );
+   const byTier = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE server_wait > 0 ORDER BY server_wait, ended_at DESC LIMIT ?`, n);
+-  const rows = [...new Map([...first, ...byTier].map((r) => [r.id, r])).values()];
++  // (Past Maia's range, the most evidence first, whatever its age: the few waiting there, `waitDays` of them.)
++  const past = await sql.all<GameRow>(
++    `SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait = ${PAST_WAIT} AND server_wait > 0
++     ORDER BY MAX(COALESCE(json_extract(checked, '$.w.near'), 0), COALESCE(json_extract(checked, '$.b.near'), 0)) DESC, ended_at DESC LIMIT ?`,
++    n,
++  );
++  const rows = [...new Map([...past, ...first, ...byTier].map((r) => [r.id, r])).values()];
+   const look = await lookup(sql, rows, now);
+   const cands: (NonNullable<Awaited<ReturnType<typeof candidateOf>>> & { row: GameRow; c: Color })[] = [];
+   const stop = async (row: GameRow, c: Color) => {
+@@ -1093,6 +1117,7 @@ export async function residentDeep(sql: Sql, body: unknown, now: number): Promis
+   delete next.t;
+   delete next.f;
+   delete next.fl;
++  delete next.near;
+   await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}', json(?)) WHERE id = ?`, JSON.stringify(next), row.id);
+   await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE id = ?`, row.id);
+   await duelRelevel(sql, c === "w" ? row.white_id : row.black_id, now);
+@@ -1150,7 +1175,7 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number }
+  * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. A reported side, and
+  * one of a player at watch, in review or the pool, waits until it's read (the delta review's D2): a case or a report moves it up as it comes
+  * (raiseWaits), and one still at tier 2 or 3 here (it waited before that rule) goes up to that tier now, where the list finds it. Three
+- * statements a run; the last touches only rows whose every waiting side was at tier 2 or 3 (N-b).
++ * statements a run; the last writes only rows whose place changed (N-b).
+  */
+ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
+   const before = now - FAIRPLAY.duel.deep.waitDays * 86_400_000;
+@@ -1167,7 +1192,7 @@ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
+     );
+   }
+   // (The index named, with its own WHERE beside ours: by itself SQLite picked the games' end times, and read a year of games every 15 minutes.)
+-  await sql.run(`UPDATE ranked_1v1_games INDEXED BY ranked_1v1_games_wait SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 0 AND server_wait > 2 AND ended_at < ?`, before);
++  await sql.run(`UPDATE ranked_1v1_games INDEXED BY ranked_1v1_games_wait SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 0 AND server_wait > 1 AND server_wait <> ${SERVER_WAIT_SQL} AND ended_at < ?`, before);
+ }
+ 
+ /**
+@@ -1236,6 +1261,7 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
+   const pricing = { n: 0 };
+   const verdict = await duelVerdict(sql, userId, now, pricing);
+   if (!verdict) return null;
++  await noteNear(sql, userId, verdict);
+   // (At watch past Maia's range: the newest game there the deep check hasn't read goes to it, tier 1, once a watch: the #1126 review's S5.)
+   for (const id of verdict.deepFirst) {
+     const row = await sql.first<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE id = ?`, id);
+@@ -1357,7 +1383,7 @@ export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
+   return [
+     `${late ? "⚠️ " : ""}**1 v 1:** review ${n("review")}, watch ${n("watch")};`,
+     `${settle?.n ?? 0} games waiting to settle${settle?.n ? ` (the oldest ${hours(oldest)} h)` : ""};`,
+-    `the deep check: ${waits.length ? waits.map((w) => `tier ${w.t - 1}: ${w.n} (the oldest ${hours(w.oldest)} h)`).join(", ") : "nothing waiting"};`,
++    `the deep check: ${waits.length ? waits.map((w) => `${w.t === PAST_WAIT ? "past Maia's range" : `tier ${w.t - 1}`}: ${w.n} (the oldest ${hours(w.oldest)} h)`).join(", ") : "nothing waiting"};`,
+     `${pricing?.n ?? 0} games waiting for the human-move check's prices${pricing?.n ? ` (settled the longest ${hours(unpricedAt)} h ago)` : ""}.`,
+   ].join(" ");
+ }
+diff --git a/packages/server/src/fairplay-queue.ts b/packages/server/src/fairplay-queue.ts
+index ac3c30d46..e0742e37a 100644
+--- a/packages/server/src/fairplay-queue.ts
++++ b/packages/server/src/fairplay-queue.ts
+@@ -5,13 +5,15 @@
+  */
+ import { stmt, type Stmt } from "./accounts.ts";
+ 
+-/** The values `server_wait` takes for a waiting side: its tier (core duelDeepTier, 0 to 3) + 1. */
++/** `server_wait` of a game with a side waiting that's read past Maia's range: after tier 0's (reviews and the pool), before the rest, on the same index. */
++export const PAST_WAIT = 1.5;
++/** The values `server_wait` takes for the other waiting sides: the tier (core duelDeepTier, 0 to 3) + 1. */
+ export const WAIT_TIERS = [1, 2, 3, 4] as const;
+-
+-/** A row's `server_wait` from its sides: the most urgent waiting side's tier + 1, 0 when neither waits. */
+-export const SERVER_WAIT_SQL = `CASE WHEN json_extract(checked, '$.w.want') IS NULL AND json_extract(checked, '$.b.want') IS NULL THEN 0 ELSE MIN(
+-  CASE WHEN json_extract(checked, '$.w.want') IS NULL THEN 9 ELSE COALESCE(json_extract(checked, '$.w.t'), 3) END,
+-  CASE WHEN json_extract(checked, '$.b.want') IS NULL THEN 9 ELSE COALESCE(json_extract(checked, '$.b.t'), 3) END) + 1 END`;
++/** A side's place in the queue (9: it isn't waiting). */
++const placeSql = (c: "w" | "b"): string =>
++  `CASE WHEN json_extract(checked, '$.${c}.want') IS NULL THEN 9 WHEN COALESCE(json_extract(checked, '$.${c}.t'), 3) > 0 AND json_extract(checked, '$.${c}.hi') = 1 THEN ${PAST_WAIT} ELSE COALESCE(json_extract(checked, '$.${c}.t'), 3) + 1 END`;
++/** A row's `server_wait` from its sides: the most urgent waiting side's place, 0 when neither waits. */
++export const SERVER_WAIT_SQL = `CASE WHEN json_extract(checked, '$.w.want') IS NULL AND json_extract(checked, '$.b.want') IS NULL THEN 0 ELSE MIN(${placeSql("w")}, ${placeSql("b")}) END`;
+ 
+ /**
+  * Moves a player's waiting sides up to `tier` (a side already there or above keeps its own): every one of them, or only `match`'s. For what
+diff --git a/packages/server/test/fairplay-duel-detection.test.ts b/packages/server/test/fairplay-duel-detection.test.ts
+index acf69f249..0923b50ea 100644
+--- a/packages/server/test/fairplay-duel-detection.test.ts
++++ b/packages/server/test/fairplay-duel-detection.test.ts
+@@ -1029,6 +1029,31 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
+       expect([(await side(s.sql, s.a, "w")).t, (await side(s.sql, s.a, "b")).want]).toEqual([1, undefined]);
+       expect(await listed(s.sql, later)).toEqual([`${s.a}:w`]);
+     }, 60_000);
++
++    it("the clean-up gives a game its place again when one side moves up past the other's (the review of #1995)", async () => {
++      const s = await world();
++      // (Ann's side waits at tier 1; Bob's at 2, and he's in review since before a case moved his games up.)
++      await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w.t', 1, '$.b.want', 'x', '$.b.t', 2), server_wait = 2 WHERE id = ?", s.a);
++      await s.sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'review', 'x', ?, ?)", s.bob.id, T0, T0);
++      await endStaleWaits(s.sql, T0 + FAIRPLAY.duel.deep.waitDays * 1440 * MIN + 200 * MIN);
++      expect([(await side(s.sql, s.a, "w")).t, (await side(s.sql, s.a, "b")).t, (await row(s.sql, s.a))!.server_wait]).toEqual([1, 0, 1]);
++    }, 60_000);
++
++    it("each scan of the queue stops inside every tier: none reads a whole tier to keep a few (the review of #1995)", async () => {
++      const s = await setup();
++      const asked: string[] = [];
++      const seen: Sql = { ...s.sql, all: (q, ...p) => (asked.push(q), s.sql.all(q, ...p)) };
++      await residentsDeepList(seen, 20, T0);
++      await residentsJudgeList(seen, 20, T0);
++      const tiers = asked.filter((q) => /server_wait = /.test(q)).map((q) => q.split("UNION ALL"));
++      expect(tiers.length).toBe(3);
++      // (Each tier's own LIMIT, before the UNION or the whole query's.)
++      for (const parts of tiers) {
++        for (const q of parts) expect(q).toMatch(/server_wait = [\d.]+ AND server_wait > 0/);
++        expect(parts.slice(0, -1).every((q) => /LIMIT [^)]+\)\s*$/.test(q))).toBe(true);
++        expect(parts.at(-1)).toMatch(parts.length > 1 ? /LIMIT [^)]+\)/ : /LIMIT/);
++      }
++    });
+   });
+ 
+   it("N2 (the #1127 review): the case page's press sends 1 v 1 games to the deep check with no engine server configured", async () => {
+@@ -1059,7 +1084,8 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
+     expect(v.signals.aboveRun!.evidence).toBeGreaterThanOrEqual(A.watch.start);
+     expect(v.signals.aboveRun!.evidence).toBeLessThan(A.review.start);
+     expect(await side(s.sql, id, "w")).toMatchObject({ t: 1, want: expect.stringMatching(/past Maia's range/) });
+-    expect((await row(s.sql, id))!.server_wait).toBe(2);
++    // (Past the range: after tier 0, before the rest of its own tier.)
++    expect((await row(s.sql, id))!.server_wait).toBe(1.5);
+     await deep(s.sql, () => engine, [0.4, 0.3], T0 + 4 * MIN);
+     expect((await caseOf(s.sql, s.ann.id))?.status).toBe("pool");
+     const d = (await caseDetail(s.sql, s.ann.id, { email: false, now: T0 + 6 * MIN }))!.duel!;
+diff --git a/packages/server/test/residents-human.test.ts b/packages/server/test/residents-human.test.ts
+index 59c09a98b..d89a12fc2 100644
+--- a/packages/server/test/residents-human.test.ts
++++ b/packages/server/test/residents-human.test.ts
+@@ -61,6 +61,18 @@ describe("pricing a side", () => {
+     expect(asked).toEqual([["zz", "yy"]]);
+   });
+ 
++  it("an engine stuck twice on a position is closed: the next question starts a fresh one (the review of #1995)", async () => {
++    // (No answer comes within a millisecond.)
++    const { work, eng } = humanWork(1);
++    try {
++      const moves = ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5"];
++      await expect(work.price({ game: "G", side: "w", moves, level: 1500, plies: [{ ply: 2, near: ["g1f3"], good: [], best: 0.5 }] })).rejects.toThrow();
++      expect(eng.maia).toBeNull();
++    } finally {
++      work.reset("all");
++    }
++  }, 120_000);
++
+   it("the same build and input price the same, to the last digit, in two separate Maia processes (the cross-check)", async () => {
+     const moves = line(7, 40);
+     const fens = duelPositions(moves);
+diff --git a/packages/server/test/schema-fast.test.ts b/packages/server/test/schema-fast.test.ts
+index 25a7e44b3..aa9b6ebf4 100644
+--- a/packages/server/test/schema-fast.test.ts
++++ b/packages/server/test/schema-fast.test.ts
+@@ -210,7 +210,7 @@ describe("the schema run's statements: the same schema and rows as one at a time
+       expect(await residentsJudgeList(sql), kind).toEqual({ games: [] });
+       // (Each query for the waiting games reads that index, never every game by its end.)
+       const waiting = asked.filter(([q]) => q.includes("server_wait > 0"));
+-      expect(waiting).toHaveLength(3);
++      expect(waiting).toHaveLength(4);
+       for (const [q, p] of waiting) {
+         const reads = (await db.sql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${q}`, ...p)).map((r) => r.detail).filter((d) => /ranked_1v1_games|^(SEARCH|SCAN) g\b/.test(d));
+         expect(reads.length, kind).toBeGreaterThan(0);
+diff --git a/packages/sim/scripts/fairplay-bank.ts b/packages/sim/scripts/fairplay-bank.ts
+index 0a4752576..e6575b008 100644
+--- a/packages/sim/scripts/fairplay-bank.ts
++++ b/packages/sim/scripts/fairplay-bank.ts
+@@ -26,6 +26,8 @@ export const BANK_FILE = root + "packages/sim/data/fairplay-bank.json.gz";
+ const MAX_PLY = 48;
+ const SHALLOW_DEPTH = 11;
+ const CHEAT_NODES = 1_000_000;
++/** The crowd's average level (BANK_CROWD: a second bank from stronger people's games). */
++const CROWD = Number(process.env.BANK_CROWD ?? 1500);
+ 
+ /** One analyzed position. Expected scores are the mover's (0-1); `sh[d]` are depth d's lines, internal units. */
+ export interface BankPosition {
+@@ -167,7 +169,7 @@ for (let g = worker; g < total; g += workers) {
+     for (let i = 0; i < 50; i++) {
+       const u1 = Math.max(1e-9, rng());
+       const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * rng());
+-      const elo = Math.max(1000, Math.min(2800, 1500 + 350 * z));
++      const elo = Math.max(1000, Math.min(2800, CROWD + 350 * z));
+       const d = Math.min(SHALLOW_DEPTH, pickDepth(elo));
+       const lines = sh[d] ?? sh[Math.max(...Object.keys(sh).map(Number))]!;
+       const m = skillPick(lines, elo, rand);
+diff --git a/packages/sim/scripts/fairplay-duel-sim.ts b/packages/sim/scripts/fairplay-duel-sim.ts
+index 2a66c6f80..c3366a02e 100644
+--- a/packages/sim/scripts/fairplay-duel-sim.ts
++++ b/packages/sim/scripts/fairplay-duel-sim.ts
+@@ -825,7 +825,7 @@ function withSet(spec: string, base: DuelSettings = D): DuelSettings {
+   const kvs: string[] = [""];
+   let depth = 0;
+   for (const ch of spec) {
+-    depth += ch === "[" ? 1 : ch === "]" ? -1 : 0;
++    depth += "[{".includes(ch) ? 1 : "]}".includes(ch) ? -1 : 0;
+     if (ch === "," && depth === 0) kvs.push("");
+     else kvs[kvs.length - 1] += ch;
+   }
+@@ -834,7 +834,7 @@ function withSet(spec: string, base: DuelSettings = D): DuelSettings {
+     const keys = path!.split(".");
+     let o = d as Record<string, unknown>;
+     for (const k of keys.slice(0, -1)) o = o[k] as Record<string, unknown>;
+-    o[keys.at(-1)!] = value!.startsWith("[") ? JSON.parse(value!) : Number.isNaN(Number(value)) ? value : Number(value);
++    o[keys.at(-1)!] = /^[[{]/.test(value!) ? JSON.parse(value!) : Number.isNaN(Number(value)) ? value : Number(value);
+   }
+   return d as unknown as DuelSettings;
+ }
+diff --git a/packages/sim/scripts/fairplay-report-sim.ts b/packages/sim/scripts/fairplay-report-sim.ts
+index 864e8b0c7..566a53384 100644
+--- a/packages/sim/scripts/fairplay-report-sim.ts
++++ b/packages/sim/scripts/fairplay-report-sim.ts
+@@ -13,7 +13,7 @@
+  */
+ import { readFileSync, writeFileSync } from "node:fs";
+ import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
+-import { duelAnchor, duelLevel, duelMoveEvidence, duelExpected, duelGameAbove, duelSkip, type DuelGameInput, type DuelMove } from "@chessroyale/anticheat";
++import { duelAnchor, duelLevel, duelMoveEvidence, duelExpected, duelGameAbove, duelNear, duelSkip, type DuelGameInput, type DuelMove } from "@chessroyale/anticheat";
+ import type { PoolLib, PoolPlayed, PoolPos } from "./fairplay-pool-sim.ts";
+ 
+ const D = FAIRPLAY.duel;
+@@ -29,9 +29,18 @@ interface Kind {
+   level: (b: number, n: number) => number;
+   start: "settled" | "new";
+   pick: "skill" | "maia";
+-  prep?: boolean;
++  /** Engine-checked opening preparation: how many plies past the book their moves are the engine's. */
++  prep?: number;
++  /** Only in this share of their games, 1 to `prep` / 2 moves of it, drawn evenly (unset: every game, all of it). */
++  prepShare?: number;
++  /** `prep` in moves the check counts (duelSkip), not plies: known theory and forced moves aside. */
++  prepCounted?: boolean;
+   cheat?: (p: PoolPos, own: string, level: number, on: boolean) => string | null;
+   gameShare?: number;
++  /** A new account whose first rating comes from their other modes: that rating (unset: 1500). */
++  seed?: (base: number) => number;
++  /** Only in a run that names it (REPORT_KINDS). */
++  extra?: boolean;
+   plays?: (own: number, on: boolean) => number;
+ }
+ interface Game {
+@@ -99,7 +108,7 @@ export function runReports(lib: PoolLib): void {
+     { name: "Improving (300 over 60 games)", honest: true, share: 0.09, base: norm(1300, 250, 850, 1900), level: (b, n) => b + 5 * Math.min(n, 60), start: "settled", pick: "skill" },
+     { name: "Improving steeply (500 over 50 games)", honest: true, share: 0.05, base: norm(1300, 250, 850, 1800), level: (b, n) => b + 10 * Math.min(n, 50), start: "settled", pick: "skill" },
+     { name: "Back after a break, 400 stronger", honest: true, share: 0.06, base: norm(1400, 250, 850, 1900), level: (b) => b + 400, start: "settled", pick: "skill" },
+-    { name: "Engine-checked opening preparation", honest: true, share: 0.05, base: () => 1900 + 400 * rng(), level: steady, start: "settled", pick: "skill", prep: true },
++    { name: "Engine-checked opening preparation", honest: true, share: 0.05, base: () => 1900 + 400 * rng(), level: steady, start: "settled", pick: "skill", prep: 8 },
+     { name: "Past Maia's range (2400 to 2700)", honest: true, share: 0.08, base: () => 2400 + 300 * rng(), level: steady, start: "settled", pick: "skill" },
+     { name: "Engine every move", honest: false, share: 0.25, base: norm(1500, 300, 900, 2100), level: steady, start: "settled", pick: "maia", cheat: every, plays: () => ENGINE },
+     { name: "Engine every move, new account", honest: false, share: 0.15, base: norm(1450, 250, 900, 2000), level: steady, start: "new", pick: "maia", cheat: every, plays: () => ENGINE },
+@@ -109,18 +118,38 @@ export function runReports(lib: PoolLib): void {
+     { name: "Engine every move, past Maia's range", honest: false, share: 0.15, base: () => 2400 + 250 * rng(), level: steady, start: "settled", pick: "maia", cheat: every, plays: () => ENGINE },
+   ];
+ 
++  // (People at the edge of Maia's range, where a game starts to count toward the bars past it: numbered from 13, only when named.)
++  const honestTop = (name: string, base: () => number, o: Partial<Kind> = {}): Kind => ({ name, honest: true, share: 0.1, base, level: steady, start: "settled", pick: "skill", extra: true, ...o });
++  KINDS.push(
++    honestTop("Settled at the edge (2380 to 2450)", () => 2380 + 70 * rng()),
++    honestTop("New account seeded at their level (2300 to 2700)", () => 2300 + 400 * rng(), { start: "new", seed: (b) => b }),
++    honestTop("New account seeded 200 under their level (2400 to 2700)", () => 2400 + 300 * rng(), { start: "new", seed: (b) => b - 200 }),
++    honestTop("New account seeded 300 under their level (2700)", () => 2700, { start: "new", seed: (b) => b - 300 }),
++    honestTop("Improving across the edge (2250 to 2550 over 60 games)", () => 2250, { level: (b, n) => b + 5 * Math.min(n, 60) }),
++    honestTop("Engine-checked opening preparation past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 8 }),
++    { name: "Engine every move, new account seeded at 2400", honest: false, share: 0.1, base: () => 2400, level: steady, start: "new", seed: (b) => b, pick: "maia", cheat: every, plays: () => ENGINE, extra: true },
++    honestTop("Opening preparation twice as deep, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 16 }),
++    honestTop("Opening preparation 12 moves deep, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 24 }),
++    honestTop("Opening preparation in 3 games of 10, 1 to 8 moves deep (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 16, prepShare: 0.3 }),
++    // (Kinds 23 to 26: the same four, their preparation in counted moves.)
++    honestTop("4 counted moves prepared, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 4, prepCounted: true }),
++    honestTop("8 counted moves prepared, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 8, prepCounted: true }),
++    honestTop("12 counted moves prepared, past the range (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 12, prepCounted: true }),
++    honestTop("1 to 8 counted moves prepared in 3 games of 10 (2400 to 2700)", () => 2400 + 300 * rng(), { prep: 8, prepShare: 0.3, prepCounted: true }),
++  );
++
+   // (REPORT_KINDS=6,12: only those kinds, their shares filling the numbers asked for.)
+   const only = process.env.REPORT_KINDS?.split(",").map(Number);
+-  if (only) {
+-    const kept = KINDS.filter((_, i) => only.includes(i));
+-    for (const k of kept) k.share /= kept.filter((x) => x.honest === k.honest).reduce((t, x) => t + (x === k ? 0 : x.share), 0) + k.share;
++  {
++    const kept = KINDS.filter((k, i) => (only ? only.includes(i) : !k.extra));
++    if (only) for (const k of kept) k.share /= kept.filter((x) => x.honest === k.honest).reduce((t, x) => t + (x === k ? 0 : x.share), 0) + k.share;
+     KINDS.splice(0, KINDS.length, ...kept);
+   }
+   const players: Player[] = KINDS.flatMap((kind) =>
+     Array.from({ length: Math.round((kind.honest ? N_HONEST : N_CHEAT) * kind.share) }, () => {
+       const base = kind.base();
+       const settled = kind.start === "settled";
+-      return { kind, base, rate: clip(Math.exp(Math.log(3) + 0.6 * gauss()), 0.5, 12), me: settled ? { rating: base, rd: RANKED_1V1.rating.minRd } : { rating: RANKED_1V1.rating.start, rd: RANKED_1V1.rating.startRd }, pre: [], settledAt: settled ? base : null, games: [] };
++      return { kind, base, rate: clip(Math.exp(Math.log(3) + 0.6 * gauss()), 0.5, 12), me: settled ? { rating: base, rd: RANKED_1V1.rating.minRd } : { rating: kind.seed?.(base) ?? RANKED_1V1.rating.start, rd: RANKED_1V1.rating.startRd }, pre: [], settledAt: settled ? base : null, games: [] };
+     }),
+   );
+ 
+@@ -140,11 +169,15 @@ export function runReports(lib: PoolLib): void {
+         const more = bank[Math.floor(rng() * bank.length)]!.filter((x) => x.ply >= FAIRPLAY.signals.bookPlies);
+         const own = clip(p.kind.level(p.base, i) + 100 * gauss(), 800, p.kind.pick === "skill" ? 3190 : 2600);
+         const on = !p.kind.gameShare || rng() < p.kind.gameShare;
++        const prep = !p.kind.prep || p.kind.prepShare === undefined ? (p.kind.prep ?? 0) : rng() < p.kind.prepShare ? (p.kind.prepCounted ? 1 + Math.floor(rng() * p.kind.prep) : 2 * (1 + Math.floor((rng() * p.kind.prep) / 2))) : 0;
+         const moves: PoolPlayed["moves"] = [];
++        const input = { id: `g${i}`, at: day * DAY + (k + 1) * 3_600_000, score: 1, rating: p.me.rating, opp: p.me.rating, rd: p.me.rd, level, above, anchor: then?.r ?? null };
++        let known = p.kind.prepCounted ? prep : 0;
+         [...first, ...more].forEach((pos, j) => {
+           if (pos.ply % 2 !== color) return;
+           const mine = p.kind.pick === "skill" ? lib.skillMove(pos, own) : lib.maiaPick(pos, own);
+-          const prepared = p.kind.prep && j < first.length && pos.ply < FAIRPLAY.signals.bookPlies + 8 ? pos.cheat[0]! : null;
++          const prepared = p.kind.prepCounted ? (known > 0 ? pos.cheat[0]! : null) : j < first.length && pos.ply < FAIRPLAY.signals.bookPlies + prep ? pos.cheat[0]! : null;
++          if (known > 0 && duelSkip(lib.gameOf({ moves: [{ pos, move: prepared! }], input }).moves[0]!) === null) known--;
+           moves.push({ pos, move: prepared ?? p.kind.cheat?.(pos, mine, own, on) ?? mine });
+         });
+         const opp = Math.max(700, p.me.rating + (rng() * 2 - 1) * 150);
+@@ -152,8 +185,7 @@ export function runReports(lib: PoolLib): void {
+         const draw = 0.1 * (1 - Math.abs(2 * e - 1));
+         const x = rng();
+         const score = x < e - draw / 2 ? 1 : x < e + draw / 2 ? 0.5 : 0;
+-        const at = day * DAY + (k + 1) * 3_600_000;
+-        const played: PoolPlayed = { moves, input: { id: `g${i}`, at, score, rating: p.me.rating, opp, rd: p.me.rd, level, above, anchor: then?.r ?? null } };
++        const played: PoolPlayed = { moves, input: { ...input, score, opp } };
+         // (Real games' length: cut before its (target + 1)th counted move.)
+         const t = target();
+         let c = 0;
+@@ -188,28 +220,47 @@ export function runReports(lib: PoolLib): void {
+     d?: Settings;
+     name?: string;
+     clear?: boolean;
++    /** A review that rests on deep-read games past the range must hold without their first `trim` plies past the book (opening preparation). */
++    trim?: number;
++    /** On first reaching watch, this many of their newest games are sent to the deep check too, those it hasn't read. */
++    back?: number;
+   }
++  const later = (g: DuelGameInput, trim: number): DuelGameInput =>
++    trim ? { ...g, moves: g.moves.filter((m) => m.ply >= FAIRPLAY.signals.bookPlies + trim), deep: g.deep?.filter((m) => m.ply >= FAIRPLAY.signals.bookPlies + trim) } : g;
+   const isAbove = (g: Game) => duelGameAbove(g.input);
++  /** Players who reached watch in this replay, and the earlier games that sent to the deep check (weighted as the reads are). */
++  let watches = 0;
++  let went = 0;
+   /** Their level after game `n`, with the games `s.read` read by the deep check. */
+   function level(p: Player, i: number, s: State, n: number, o: Rule): void {
+     const from = Math.max(0, n + 1 - Math.max(D.windowGames, D.slow.games));
+-    const verdict = (isRead: (k: number) => boolean) => {
+-      let key = `${o.name ?? ""}:${i}:${n}:`;
++    const verdict = (isRead: (k: number) => boolean, trim = 0) => {
++      let key = `${o.name ?? ""}:${trim}:${i}:${n}:`;
+       for (let k = from; k <= n; k++) key += isRead(k) ? "1" : "0";
+       let v = seen.get(key);
+       if (!v) {
+-        const games = p.games.slice(from, n + 1).map((g, j) => (isRead(from + j) ? { ...g.input, deep: deepOf(g) } : g.input));
++        const games = p.games.slice(from, n + 1).map((g, j) => (isRead(from + j) ? later({ ...g.input, deep: deepOf(g) }, isAbove(g) ? trim : 0) : g.input));
+         const w = duelLevel(games, p.games[n]!.after, p.games[n]!.input.at + 1, o.d ?? D);
+-        const over = Math.max(w.signals.evidence / D.levels.watch, (w.signals.fast?.evidence ?? 0) / D.fast.one, w.signals.aboveRun ? w.signals.aboveRun.evidence / w.signals.aboveRun.watch : 0);
++        const over = duelNear(w.signals);
+         seen.set(key, (v = { level: w.level, over, first: w.deepFirst.map((id) => Number(id.slice(1))) }));
+       }
+       return v;
+     };
+     let v = verdict((k) => s.read.has(k));
+     if (o.clear && v.level === "review" && verdict((k) => s.read.has(k) && isAbove(p.games[k]!)).level !== "review") v = { ...v, level: "watch" };
++    if (o.trim && v.level === "review" && verdict((k) => s.read.has(k), o.trim).level !== "review") v = { ...v, level: "watch" };
+     s.over = v.over;
+     for (const k of v.first) s.asked.add(k);
+-    if (RANK[v.level] >= 1) s.watchFrom = Math.min(s.watchFrom, n + 1);
++    if (RANK[v.level] >= 1 && s.watchFrom === Infinity) {
++      s.watchFrom = n + 1;
++      watches++;
++      // (The games before it, once: the newest `back` of them nobody has read or asked for.)
++      for (let k = n; k > n - (o.back ?? 0) && k >= 0; k--)
++        if (!s.read.has(k) && !s.asked.has(k)) {
++          s.asked.add(k);
++          went += weight(p);
++        }
++    }
+     if (v.level === "review" && s.pooledAt === null) s.pooledAt = n;
+   }
+   interface Result {
+@@ -217,6 +268,9 @@ export function runReports(lib: PoolLib): void {
+     reads: number;
+     onEngine: number;
+     asked: number;
++    /** The earlier games a first watch sent to it, a day for each 1,000 players; how many players reached watch. */
++    back: number;
++    watches: number;
+   }
+   const wCheat = (SHARE * N_HONEST) / ((1 - SHARE) * N_CHEAT);
+   const weight = (p: Player) => (p.kind.honest ? 1 : wCheat);
+@@ -231,6 +285,7 @@ export function runReports(lib: PoolLib): void {
+     const st: State[] = players.map(() => ({ read: new Set(), asked: new Set(), watchFrom: Infinity, named: -1, pooledAt: null, over: 0 }));
+     const next = players.map(() => 0);
+     const pick = mulberry(SEED + 1);
++    watches = went = 0;
+     let reads = 0;
+     let onEngine = 0;
+     let asked = 0;
+@@ -275,7 +330,7 @@ export function runReports(lib: PoolLib): void {
+       }
+       for (const i of touched) level(players[i]!, i, st[i]!, next[i]! - 1, o);
+     }
+-    return { states: st, reads: (1000 * reads) / people / DAYS, onEngine: reads ? onEngine / reads : 0, asked: (1000 * asked) / people / DAYS };
++    return { states: st, back: (1000 * went) / people / DAYS, watches, reads: (1000 * reads) / people / DAYS, onEngine: reads ? onEngine / reads : 0, asked: (1000 * asked) / people / DAYS };
+   }
+ 
+   const kinds = KINDS.map((k) => k.name);
+@@ -284,17 +339,28 @@ export function runReports(lib: PoolLib): void {
+     const got = mine.filter(([, s]) => s.pooledAt !== null);
+     return [k.name, { n: mine.length, pooled: got.length, games: mine.reduce((t, [p, s]) => t + (s.pooledAt === null ? p.games.length : s.pooledAt + 1), 0) }];
+   }));
+-  const rows: { name: string; reads: number; onEngine: number; asked: number; by: ReturnType<typeof row> }[] = [];
+-  const put = (name: string, r: Result) => rows.push({ name, reads: r.reads, onEngine: r.onEngine, asked: r.asked, by: row(r) });
++  const rows: { name: string; reads: number; onEngine: number; asked: number; back: number; watches: number; by: ReturnType<typeof row> }[] = [];
++  const put = (name: string, r: Result) => rows.push({ name, reads: r.reads, onEngine: r.onEngine, asked: r.asked, back: r.back, watches: r.watches, by: row(r) });
+   const none = replay("none", 0);
+   put("None read", none);
+   const ROUND = process.env.REPORT_ROUND ?? "order";
+-  if (ROUND === "final")
++  if (ROUND === "edge") {
++    put("Every game past the range read", replay("rangeTop", 1e9, { only: true }));
++    for (const trim of (process.env.REPORT_TRIM ?? "").split(",").filter(Boolean).map(Number)) put(`The same, a review holds without the first ${trim} plies`, replay("rangeTop", 1e9, { only: true, trim }));
++    for (const set of (process.env.REPORT_SETS ?? "").split(";").filter(Boolean)) put(`The same, ${set}`, replay("rangeTop", 1e9, { only: true, d: lib.withSet(set.replaceAll("/", ",")) as Settings, name: set }));
++  }
++  else if (ROUND === "back") {
++    put("None read, 10 back", replay("none", 0, { back: 10 }));
++    for (const n of READS)
++      for (const set of (process.env.REPORT_SETS ?? "").split(";").filter(Boolean))
++        for (const back of [0, 10]) put(`${n} a day: past the range first, ${back} back, ${set}`, replay("rangeTop", n, { back, d: lib.withSet(set.replaceAll("/", ",")) as Settings, name: set }));
++  } else if (ROUND === "final")
+     for (const n of READS) {
+       put(`${n} a day: the newest waiting first`, replay("waiting", n));
+       put(`${n} a day: past the range first, most suspicious of them first`, replay("rangeTop", n));
+       put(`${n} a day: the same, inside the range it may only clear`, replay("rangeTop", n, { clear: true }));
+       put(`${n} a day: past the range only, most suspicious first`, replay("rangeTop", n, { only: true }));
++      for (const set of (process.env.REPORT_SETS ?? "").split(";").filter(Boolean)) put(`${n} a day: past the range first, most suspicious of them first, ${set}`, replay("rangeTop", n, { d: lib.withSet(set.replaceAll("/", ",")) as Settings, name: set }));
+     }
+   else if (ROUND === "order")
+     for (const n of READS) {
+diff --git a/scripts/residents/human.ts b/scripts/residents/human.ts
+index 0ea9ca603..3790aeee5 100644
+--- a/scripts/residents/human.ts
++++ b/scripts/residents/human.ts
+@@ -223,6 +223,10 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
+   // (The judge's own build and budget, for the moves Maia would play that the judge didn't score: Fable's point 7.)
+   const judgeReady = async (): Promise<UciEngine> => (eng.judge ??= await stockfish({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb }, STOCKFISH_BUILD, "the judge"));
+   const deepReady = async (): Promise<UciEngine> => (eng.deep ??= await stockfish({ nodes: deepNodes, hashMb: 128 }, STOCKFISH_FULL_BUILD, "the full network"));
++  const close = (which: "maia" | "judge" | "deep"): void => {
++    eng[which]?.close();
++    eng[which] = null;
++  };
+   /**
+    * One question to one of the engines, asked once more of a fresh one if it fails: an engine that died is ours, so a side is charged only
+    * when the fresh one fails on the same position too, and the positions read so far are kept. `ready` starts it if it isn't running (its
+@@ -234,10 +238,13 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
+         const a = await answered(question(await ready()), what, ms);
+         if (last || ok(a)) return a;
+       } catch (e) {
+-        if (last || e instanceof EngineStart) throw e;
++        if (last || e instanceof EngineStart) {
++          // (Stuck twice: the next question starts a fresh one rather than wait behind this.)
++          close(which);
++          throw e;
++        }
+       }
+-      eng[which]?.close();
+-      eng[which] = null;
++      close(which);
+     }
+   };
+   const maia: Pick<HumanUciEngine, "candidates"> = {
+@@ -245,7 +252,7 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
+       return ask("maia", "Maia", maiaReady, (m) => m.candidates(...q), (a) => !!a?.moves.length, answerMs);
+     },
+   };
+-  // (A search over the moves, then one more, far quicker, for each it left out: time for them all.)
++  // (A search over the moves, then one more, at the same budget, for each it left out: time for them all.)
+   const scorer = (which: "judge" | "deep", what: string, ready: () => Promise<UciEngine>) => ({
+     scoreMoves: (fen: string, moves: readonly string[]) => ask(which, what, ready, (e) => e.scoreMoves(fen, moves), () => true, answerMs * (1 + moves.length / 4)),
+   });
+@@ -262,14 +269,11 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
+     },
+     reset(what) {
+       if (what !== "deep") {
+-        eng.maia?.close();
+-        eng.maia = null;
+-        eng.judge?.close();
+-        eng.judge = null;
++        close("maia");
++        close("judge");
+       }
+       if (what !== "maia") {
+-        eng.deep?.close();
+-        eng.deep = null;
++        close("deep");
+       }
+     },
+   };

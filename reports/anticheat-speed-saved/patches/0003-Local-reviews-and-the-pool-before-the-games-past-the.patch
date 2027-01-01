@@ -1,0 +1,165 @@
+From 41ea6e93cca27147a2a16f2752e37b0aa396e287 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 31 Dec 2026 23:53:19 +0000
+Subject: [PATCH 3/4] Local: reviews and the pool before the games past the
+ range
+
+Claude-Session: https://claude.ai/code/session_01JuCWRuLityjszPahDDxDSW
+---
+ packages/anticheat/src/duel-fairplay.ts | 15 +++---
+ packages/server/src/fairplay-duel.ts    |  4 +-
+ packages/server/src/fairplay-queue.ts   |  6 +--
+ packages/sim/scripts/deep-one-search.ts | 67 +++++++++++++++++++++++++
+ 4 files changed, 81 insertions(+), 11 deletions(-)
+ create mode 100644 packages/sim/scripts/deep-one-search.ts
+
+diff --git a/packages/anticheat/src/duel-fairplay.ts b/packages/anticheat/src/duel-fairplay.ts
+index ef3144a27..d1ea04a7a 100644
+--- a/packages/anticheat/src/duel-fairplay.ts
++++ b/packages/anticheat/src/duel-fairplay.ts
+@@ -1361,17 +1361,20 @@ export function duelDeepTier(c: DuelDeepCandidate, d: DuelSettings = FAIRPLAY.du
+ }
+ 
+ /**
+- * Candidates in the deep check's order: games past Maia's range first, where the devices' numbers tell an engine from a strong person
+- * worst (Dec 31): the most evidence first (`near`), then the reported. Then the rest, tier first; within it, a side it failed on recently last (the oldest failure first), reported
+- * games first (a person is waiting), then the newest first.
++ * Candidates in the deep check's order: tier 0 first (a person is waiting), then games past Maia's range, where the devices' numbers tell
++ * an engine from a strong person worst (Dec 31): the most evidence first (`near`). Then the rest, tier first; within each, a side it failed
++ * on recently last (the oldest failure first), reported games first, then the newest first.
+  */
+ export function duelDeepOrder<T extends DuelDeepCandidate>(cs: readonly T[], d: DuelSettings = FAIRPLAY.duel): T[] {
+   const failed = (c: T) => (c.failedAt ?? null) !== null;
++  const tier = (c: T) => duelDeepTier(c, d);
++  const past = (c: T) => !!c.above && tier(c) > 0;
+   return [...cs].sort(
+     (a, b) =>
+-      Number(!!b.above) - Number(!!a.above) ||
+-      (a.above ? Number(failed(a)) - Number(failed(b)) || (b.near ?? 0) - (a.near ?? 0) : 0) ||
+-      duelDeepTier(a, d) - duelDeepTier(b, d) ||
++      Number(tier(a) > 0) - Number(tier(b) > 0) ||
++      Number(past(b)) - Number(past(a)) ||
++      (past(a) ? Number(failed(a)) - Number(failed(b)) || (b.near ?? 0) - (a.near ?? 0) : 0) ||
++      tier(a) - tier(b) ||
+       Number(failed(a)) - Number(failed(b)) ||
+       (failed(a) && failed(b) ? a.failedAt! - b.failedAt! : 0) ||
+       Number(b.reported) - Number(a.reported) ||
+diff --git a/packages/server/src/fairplay-duel.ts b/packages/server/src/fairplay-duel.ts
+index 0651ae581..17965db06 100644
+--- a/packages/server/src/fairplay-duel.ts
++++ b/packages/server/src/fairplay-duel.ts
+@@ -872,7 +872,7 @@ async function want(sql: Sql, id: string, c: Color, why: string, tier: number):
+   await sql.run(
+     `UPDATE ranked_1v1_games SET
+        checked = CASE WHEN json_extract(checked, '$.${c}.want') IS NOT NULL AND json_extract(checked, '$.${c}.t') <= ?2 THEN checked ELSE json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2) END,
+-       server_wait = MIN(CASE WHEN server_wait > 0 THEN server_wait ELSE 9 END, CASE WHEN json_extract(checked, '$.${c}.hi') = 1 THEN ${PAST_WAIT} ELSE ?2 + 1 END)
++       server_wait = MIN(CASE WHEN server_wait > 0 THEN server_wait ELSE 9 END, CASE WHEN ?2 > 0 AND json_extract(checked, '$.${c}.hi') = 1 THEN ${PAST_WAIT} ELSE ?2 + 1 END)
+      WHERE id = ?3`,
+     why,
+     tier,
+@@ -1383,7 +1383,7 @@ export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
+   return [
+     `${late ? "⚠️ " : ""}**1 v 1:** review ${n("review")}, watch ${n("watch")};`,
+     `${settle?.n ?? 0} games waiting to settle${settle?.n ? ` (the oldest ${hours(oldest)} h)` : ""};`,
+-    `the deep check: ${waits.length ? waits.map((w) => `tier ${w.t - 1}: ${w.n} (the oldest ${hours(w.oldest)} h)`).join(", ") : "nothing waiting"};`,
++    `the deep check: ${waits.length ? waits.map((w) => `${w.t === PAST_WAIT ? "past Maia's range" : `tier ${w.t - 1}`}: ${w.n} (the oldest ${hours(w.oldest)} h)`).join(", ") : "nothing waiting"};`,
+     `${pricing?.n ?? 0} games waiting for the human-move check's prices${pricing?.n ? ` (settled the longest ${hours(unpricedAt)} h ago)` : ""}.`,
+   ].join(" ");
+ }
+diff --git a/packages/server/src/fairplay-queue.ts b/packages/server/src/fairplay-queue.ts
+index 2983e99ef..e0742e37a 100644
+--- a/packages/server/src/fairplay-queue.ts
++++ b/packages/server/src/fairplay-queue.ts
+@@ -5,13 +5,13 @@
+  */
+ import { stmt, type Stmt } from "./accounts.ts";
+ 
+-/** `server_wait` of a game with a side waiting that's read past Maia's range: before every tier's, on the same index. */
+-export const PAST_WAIT = 0.5;
++/** `server_wait` of a game with a side waiting that's read past Maia's range: after tier 0's (reviews and the pool), before the rest, on the same index. */
++export const PAST_WAIT = 1.5;
+ /** The values `server_wait` takes for the other waiting sides: the tier (core duelDeepTier, 0 to 3) + 1. */
+ export const WAIT_TIERS = [1, 2, 3, 4] as const;
+ /** A side's place in the queue (9: it isn't waiting). */
+ const placeSql = (c: "w" | "b"): string =>
+-  `CASE WHEN json_extract(checked, '$.${c}.want') IS NULL THEN 9 WHEN json_extract(checked, '$.${c}.hi') = 1 THEN ${PAST_WAIT} ELSE COALESCE(json_extract(checked, '$.${c}.t'), 3) + 1 END`;
++  `CASE WHEN json_extract(checked, '$.${c}.want') IS NULL THEN 9 WHEN COALESCE(json_extract(checked, '$.${c}.t'), 3) > 0 AND json_extract(checked, '$.${c}.hi') = 1 THEN ${PAST_WAIT} ELSE COALESCE(json_extract(checked, '$.${c}.t'), 3) + 1 END`;
+ /** A row's `server_wait` from its sides: the most urgent waiting side's place, 0 when neither waits. */
+ export const SERVER_WAIT_SQL = `CASE WHEN json_extract(checked, '$.w.want') IS NULL AND json_extract(checked, '$.b.want') IS NULL THEN 0 ELSE MIN(${placeSql("w")}, ${placeSql("b")}) END`;
+ 
+diff --git a/packages/sim/scripts/deep-one-search.ts b/packages/sim/scripts/deep-one-search.ts
+new file mode 100644
+index 000000000..3241ce10a
+--- /dev/null
++++ b/packages/sim/scripts/deep-one-search.ts
+@@ -0,0 +1,67 @@
++/**
++ * The crowd's deep re-check (server fairplay-deep.ts) searches every legal move of a position in groups of 8, about five searches a
++ * position. Does one search over them all, listing its own best 8 (and a second only for a pick outside them), read the picks alike?
++ * On the fair-play bank's counted positions, both ways with the full network at FAIRPLAY.deep.nodes (Stockfish 19's WebAssembly build):
++ * for each kind of pick, whether it's near the engine's best (`deep.nearBestLoss`) by each, and the points it gives away.
++ *
++ *   npx tsx packages/sim/scripts/deep-one-search.ts <worker> <workers> <positions> <out.json>
++ */
++import { readFileSync, writeFileSync } from "node:fs";
++import { fileURLToPath } from "node:url";
++import { gunzipSync } from "node:zlib";
++import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
++import { legalMoves } from "@chessroyale/chess";
++import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
++import { skipReason, type FairMove } from "@chessroyale/anticheat";
++import { moveGroups } from "../../server/src/judges.ts";
++import type { BankGame } from "./fairplay-bank.ts";
++
++const [worker, workers, count] = process.argv.slice(2, 5).map(Number) as [number, number, number];
++const file = process.argv[5]!;
++const bank = JSON.parse(gunzipSync(readFileSync(fileURLToPath(new URL("../data/fairplay-bank.json.gz", import.meta.url)))).toString()) as BankGame[];
++const rng = mulberry32(77);
++const counted = bank.flatMap((g) => g.positions).filter((p) => {
++  const best = Math.max(...p.top.map(([, e]) => e));
++  const losses = p.top.map(([, e]) => (best - e) * 100).sort((a, b) => a - b);
++  return skipReason({ ply: p.ply, fen: p.fen, move: p.top[0]![0], best: p.top[0]![0], loss: 0, bestExp: best, gap: losses[1] ?? null, near: 1, crowd: 0, crowdFound: 0, thinkMs: 1, away: 0, legal: p.legal } as FairMove) === null;
++});
++for (let i = counted.length - 1; i > 0; i--) {
++  const j = Math.floor(rng() * (i + 1));
++  [counted[i], counted[j]] = [counted[j]!, counted[i]!];
++}
++const e = await createNodeEngine({ nodes: FAIRPLAY.deep.nodes, hashMb: 128 }, STOCKFISH_FULL_BUILD);
++const out: { kind: string; groups: number; one: number; inTop: boolean }[] = [];
++const spent = { positions: 0, groupSearches: 0, groupMs: 0, oneMs: 0 };
++for (let i = worker; i < Math.min(count, counted.length); i += workers) {
++  const p = counted[i]!;
++  const legal = legalMoves(p.fen);
++  // (An engine user's picks, and people's: Stockfish's limited strength picks among its lines at a shallow depth.)
++  const people = [3, 6, 9].flatMap((d) => (p.sh[d] ?? []).slice(0, 3).map(([m]) => m));
++  const picks = [["the engine's first", p.cheat[0]], ["the engine's second", p.cheat[1]], ["the crowd's", p.played], ...people.map((m) => ["a person's likely", m])] as [string, string | undefined][];
++  let t = Date.now();
++  const all = new Map<string, number>();
++  const groups = moveGroups(legal, p.cheat[0]!);
++  for (const g of groups) for (const s of await e.scoreMovesAt(p.fen, g, FAIRPLAY.deep.nodes)) all.set(s.move, s.expected);
++  spent.groupMs += Date.now() - t;
++  t = Date.now();
++  const top = new Map((await e.topMovesAt(p.fen, Math.min(8, legal.length), FAIRPLAY.deep.nodes)).map((s) => [s.move, s.expected]));
++  spent.oneMs += Date.now() - t;
++  spent.positions++;
++  spent.groupSearches += groups.length;
++  const bestAll = Math.max(...all.values());
++  const bestTop = Math.max(...top.values());
++  const extra = new Map<string, number>();
++  for (const [kind, m] of picks) {
++    if (!m || !all.has(m)) continue;
++    // (Outside its 8: a second search over that move and the best.)
++    if (!top.has(m) && !extra.has(m)) {
++      const [best] = [...top].sort((a, b) => b[1] - a[1])[0]!;
++      const two = await e.scoreMovesAt(p.fen, [best, m], FAIRPLAY.deep.nodes);
++      extra.set(m, (two.find((s) => s.move === best)!.expected - two.find((s) => s.move === m)!.expected) * 100);
++    }
++    out.push({ kind, groups: (bestAll - all.get(m)!) * 100, one: top.has(m) ? (bestTop - top.get(m)!) * 100 : Math.max(0, extra.get(m)!), inTop: top.has(m) });
++  }
++  writeFileSync(file, JSON.stringify({ spent, out }));
++}
++e.close();
++process.exit(0);
+-- 
+2.43.0
+

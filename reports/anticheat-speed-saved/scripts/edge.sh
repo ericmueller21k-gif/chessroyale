@@ -1,0 +1,2 @@
+cd /home/user/chessroyale; S=/tmp/claude-0/s/621062872155/scratchpad
+for i in 1 2 3 4; do REPORTS=1 REPORT_ROUND=edge REPORT_KINDS=18,20,21,12 REPORT_SETS='above.late={"plies":16,"share":0.5};above.late={"plies":16,"share":0.8};above.late={"plies":24,"share":0.3};above.late={"plies":24,"share":0.5};above.late={"plies":24,"share":0.8}' REPORT_SEED=$((5300+i)) REPORT_PLAYERS=600 REPORT_CHEATS=100 REPORT_OUT=$S/out/rep-j$i.json npx tsx packages/sim/scripts/fairplay-duel-sim.ts > $S/out/rep-j$i.log 2>&1 & done; wait
