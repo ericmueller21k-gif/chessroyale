@@ -6,5 +6,20 @@
   "handbook.terms": "Условия",
   "handbook.contact": "Связь",
   "handbook.backToTop": "Наверх",
-  "handbook.credits": "Авторы и лицензии"
+  "handbook.credits": "Авторы и лицензии",
+  "handbook.topic": "Тема",
+  "handbook.topicPurchase": "Покупка или возврат",
+  "handbook.topicAccount": "Мой аккаунт",
+  "handbook.topicFairplay": "Честная игра",
+  "handbook.topicPrivacy": "Мои данные",
+  "handbook.topicFamily": "Родитель или опекун",
+  "handbook.topicOther": "Другое",
+  "handbook.askEmail": "Твоя почта для ответа",
+  "handbook.askMessage": "Твоё сообщение",
+  "handbook.askSend": "Отправить",
+  "handbook.askSending": "Отправляем…",
+  "handbook.askSent": "Мы получили сообщение и ответим по почте.",
+  "handbook.askTopic": "Выбери тему.",
+  "handbook.askNotSent": "Сообщение не отправилось. Попробуй ещё раз.",
+  "handbook.askOffline": "Сообщение не отправилось. Проверь соединение и попробуй ещё раз."
 }

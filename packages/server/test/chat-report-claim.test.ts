@@ -4,7 +4,7 @@ import { CHAT_MOD, FAIRPLAY } from "@chessroyale/core";
 vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: () => null }));
 
 import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { chatReportsWaiting } from "../src/alerts.ts";
+import { chatReportsWaiting } from "../src/chat-reports.ts";
 import { reportPlayer } from "../src/fairplay.ts";
 import { parseHeld, type HeldReport } from "../src/chat-report.ts";
 import { memoryDb } from "./memory-db.ts";

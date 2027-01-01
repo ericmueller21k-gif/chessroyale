@@ -44,6 +44,8 @@ import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503
 import { banCheck, letGoOld, placeWaiting } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
+import { handleContact, pruneContact } from "./contact.ts";
+import { handleNeedsAdmin } from "./needs-admin.ts";
 import { handleAdmin, isAdmin, playsAsAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { handleTestAccounts } from "./test-accounts.ts";
 import { handleResidents, residentGate } from "./residents.ts";
@@ -202,6 +204,8 @@ export default {
       // (The tables every job reads: without them none can run, so this alone stops the rest.)
       await ensureSchema(run.sql, db);
       await step("prune", (sql) => pruneProblems(sql, Date.now()));
+      // Messages sent from /contact, once their time after our answer is over (contact.ts; the privacy policy says how long).
+      await step("contact", (sql) => pruneContact(sql, Date.now()));
       // Sign-in code records an hour old, or a day once a wrong code was tried (the privacy policy says so).
       await step("codes", (sql) => purgeEmailCodes(sql, Date.now()));
       // Wrong passwords' counts, once their hour is over (passwords.ts).
@@ -333,7 +337,7 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   const url = new URL(request.url);
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
-  const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
+  const admin = /^\/admin\/(needs|fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
   // (The soundtrack's songs: through the same gates as the API's requests, then `soundtrackRoute`.)
   const tracks = url.pathname.startsWith("/tracks/");
   // The Control Room's own address (control.ts, docs/areas/control-room.md): its pages and actions, and today's admin pages behind its locks,
@@ -443,6 +447,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // POST /api/problems: errors a device caught, or the feedback sheet's report (a bug, feedback, an idea: problems.ts).
     // (With the sign-in secrets: a guest's device sends only its errors where sign-in is set up.)
     if (url.pathname === "/api/problems") return handleProblems(request, await withSecrets(rawEnv), waitUntil);
+    // POST /api/contact: a message to us from the form at /contact, signed in or not (contact.ts).
+    if (url.pathname === "/api/contact") return handleContact(request, rawEnv);
     // (The sign-in secrets may live in the Secrets Store: read them as strings.)
     const env = await withSecrets(rawEnv);
     // POST /api/stripe/webhook: Stripe's events (payments PR 8, checkout.ts): its signature checked first, no session or cookie. A
@@ -482,6 +488,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // The Payments tab beside it (admins only): refunds, chargebacks, holds, closures, an account's payments and its actions.
     const payments = await handlePaymentsAdmin(request, env, refundSender(env), disputeAsker(env));
     if (payments) return payments;
+    // "Needs you" (admins only): what waits for a person, and the messages sent from /contact (needs-admin.ts).
+    const needs = await handleNeedsAdmin(request, env);
+    if (needs) return needs;
     // The Testers tab (admins only): beta testers added by email, their starting coins (testers.ts).
     const testers = await handleTestersAdmin(request, env);
     if (testers) return testers;
