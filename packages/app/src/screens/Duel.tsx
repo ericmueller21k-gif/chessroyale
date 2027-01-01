@@ -9,7 +9,7 @@ import { createPortal } from "preact/compat";
 import { FINISHER, RANKED_1V1, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
-import { useRedrawOn } from "../hooks.ts";
+import { useRedrawOn, useTapReady } from "../hooks.ts";
 import { PlayedIn, gameId, playedDuel, played as playedIn } from "../board/played.ts";
 import { takenIn, useMoveRows } from "../captures.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
@@ -24,6 +24,7 @@ import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/
 import { useDrawHold, useDuelCues } from "../duel-cues.ts";
 import { BoardFinisher } from "../components/BoardFinisher.tsx";
 import { DuelVote } from "../components/DuelVote.tsx";
+import { CheckSwitch } from "../components/CheckSwitch.tsx";
 import { FocusSwitch } from "../components/FocusSwitch.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
@@ -36,7 +37,7 @@ import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
 import { inEnglish, t } from "../i18n/index.ts";
-import { DuelGone, DuelPlay, DuelWide, StripRow, VersusLine, modeLine, modeName, modeSub, resultReason, resultTitle, stageHead, useDuelGame, useSession, useTapReady, versusLabel, won, type StripProps } from "./duel-game.tsx";
+import { DuelGone, DuelPlay, DuelWide, StripRow, VersusLine, modeLine, modeName, modeSub, resultReason, resultTitle, stageHead, useDuelGame, useSession, versusLabel, won, type StripProps } from "./duel-game.tsx";
 
 export { resultReason, resultTitle } from "./duel-game.tsx";
 
@@ -362,7 +363,7 @@ export function DuelFront({
   const snap = session.snapshot();
   if (snap.gone && !snap.end)
     return <DuelGone why={snap.gone} onHome={onHome} />;
-  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current, focusSwitch && <FocusSwitch fixed={false} />));
+  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current, <>{snap.checksOn !== undefined && <CheckSwitch fixed={snap.checksOn} />}{focusSwitch && <FocusSwitch fixed={false} />}</>));
   const board = (
     <PlayedIn value={playedDuel(session, snap)}>
       <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} arrows={arrows} played={played} />

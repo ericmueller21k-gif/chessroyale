@@ -15,3 +15,5 @@ export class DurableObject<Env = unknown> {
     };
   }
 }
+/** The other one, which the containers package takes as it loads (e2e/control-lock.spec.ts bundles it). */
+export class WorkerEntrypoint {}

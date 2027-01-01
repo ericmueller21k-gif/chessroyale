@@ -10,7 +10,7 @@ import { memoryDb, sharedGame } from "./memory-db.ts";
  * Test accounts (docs/decisions/2026-11-10-cheater-demo.md): an admin's script makes named accounts with a dummy email
  * (`<name>@test.hunchess`, `users.test` = 1), signs in as them, lists their fair play and deletes them all in one call. Nobody else
  * can reach the route (a service token only the one `TEST_ACCOUNTS_CLIENT_ID` names, while it's set), a real account is never signed
- * in to through it, public rankings leave test accounts out, and their reports never put anyone in review.
+ * in to through it, public rankings leave test accounts out, and their cheating reports never ask for the deep check.
  */
 
 const T0 = Date.UTC(2026, 10, 10, 12);
@@ -186,21 +186,23 @@ describe("test accounts: off public rankings", () => {
 });
 
 describe("test accounts: their reports", () => {
-  it("never put anyone in review (a real account's still do)", async () => {
+  it("never ask for the deep check (a real account's do)", async () => {
     const { sql, call } = await world();
-    // (A new account: two players' reports put it in review.)
+    const places = async () => (await sql.all("SELECT id FROM fairplay_log WHERE user_id = ? AND by = 'reports'", real.user.id)).length;
     const real = await signedIn(sql, "new@example.com");
     for (const name of ["Judge Jo", "Judge Jay", "Strong Sam"]) {
       const t = (await (await call("POST", {}, { name }, { access: true }))!.json()) as { id: string };
+      await sharedGame(sql, t.id, real.user.id);
       expect((await reportPlayer(sql, (await getUser(sql, t.id))!, real.user.id, "Cheating", null, T0 + 1000)).ok).toBe(true);
     }
-    expect((await caseOf(sql, real.user.id))?.status).not.toBe("review");
+    expect(await places()).toBe(0);
     for (const email of ["a@example.com", "b@example.com"]) {
       const u = (await signedIn(sql, email)).user;
       await sharedGame(sql, u.id, real.user.id);
       await reportPlayer(sql, u, real.user.id, "Cheating", null, T0 + 2000);
     }
-    expect((await caseOf(sql, real.user.id))?.status).toBe("review");
+    expect(await places()).toBe(1);
+    expect(await caseOf(sql, real.user.id)).toBeNull();
   });
 });
 

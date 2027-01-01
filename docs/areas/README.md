@@ -26,6 +26,7 @@ and `docs/history/`.
 | Inside the Colosseum (/colosseum, the town card's "Look inside (preview)"): the arena in WebGL 2, its views, bots playing on its floor | [colosseum.md](colosseum.md) | the director |
 | Events: the Weekly Cup (a free Saturday Swiss tournament, coin prizes, the secret chest; home's Events card and its pop-up) | [events.md](events.md) | the director, `hub` (card, pop-up), `fairplay` (prize hold) |
 | Accounts and sign-in | [accounts.md](accounts.md) | `hub` |
+| The Control Room: Eric's private admin page on its own address, its locks and its passkeys | [control-room.md](control-room.md) | the director |
 | Chat: quick chat, lobby chat, global chat | [chat.md](chat.md) | `social` |
 | The soundtrack (/soundtrack): the songs as whole tracks to play and download, and who sees which | [soundtrack.md](soundtrack.md) | the director |
 | Rush (/rush, a prototype for admins): the way in, packs, the deck, the cards' faces | [rush.md](rush.md) | the director |

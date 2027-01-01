@@ -168,6 +168,7 @@
   "results.rankSame": "{rank} (unverändert)",
   "results.noChangeSquads": "Rang unverändert: nur Bot-Trupps",
   "results.noChangePlayers": "Rang unverändert: keine anderen Spieler",
+  "results.smallLimit": "Tägliches RP-Limit für kleine Matches erreicht.",
   "results.placedAt": "Eingestuft: {rank}",
   "results.squadLeaveCosts": "Gehst du, zählt der schlechteste Platz, den dein Trupp noch erreichen könnte, und es kostet {n} RP zusätzlich.",
   "results.squadLeaveRecord": "Gehst du, zählt der schlechteste Platz, den dein Trupp noch erreichen könnte, und es wird vermerkt.",

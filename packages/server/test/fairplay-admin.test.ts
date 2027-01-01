@@ -123,7 +123,7 @@ describe("bans", () => {
     expect(await banCheck(sql, fifth, null, 7100)).toEqual({ banned: true });
   });
 
-  it("a cleared cousin stays cleared through a report and its watch closing; a later real ban of an alias catches it (docs/decisions/2026-10-16-integrity-followups.md)", async () => {
+  it("a cleared cousin stays cleared through reports and a watch closing; a later real ban of an alias catches it (docs/decisions/2026-10-16-integrity-followups.md)", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const cheat = await player(sql, "Cheat", "a.b@gmail.com");
@@ -131,9 +131,11 @@ describe("bans", () => {
     const cousin = await player(sql, "Cousin", "ab+2@gmail.com");
     expect(await banCheck(sql, cousin, null, 2000)).toEqual({ banned: true });
     await decide(sql, cousin.id, "clear", "admin:e", "appeal: a cousin's account", 3000);
-    // Anyone's report (a guest's too) opens a watch on it, never a ban.
+    // A cheating report changes nothing on it; another (a guest's too) opens a watch, never a ban.
     const { user: guest } = await createGuest(sql, 4000, "Guest");
-    expect(await reportPlayer(sql, guest, cousin.id, "Cheating", null, 4000)).toEqual({ ok: true });
+    expect(await reportPlayer(sql, guest, cousin.id, "Cheating", "ABCDE", 4000)).toEqual({ ok: true });
+    expect((await caseOf(sql, cousin.id))?.status).toBe("cleared");
+    expect(await reportPlayer(sql, guest, cousin.id, "Something else", null, 4000)).toEqual({ ok: true });
     expect((await caseOf(sql, cousin.id))?.status).toBe("watch");
     expect(await banCheck(sql, cousin, null, 4100)).toEqual({ banned: false });
     // The watch closes on its own (nothing new for evidenceDays): still no ban.
@@ -165,7 +167,7 @@ describe("bans", () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const [a, b, x] = [await player(sql, "A", "a@example.com"), await player(sql, "B", "b@example.com"), await player(sql, "X", "x@example.com")];
-    expect(await Promise.all([a, b].map((who) => reportPlayer(sql, who, x.id, "Cheating", null, 5000)))).toEqual([{ ok: true }, { ok: true }]);
+    expect(await Promise.all([a, b].map((who) => reportPlayer(sql, who, x.id, "Something else", null, 5000)))).toEqual([{ ok: true }, { ok: true }]);
     expect(await sql.all("SELECT reporter FROM reports WHERE target = ?", x.id)).toHaveLength(2);
     expect(await caseOf(sql, x.id)).toMatchObject({ status: "watch" });
     expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", x.id)).map((l) => l.action).sort()).toEqual(["note", "watch"]);
@@ -329,7 +331,7 @@ describe("emails", () => {
     expect(caseEmail({ name: "Pat" }, "cleared", null).text).toMatch(/now count again, and you can play online as usual/);
     expect(caseEmail({ name: "Pat" }, "lifted", null).text).toMatch(/Your ban is lifted.*Sign in again to play online\./);
     expect(caseMailer({})).toBeUndefined();
-    const calls: { url: string; body: { to: string[]; from: string } }[] = [];
+    const calls: { url: string; body: { to: string[]; from: string; reply_to?: string } }[] = [];
     const fetcher = (async (url: string, init: RequestInit) => {
       calls.push({ url, body: JSON.parse(String(init.body)) });
       return new Response("{}");
@@ -340,6 +342,9 @@ describe("emails", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("https://api.resend.com/emails");
     expect(calls[0]!.body.to).toEqual(["pat@example.com"]);
+    // (Every kind comes from fairplay@, and an answer to it goes to support@: Dec 31.)
+    for (const kind of ["cleared", "lifted", "upheld"] as const) await mail({ id: "u", name: "Pat", icon: "♟", email: "pat@example.com", google_sub: null, pass_at: null, created_at: 0 }, kind, null);
+    expect(calls.map((c) => [c.body.from, c.body.reply_to])).toEqual(Array(4).fill(["HunChess <fairplay@hunchess.com>", "support@hunchess.com"]));
   });
 });
 
@@ -363,6 +368,29 @@ describe("the review page and the reviewer's API", () => {
       );
     return { sql, env, eric, other, cheat, ericCookie: await cookieOf(eric), otherCookie: await cookieOf(other), call };
   }
+
+  it("the reported tab: players reported for cheating with no case open, the newest report first; one with a case is on its list", async () => {
+    const w = await world();
+    const [ann, bo] = [await player(w.sql, "Ann"), await player(w.sql, "Bo")];
+    const now = Date.now();
+    await reportPlayer(w.sql, w.other, ann.id, "Cheating", null, now - 3000);
+    await reportPlayer(w.sql, bo, ann.id, "Cheating", null, now - 2000);
+    await reportPlayer(w.sql, ann, bo.id, "Cheating", null, now - 1000);
+    await reportPlayer(w.sql, ann, w.other.id, "Something else", null, now);
+    await reportPlayer(w.sql, ann, w.cheat.id, "Cheating", null, now);
+    await setCase(w.sql, w.cheat.id, "review", "admin:e", "a closer look", now);
+    const tab = async () => (await (await w.call("/admin/fairplay?status=reported", { cookie: w.ericCookie }))!.text()).split("<h2>Recent decisions")[0]!;
+    const html = await tab();
+    expect(html).toContain("Reported for cheating (2)");
+    expect(html.indexOf(`/case/${bo.id}`)).toBeLessThan(html.indexOf(`/case/${ann.id}`));
+    expect(html).toContain("<td>1 player</td>");
+    expect(html).toContain("<td>2 players</td>");
+    for (const id of [w.other.id, w.cheat.id]) expect(html).not.toContain(`/case/${id}`);
+    // (A closed or cleared case isn't open: they're listed again.)
+    await setCase(w.sql, w.cheat.id, "cleared", "admin:e", "a strong honest player", now + 1);
+    expect(await tab()).toContain(`/case/${w.cheat.id}`);
+    expect((await w.call("/admin/fairplay?status=reported"))!.status).toBe(404);
+  });
 
   it("admins only: the page is 'Not found' for anyone else; the API takes the reviewer's token or an admin", async () => {
     const w = await world();
@@ -535,7 +563,7 @@ describe("the case page asks before it acts, and reads top to bottom (Dec 23)", 
   it("the line says what was seen, how far past the bar and over how many games", async () => {
     const line = (page: string) => page.match(/<div class="card sum">([\s\S]*?) <a href="#decide">/)![1]!;
     const crowd = line(await open(everything));
-    expect(crowd).toMatch(new RegExp(String.raw`^Matches: one match scored [\d.]+, [\d.]+ times the review bar of ${FAIRPLAY.levels.reviewOne}\. Boss battles: won 12 of 12, where an honest player their strength expects about 2\.1\. An appeal waits for your answer\. A held prize waits for your decision\.$`));
+    expect(crowd).toMatch(new RegExp(String.raw`^Matches: one match scored [\d.]+, [\d.]+ times the watch bar of ${FAIRPLAY.levels.watch}\. Boss battles: won 12 of 12, where an honest player their strength expects about 2\.1\. An appeal waits for your answer\. A held prize waits for your decision\.$`));
     expect(line(await open(async () => undefined))).toBe("Nothing in their games is past a bar.");
     const reported = await open(async ({ sql, p, admin }) => void (await sql.run("INSERT INTO reports (reporter, target, at, reason, match) VALUES (?, ?, ?, 'Cheating', NULL)", admin.id, p.id, T)));
     expect(line(reported)).toBe("Nothing in their games is past a bar. 1 signed-in player reported them for cheating in the last 7 days.");

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import { applyMove, baseAt } from "@chessroyale/chess";
 import { isCrowdFifty, type BoardView, type GameView } from "./game.ts";
-import { openingPlies } from "@chessroyale/core";
+import { RANKED_1V1, openingPlies } from "@chessroyale/core";
 import { media } from "./media.ts";
 import { crowdAnimations, crowdTrail, onPrefsChange } from "./prefs.ts";
 
@@ -209,4 +209,17 @@ export function useMedia(query: string): boolean {
     return () => mq.removeEventListener("change", fn);
   }, [query]);
   return on;
+}
+
+/**
+ * False for a moment after buttons come up where others were, or over the board: they take no tap till then, as one already on its way
+ * wasn't meant for them (`drawAnswerWaitMs`, Dec 30). Theirs: `aria-disabled={!ready}`, which looks no different.
+ */
+export function useTapReady(): boolean {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setReady(true), RANKED_1V1.drawAnswerWaitMs);
+    return () => clearTimeout(id);
+  }, []);
+  return ready;
 }

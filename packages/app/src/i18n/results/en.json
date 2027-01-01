@@ -168,6 +168,7 @@
   "results.rankSame": "{rank} (no change)",
   "results.noChangeSquads": "No rank change: only bot squads",
   "results.noChangePlayers": "No rank change: no other players",
+  "results.smallLimit": "You reached the daily RP limit for small matches.",
   "results.placedAt": "Placed: {rank}",
   "results.squadLeaveCosts": "Leaving counts as the lowest place your squad could still finish and costs {n} RP more.",
   "results.squadLeaveRecord": "Leaving counts as the lowest place your squad could still finish and goes on your record.",

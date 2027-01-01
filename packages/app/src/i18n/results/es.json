@@ -168,6 +168,7 @@
   "results.rankSame": "{rank} (sin cambios)",
   "results.noChangeSquads": "Rango igual: solo equipos de bots",
   "results.noChangePlayers": "Rango igual: no había más jugadores",
+  "results.smallLimit": "Llegaste al límite diario de RP en partidas pequeñas.",
   "results.placedAt": "Tu rango: {rank}",
   "results.squadLeaveCosts": "Salir cuenta como el puesto más bajo que tu equipo aún podría ocupar y cuesta {n} RP más.",
   "results.squadLeaveRecord": "Salir cuenta como el puesto más bajo que tu equipo aún podría ocupar y queda en tu historial.",

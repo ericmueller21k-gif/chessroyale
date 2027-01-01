@@ -16,9 +16,14 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   What decides the game is shared with the normal screen (`duel-game.tsx`, `VoteFrame.tsx`, `StageFrame.tsx`); it never imports a pawn, champion, chat, etching or the finisher. While it's on, everything that pops up by itself waits behind one gate (`Popups.tsx` in `main.tsx`: a new pop-up goes inside it) and only the moves, a check, your low clock and a draw offered or made sound (`sound.ts` `FOCUS_SOUNDS`). The normal end page follows,
   loaded as the game ends (at most `RANKED_1V1.focusEndWaitMs`). See it: `?scene=duel-play&focus`, `duel-voting`, `duel-versus`. Tests: `focus-mode.test.ts`, `e2e/focus-mode.spec.ts`.
 - **A tap already on its way** (Dec 31; [2026-12-31-duel-taps.md](../decisions/2026-12-31-duel-taps.md)): a result's buttons (the end page's and the card's over the board) take no tap for their first
-  `RANKED_1V1.drawAnswerWaitMs`, as a draw offer's Accept and Decline (`useTapReady`, `duel-game.tsx`); they look the same. Test: `e2e/finisher-1v1.spec.ts`. Back on the page with the connection gone,
+  `RANKED_1V1.drawAnswerWaitMs`, as a draw offer's Accept and Decline (`useTapReady`, `hooks.ts`); they look the same. Test: `e2e/finisher-1v1.spec.ts`. Back on the page with the connection gone,
   "Reconnecting…" waits `WAKE.quietMs`, as in a 50 v 50 (`MatchLink.downShown`).
   Known limit: back online after the finished game is gone (`resultsKeepMinutes`, 10), it says "That game has ended.", not how.
+- Extra checks (Jan 1, an experiment; 2027-01-01-extra-checks.md): `checks-run.ts` (`DuelChecks`) runs one over a bot game: jump around (three
+  earlier positions, your own move again) or play it back (the last four moves, both sides), then two fast moves in the real game. It records
+  and judges nothing. `BotDuel.hold()` stands both clocks and `release()` gives the time back. Settings: `EXTRA_CHECKS`. Drawn from `checks.ts`'s
+  view in `duel-game.tsx` and `CheckCard.tsx`. Only on the admins' bench (`bench/CheckTry.tsx`, times kept on the device) and in the scenes
+  `duel-check`, `duel-check-jump`; no queue, server or ranked game has one. Tests: `checks-run.test.ts`, `e2e/extra-checks.spec.ts`.
 - **Looking back in play** (Dec 30; [2026-12-30-looking-back.md](../decisions/2026-12-30-looking-back.md)): `duel-back.ts` (`useLookBack`), used by `DuelPlay` for both screens: arrows by the phone's draw button, the arrow keys on a computer.
   The board takes nothing meanwhile, so the hook sounds the game's own moves and plays a waiting premove. Tests: `e2e/focus-mode.spec.ts`.
 - **The pieces taken** (Dec 30; [2026-12-30-captured-pieces.md](../decisions/2026-12-30-captured-pieces.md)): left of each clock on both screens and a computer's end page. `captures.ts` `takenIn` counts them from the moves (pure, for
@@ -455,7 +460,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   both players' apps to score its positions after the book and opening theory (`DuelOutcome.judge`; app `duel-judge.ts`, in the background on its own
   engine, nothing shown), each player's moves taken from the other's device and checked against their own's; against a resident
   both are asked as ever and the residents' program's scores of the person's moves are the ones used (`judgeAsks`, `acceptJudging`), as it scores any ply two people's devices didn't
-  agree on. The deep check on our residents' host reads reported and suspicious games. A player whose recent games, or one game, read as an
+  agree on. The deep check on our residents' host reads suspicious games first ([fairplay.md](fairplay.md)). A player whose recent games, or one game, read as an
   engine's goes to review (off the ladder while it's open, as below); never a ban. Reports from the profile, as everywhere (opened from the game, a report names
   it). The game's row keeps each side's hidden rating, deviation and games before it (`pre`, written by `recordDuel`).
 - **The first-time vote hint** (`components/VoteHint.tsx`, shared by every pawn vote): "Drag your pawn into the speed
@@ -465,7 +470,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
 - **The tutorial's match** (Dec 23; admins only until `TUTORIAL.live`; `packages/app/src/tutorial/duel/`): the real screens over a scripted `DuelSession` on
   this device (`demo.ts`), its moments played by the game's own rules, its clock standing still at each. Nothing is sent, paid or kept; your rank there is a borrowed
   Gold III. The impossible move is drawn over the position, since the rules refuse it. His fair play lines say only what the code does: an engine's three choices on
-  the board (drawn by the `arrows` prop of `DuelFront`), then an example case on a page of its own (`Case.tsx`; its ten bot games and the move he points at: `case-games.ts`),
+  the board (drawn by the `arrows` prop of `DuelFront`), then two pages of its own: how a move is checked
+  (`Check.tsx`, Dec 31: both devices' answers go to our server, and one that's wrong is thrown out; drawn in CSS, each scene plays once, still with motion off) and an example case (`Case.tsx`; its ten bot games and the move he points at: `case-games.ts`),
   never a number a check uses, nor anything about a person deciding a ban. A screen
   that loses a `data-tut` name a step lights fails `test/tutorial-duel.test.ts`; `e2e/tutorial-duel.spec.ts` plays it all. [Decision](../decisions/2026-12-23-tutorial-duel.md).
 
@@ -506,6 +512,11 @@ placements "…goes on your record."). Squads: its own section below.
   the rank, only if the row's `games` and `ladder` are as read and the result isn't in yet (then `last_match` names this result);
   a leave's mark, only with it; the result row, only with it, carrying `rp`. A miss writes nothing: read again, up to 4 tries, then
   the room keeps the result and tries again later. Its time is the result's; `last_at` never moves back.
+- **Small matches' daily limit (Dec 31, [the note](../decisions/2026-12-31-small-50v50-limit.md)):** every match stays ranked, but 50 v 50s
+  with fewer than `SMALL_CROWD.opponents` (10) real opponents (the player's field) give at most `pointsPerDay` (40) net together in
+  `windowHours` (24). A gain is cut to what's left (core `smallCrowdCapped`; server `smallCrowdNet`, the results' own `rp`, read after the
+  player's row), a loss counts in full, the hidden rating moves as ever. `rp`, the ladder and every screen carry the points given;
+  the answer's `limited` puts "You reached the daily RP limit for small matches." under them on the end page.
 - **Leaving:** a leave mid-match is the last place still open (as ever), its result the place part only, then `LEAVES.leaveRp` more
   (none in placements, the match that completes them included, nor while held) and a mark (`ranked_conduct`, mode "crowd"; none with
   `PAUSE_LEAVE_PENALTIES`, and none in a match with nobody to compare with, held or not, since only counted matches clear the window:
@@ -626,7 +637,7 @@ floor, rank points, placements, coins, games kept, the bot); `LEAVES` (leaving e
 decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick resign, home's note, how long marks are kept);
 `CAPACITY.queue` (the queue's asks); `QUICK_CHAT`, `CHAT_MOD`; the kill switches `PAUSE_RANKED1V1`, `PAUSE_LEAVE_PENALTIES`.
 Rank Protection: `RANKED_1V1.newAccounts` (new accounts' pairing and losses), `RANK_PROTECTION` and `PAUSE_POINTS_BACK` (points back).
-The mode ranks: `MODE_RANKS` (each mode's numbers), `MODE_RANKS_LIVE` (recorded for players; on for both since Dec 5), the
+The mode ranks: `MODE_RANKS` (each mode's numbers), `SMALL_CROWD` (small 50 v 50s' daily limit), `MODE_RANKS_LIVE` (recorded for players; on for both since Dec 5), the
 kill switch `PAUSE_MODE_RANKS`; their leave lockouts are `LEAVES`' numbers.
 
 ## Tests and tools
