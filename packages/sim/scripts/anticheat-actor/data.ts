@@ -24,7 +24,7 @@ import { duelPositions } from "@chessroyale/chess/duel";
 import { maiaProcess } from "../../src/maia-process.ts";
 import { CACHE, MONTH, ROOT, fnv1a, speedOf, splitOf, type GameRec, type Speed } from "../anticheat-real/common.ts";
 import { judgeSide, toUci, type Judged, type Side } from "../anticheat-real/judge.ts";
-import { CHUNK, chunkGames, download, fileSize } from "../anticheat-real/scan.ts";
+import { CHUNK, download, fileSize } from "../anticheat-real/scan.ts";
 import { Sealed, makeKeys, sealedFiles, unseal } from "../anticheat-real/seal.ts";
 
 const num = (k: string, d: number) => Number(process.env[k] ?? d);
@@ -224,29 +224,65 @@ const setOf = (rs: number[]): Set_ | null => {
   return rs[rs.length - 1]! - Math.min(...rs.slice(0, 10)) >= 120 && rs[rs.length - 1]! >= 2050 ? "I" : mid >= 2100 && mid < 2300 ? "2200" : mid >= 2350 && mid < 2550 ? "2400" : null;
 };
 
+/** The month file's whole frames inside these bytes, as text, one at a time (the games cut in two between frames are lost). */
+function* framesOf(buf: Buffer): Generator<string> {
+  const head = Buffer.from([0x50, 0x2a, 0x4d, 0x18, 4, 0, 0, 0]);
+  for (let at = buf.indexOf(head); at >= 0 && at + 12 <= buf.length; ) {
+    const n = buf.readUInt32LE(at + 8);
+    if (at + 12 + n > buf.length) return;
+    yield zstdDecompressSync(buf.subarray(at + 12, at + 12 + n)).toString("utf8");
+    at = buf.indexOf(head, at + 12 + n);
+  }
+}
+/** A blitz or rapid game with a player of 1900 or more in it, from its PGN (null: any other). */
+function strongGame(g: string): GameRec | null {
+  const h = (k: string) => new RegExp(`\\[${k} "([^"]*)"\\]`).exec(g)?.[1] ?? "";
+  const [rw, rb] = [Number(h("WhiteElo")), Number(h("BlackElo"))];
+  if (!(rw >= 1900 || rb >= 1900) || !rw || !rb) return null;
+  const tc = h("TimeControl");
+  const sp = speedOf(tc);
+  if (!sp || sp === "bullet" || !/^"?Rated|^\[Event "Rated/.test(g) || h("WhiteTitle") === "BOT" || h("BlackTitle") === "BOT") return null;
+  const body = g.slice(g.indexOf("\n\n") + 2);
+  const clk = [...body.matchAll(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/g)].map((m) => Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]));
+  const san = body.replace(/\{[^}]*\}/g, " ").split(/\s+/).filter((t) => t && !/^\d+\.+$/.test(t) && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t)).map((t) => t.replace(/[?!]+$/, ""));
+  if (san.length < 24 || clk.length < san.length) return null;
+  const at = Date.parse(`${h("UTCDate").replaceAll(".", "-")}T${h("UTCTime")}Z`) / 1000;
+  return [h("Site").split("/").pop()!, at, tc, h("White"), h("Black"), rw, rb, h("WhiteTitle"), h("BlackTitle"), h("Result") === "1-0" ? 1 : h("Result") === "0-1" ? 0 : 0.5, h("Termination"), san.join(" "), clk, null];
+}
+
 /** Many more on GitHub's runners (batch.yml): each shard reads its own stretch of the month; what comes back is sealed under ACTOR_PUB. */
 async function batch(): Promise<void> {
   const [k, n] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
   const size = fileSize();
   const chunks = Math.floor(size / CHUNK);
   const first = Math.floor(((k + 0.5) / n) * chunks);
-  const by = new Map<string, { rec: GameRec; side: "w" | "b" }[]>();
-  for (let c = first; c < Math.min(chunks, first + num("STRETCH", 4)); c++)
-    await chunkGames(c, size, tmpdir() + `/actor-${k}.zst`, (rec) => {
-      const sp = speedOf(rec[2]);
-      if (!sp || sp === "bullet") return;
-      for (const side of ["w", "b"] as const) {
-        const r = side === "w" ? rec[5] : rec[6];
-        if (r < 1900 || r >= 2600) continue;
-        const key = `${(side === "w" ? rec[3] : rec[4]).toLowerCase()}|${sp}`;
-        by.set(key, [...(by.get(key) ?? []), { rec, side }]);
+  // (Each game kept as its own bytes: a game's strings are slices of the whole stretch's text, which would stay in memory with them.)
+  const by = new Map<string, { raw: Buffer; at: number; r: number; side: "w" | "b" }[]>();
+  for (let c = first; c < Math.min(chunks, first + num("STRETCH", 2)); c++) {
+    const file = tmpdir() + `/actor-${k}.zst`;
+    await download(c * CHUNK, (c + 1) * CHUNK, file);
+    for (const text of framesOf(readFileSync(file)))
+      for (const g of text.split("\n\n[Event ")) {
+        const rec = strongGame(g);
+        if (!rec) continue;
+        const raw = Buffer.from(JSON.stringify(rec));
+        for (const side of ["w", "b"] as const) {
+          const r = side === "w" ? rec[5] : rec[6];
+          if (r < 1900 || r >= 2600) continue;
+          const key = Buffer.from(`${(side === "w" ? rec[3] : rec[4]).toLowerCase()}|${speedOf(rec[2])}`).toString();
+          const x = { raw, at: rec[1], r, side };
+          const have = by.get(key);
+          if (have) have.push(x);
+          else by.set(key, [x]);
+        }
       }
-    });
+    console.log(`shard ${k}/${n}: stretch ${c} read, ${by.size} players`);
+  }
   const groups: Record<Set_, string[]> = { "2200": [], "2400": [], I: [] };
   for (const [key, g] of by) {
     if (g.length < GAMES) continue;
-    g.sort((x, y) => x.rec[1] - y.rec[1]);
-    const set = setOf(g.slice(0, GAMES).map((x) => (x.side === "w" ? x.rec[5] : x.rec[6])));
+    g.sort((x, y) => x.at - y.at);
+    const set = setOf(g.slice(0, GAMES).map((x) => x.r));
     if (set) groups[set].push(key);
   }
   for (const g of Object.values(groups)) g.sort((x, y) => fnv1a(x + "#actor") - fnv1a(y + "#actor"));
@@ -263,7 +299,8 @@ async function batch(): Promise<void> {
       if (!id || Date.now() >= until) continue;
       const key = id.split("|")[0]!;
       const sides: (ActorSide & { plies: ActorPly[] })[] = [];
-      for (const [j, { rec, side }] of by.get(id)!.slice(0, num("TAKE", GAMES)).entries()) {
+      for (const [j, { raw, side }] of by.get(id)!.slice(0, num("TAKE", GAMES)).entries()) {
+        const rec = JSON.parse(raw.toString("utf8")) as GameRec;
         const moves = toUci(rec[11].split(" "));
         if (!moves || moves.length < 24) continue;
         const [base, inc] = rec[2].split("+").map(Number) as [number, number];

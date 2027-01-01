@@ -17,9 +17,15 @@
  * `all` is one linear score over them, fitted on one half's real players and simulated kinds, and read on the other half; `all, unseen kind`
  * is fitted without the kind it reads. Bars: 1 in 100 of the other half's real careers, by a normal tail and by count, the higher.
  *
+ * The reading knows only what the game would before a move is played: the judge's best 8 and Maia's 20 likeliest (PORTABLE=0: every move
+ * data.ts scored). FREEZE=<file> writes the fits and bars made on every player here; FROZEN=<file> reads players never seen with them, and
+ * needs no more than judge.ts's own output (ACTOR_DIR: a folder with sides.jsonl, judged-*.jsonl and, if there is one, labels.json).
+ *
  *   ANTICHEAT_MONTH=2026-09 npx tsx packages/sim/scripts/anticheat-actor/read.ts [set=2200]
+ *   PEOPLE=<lines.jsonl> PEOPLE_TABLE=<table.json> [PEOPLE_SET=learn] FROZEN=<file> npx tsx packages/sim/scripts/anticheat-actor/read.ts 2200
+ *   ACTOR_DIR=<folder>/ FROZEN=packages/sim/scripts/anticheat-actor/frozen-2200.json npx tsx packages/sim/scripts/anticheat-actor/read.ts 2200
  */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelLevel, duelSkip, type DuelMove } from "@chessroyale/anticheat";
 import { CACHE, fnv1a } from "../anticheat-real/common.ts";
@@ -30,9 +36,12 @@ import type { ActorPly } from "./data.ts";
 
 const DIR = process.env.ACTOR_DIR ?? CACHE + "actor/";
 const SET = process.argv[2] ?? "2200";
-const SKIP = Number(process.env.SKIP ?? 4);
+const SKIP = Number(process.env.SKIP ?? 8);
 const LENGTHS = (process.env.LENGTHS ?? "10,25,50,100").split(",").map(Number);
 const MIN_GAMES = Number(process.env.MIN_GAMES ?? 8);
+const PORTABLE = process.env.PORTABLE !== "0";
+/** FROZEN=<file>: real players only, read with fits and bars made elsewhere (FREEZE=<file> writes them: numbers only). */
+const HONEST = !!process.env.FROZEN;
 const GOOD = FAIRPLAY.duel.goodLoss;
 const NEAR = FAIRPLAY.deep.nearBestLoss;
 
@@ -47,8 +56,12 @@ export interface Pos {
   menu: number[];
   menuLoss: number[];
   played: number;
-  /** The person model, filled in once fitted: log chance of each move; of each class. */
+  /** PORTABLE: how many of `moves` the reading knows of before the move is played, and what it takes each to give away. */
+  known: number;
+  lk: number[];
+  /** The person model, filled in once fitted: log chance of each move, before it's played and as played; of each class. */
   lp: number[];
+  la: number[];
   pc: [number, number, number];
 }
 export interface Person { key: string; half: 0 | 1; games: Pos[][] }
@@ -56,40 +69,61 @@ const cls = (l: number): 0 | 1 | 2 => (l <= NEAR ? 0 : l <= GOOD ? 1 : 2);
 
 function posOf(s: Side, j: ActorPly): Pos | null {
   const m = duelMove(s, j);
-  if (!m || duelSkip(m) !== null || !j.scores?.length || !j.menu?.length) return null;
+  if (!m || duelSkip(m) !== null || !j.scores?.length || !j.maia?.length || (!HONEST && !j.menu?.length)) return null;
   const best = Math.max(...j.scores.map((x) => x[1]));
   const loss = new Map<string, number>();
   for (const [mv, e] of [...j.scores, ...(j.more ?? [])]) if (!loss.has(mv)) loss.set(mv, Math.max(0, (best - e) * 100));
+  // (PORTABLE: a reading every lane's games can have: the judge's list and Maia's 20 likeliest, a stand-in for what the judge didn't score.)
+  const lost = Math.max(...j.scores.slice(0, 8).map((x) => (best - x[1]) * 100)) + 3;
+  const listed = new Set(j.scores.slice(0, 8).map((x) => x[0]));
+  const ahead = PORTABLE ? [...new Set([...listed, ...(j.maia ?? []).map((x) => x[0])])] : [];
   // (The ideas lane's games have no judge's score for the rest of the second engine's list: its own number, never under the judge's 8th.)
-  if (!j.more) {
+  if (!j.more && j.menu) {
     const worst = Math.max(...j.scores.slice(0, 8).map((x) => (best - x[1]) * 100));
     const first = Math.max(...j.menu.map((x) => x[1]));
     for (const [mv, e] of j.menu) if (!loss.has(mv)) loss.set(mv, Math.max(worst, (first - e) * 100));
   }
-  const moves = [...loss.keys()];
-  const chance = (v: [string, number][]) => { const t = v.map(([move, p]) => ({ move, p })); const c = moves.map((x) => maiaChance(t, x, m.legal)); const z = c.reduce((a, b) => a + b, 0); return c.map((x) => x / z); };
-  const menu = [...j.menu].filter((x) => loss.has(x[0])).sort((a, b) => b[1] - a[1]);
-  return { s, m, moves, loss: [...loss.values()], p: chance(j.maia ?? []), low: (j.at ?? []).map(chance), menu: menu.map((x) => moves.indexOf(x[0])), menuLoss: menu.map((x) => Math.max(0, (menu[0]![1] - x[1]) * 100)), played: moves.indexOf(m.move), lp: [], pc: [0, 0, 0] };
+  for (const mv of ahead) if (!loss.has(mv)) loss.set(mv, lost);
+  const moves = PORTABLE ? [...ahead, ...[...loss.keys()].filter((x) => !ahead.includes(x))] : [...loss.keys()];
+  const known = PORTABLE ? ahead.length : moves.length;
+  const gives = moves.map((x) => loss.get(x)!);
+  const chance = (v: [string, number][]) => { const t = v.map(([move, p]) => ({ move, p })); const c = moves.map((x) => maiaChance(t, x, m.legal)); const z = c.slice(0, known).reduce((a, b) => a + b, 0); return c.map((x) => x / z); };
+  const menu = [...(j.menu ?? [])].filter((x) => loss.has(x[0])).sort((a, b) => b[1] - a[1]);
+  return { s, m, moves, known, loss: gives, lk: moves.map((x, i) => (PORTABLE && !listed.has(x) ? lost : gives[i]!)), p: chance(j.maia ?? []), low: (j.at ?? []).map(chance), menu: menu.map((x) => moves.indexOf(x[0])), menuLoss: menu.map((x) => Math.max(0, (menu[0]![1] - x[1]) * 100)), played: moves.indexOf(m.move), lp: [], la: [], pc: [0, 0, 0] };
 }
 
 /** data.ts's set; for other lanes' games, by the middle of the player's ratings. */
 function groupOf(sides: (Side & { set: string })[]): string {
-  if (["2200", "2400", "I"].includes(sides[0]!.set) && !process.env.ACTOR_DIR) return sides[0]!.set;
+  if (["2200", "2400", "I"].includes(sides[0]!.set)) return sides[0]!.set;
   const r = quantile(sides.map((x) => x.rating), 0.5);
   return r >= 2100 && r < 2300 ? "2200" : r >= 2350 && r < 2550 ? "2400" : r >= 1900 && r < 2100 ? "2000" : "other";
 }
 
 export function load(): { people: Person[]; set: Map<string, string> } {
   const judged = new Map<string, ActorPly[]>();
-  for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
+  const by = new Map<string, (Side & { set: string })[]>();
+  // (The case reader's people: anticheat-people/score.ts's Line, one a side, and their player table. The exam's players are never read.)
+  if (process.env.PEOPLE) {
+    const text = readFileSync(process.env.PEOPLE_TABLE!, "utf8");
+    const rows = (text.trimStart().startsWith("[") ? JSON.parse(text) : text.split("\n").filter(Boolean).map((l) => JSON.parse(l))) as { p: number; set?: string }[];
+    const may = new Set(rows.filter((t) => t.set !== "exam" && (!process.env.PEOPLE_SET || t.set === process.env.PEOPLE_SET)).map((t) => String(t.p)));
+    for (const l of readFileSync(process.env.PEOPLE, "utf8").split("\n").filter(Boolean)) {
+      const { plies, p, error, lv, ...x } = JSON.parse(l) as Side & { p: number; error?: string; lv: number[]; plies: (Omit<ActorPly, "maia"> & { maia?: [string, number][][] })[] };
+      const key = String(p);
+      if (error || !may.has(key)) continue;
+      const at = lv.indexOf(x.level);
+      if (at < 0) throw new Error("a side's own level isn't among its Maia levels");
+      by.set(key, [...(by.get(key) ?? []), { ...x, key, g: String(x.n), split: 1, set: "" }]);
+      judged.set(`${key}:${x.n}`, plies.map(({ maia, ...j }) => ({ ...j, ...(maia ? { maia: maia[at]! } : {}) })));
+    }
+  } else for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
     for (const l of readFileSync(DIR + f, "utf8").split("\n"))
       try {
         if (l) (({ key, g, plies }) => judged.set(key + ":" + g, plies))(JSON.parse(l) as { key: string; g: string; plies: ActorPly[] });
       } catch {
         // (A line still being written.)
       }
-  const by = new Map<string, (Side & { set: string })[]>();
-  for (const l of readFileSync(DIR + "sides.jsonl", "utf8").split("\n"))
+  if (!process.env.PEOPLE) for (const l of readFileSync(DIR + "sides.jsonl", "utf8").split("\n"))
     try {
       if (l) { const s = JSON.parse(l) as Side & { set: string }; by.set(s.key, [...(by.get(s.key) ?? []), s]); }
     } catch {
@@ -97,7 +131,7 @@ export function load(): { people: Person[]; set: Map<string, string> } {
     }
   const people: Person[] = [];
   const set = new Map<string, string>();
-  const marks = existsSync(DIR + "labels.json") ? (JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed?: boolean }>) : null;
+  const marks = !process.env.PEOPLE && existsSync(DIR + "labels.json") ? (JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed?: boolean }>) : null;
   for (const [key, sides] of by) {
     if (marks && (!marks[key] || marks[key]!.tos || marks[key]!.closed)) continue;
     const games: Pos[][] = [];
@@ -117,7 +151,7 @@ export function load(): { people: Person[]; set: Map<string, string> } {
 /** Each move's chance: Maia's to a power, less what it gives away. Fitted by likelihood on `from`. */
 function personFit(from: Person[]): { beta: number; kappa: number } {
   const all = from.flatMap((x) => x.games.flat());
-  const at = ({ beta, kappa }: { beta: number; kappa: number }) => all.reduce((t, p) => t + chances(p, beta, kappa)[p.played]!, 0);
+  const at = ({ beta, kappa }: { beta: number; kappa: number }) => all.reduce((t, p) => t + chances(p, beta, kappa).la[p.played]!, 0);
   let best = { beta: 0.9, kappa: 0.02 };
   let top = at(best);
   for (let step = 0.2; step > 0.02; step /= 2)
@@ -131,11 +165,12 @@ function personFit(from: Person[]): { beta: number; kappa: number } {
     }
   return best;
 }
-function chances(p: Pos, beta: number, kappa: number): number[] {
-  const l = p.p.map((x, i) => beta * Math.log(Math.max(x, 1e-5)) - kappa * Math.min(40, p.loss[i]!));
+function chances(p: Pos, beta: number, kappa: number): { lp: number[]; la: number[] } {
+  const w = (loss: number[]) => p.p.map((x, i) => beta * Math.log(Math.max(x, 1e-5)) - kappa * Math.min(40, loss[i]!));
+  const l = w(p.lk).slice(0, p.known);
   const top = Math.max(...l);
   const z = top + Math.log(l.reduce((t, x) => t + Math.exp(x - top), 0));
-  return l.map((x) => x - z);
+  return { lp: l.map((x) => x - z), la: w(p.loss).map((x) => x - z) };
 }
 
 // ---------------- The signals ----------------
@@ -149,7 +184,7 @@ const baseOf = (p: Pos) => Number(p.s.tc.split("+")[0]);
 const logT = (ms: number) => Math.log(0.3 + ms / 1000);
 /** What a move's time goes by: the clock and the ply alone, then the position too. */
 const plainX = (p: Pos, pace: number) => [1, pace, Math.log(1 + (p.m.clockMs ?? 0) / 1000) - Math.log(1 + baseOf(p)), Math.min(p.m.ply, 80) / 40, Math.log(baseOf(p))];
-const entropy = (p: Pos) => p.p.reduce((t, x) => t - (x > 0 ? x * Math.log(x) : 0), 0);
+const entropy = (p: Pos) => p.p.slice(0, p.known).reduce((t, x) => t - (x > 0 ? x * Math.log(x) : 0), 0);
 const hardX = (p: Pos) => [entropy(p), Math.max(...p.p), p.pc[0], p.pc[2], Math.min(p.m.gap ?? 0, 20) / 10, Math.abs(p.m.bestExp - 0.5), Math.log(p.m.legal), p.m.recapture ? 1 : 0];
 interface TimeFit { a: number[]; b: number[]; va: number; vb: number }
 const solve = (X: number[][], y: number[], ridge = 1e-6): number[] => {
@@ -186,18 +221,18 @@ function signals(c: Career, tf: TimeFit): number[] {
     game.forEach(({ p, at, think }, i) => {
       const k = cls(p.loss[at]!);
       const e = p.lp.map(Math.exp);
-      odd += -p.lp[at]! + p.lp.reduce((t, l, q) => t + e[q]! * l, 0);
+      odd += -p.la[at]! + p.lp.reduce((t, l, q) => t + e[q]! * l, 0);
       // (Inside the class of the move played: how odd this one is among its like.)
-      const inK = p.loss.map((l) => (k === 2 ? cls(l) === 2 : cls(l) < 2));
-      const z = e.reduce((t, x, q) => t + (inK[q] ? x : 0), 0);
-      const o = -(p.lp[at]! - Math.log(z)) + e.reduce((t, x, q) => t + (inK[q] ? (x / z) * (p.lp[q]! - Math.log(z)) : 0), 0);
+      const inK = p.lk.map((l) => (k === 2 ? cls(l) === 2 : cls(l) < 2));
+      const z = Math.max(1e-4, e.reduce((t, x, q) => t + (inK[q] ? x : 0), 0));
+      const o = -(p.la[at]! - Math.log(z)) + e.reduce((t, x, q) => t + (inK[q] ? (x / z) * (p.lp[q]! - Math.log(z)) : 0), 0);
       const lowP = p.low[1] ?? p.p;
-      const zl = lowP.reduce((t, x, q) => t + (inK[q] ? x : 0), 0);
-      const tilt = p.lp.map((l, q) => (inK[q] ? Math.log(Math.max(lowP[q]!, 1e-5) / zl) - (l - Math.log(z)) : 0));
+      const zl = Math.max(1e-4, lowP.reduce((t, x, q) => t + (inK[q] && q < p.known ? x : 0), 0));
+      const tilt = p.la.map((l, q) => (inK[q] ? Math.log(Math.max(lowP[q]!, 1e-5) / zl) - (l - Math.log(z)) : 0));
       weaker += tilt[at]! - e.reduce((t, x, q) => t + (inK[q] ? (x / z) * tilt[q]! : 0), 0);
       if (k === 2) {
         oddM += o; nM++;
-        size += Math.min(40, p.loss[at]!) - e.reduce((t, x, q) => t + (inK[q] ? (x / z) * Math.min(40, p.loss[q]!) : 0), 0);
+        size += Math.min(40, p.loss[at]!) - e.reduce((t, x, q) => t + (inK[q] ? (x / z) * Math.min(40, p.lk[q]!) : 0), 0);
       } else (oddS += o), nS++;
       const r = (k === 2 ? 1 : 0) - p.pc[2];
       mist += r;
@@ -257,16 +292,21 @@ const TRUE = [1200, 1600, 2000];
 
 const { people: everyone, set: sets } = load();
 const people = everyone.filter((x) => sets.get(x.key) === SET);
-const fitted = [0, 1].map((h) => personFit(people.filter((x) => x.half !== h)));
+/** What FREEZE writes: fits and bars, no player, game or position. `w`: the linear score's weights, on signals standardized by mu and s. */
+interface Score { mu: number[]; s: number[]; w: number[]; bar: number; bar1000: number }
+interface Frozen { set: string; skip: number; players: number; person: { beta: number; kappa: number }; time: TimeFit; at: Record<string, { all: Score; plain: Score }> }
+const frozen = HONEST ? (JSON.parse(readFileSync(process.env.FROZEN!, "utf8")) as Frozen) : null;
+const whole = !!process.env.FREEZE;
+const fitted = frozen ? [frozen.person, frozen.person] : [0, 1].map((h) => personFit(people.filter((x) => whole || x.half !== h)));
 for (const x of everyone) {
   const f = fitted[x.half]!;
   for (const p of x.games.flat()) {
-    p.lp = chances(p, f.beta, f.kappa);
+    Object.assign(p, chances(p, f.beta, f.kappa));
     p.pc = [0, 0, 0];
-    p.lp.forEach((l, i) => (p.pc[cls(p.loss[i]!)] += Math.exp(l)));
+    p.lp.forEach((l, i) => (p.pc[cls(p.lk[i]!)] += Math.exp(l)));
   }
 }
-const tfs = [0, 1].map((h) => timeFit(people.filter((x) => x.half !== h)));
+const tfs = frozen ? [frozen.time, frozen.time] : [0, 1].map((h) => timeFit(people.filter((x) => whole || x.half !== h)));
 const flat = people.flatMap((x) => x.games.flat());
 const give = (v: { p: Pos; at: number }[]) => mean(v.map(({ p, at }) => Math.min(40, p.loss[at]!)));
 const target = give(flat.map((p) => ({ p, at: p.played })));
@@ -301,10 +341,15 @@ const prepared = (k: number) => (g: Pos[]) => own(g).map((m, i) => (i < k ? { ..
 
 const z99 = 2.326;
 /** One linear score: honest against kinds, each kind weighing the same, a ridge (the signals standardized on the honest). */
-function linear(honest: Read[], sim: Read[][]): (x: number[]) => number {
-  const k = NAMES.length;
+const apply = (c: Pick<Score, "mu" | "s" | "w">, x: number[]) => dot(c.w, [1, ...x.map((v, i) => Math.max(-6, Math.min(6, (v - c.mu[i]!) / c.s[i]!)))]);
+function linear(honest: Read[], sim: Read[][], without: readonly string[] = []): (x: number[]) => number {
+  const c = weigh(honest, sim, without);
+  return (x) => apply(c, x);
+}
+function weigh(honest: Read[], sim: Read[][], without: readonly string[] = []): Pick<Score, "mu" | "s" | "w"> {
   const mu = NAMES.map((_, i) => mean(honest.map((r) => r.x[i]!)));
-  const s = NAMES.map((_, i) => sd(honest.map((r) => r.x[i]!)) || 1);
+  // (A signal left out: no spread is wide enough to weigh.)
+  const s = NAMES.map((k, i) => (without.includes(k) ? 1e9 : sd(honest.map((r) => r.x[i]!)) || 1));
   const std = (x: number[]) => x.map((v, i) => Math.max(-6, Math.min(6, (v - mu[i]!) / s[i]!)));
   const X: number[][] = [];
   const y: number[] = [];
@@ -312,8 +357,7 @@ function linear(honest: Read[], sim: Read[][]): (x: number[]) => number {
   for (const r of honest) X.push([1, ...std(r.x)]), y.push(0), w.push(1 / honest.length);
   for (const v of sim) for (const r of v) X.push([1, ...std(r.x)]), y.push(1), w.push(1 / v.length / sim.length);
   const b = solve(X.map((x, i) => x.map((v) => v * Math.sqrt(w[i]!))), y.map((v, i) => v * Math.sqrt(w[i]!)), 0.02);
-  void k;
-  return (x) => dot(b, [1, ...std(x)]);
+  return { mu, s, w: b };
 }
 const barOf = (v: number[]) => Math.max(quantile(v, 0.99), mean(v) + z99 * sd(v));
 const today = (c: Career): boolean => {
@@ -327,6 +371,38 @@ const wild = (() => {
   return u.slice(0, Math.ceil(u.length / 4)).map((v) => v.x);
 })();
 const improvers = everyone.filter((x) => sets.get(x.key) === "I");
+
+if (process.env.FREEZE) {
+  const out: Frozen = { set: SET, skip: SKIP, players: people.length, person: fitted[0]!, time: tfs[0]!, at: {} };
+  for (const n of LENGTHS) {
+    const honest = perGame("real", honestMake, n);
+    const sims = kinds.filter((k) => k.name !== "human-like engine, every move").map((k) => perGame(k.name, k.make, n));
+    const one = (without: string[]): Score => { const c = weigh(honest, sims, without); const v = honest.map((x) => apply(c, x.x)); return { ...c, bar: barOf(v), bar1000: Math.max(...v, mean(v) + 3.09 * sd(v)) }; };
+    out.at[n] = { all: one([]), plain: one(["weaker"]) };
+    console.log(`frozen at ${n} games: ${honest.length} careers of ${new Set(honest.map((x) => x.key)).size} players`);
+  }
+  writeFileSync(process.env.FREEZE, JSON.stringify(out, (_k, v: unknown) => (typeof v === "number" ? Number(v.toPrecision(6)) : v)) + "\n");
+  process.exit(0);
+}
+if (frozen) {
+  console.log(`read with fits and bars from ${frozen.players} other players (first ${SKIP} judged moves of a game left out${SKIP === frozen.skip ? "" : ", NOT as frozen"}); plain: without \`weaker\`, which needs moves priced at 1600 too`);
+  console.log("| Games | Who | Careers, players | plain: past 1 in 100 | past 1 in 1,000 | all: past 1 in 100 | past 1 in 1,000 |\n| --- | --- | --- | --- | --- | --- | --- |");
+  const low = people.some((x) => x.games.some((g) => g.some((p) => p.low.length)));
+  const listed = people.some((x) => x.games.some((g) => g.some((p) => p.menu.length)));
+  for (const n of LENGTHS) {
+    const c = frozen.at[n];
+    if (!c) continue;
+    const row = (name: string, v: Read[]) => {
+      const over = (k: Score, bar: number) => { const o = v.filter((x) => apply(k, x.x) > bar); return `${o.length} (${((100 * o.length) / Math.max(1, v.length)).toFixed(1)}%), ${new Set(o.map((x) => x.key)).size} players`; };
+      console.log(`| ${n} | ${name} | ${v.length}, ${new Set(v.map((x) => x.key)).size} | ${over(c.plain, c.plain.bar)} | ${over(c.plain, c.plain.bar1000)} | ${low ? `${over(c.all, c.all.bar)} | ${over(c.all, c.all.bar1000)}` : "- | -"} |`);
+    };
+    row("real players", perGame("real", honestMake, n));
+    row("the most uneven quarter", perGame("real", honestMake, n, wild));
+    if (improvers.length) row("fast improvers", perGame("real", honestMake, n, improvers));
+    if (listed) for (const k of kinds) row(k.name, perGame(k.name, k.make, n));
+  }
+  process.exit(0);
+}
 
 for (const n of LENGTHS) {
   const honest = perGame("real", honestMake, n);
@@ -351,15 +427,15 @@ for (const n of LENGTHS) {
     const f = linear(halves[1 - h]!, use);
     return { f, bar: barOf(halves[1 - h]!.map((r) => f(r.x))) };
   });
-  const whole = score("");
+  const every = score("");
   console.log(`\n### ${n} games (${honest.length} real careers of ${new Set(honest.map((r) => r.key)).size} players)\n| Who | gives away | ${NAMES.join(" | ")} | all | all, unseen kind | today: watch or review |\n|${" --- |".repeat(NAMES.length + 5)}`);
   for (const r of rows) {
     const base = r.name.replace(/ \(true.*/, "");
-    const other = r.honest || TIMES.some((t) => t.name === r.name) ? whole : score(base);
+    const other = r.honest || TIMES.some((t) => t.name === r.name) ? every : score(base);
     // (Each signal alone: how far the kind's middle is from real players', in their spread, and how many pass 2.33 spreads that way.)
     const cells = NAMES.map((_, i) => { const d = r.v.map((v) => (v.x[i]! - mu[v.half]![i]!) / s[v.half]![i]!); const m = quantile(d, 0.5); return `${m.toFixed(1)}, ${pct(d.map((x) => (m >= 0 ? x : -x) > z99))}`; });
     const some = r.v.filter((_, i) => i % Math.max(1, Math.floor(r.v.length / 60)) === 0);
-    console.log(`| ${r.name} (${r.v.length}) | ${give(r.v.flatMap((v) => v.c.flat())).toFixed(1)} | ${cells.join(" | ")} | ${pct(r.v.map((v) => whole[v.half]!.f(v.x) > whole[v.half]!.bar))} | ${pct(r.v.map((v) => other[v.half]!.f(v.x) > other[v.half]!.bar))} | ${pct(some.map((v) => today(v.c)))} |`);
+    console.log(`| ${r.name} (${r.v.length}) | ${give(r.v.flatMap((v) => v.c.flat())).toFixed(1)} | ${cells.join(" | ")} | ${pct(r.v.map((v) => every[v.half]!.f(v.x) > every[v.half]!.bar))} | ${pct(r.v.map((v) => other[v.half]!.f(v.x) > other[v.half]!.bar))} | ${pct(some.map((v) => today(v.c)))} |`);
   }
 }
 
