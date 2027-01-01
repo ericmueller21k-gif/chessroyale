@@ -920,6 +920,19 @@ export function App() {
     }
   };
   const { config, profile, soloKept } = useAccount();
+  // (Signed in, "Play as a guest" chosen here once is forgotten, so signing out, here or everywhere, always ends at the front page, at Sign in.
+  // Until Jan 1 it came back as the guest's home, with no way in that Eric could find: "i need a pop up or SOMETHING".)
+  const accountIn = profile ? profile.user.signedIn : null;
+  const wasIn = useRef(false);
+  useEffect(() => {
+    if (accountIn) {
+      wasIn.current = true;
+      if (guest) chooseGuest(false);
+    } else if (accountIn === false && wasIn.current) {
+      wasIn.current = false;
+      setLandingIn(true);
+    }
+  }, [accountIn]);
   // (A guest where sign-in is set up plays only the bosses, Dec 14: an address that opens anything else (/shop, /town, /tower, /colosseum,
   // /autochess, /friends, /ladder, an event's page) goes home, with the sign-up prompt. The server refuses them anyway.) Only once your
   // profile is in: the options arrive first, and until the profile does, a signed-in player looked like a guest, so /town?report sent

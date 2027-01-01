@@ -48,7 +48,7 @@ import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
 import { account, askForEmailCode, limitedGuest, mustSignInToPlayOnline, needsEmailForRanked } from "../account.ts";
 import { guestMayMeet } from "@chessroyale/core";
-import { guestTap } from "../signup-prompt.ts";
+import { goSignUp, guestTap } from "../signup-prompt.ts";
 
 /** A boss a guest can't play (Dec 2, guest.ts): greyed in the boss menus, START greyed with its line, a tap the sign-up prompt. */
 export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() && !guestMayMeet(id);
@@ -1097,7 +1097,14 @@ export function HomeScreen({
         </div>
       </div>
       </div>
-      <TutorialsLink />
+      {/* (A guest's way in, always in sight: Eric, Jan 1. In the corner a player's tutorials have.) */}
+      {account().profile && onlineLocked ? (
+        <button type="button" class="tl-home" data-testid="home-signin" onClick={() => goSignUp(false)}>
+          <Fit k="common.signIn" />
+        </button>
+      ) : (
+        <TutorialsLink />
+      )}
     </section>
   );
   const closeFriends = () => {

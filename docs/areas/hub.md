@@ -93,7 +93,8 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   PLAY, in the Party sheet, in Play with friends, on the Boss raid screen under its choices); the boss menu hides a resting
   boss. `MAINTENANCE_BANNER` shows as a slim band over the top of every screen (✕ hides it until the message changes).
 - **The landing page** shows where online play needs signing in (`onlineNeedsSignIn` from `/api/auth/config`) and
-  you aren't signed in: sign in, or play as a guest (remembered on the device). An invite link shows it
+  you aren't signed in: sign in, or play as a guest (remembered on the device until an account signs in there, so signing out always ends
+  here, at Sign in; a guest's home has a Sign in button in the card's corner: Jan 1). An invite link shows it
   even to a guest. `?nolanding` skips it (tests). Guests play only the first 3 bosses, for a 15-minute trial (Dec 14): every mode on home,
   its matching options and PLAY, Auto chess, Events, the ladder, quests, friends, the chat button, the town, the shop and the other bosses
   show greyed and open the sign-up prompt, and the trial's end takes the whole screen ([accounts.md](accounts.md), "What a guest may play").
