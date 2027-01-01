@@ -1,6 +1,7 @@
 # The release on people nobody has tuned on: the option and its pass mark
 
-**Written Jan 1, 2027, before anyone ran it. The director agreed to it as it stood at 98aa44d51: no number on this page changes.** The run is
+**Written Jan 1, 2027, before anyone ran it. The director agreed to it as it stood at 98aa44d51, and
+changed one line since (below), before anybody opened the people. No other number changes.** The run is
 `way-out-unseen.ts`, and it reads the 246 people once.
 
 ## The option, frozen
