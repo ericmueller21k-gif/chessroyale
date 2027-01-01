@@ -7991,6 +7991,14 @@ export const FAIRPLAY = {
     /** The case page counts the cheating reports of this many days. */
     shownDays: 7,
   },
+  /**
+   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): every stored game of one player read by every
+   * check, for a person to look at; nothing acts on it. Made when `reporters` different people reported them for cheating within `reportDays`
+   * (each within the limits above), when they reach watch, or by an admin's button. One file a player. The 15-minute schedule builds
+   * `perRun` at a time; one still waiting for a check or the deep check is built again every `againHours`, for `againDays` after it was
+   * asked for. It reads the newest `games` 1 v 1 games and as many crowd matches, and goes `keepDays` after that with no open case.
+   */
+  file: { reporters: 2, reportDays: 30, perRun: 3, againHours: 12, againDays: 14, games: 100, keepDays: 30 },
   /** Evidence (each judged move of a match): kept this many days when the player was flagged or reported, otherwise this few. */
   evidenceDays: 30,
   evidenceDaysUnflagged: 3,
