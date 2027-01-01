@@ -1,8 +1,11 @@
 import { getPlatformProxy } from "wrangler";
 import { d1Sql, ensureSchema } from "../src/accounts.ts";
-import { reportPlayer, recordFairPlay, purgeEvidence, letGoOld, PLACE } from "../src/fairplay.ts";
+import { reportPlayer, recordFairPlay, purgeEvidence, letGoOld, placeWaiting, PLACE } from "../src/fairplay.ts";
 import { deepCheckRun } from "../src/fairplay-deep.ts";
 import { residentsDeepList } from "../src/fairplay-duel.ts";
+import { registerHooks } from "node:module";
+registerHooks({ resolve: (s, c, n) => (s.startsWith("cloudflare:") ? { url: "data:text/javascript,export class DurableObject{};export class WorkerEntrypoint{};export const env={};export const connect=()=>{}", shortCircuit: true } : n(s, c)) });
+const { reportedList } = await import("../src/admin.ts");
 const mf = await getPlatformProxy({ configPath: new URL("./wrangler.probe.jsonc", import.meta.url).pathname, persist: false });
 const db = (mf.env as any).DB;
 const sql = d1Sql(db);
@@ -23,6 +26,9 @@ await t("recordFairPlay after the place", async () => (await recordFairPlay(sql,
 await sql.run("UPDATE fairplay_matches SET deep_queued = 1, moves = '[]' WHERE user_id = 'b1'");
 await t("deepCheckRun", () => deepCheckRun(sql, async () => null, now + 6000, { all: true }));
 await t("residentsDeepList", () => residentsDeepList(sql, 1, now + 6000));
+await sql.run("DELETE FROM fairplay_log"); await t("placeWaiting", () => placeWaiting(sql, now + 6500)); console.log("log after placeWaiting:", JSON.stringify(await sql.all("SELECT reason, at FROM fairplay_log")));
+await t("reportedList", () => reportedList(sql, now + 6600));
+await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES ('b1', 'watch', 'reported: Cheating', 1, 1)"); await sql.run("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES ('b1', 1, 'watch', 'reports', 'reported: Cheating')");
 await t("letGoOld", () => letGoOld(sql, now + 7000));
 await t("purgeEvidence", () => purgeEvidence(sql, now + 7000, true));
 console.log("log:", JSON.stringify(await sql.all("SELECT user_id, action, by, reason FROM fairplay_log")));

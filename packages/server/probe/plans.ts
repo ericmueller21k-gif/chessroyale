@@ -1,7 +1,10 @@
 import { getPlatformProxy } from "wrangler";
 import { d1Sql, ensureSchema, type Sql } from "../src/accounts.ts";
-import { reportPlayer, recordFairPlay, letGoOld } from "../src/fairplay.ts";
+import { reportPlayer, recordFairPlay, letGoOld, placeWaiting } from "../src/fairplay.ts";
 import { deepCheckRun } from "../src/fairplay-deep.ts";
+import { registerHooks } from "node:module";
+registerHooks({ resolve: (s, c, n) => (s.startsWith("cloudflare:") ? { url: "data:text/javascript,export class DurableObject{};export class WorkerEntrypoint{};export const env={};export const connect=()=>{}", shortCircuit: true } : n(s, c)) });
+const { reportedList } = await import("../src/admin.ts");
 const mf = await getPlatformProxy({ configPath: new URL("./wrangler.probe.jsonc", import.meta.url).pathname, persist: false });
 const sql = d1Sql((mf.env as any).DB); await ensureSchema(sql, (mf.env as any).DB);
 const now = Date.now();
@@ -12,9 +15,10 @@ const spy: Sql = { ...sql, run: (q, ...p) => (seen.push({ q, p }), sql.run(q, ..
 const who = { id: "a1", name: "a", icon: "pawn", email: "a@x.co", google_sub: null, pass_at: null, created_at: 1, resident: 0 } as any;
 console.log(await reportPlayer(spy, who, "b1", "Cheating", "ABCDE", now), await reportPlayer(spy, who, "b1", "Cheating", null, now + 5));
 await recordFairPlay(spy, "b1", { lobby: "ABCDE", mode: "crowd", moves: [] }, now + 10);
+await sql.run("DELETE FROM fairplay_log"); await placeWaiting(spy, now + 15); await reportedList(spy, now + 16);
 await sql.run("UPDATE fairplay_matches SET deep_queued = 1");
 await deepCheckRun(spy, async () => null, now + 20, { all: true }); await letGoOld(spy, now + 30);
 const done = new Set<string>();
-for (const { q, p } of seen) { if (done.has(q) || !/cheating report|pl\.user_id|fairplay_duel d|SET deep_queued = 1 WHERE EXISTS/.test(q)) continue; done.add(q);
-  const plan = await sql.all<{ detail: string }>("EXPLAIN QUERY PLAN " + q, ...p); console.log("\n##", q.replace(/\s+/g, " ").slice(0, 110)); console.log(plan.map((r) => "   " + r.detail).filter((d) => /SCAN|SEARCH/.test(d)).join("\n")); }
+for (const { q, p } of seen) { if (done.has(q) || !/FROM reports|cheating report|pl\.user_id|fairplay_duel d|SET deep_queued = 1 WHERE EXISTS/.test(q)) continue; done.add(q);
+  console.log("bytes", q.length); const plan = await sql.all<{ detail: string }>("EXPLAIN QUERY PLAN " + q, ...p); console.log("\n##", q.replace(/\s+/g, " ").slice(0, 110)); console.log(plan.map((r) => "   " + r.detail).filter((d) => /SCAN|SEARCH/.test(d)).join("\n")); }
 await mf.dispose();

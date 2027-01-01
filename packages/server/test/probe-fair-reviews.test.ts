@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { caseOf, letGoOld, LET_GO, PLACE, purgeEvidence, raiseCase, recordFairPlay, reportPlayer, setCase, decide } from "../src/fairplay.ts";
+import { placeWaiting, caseOf, letGoOld, LET_GO, PLACE, purgeEvidence, raiseCase, recordFairPlay, reportPlayer, setCase, decide } from "../src/fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { counted } from "../src/query-count.ts";
 import { memoryDb, sharedGame } from "./memory-db.ts";
@@ -12,7 +12,7 @@ async function player(sql: Sql, name: string): Promise<User> { const g = await c
 const OPEN = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
 const picks = (n: number, engine: boolean, o: Partial<FairMove> = {}): FairMove[] => Array.from({ length: n }, (_, i) => ({ ply: 14 + 2 * i, fen: OPEN, move: engine ? "f1b5" : "a2a3", best: "f1b5", loss: engine ? 0 : 12, bestExp: 0.55, near: 1, gap: 3, crowd: 40, crowdFound: engine && i % 4 === 0 ? 2 : 24, thinkMs: engine ? 3500 : 6000, away: 0, legal: 27, top: ["f1b5", "f1c4", "d2d4"], ...o }));
 const search: DeepSearch = async (_f, moves) => moves.map((m) => ({ move: m, expected: m === "f1b5" ? 0.6 : m === "a2a3" ? 0.4 : 0.5 }));
-const places = async (sql: Sql, id: string) => (await sql.all("SELECT id FROM fairplay_log WHERE user_id = ? AND by = 'reports' AND reason LIKE ?", id, `${PLACE}%`)).length;
+const places = async (sql: Sql, id: string) => (await sql.all("SELECT id FROM fairplay_log WHERE user_id = ? AND by = 'reports' AND substr(reason, 1, ?) = ?", id, PLACE.length, PLACE)).length;
 describe("probes", () => {
   it("A one match alone", async () => {
     const rows = [];
@@ -82,6 +82,65 @@ describe("probes", () => {
   it("J a pooled-by-the-old-rule linked account at the deploy", async () => {
     const { sql } = memoryDb(); await ensureSchema(sql); const [pat, alt] = [await player(sql, "Pat"), await player(sql, "Alt")];
     await setCase(sql, alt.id, "pool", "detection", `level review (linked to pooled account ${pat.id}): a match scored 8.2`, T - DAY, null, "crowd"); await letGoOld(sql, T); out("J", (await caseOf(sql, alt.id))?.status);
+  });
+  it("K clean when nothing was read since the report (each player's one match read to the cap before it)", async () => {
+    const { sql } = memoryDb(); await ensureSchema(sql); const a = await player(sql, "Ann"); const ps: User[] = [];
+    for (let i = 0; i < 4; i++) { const p = await player(sql, `P${i}`); ps.push(p); await sharedGame(sql, a.id, p.id); await recordFairPlay(sql, p.id, { lobby: `L${i}AAA`, mode: "crowd", moves: picks(12, false) }, T - 5 * DAY); await sql.run("UPDATE fairplay_matches SET deep_queued = 1 WHERE user_id = ?", p.id); }
+    for (let i = 0; i < 5; i++) await deepCheckRun(sql, search, T - 4 * DAY + i, { perRun: 4000, all: true });
+    const before = await sql.all("SELECT deep_queued AS q, deep_done AS d, json_extract(summary, '$.deepAt') AS at FROM fairplay_matches");
+    for (const [i, p] of ps.slice(0, 3).entries()) await reportPlayer(sql, a, p.id, "Cheating", null, T + i);
+    const r = await deepCheckRun(sql, search, T + 100, { perRun: 4000, all: true });
+    await reportPlayer(sql, a, ps[3]!.id, "Cheating", null, T + 200);
+    out("K before; the run after the reports; places", [before, r, await sql.all("SELECT json_extract(summary, '$.deepAt') AS at FROM fairplay_matches"), await Promise.all(ps.map((p) => places(sql, p.id)))]);
+  });
+  it("L report during the match, the schedule after it", async () => {
+    const { sql } = memoryDb(); await ensureSchema(sql); const [a, b] = [await player(sql, "Ann"), await player(sql, "Bob")];
+    await reportPlayer(sql, a, b.id, "Cheating", "QWERT", T);
+    for (const u of [a, b]) { await recordFairPlay(sql, u.id, { lobby: "QWERT", mode: "crowd", moves: picks(12, false) }, T + 60_000); await recordResult(sql, u.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "QWERT", ranked: true }, T + 60_000); }
+    await placeWaiting(sql, T + 120_000); out("L", [await places(sql, b.id), await sql.all("SELECT deep_queued FROM fairplay_matches ORDER BY id")]);
+  });
+  it("M a capped match at fullScore of a pooled or banned player, or one with a case decided since", async () => {
+    for (const status of ["pool", "banned", "watch", "review", "cleared"]) {
+      const { sql } = memoryDb(); await ensureSchema(sql); const p = await player(sql, "Pat");
+      await recordFairPlay(sql, p.id, { lobby: "LAAAA", mode: "crowd", moves: picks(14, false) }, T);
+      await sql.run("DELETE FROM fairplay_cases");
+      await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at, decided_at) VALUES (?, ?, 'x', 1, 1, ?)", p.id, status, status === "cleared" ? T + 1 : null);
+      await sql.run("UPDATE fairplay_matches SET deep_queued = 1");
+      const runs: unknown[] = [];
+      for (let i = 0; i < 4; i++) { const r = await deepCheckRun(sql, search, T + 1000 + i, { perRun: 4000, all: true }); runs.push([(r as any).checked ?? r, await sql.first("SELECT deep_queued AS q, deep_done AS d, ROUND(score, 1) AS s, json_extract(summary, '$.deepChecked') AS c FROM fairplay_matches")]); }
+      out("M " + status, runs);
+    }
+  });
+  it("N old report watches whose games read watch today, then one to let go", async () => {
+    for (const n of [0, 9, 10, 12]) {
+      const { sql } = memoryDb(); await ensureSchema(sql);
+      const old = async (name: string, at: number, high: boolean) => {
+        const p = await player(sql, name);
+        if (high) { await recordFairPlay(sql, p.id, { lobby: "LAAAA", mode: "crowd", moves: picks(16, true) }, T - 2 * DAY); await sql.run("DELETE FROM fairplay_cases WHERE user_id = ?", p.id); await sql.run("DELETE FROM fairplay_log WHERE user_id = ?", p.id); }
+        await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'watch', 'reported: Cheating', ?, ?)", p.id, at, at);
+        await sql.run("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES (?, ?, 'watch', 'reports', 'reported: Cheating')", p.id, at);
+        return p;
+      };
+      const stay: User[] = []; for (let i = 0; i < n; i++) stay.push(await old(`S${i}`, T - 20 * DAY + i, true));
+      const go = await old("Go", T - 10 * DAY, false);
+      for (let i = 0; i < 20; i++) await letGoOld(sql, T + i * 900_000);
+      out(`N ${n} that stay: levels seen, the other's status after 20 runs`, [n ? (await caseOf(sql, stay[0]!.id))?.status : "-", (await caseOf(sql, go.id))?.status]);
+    }
+  });
+  it("O a report on a player in review who is cleared within the 3 hours", async () => {
+    const { sql } = memoryDb(); await ensureSchema(sql); const [a, b] = [await player(sql, "Ann"), await player(sql, "Bob")]; await sharedGame(sql, a.id, b.id);
+    await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'review', 'x', 1, 1)", b.id);
+    await reportPlayer(sql, a, b.id, "Cheating", "QWERT", T); const before = await places(sql, b.id);
+    await sql.run("UPDATE fairplay_cases SET status = 'cleared', decided_at = ?, decided_by = 'admin:e' WHERE user_id = ?", T + 1000, b.id);
+    await placeWaiting(sql, T + 60_000); out("O places before, after", [before, await places(sql, b.id)]);
+  });
+  it("N2 a report watch, then a watch-level match through recordFairPlay: what the log holds, and the sweep", async () => {
+    const { sql } = memoryDb(); await ensureSchema(sql); const p = await player(sql, "Ann"); const at = T - 2 * DAY;
+    await sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'watch', 'reported: Cheating', ?, ?)", p.id, at, at);
+    await sql.run("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES (?, ?, 'watch', 'reports', 'reported: Cheating')", p.id, at);
+    const r = await recordFairPlay(sql, p.id, { lobby: "LAAAA", mode: "crowd", moves: picks(16, true) }, T - DAY);
+    const log = await sql.all("SELECT action, by, reason FROM fairplay_log"); const u = (await caseOf(sql, p.id))?.updated_at;
+    await letGoOld(sql, T); out("N2", [r.verdict, r.acted, log, u === at ? "updated_at as opened" : "updated_at moved", (await caseOf(sql, p.id))?.status, (await caseOf(sql, p.id))?.updated_at === u]);
   });
   it("H the let-go reason and the person's page", async () => { out("H", LET_GO); expect(1).toBe(1); void purgeEvidence; void FAIRPLAY; });
 });
