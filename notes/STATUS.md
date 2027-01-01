@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 07:02Z. Calls:** the crowd watch bar stays at 3 (J7's patch notes/patches/watch-just-over-3 NOT taken: it frees as many light engine users as honest people). **Squads today sends 14 of 92 honest people to review in about 19 matches** (before the deep check): the Squads reading lands next after #2015 (J7 readies reading + wiring; needs a fresh reviewer). J1's join waits locally at bca6d583a for "push".
+
 - **Jan 1, 06:58Z.** J5 DONE (archived; numbers at the end of notes/anticheat/duel.md; key sealed). 1 v 1 helper told: two games at bar B, lengths 3 to 6 share one more 1 in 50,000 and wait for the low-read test. Not engines: N1/N2 fixes F3 and F4, then one PR after #2015.
 
 - **Jan 1, 06:48Z.** #2006 contact form MERGED (main de5ce48e4), live, /contact looked at on a phone and a computer. Main's whole run 53101795331 is on it (older main runs canceled: it covers them).
