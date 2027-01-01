@@ -370,6 +370,8 @@ const wild = (() => {
   const u = people.map((x) => ({ x, v: sd(x.games.map((g) => g.slice(SKIP)).filter((g) => g.length >= 4).map((g) => give(g.map((p) => ({ p, at: p.played }))))) || 0 })).sort((a, b) => b.v - a.v);
   return u.slice(0, Math.ceil(u.length / 4)).map((v) => v.x);
 })();
+/** The quarter who make the fewest mistakes for how hard their positions are: strong solid people. */
+const solid = people.map((x) => ({ x, v: mean(x.games.flatMap((g) => g.slice(SKIP)).map((p) => (cls(p.loss[p.played]!) === 2 ? 1 : 0) - p.pc[2])) })).sort((a, b) => a.v - b.v).slice(0, Math.ceil(people.length / 4)).map((v) => v.x);
 const improvers = everyone.filter((x) => sets.get(x.key) === "I");
 
 if (process.env.FREEZE) {
@@ -398,6 +400,7 @@ if (frozen) {
     };
     row("real players", perGame("real", honestMake, n));
     row("the most uneven quarter", perGame("real", honestMake, n, wild));
+    row("the most solid quarter", perGame("real", honestMake, n, solid));
     if (improvers.length) row("fast improvers", perGame("real", honestMake, n, improvers));
     if (listed) for (const k of kinds) row(k.name, perGame(k.name, k.make, n));
   }
@@ -416,6 +419,7 @@ for (const n of LENGTHS) {
     { name: "real, first 8 prepared", v: perGame("prep8", prepared(8), n), honest: true },
     ...(improvers.length ? [{ name: "fast improvers", v: perGame("real", honestMake, n, improvers), honest: true }] : []),
     { name: "the most uneven quarter", v: perGame("real", honestMake, n, wild), honest: true },
+    { name: "the most solid quarter", v: perGame("real", honestMake, n, solid), honest: true },
     ...sims.map((s) => ({ ...s, honest: false })),
     ...times.map((s) => ({ ...s, honest: false })),
   ];
@@ -470,5 +474,43 @@ for (const n of LENGTHS) {
       const v = blocks(k.make, k.name);
       console.log(`| ${k.name} | ${SHOW.map((w) => { const i = NAMES.indexOf(w); const h = parts(real, i); const q = parts(v, i); return `${games(h, q, 2.326, 0)} / ${games(h, q, 2.326, 1.282)}; ${games(h, q, 3.09, 0)}`; }).join(" | ")} |`);
     }
+  }
+}
+
+/**
+ * The same for the whole score: one weighing of runs of BLOCK5 games, fitted on the other half without the kind it reads; a career's score
+ * is the average of its runs'. Past the games a player has here this is worked out, and a bar for 1 in 1,000 rests on a normal tail.
+ */
+{
+  const n0 = Number(process.env.BLOCK5 ?? 5);
+  const of = (make: (g: Pos[], rnd: () => number, half: 0 | 1) => Move[], name: string) => people.map((x) => { const rnd = mulberry32(fnv1a(`${x.key}|${name}|w`)); return { half: x.half, key: x.key, runs: chunks(x, n0).map((gs) => signals(gs.map((g) => make(g, rnd, x.half)), tfs[x.half]!)) }; }).filter((v) => v.runs.length);
+  const real = of(honestMake, "real");
+  const many = real.filter((v) => v.runs.length >= 2);
+  if ([0, 1].every((h) => many.filter((v) => v.half === h).length >= 8)) {
+    const sims = kinds.map((k) => ({ name: k.name, base: k.name.replace(/ \(true.*/, ""), v: of(k.make, k.name) }));
+    const reads = (v: typeof real): Read[] => v.flatMap((x) => x.runs.map((r) => ({ half: x.half, key: x.key, x: r, c: [] })));
+    const parts = (v: number[][]) => {
+      const two = v.filter((r) => r.length >= 2);
+      const within = mean(two.map((r) => sd(r) ** 2));
+      const ms = two.map((r) => mean(r));
+      return { mu: mean(v.map((r) => mean(r))), within, between: Math.max(0, sd(ms) ** 2 - within * mean(two.map((r) => 1 / r.length))) };
+    };
+    const TIMED = TIMES.map((t) => ({ name: t.name, base: t.name, v: of(t.make, t.name) }));
+    console.log(`\n### Games the whole score needs, from ${many.length} real players with ${2 * n0} games or more\n| Who | 1 real player in 100 over: half caught | nine in ten | 1 in 1,000 over: half | nine in ten | fitted on it too, 1 in 100: half | nine in ten |\n| --- | --- | --- | --- | --- | --- | --- |`);
+    const weighed = (leave: string) => [0, 1].map((h) => weigh(reads(real.filter((v) => v.half !== h)), sims.filter((s) => s.base !== leave && s.name !== "human-like engine, every move").map((s) => reads(s.v.filter((v) => v.half !== h)))));
+    const needs = (score: (half: 0 | 1, r: number[]) => number, v: typeof real) => {
+      const all = (x: typeof real) => parts(x.map((y) => y.runs.map((r) => score(y.half, r))));
+      const [h, q] = [all(real), all(v)];
+      return (za: number, zb: number) => { for (let n = 1; n <= 300; n++) if (q.mu - h.mu >= za * Math.sqrt(h.between + (h.within * n0) / n) + zb * Math.sqrt(q.between + (q.within * n0) / n)) return String(n); return "not in 300"; };
+    };
+    const every = weighed("");
+    for (const k of sims) {
+      const unseen = weighed(k.base);
+      const [u, e] = [unseen, every].map((c) => needs((h, r) => apply(c[h]!, r), k.v)) as [ReturnType<typeof needs>, ReturnType<typeof needs>];
+      console.log(`| ${k.name} | ${u(2.326, 0)} | ${u(2.326, 1.282)} | ${u(3.09, 0)} | ${u(3.09, 1.282)} | ${e(2.326, 0)} | ${e(2.326, 1.282)} |`);
+    }
+    // (Staged times: the time signal alone.)
+    const t = NAMES.indexOf("time");
+    for (const k of TIMED) { const q = needs((_h, r) => r[t]!, k.v); console.log(`| ${k.name} (time alone) | ${q(2.326, 0)} | ${q(2.326, 1.282)} | ${q(3.09, 0)} | ${q(3.09, 1.282)} | - | - |`); }
   }
 }
