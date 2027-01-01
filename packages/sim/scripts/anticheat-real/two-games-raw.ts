@@ -4,13 +4,13 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelGameOdds, duelOdds, type DuelGameInput, type DuelMove } from "@chessroyale/anticheat";
+import { duelGameOdds, duelOdds, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
 import { julyGames } from "./two-games-read.ts";
 
-type Score = [string, number, ...unknown[]];
-const lines = <T>(f: string): T[] => (existsSync(f) ? readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as T) : []);
+export type Score = [string, number, ...unknown[]];
+export const lines = <T>(f: string): T[] => (existsSync(f) ? readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as T) : []);
 /** A move as the game keeps it: the judge's list (its top 8, and the move if it's outside them) and Maia's chance of it (0 outside her 20 likeliest). */
-function kept(ply: number, move: string, scores: readonly Score[], maia: readonly [string, number][], legal: number): DuelMove | null {
+export function kept(ply: number, move: string, scores: readonly Score[], maia: readonly [string, number][], legal: number): DuelMove | null {
   const top = scores.slice(0, 8);
   const own = scores.find((s) => s[0] === move);
   const list = own && !top.includes(own) ? [...top, own] : top;
@@ -18,6 +18,8 @@ function kept(ply: number, move: string, scores: readonly Score[], maia: readonl
   const mine = own?.[1] ?? 0;
   return { ply, move, best: top[0]![0], loss: 100 * (e[0]! - mine), rank: 1 + e.filter((x) => x > mine + 1e-9).length, bestExp: e[0]!, gap: e.length > 1 ? 100 * (e[0]! - e[1]!) : null, near: 1, legal, place: own ? list.indexOf(own) : 8, ties: own ? e.filter((x) => Math.abs(x - mine) < 1e-9).length : 1, thinkMs: 0, humanPlayed: maia.find((x) => x[0] === move)?.[1] ?? 0 };
 }
+/** The rule's first reading alone, as it shipped on Jan 1 (#2018), before the one for people who mix (`odds.mix`) was beside it. */
+export const ALONE = { ...FAIRPLAY.duel, odds: { ...FAIRPLAY.duel.odds, mix: { ...FAIRPLAY.duel.odds.mix, bars: [], notice: 999 } } } as unknown as DuelSettings;
 export type Side = { who: string; n: number; kind: string; level?: number; moves: DuelMove[] };
 export const input = (s: Side): DuelGameInput => ({ at: s.n + 1, moves: s.moves, source: "devices", score: null, rating: null, opp: null, level: 1500, above: false });
 /** Honest people's runs of 2 to 6 games in a row, as the rule adds them up; `v`: what it compares with the bar (a run whose later moves don't agree is that much further from it). */
@@ -47,11 +49,11 @@ export const pairs = (v: readonly Side[]) => {
   for (const g of v) (by.get(g.who) ?? by.set(g.who, []).get(g.who)!).push(g);
   return [...by.values()].flatMap((x) => x.sort((a, b) => a.n - b.n).flatMap((g, i): [Side, Side][] => (i && x[i - 1]!.n === g.n - 1 ? [[x[i - 1]!, g]] : [])));
 };
-export const read = ([a, b]: [Side, Side]) => duelOdds([input(b), input(a)]);
+export const read = ([a, b]: [Side, Side]) => duelOdds([input(b), input(a)], [], ALONE);
 
 // J5: 118 people's first two games, as they played them and with each engine's move in every place.
-type Ply = { ply: number; why?: string; played?: string; legal?: number; m?: { move: string; legal: number }; scores?: Score[]; more?: Score[]; maia?: [string, number][]; other?: string[]; at?: Record<string, string | string[]> };
-const won = new Map(["won", "won-3-6", "own-7-on"].flatMap((f) => lines<{ p: number; n: number; plies: Ply[] }>(`${process.env.DATA}/${f}.jsonl`)).map((x) => [`${x.p}|${x.n}`, x.plies]));
+export type Ply = { ply: number; why?: string; played?: string; legal?: number; m?: { move: string; legal: number }; scores?: Score[]; more?: Score[]; maia?: [string, number][]; other?: string[]; at?: Record<string, string | string[]> };
+export const won = new Map(["won", "won-3-6", "own-7-on"].flatMap((f) => lines<{ p: number; n: number; plies: Ply[] }>(`${process.env.DATA}/${f}.jsonl`)).map((x) => [`${x.p}|${x.n}`, x.plies]));
 /** By who made the moves: J5's people as they played, and each engine, in their first six games (as they played, every game). */
 export const users = new Map<string, Side[]>();
 for (const g of lines<{ p: number; n: number; plies: Ply[] }>(`${process.env.DATA}/games.jsonl`)) {

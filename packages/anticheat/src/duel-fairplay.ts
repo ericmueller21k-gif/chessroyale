@@ -1325,7 +1325,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const h = d.human;
   // (First where it alone makes the level: the digest counts the players this rule alone moved by it.)
   const inARow = odds.cross && odds.run
-      ? [`${ODDS_REASON} over ${odds.run.games} games in a row: the odds reach ${odds.run.evidence} over ${odds.run.moves} moves, won positions included (the bar ${odds.run.bar}), and ${odds.run.late} past each game's first ${d.odds.late.after} (at least ${d.odds.late.least})`]
+      ? [`${ODDS_REASON} over ${odds.run.games} games in a row: the odds reach ${odds.run.evidence} over ${odds.run.moves} moves, won positions included (the bar ${odds.run.bar}${odds.run.mix ? ", read as somebody mixing in its 2nd and 3rd choices" : ""}), and ${odds.run.late} past each game's first ${d.odds.late.after} (at least ${d.odds.late.least})`]
       : [];
   const reasons = [
     ...(stands ? [] : inARow),

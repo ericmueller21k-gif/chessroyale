@@ -1,0 +1,30 @@
+300 people, 3600 games (520 past Maia's range, passed over); 0 moves with nothing to read them by
+
+| People | Count | Games read | First: pooled (no lift) | Second: pooled (no lift) | Highest pair, first / second (bars 9.6 / 11) | Games noticed, first / second | First, per 1,000 over 100 games | Second |
+|---|---|---|---|---|---|---|---|---|
+| all | 300 | 2960 of 3600 | 0 (0) | 0 (0) | 7.4 / 5.7 | 0.50% / 0.28% | 14.4 | 1.6 |
+| strong | 40 | 20 of 480 | 0 (0) | 0 (0) | -29.2 / -27.1 | 0.00% / 0.00% | 244.3 | 62.5 |
+| improver | 40 | 465 of 480 | 0 (0) | 0 (0) | -4.3 / -4.2 | 0.42% / 0.00% | 35.0 | 14.2 |
+| prepared | 30 | 92 of 360 | 0 (0) | 0 (0) | -3.9 / -5.4 | 0.28% / 0.00% | 45.5 | 6.1 |
+| new | 40 | 457 of 480 | 0 (0) | 0 (0) | -4.3 / -4.6 | 0.42% / 0.00% | 10.2 | 0.7 |
+| titled | 13 | 0 of 156 | 0 (0) | 0 (0) | -Infinity / -Infinity | 0.00% / 0.00% | – | – |
+| no tag | 192 | 2160 of 2304 | 0 (0) | 0 (0) | 7.4 / 5.7 | 0.61% / 0.43% | 32.2 | 2.6 |
+
+The second reading's highest run of 2, 4 and 6 games: 5.7, -6.7, -22.4 (bars 11, 14.5, 12)
+
+| Reading | Games in a row | Runs | Top three runs (a person once) | Bar | Per 1,000 over 100 games | 90% range | Without the nearest person |
+|---|---|---|---|---|---|---|---|
+| first | 2 | 2699 | 7.4, 1.0, 0.2 | 9.6 | 3.0 | 0.1 to 18.9 | 1.8 |
+| first | 3 | 2439 | 2.8, -2.9, -10.3 | 13.5 | 1.4 | 0.0 to 14.0 | 0.2 |
+| first | 4 | 2180 | -0.6, -16.9, -17.5 | 13 | 1.2 | 0.0 to 14.0 | 0.0 |
+| first | 5 | 1922 | -3.8, -19.0, -26.8 | 10 | 2.2 | 0.0 to 19.6 | 0.2 |
+| first | 6 | 1665 | -19.9, -30.3, -34.3 | 8 | 6.5 | 0.0 to 20.1 | 0.6 |
+| second | 2 | 2699 | 5.7, 1.3, -2.3 | 11 | 0.2 | 0.0 to 3.3 | 0.0 |
+| second | 4 | 2180 | -6.7, -11.6, -15.1 | 14.5 | 0.1 | 0.0 to 1.4 | 0.0 |
+| second | 6 | 1665 | -22.4, -24.1, -25.7 | 12 | 1.4 | 0.0 to 2.7 | 0.4 |
+
+| People | Count | First: two games, 3 to 6, together (90% range) | Second (90% range) |
+|---|---|---|---|
+| the people it was set on | 835 | 0.3 + 0.3 = 0.6 (0.2 to 2.3) | 0.1 + 0.0 = 0.1 (0.0 to 0.5) |
+| the 300 | 300 | 3.0 + 11.4 = 14.4 (0.6 to 81.0) | 0.2 + 1.4 = 1.6 (0.1 to 4.7) |
+| both | 1135 | 0.7 + 1.0 = 1.7 (0.4 to 8.2) | 0.1 + 0.1 = 0.2 (0.1 to 0.8) |

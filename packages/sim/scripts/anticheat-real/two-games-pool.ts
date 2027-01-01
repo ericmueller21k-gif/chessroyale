@@ -26,7 +26,7 @@ const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294
 const GAMES = 40;
 const DRAWS = Number(process.env.DRAWS ?? 6);
 const d = FAIRPLAY.duel;
-const off = { ...d, odds: { ...d.odds, bars: [] } } as unknown as DuelSettings;
+const off = { ...d, odds: { ...d.odds, bars: [], mix: { ...d.odds.mix, bars: [] } } } as unknown as DuelSettings;
 const RULES = ["as first built", "as it ships", "no odds in the pool"] as const;
 
 function run(name: string, people: DuelMove[][][]) {
