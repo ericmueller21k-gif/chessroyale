@@ -13,7 +13,8 @@ import { gameInput, replay } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { addedEvidence, gameSum } from "./choice-model.ts";
 import { agrees } from "./life-read.ts";
-import { counted, own, plant, READS, valued } from "./adding-read.ts";
+import { mixtureFit } from "@chessroyale/anticheat";
+import { counted, own, plant, PLANTED, READS, valued } from "./adding-read.ts";
 
 const GAMES = 30;
 /** The counted moves of each game that can't make a review by themselves. */
@@ -37,7 +38,10 @@ interface Line {
   /** The first review at which the later moves agree. */
   agreed: Record<string, number | null>;
   best: number[];
+  /** Each game as the tutorial tells it: engine moves of all judged ones, and whether that game alone says an engine at 20 to 1. */
+  games: { engine: number; judged: number; odd: boolean }[];
 }
+const ODD = 3;
 async function part(i: number, n: number): Promise<void> {
   // (GRAPH_EXTRA: a local module's own kinds, `KINDS`.)
   const extra = process.env.GRAPH_EXTRA ? ((await import(process.env.GRAPH_EXTRA)) as { KINDS: { name: string; moves: (p: Person, seed: number) => ReturnType<typeof own> }[] }).KINDS : [];
@@ -64,7 +68,11 @@ async function part(i: number, n: number): Promise<void> {
         const w = career.slice(0, t + 1).map((g) => ({ input: g.input }));
         for (const c of CUTS) if (agreed[c] === null && agrees(w, c)) agreed[c] = t;
       }
-      for (const band of bands) out.push({ band, kind: k?.name ?? "honest", watch: r.watch, review: r.review, agreed, best: addedEvidence(career.map((g) => g.sum), read) });
+      const games = career.map((g) => {
+        const ms = counted([...g.input.moves]);
+        return { engine: ms.filter((m) => PLANTED.has(m)).length, judged: ms.length, odd: mixtureFit(ms.map((m) => valued(m, g.input.level!)).map((v) => v.first / v.person[v.outcome])).evidence >= ODD };
+      });
+      for (const band of bands) out.push({ band, games, kind: k?.name ?? "honest", watch: r.watch, review: r.review, agreed, best: addedEvidence(career.map((g) => g.sum), read) });
     });
   }
   writeFileSync(CACHE + `graph-${i}of${n}.json`, JSON.stringify(out));
@@ -87,7 +95,20 @@ function tables(n: number): void {
       console.log(`| ${band} | ${kind} | ${ls.length} | ${cell((l) => l.watch)} | ${cell((l) => l.review)} | ${CUTS.map((c) => cell((l) => l.agreed[c]!)).join(" | ")} | ${cell((l) => { const i = l.best.findIndex((e) => e >= bar); return i < 0 ? null : i; })} |`);
     }
 }
+/** The middle players by the game of their pooling (the median one and the two on each side), each game up to it. */
+function stories(n: number, cut: string): void {
+  const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `graph-${i}of${n}.json`, "utf8")) as Line[]).flat().filter((r) => r.band === ALL);
+  for (const kind of ["every move", "40% of moves"]) {
+    const ls = rows.filter((r) => r.kind === kind).sort((a, b) => (a.agreed[cut] ?? Infinity) - (b.agreed[cut] ?? Infinity));
+    const mid = Math.floor(ls.length / 2);
+    for (const l of ls.slice(Math.max(0, mid - 2), mid + 3)) {
+      const end = l.agreed[cut] ?? GAMES - 1;
+      console.log(`${kind}${l === ls[mid] ? " (the middle one)" : ""}, ${ls.length} players: watch at game ${l.watch === null ? "–" : l.watch + 1}, pool at game ${l.agreed[cut] === null ? "–" : end + 1}: ${l.games.slice(0, end + 1).map((g) => `${g.engine}/${g.judged}${g.odd ? " odd" : ""}`).join(", ")}`);
+    }
+  }
+}
 if (process.argv[1]?.endsWith("graph-read.ts")) {
   if (process.argv[2] === "tables") tables(Number(process.argv[3] ?? 4));
+  else if (process.argv[2] === "stories") stories(Number(process.argv[3] ?? 4), process.argv[4] ?? "8");
   else await part(...((process.env.GRAPH_SLOT ?? "0/1").split("/").map(Number) as [number, number]));
 }

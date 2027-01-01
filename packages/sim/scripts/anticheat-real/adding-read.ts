@@ -64,6 +64,8 @@ export const PREPS: Plant[] = [
   { name: "honest, prepared in 3 games of 10", game: 0.3, on: () => true, first: (r) => 1 + Math.floor(r * 8) },
 ];
 
+/** The moves `plant` put there itself, the engine's pick being their own move or not. */
+export const PLANTED = new WeakSet<DuelMove>();
 /** The engine's moves in place of a player's own: the other engine's where it read the position, else the judge's own top moves. */
 export function plant(p: Person, k: Plant, seed: number): Moves {
   const rnd = mulberry32(seed);
@@ -79,7 +81,9 @@ export function plant(p: Person, k: Plant, seed: number): Moves {
       const x = g.plies.find((y) => y.m.ply === m.ply);
       const j = x?.j ?? g.judged.find((y) => y.ply === m.ply)!;
       const from = x?.alt ?? ranked(j).map((y) => y.move);
-      return replaced(g.side, j, from[Math.min((k.pick ?? FIRST)(b), from.length - 1)]!) ?? m;
+      const put = replaced(g.side, j, from[Math.min((k.pick ?? FIRST)(b), from.length - 1)]!) ?? m;
+      PLANTED.add(put);
+      return put;
     });
   });
 }
