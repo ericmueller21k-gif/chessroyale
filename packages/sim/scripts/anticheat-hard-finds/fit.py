@@ -35,6 +35,10 @@ def newton(A,t,l2=3.):
     for _ in range(12):
         q=1/(1+np.exp(-A@w)); H=(A*(q*(1-q))[:,None]).T@A+l2*np.eye(len(w)); w+=np.linalg.solve(H,A.T@(t-q)-l2*w)
     return w
+SIMPLE='SIMPLE' in os.environ
+if SIMPLE:  # what the live check stores of a move: Maia's chance, the gap to the second move, how many are near the best, who is ahead, the level
+    def feats(Q):
+        v=lambda n:Q[:,C[n]]; a=lg(np.clip(v('g3'),.01,.99)); return np.stack([np.ones(len(Q)),a,a*a/10,np.maximum(a+2,0),np.minimum(v('d2'),.2)*10,v('ng')>=2,(v('ng')-1)/4,np.abs(v('ec')-.5)*2,(v('elo')-1700)/400],1)
 X=feats(R); sg=lambda v:1/(1+np.exp(-v))
 y=c('found').astype(int); k=c('k').astype(int); half=np.where(k>=0,(k*2654435761%2**32)>>31,c('i').astype(int)%2)
 M=set(json.load(open('marked.json')))|{a for a,b in json.load(open('more.json')) if b} if os.path.exists('more.json') else set()

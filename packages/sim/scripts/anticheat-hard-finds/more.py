@@ -44,7 +44,7 @@ for m,ps in ((1,mk[:160]),(0,ck)):
         P.append(dict(name=p,speed=best[p],band=B(p),more=1)); lab.append((K,m))
         for g,(fi,r,side,_) in enumerate(by[(p,best[p])][:25]): new.append(dict(k=K,g=g,f=fi,r=r,side=side))
         K+=1
-MV=re.compile(r'(\S+?)[?!]* \{ (?:\[%eval ([^\]]+)\] )?\[%clk (\d+):(\d+):(\d+)'); need=collections.defaultdict(list)
+MV=re.compile(r'(\S+?)[?!]* (?:\{ [^}]* \} )*?\{ (?:\[%eval ([^\]]+)\] )?\[%clk (\d+):(\d+):(\d+)'); need=collections.defaultdict(list)
 for x in new: need[x['f']].append(x)
 for fi,v in need.items():
     sub=pq.read_table(fs[fi],columns=['movetext','WhiteElo','BlackElo','TimeControl','Result']).take(pa.array([x['r'] for x in v])).to_pylist()

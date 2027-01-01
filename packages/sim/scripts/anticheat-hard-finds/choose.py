@@ -42,7 +42,7 @@ for (fi,r,side,we,be,w,b) in pop:
 # moves
 need=collections.defaultdict(list)
 for x in sides: need[x['f']].append(x)
-MV=re.compile(r'(\S+?)[?!]* \{ (?:\[%eval ([^\]]+)\] )?\[%clk (\d+):(\d+):(\d+)')
+MV=re.compile(r'(\S+?)[?!]* (?:\{ [^}]* \} )*?\{ (?:\[%eval ([^\]]+)\] )?\[%clk (\d+):(\d+):(\d+)')
 for fi,v in need.items():
     T=pq.read_table(fs[fi],columns=['movetext','WhiteElo','BlackElo','TimeControl','Result'])
     sub=T.take(pa.array([x['r'] for x in v])).to_pylist()
