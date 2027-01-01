@@ -142,5 +142,20 @@ describe("probes", () => {
     const log = await sql.all("SELECT action, by, reason FROM fairplay_log"); const u = (await caseOf(sql, p.id))?.updated_at;
     await letGoOld(sql, T); out("N2", [r.verdict, r.acted, log, u === at ? "updated_at as opened" : "updated_at moved", (await caseOf(sql, p.id))?.status, (await caseOf(sql, p.id))?.updated_at === u]);
   });
+  it("Q many waiting at once: who has a place after each run", async () => {
+    const { sql } = memoryDb(); await ensureSchema(sql); const ps: User[] = [];
+    for (let i = 0; i < 14; i++) ps.push(await player(sql, `P${i}`));
+    for (let i = 0; i < 14; i++) await reportPlayer(sql, ps[i]!, ps[(i + 1) % 14]!.id, "Cheating", "QWERT", T + i);
+    for (let i = 2; i < 9; i++) await reportPlayer(sql, ps[i]!, ps[0]!.id, "Cheating", "QWERT", T + 100 + i);
+    const at = T + 60_000;
+    for (const u of ps) { await recordFairPlay(sql, u.id, { lobby: "QWERT", mode: "crowd", moves: picks(12, false) }, at); await recordResult(sql, u.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "QWERT", ranked: true }, at); }
+    const runs: number[] = []; for (let i = 1; i <= 5; i++) { await placeWaiting(sql, at + i * 900_000); runs.push((await sql.first<{ n: number }>("SELECT COUNT(DISTINCT user_id) AS n FROM fairplay_log WHERE by = 'reports'"))!.n); }
+    out("Q placed after each run, of 14", [runs, (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE deep_queued = 1"))!.n]);
+  });
+  it("R no code sent during the match: after the results, the schedule and a second report", async () => {
+    const { sql } = memoryDb(); await ensureSchema(sql); const [a, b] = [await player(sql, "Ann"), await player(sql, "Bob")];
+    await reportPlayer(sql, a, b.id, "Cheating", null, T); for (const u of [a, b]) await recordResult(sql, u.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "QWERT", ranked: true }, T + 60_000);
+    await placeWaiting(sql, T + 120_000); const again = await reportPlayer(sql, a, b.id, "Cheating", null, T + 130_000); out("R", [await places(sql, b.id), again]);
+  });
   it("H the let-go reason and the person's page", async () => { out("H", LET_GO); expect(1).toBe(1); void purgeEvidence; void FAIRPLAY; });
 });
