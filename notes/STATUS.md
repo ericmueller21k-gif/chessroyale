@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 17:10Z. THE WAY OUT PASSES: 28 of 28 lines on the 246 unread people** (claude/anticheat-duel 5ff7689fc, `two-games-release/the-one-read-246.txt`). Honest out within 5/10/20: everybody 22/83/97% today, 69/97/99% b4; the likeliest tenth (21 people) 11/79/95, 52/95/100; read too low 6/57/86, 14/67/89. Cheaters as today but the part-time ones (3 in 10: 47 to 54% by 20). The changed line got 0.00; the old "nobody" would have passed too. Limits: 2 improvers, no prepared or titled players. The way-out helper turns the setting on and readies the PR (full-e2e); #2028 probably merges first (it checks the clash).
+- Backup: `notes/anticheat/unlock-for-1v1-director.txt` opens all 178 sealed files with my key (checked: 178 open, 0 bad).
+- **Next job, brief `notes/briefs/spikes.md`:** spikes first, then 3 moves in 10 (Eric's order).
+
 - **Jan 1, 17:02Z.** #2028 at 43066757f: the review's fixes (F1, F2, F3, F4, F6, F8) and the two fairplay.spec checks; delta look by session_01JuCWRsQQMKJo4kN1dLbQYc and a new full run going. Cost around an engine update, estimated: 4 to 17 hours of one core that day at 1,000 daily players (one more reason for 2 vCPU before then). The one second try in the last run is in SMALL (stranger.spec:101).
 
 - **Jan 1, 16:53Z. The way out's full rehearsal is clean** (28 of 28 lines, no gaps, used people; claude/anticheat-duel 8a0e6408c); the 246's data is complete (claude/case-people-plans d213435ec); the one read comes next. Afterward the 1 v 1 helper seals those files to my public key.
