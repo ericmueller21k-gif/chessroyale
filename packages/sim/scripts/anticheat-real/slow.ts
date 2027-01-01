@@ -30,7 +30,7 @@ import { duelAnchor, duelGameAnchored, duelLevel, duelMixture, duelRatios, duelR
 import { HumanUciEngine, type UciEngine } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../src/maia-process.ts";
-import { CACHE, MONTH, ROOT, fnv1a, groupOf, sampled, speedOf, type GameRec, type Group, type Speed } from "./common.ts";
+import { clocksOf, CACHE, MONTH, ROOT, fnv1a, groupOf, sampled, speedOf, type GameRec, type Group, type Speed } from "./common.ts";
 import { judgeSide, toUci, type Judged, type Side } from "./judge.ts";
 import type { Label } from "./labels.ts";
 import { CHUNK, chunkGames, fileSize } from "./scan.ts";
@@ -278,17 +278,7 @@ async function judge(): Promise<void> {
           if (!ps) return;
           const uci = toUci(rec[11].split(" "));
           if (!uci) return;
-          // (Think time and the clock before each ply, as judge.ts extract reads them.)
-          const inc = Number(rec[2].split("+")[1]);
-          const base = Number(rec[2].split("+")[0]);
-          const clk = rec[12];
-          const think: number[] = [];
-          const clock: number[] = [];
-          for (let i = 0; i < clk.length; i++) {
-            const before = i >= 2 ? clk[i - 2]! : base;
-            clock.push(before);
-            think.push(Math.max(0, Math.round((before - clk[i]! + (i >= 2 ? inc : 0)) * 1000)));
-          }
+          const { think, clock } = clocksOf(rec);
           for (const p of ps) found.push({ p, moves: uci, think, clock, term: rec[10] });
         });
         break;
