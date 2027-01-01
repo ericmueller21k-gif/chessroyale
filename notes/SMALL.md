@@ -42,3 +42,4 @@
 - TOWN_PICTURES.fullAhead, atlasPages, swapGap, againMs (and maybe strip) in settings.ts: no reader left since #1986 (helper 2, Dec 31); cut with the next settings change.
 - (Jan 1) The service worker's list downloads the sizes page, the scenes' drawings and the chandy preview to every player's device (found by the Control Room's part 3, asked to fix it in its next round).
 - (Jan 1) Tutorial narrator: for one frame the next line can show whole before it types (`Narrator.tsx`, `typed` keeps the last line's count); seen once in a recorded clip by the climb helper.
+- docs/decisions/2026-12-31-bounded-deep-queue.md, lines 9 to 11: a report no longer moves a waiting game up (only a case does; a report through its place, #2007). Goes into the next fair play change.

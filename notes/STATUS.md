@@ -17,6 +17,7 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:27Z.** #2007 fair-reviews: reviewer says SHIP on 4280f055b (archived). Merge on its own green.
 - **Jan 1, 02:25Z.** Crowd watch's three fixes: abaa8a831, last look by session_01JuCWRuHGYcX3q13VUKkrSU. After the pause the crowd helper builds the crowd's way out as its own change (crowd.md, "The way out"), merging only if the sealed test holds.
 - **Jan 1, 02:23Z.** Cup hold 0ef11a7e3: reviewer says SHIP (archived), pictures seen. Waits for #2006 and #2004, then one merge of main by its author (session_01JuCWRvVwKi8PHCK3Q5ZajN), suites, push, PR (full-e2e).
 - **Jan 1, 02:22Z.** J3's formula on games our own judge read: mostly the same look as our two Readers (12% of steady 20% users at 25 games, either Reader 44%, together 45%): not built. Kept from it: both Readers start at move 15 (honest people with 6 prepared moves over: 16 and 22 of 30 -> 1 and 1; finds 18/40% -> 14/28%). J1 adds that on top of the saved patch.
