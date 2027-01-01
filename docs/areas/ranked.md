@@ -467,8 +467,8 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   Gold III. The impossible move is drawn over the position, since the rules refuse it. His fair play lines say only what the code does: an engine's three choices on
   the board (drawn by the `arrows` prop of `DuelFront`), then three pages of its own: how a move is checked
   (`Check.tsx`, Dec 31: both devices' answers go to our server, and one that's wrong is thrown out; drawn in CSS, each scene plays once, still with motion off) and an example case (`Case.tsx`; its ten bot games and the move he points at: `case-games.ts`),
-  and two cheaters climbing a column of boards, one a game, until we act (`Climb.tsx`; their games: `RUNS` in `climb.ts`, two real runs from our own tests, provisional until the
-  1 v 1 anti-cheat lane confirms them: before `TUTORIAL.live`, [decision](../decisions/2027-01-01-tutorial-climb.md)),
+  and two cheaters climbing a column of boards, one a game, until we act (`Climb.tsx`; their games: `RUNS` in `climb.ts`, two real runs of the 1 v 1
+  anti-cheat rules, which must be live before `TUTORIAL.live`; [decision](../decisions/2027-01-01-tutorial-climb.md)),
   never a number a check uses, nor anything about a person deciding a ban. A screen
   that loses a `data-tut` name a step lights fails `test/tutorial-duel.test.ts`; `e2e/tutorial-duel.spec.ts` plays it all. [Decision](../decisions/2026-12-23-tutorial-duel.md).
 

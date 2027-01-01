@@ -1,5 +1,5 @@
 import type { Step } from "../types.ts";
-import { RUNS, type ClimbDemo } from "./climb.ts";
+import { QUIET, RUNS, type ClimbDemo } from "./climb.ts";
 import type { DuelDemo, Point } from "./demo.ts";
 
 /**
@@ -63,7 +63,7 @@ const STEPS: readonly DuelStep[] = [
   { ...climb("every", ["climb.every"], (c) => c.start(RUNS.open)), skipAhead: true, before: (d) => (d.file("climb"), d.climb.start(RUNS.open)) },
   climb("acted", ["climb.acted", "climb.result"], (c) => c.act()),
   climb("half", ["climb.half"], (c) => c.start(RUNS.careful)),
-  climb("quiet", ["climb.quiet"], (c) => c.climb(RUNS.careful.standsOut - 1)),
+  climb("quiet", ["climb.quiet"], (c) => c.climb(QUIET - 1)),
   climb("deeper", ["climb.deeper"], (c) => c.check()),
   climb("enough", ["climb.enough", "sooner"], (c) => c.act()),
   { id: "report", say: say("report"), skipAhead: true, only: "duel-their-name", before: at("qf3"), after: (d) => d.open("report") },

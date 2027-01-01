@@ -3,7 +3,7 @@ import { RANKED_1V1, botLook, chatSay, controlLabel, duelControl, ladderRating, 
 import { firstMoveBy, clocksRun, canOfferDraw, declineDraw, gameControl, move, newDuel, offerDraw, pick, tick, type Color, type DuelState } from "@chessroyale/chess/duel";
 import { MatchChat } from "../../chat.ts";
 import { account } from "../../account.ts";
-import { ClimbDemo, RUNS, type ClimbContext } from "./climb.ts";
+import { ClimbDemo, QUIET, RUNS, type ClimbContext } from "./climb.ts";
 import type { TutorialContext } from "../types.ts";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk, PawnLine } from "../../duel.ts";
 
@@ -123,7 +123,7 @@ export function duelVars(): Record<string, string | number> {
     divisions: RANKED_1V1.divisions,
     games: RANKED_1V1.placements.games,
     everyActed: RUNS.open.games.length,
-    halfQuiet: RUNS.careful.standsOut,
+    halfQuiet: QUIET,
     halfActed: RUNS.careful.games.length,
   };
 }

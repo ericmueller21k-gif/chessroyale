@@ -14,27 +14,26 @@ export interface ClimbRun {
   id: "open" | "careful";
   /** Up to the game the system acts on: a real run that ends on its kind of player's middle number, so the words can count its boards. */
   games: readonly ClimbGame[];
-  /** The game at which they stand out, so the deeper check runs (an index). None before it is odd: he says so of the careful one. */
-  standsOut: number;
 }
 
-// PROVISIONAL (Jan 1): two real runs from our own tests of the 1 v 1 rules, each ending on its kind's middle number (every move; half the moves).
-// Both are to be confirmed before this ships.
+// Two real runs from our own tests of the 1 v 1 rules (191 test players, Jan 1), each ending on its kind's middle number: an engine on every
+// move, then on about half. What's found can go down too (the careful one's 16th game).
 const game = (found: number, odd = false): ClimbGame => ({ odd, found });
 export const RUNS: Record<ClimbRun["id"], ClimbRun> = {
-  open: { id: "open", games: [game(0.65, true), game(0.81, true), game(1, true)], standsOut: 2 },
+  open: { id: "open", games: [game(0), game(0.5, true), game(0.84, true), game(1, true)] },
   careful: {
     id: "careful",
-    games: [0.25, 0.25, 0.25, 0.25, 0.3, 0.43, 0.36, 0.4, 0.59, 0.64].map((f) => game(f)).concat(game(0.87, true), game(0.91), game(1, true)),
-    standsOut: 10,
+    games: [0, 0, 0, 0, 0.12, 0.12, 0.12, 0.31, 0.35, 0.4].map((f) => game(f)).concat(game(0.51, true), [0.59, 0.63, 0.7, 0.7, 0.55].map((f) => game(f)), game(1, true)),
   },
 };
+/** The careful player's games before the first odd one. */
+export const QUIET = RUNS.careful.games.findIndex((g) => g.odd);
 /** The steps drawn, the same for both climbs. */
 export const BOARDS = Math.max(...Object.values(RUNS).map((r) => r.games.length));
 
-/** A hop, and the moment on a board before the next (ms); shorter on the way through many games. */
-const PACE = { hop: 420, rest: 230 };
-const QUICK = { hop: 280, rest: 90 };
+/** A hop, and the moment on a board before the next (ms); shorter through the many quiet ones. */
+const PACE = { hop: 360, rest: 200 };
+const QUICK = { hop: 240, rest: 70 };
 /** A player stepping off or on (ms; climb.css, `.tcl-pawn`). */
 const STEP_MS = 220;
 
@@ -50,8 +49,8 @@ export class ClimbDemo {
   off = false;
   /** The light is on him: the system has acted. */
   acted = false;
-  /** The deeper check goes over his games, up to this one (-1: not yet); each game after it is checked as it ends. */
-  deep = -1;
+  /** The deeper check goes over all his games. */
+  deep = false;
   /** How long this hop takes (ms). */
   hop = PACE.hop;
 
@@ -65,10 +64,10 @@ export class ClimbDemo {
   /** A player on the bottom board, and their first game. Only the picture changes: the last boards go dark as the last player steps off. */
   async start(run: ClimbRun) {
     if (this.over >= 0) {
-      this.set({ over: -1, off: true, acted: false, deep: -1 });
+      this.set({ over: -1, off: true, acted: false, deep: false });
       await this.ctx.wait(STEP_MS);
     }
-    this.set({ run, at: 0, over: -1, acted: false, deep: -1 });
+    this.set({ run, at: 0, over: -1, acted: false, deep: false });
     await this.ctx.wait(50);
     this.set({ off: false });
     await this.ctx.wait(600);
@@ -77,7 +76,7 @@ export class ClimbDemo {
 
   /** Up to a board, one hop a game. */
   async climb(to: number) {
-    const { hop, rest } = to - this.at > 4 ? QUICK : PACE;
+    const { hop, rest } = to - this.at > 8 ? QUICK : PACE;
     this.hop = hop;
     while (this.at < to) {
       this.set({ at: this.at + 1 });
@@ -87,17 +86,22 @@ export class ClimbDemo {
     }
   }
 
-  /** To the last board, where the light lands on him. */
+  /** To the last board. */
+  private top() {
+    return this.climb(this.run.games.length - 1);
+  }
+
+  /** The light lands on him there. */
   async act() {
-    await this.climb(this.run.games.length - 1);
+    await this.top();
     await this.ctx.wait(250);
     this.set({ acted: true });
     await this.ctx.wait(350);
   }
 
-  /** To the game at which they stand out, and the deeper check over their games so far. */
+  /** The deeper check, once he stands out: in this run at the last board too. */
   async check() {
-    await this.climb(this.run.standsOut);
-    this.set({ deep: this.at });
+    await this.top();
+    this.set({ deep: true });
   }
 }

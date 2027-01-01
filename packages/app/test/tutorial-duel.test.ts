@@ -7,7 +7,7 @@ import en from "../src/tutorial/duel/words/en.json" with { type: "json" };
 import { fill } from "../src/i18n/index.ts";
 import { CHEAT_PATH, DuelDemo, LINES, MOVES, POINTS, duelVars, forced, moments } from "../src/tutorial/duel/demo.ts";
 import { CASE_GAMES } from "../src/tutorial/duel/case-games.ts";
-import { ClimbDemo, RUNS } from "../src/tutorial/duel/climb.ts";
+import { ClimbDemo, QUIET, RUNS } from "../src/tutorial/duel/climb.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { DUEL_OPENING, DUEL_STEPS } from "../src/tutorial/duel/steps.ts";
 
@@ -72,10 +72,10 @@ describe("the 1 v 1 tutorial's climb", () => {
       expect(games.at(-1)!.found).toBe(1);
       for (const g of games.slice(0, -1)) expect(g.found).toBeLessThan(1);
     }
-    // ("None of their first N games looks odd on its own", then the next one does.)
-    const { games, standsOut } = RUNS.careful;
-    expect(games.findIndex((g) => g.odd)).toBe(standsOut);
-    expect(standsOut).toBeLessThan(games.length - 1);
+    // ("None of their first 10 games looks odd on its own.")
+    expect(QUIET).toBeGreaterThan(1);
+    expect(RUNS.careful.games.slice(0, QUIET).some((g) => g.odd)).toBe(false);
+    expect(duelVars()).toMatchObject({ everyActed: 4, halfQuiet: 10, halfActed: 17 });
   });
 
   it("plays both climbs one board a game, and the second starts from dark boards", async () => {
@@ -85,12 +85,14 @@ describe("the 1 v 1 tutorial's climb", () => {
     await d.act();
     expect([d.at, d.over, d.acted]).toEqual([RUNS.open.games.length - 1, RUNS.open.games.length - 1, true]);
     await d.start(RUNS.careful);
-    expect([d.run.id, d.at, d.over, d.off, d.acted, d.deep]).toEqual(["careful", 0, 0, false, false, -1]);
+    expect([d.run.id, d.at, d.over, d.off, d.acted, d.deep]).toEqual(["careful", 0, 0, false, false, false]);
     expect(seen).toContain("careful 0 -1");
+    await d.climb(QUIET - 1);
+    expect([d.at, d.deep]).toEqual([QUIET - 1, false]);
     await d.check();
-    expect([d.at, d.deep]).toEqual([RUNS.careful.standsOut, RUNS.careful.standsOut]);
+    expect([d.at, d.deep, d.acted]).toEqual([RUNS.careful.games.length - 1, true, false]);
     await d.act();
-    expect([d.at, d.acted]).toEqual([RUNS.careful.games.length - 1, true]);
+    expect(d.acted).toBe(true);
   });
 });
 

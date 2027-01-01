@@ -165,7 +165,7 @@
   opacity: 0;
 }
 .tcl.deep .tcl-scan {
-  animation: tcl-scan calc((var(--i) + 1) * 200ms) linear;
+  animation: tcl-scan calc((var(--i) + 1) * 120ms) linear;
 }
 @keyframes tcl-scan {
   from,
@@ -176,11 +176,9 @@
     transform: translateY(calc((var(--i) + 1) * var(--step) * -1));
   }
 }
-.tcl.deep .tcl-game.over .ring {
+.tcl.deep .tcl-game .ring {
   opacity: 1;
-}
-.tcl-game.swept .ring {
-  transition-delay: calc((var(--i) + 0.6) * 200ms);
+  transition-delay: calc((var(--i) + 0.6) * 120ms);
 }
 
 /* What's been found so far, filling up to the top. */
@@ -205,7 +203,7 @@
   right: calc(var(--board) * 0.12);
   text-align: right;
   bottom: calc(100% - var(--step) * 1.05);
-  width: min-content;
+  white-space: nowrap;
   color: #f5c542;
 }
 .tcl-spot {
@@ -216,10 +214,10 @@
 }
 .tcl-from {
   top: calc(100% + 4px);
-  left: 0;
-  right: 0;
+  left: 50%;
+  translate: -50% 0;
   margin: 0;
-  text-align: center;
+  white-space: nowrap;
   font-weight: 400;
   color: var(--fd-sub);
   font-size: 13px;

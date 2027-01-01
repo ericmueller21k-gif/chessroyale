@@ -78,7 +78,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 1. Eric has played all five and the chest.
 2. The lines are in every language, checked at 360 px. The kit's own are in English, French and Russian: Spanish, German and Brazilian Portuguese
    still need them, `tutorials.inMatch` ("Finish your match first.") too.
-3. The 1 v 1 climb's two runs (`RUNS`, `duel/climb.ts`) are confirmed, and the anti-cheat rules that made them are live.
+3. The 1 v 1 anti-cheat rules that made the climb's two runs (`RUNS`, `duel/climb.ts`) are live, and the runs still stand.
 4. `TUTORIAL.live` is true, `TUTORIAL.newFrom` is that moment, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
    Until `newFrom` is set, no account counts as new on the live site.
 5. One try on a real Android phone: a tutorial opens by itself as the page loads, and after it Chrome's own Back works before any tap.

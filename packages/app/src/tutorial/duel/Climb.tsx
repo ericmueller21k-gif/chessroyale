@@ -49,11 +49,11 @@ export function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
   const found = over < 0 ? 0 : run.games[over]!.found;
   return (
     <div class="tcl-page" style={{ "--boards": BOARDS }}>
-      <div class={`tcl ${run.id}${d.off ? " off" : ""}${d.acted ? " acted" : ""}${d.deep >= 0 ? " deep" : ""}`} data-tut="climb" aria-hidden="true">
+      <div class={`tcl ${run.id}${d.off ? " off" : ""}${d.acted ? " acted" : ""}${d.deep ? " deep" : ""}`} data-tut="climb" aria-hidden="true">
         {Array.from({ length: BOARDS }, (_, i) => {
           const game = i <= over ? run.games[i] : undefined;
           return (
-            <div key={i} class={`tcl-game${game ? " over" : ""}${game?.odd ? " odd" : ""}${d.acted && i === at ? " last" : ""}${i <= d.deep ? " swept" : ""}`} style={place(i)}>
+            <div key={i} class={`tcl-game${game ? " over" : ""}${game?.odd ? " odd" : ""}${d.acted && i === at ? " last" : ""}`} style={place(i)}>
               <svg viewBox={`-2 -2 104 ${DEEP + EDGE + 4}`}>
                 <path class="top" d={TOP} />
                 <path class="dark" d={DARK} />
@@ -64,7 +64,7 @@ export function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
           );
         })}
         <i class="tcl-beam" style={place(at)} />
-        <i class="tcl-scan" style={{ "--i": Math.max(0, d.deep) }} />
+        <i class="tcl-scan" style={{ "--i": at }} />
         <span class="tcl-pawn" ref={pawn} style={place(at)}>
           <svg viewBox="8 6 29 35">
             <path d={PAWN_PATH} />
