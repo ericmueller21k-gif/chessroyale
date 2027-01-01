@@ -38,7 +38,7 @@ On 114 real people's games with an engine's moves put in (the first row is fairp
 | Only the 2nd or 3rd choice | 71% | 38% | 70% | 87% |
 
 Each game is read twice: once for someone who always plays the best move, and once for someone who mixes in the 2nd and 3rd. Past either bar they're
-moved. Together the two move about 4 honest people in 1,000 by mistake over 100 games each. The older 1 v 1 checks run beside them.
+moved. Together they move about 4 honest people in 1,000 by mistake over 100 games each, perhaps twice that. Older checks run beside them.
 
 ## Its limits
 
