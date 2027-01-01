@@ -66,14 +66,18 @@ for (const [lo, hi] of [[0, 1400], [1400, 1800], [1800, 2200], [2200, 9999]] as 
   }
 
 // Today's live score on the same moves (fairplay.ts matchSignals, no crowd), 20 counted picks a match: as it is, and without flat positions.
-const scores = (flat: boolean) =>
+const scores = (flat: boolean, q = 0) =>
   enough.flatMap((p) => {
-    const ms = p.own.filter((m) => m.counted && (flat || !flatPosition(m.fair)));
+    const ms = p.own.map((m, i) => (rng() < q ? p.engine[i]! : m)).filter((m) => m.counted && (flat || !flatPosition(m.fair)));
     return Array.from({ length: Math.floor(ms.length / 20) }, (_, k) => matchSignals(ms.slice(k * 20, k * 20 + 20).map((m) => m.fair), p.elo).score);
   });
 for (const flat of [true, false]) {
   const s = scores(flat);
   console.log(`${flat ? "\nToday's live score" : "The same without flat positions"}: ${s.length} matches of 20 counted picks; ${s.filter((x) => x >= 3).length} at watch (3), ${s.filter((x) => x >= 8).length} at review (8); highest ${Math.max(...s).toFixed(1)}`);
+  for (const q of [1, 0.5, 0.3]) {
+    const e = scores(flat, q);
+    console.log(`  engine on ${q * 100}% of picks: ${((100 * e.filter((x) => x >= 3).length) / e.length).toFixed(0)}% at watch, ${((100 * e.filter((x) => x >= 8).length) / e.length).toFixed(0)}% at review`);
+  }
 }
 
 const SHARES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
