@@ -17,6 +17,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+
+- **Jan 1, 03:17Z: the pause is on (two helpers at once).** Eric told. Opening check's page sent to him (three choices open). Bars (his 284) done: **#2008** claude/tutorial-bars-wait 84839c06f, helper archived. Running: the climb session_01JuCWRtHYNna31GhPyPDvU3 and the 1 v 1 rules' reviewer session_01JuCWRt2i9vxZRmZbMVF65u (brief duel-review.md, on 1de83c596). Judges' native measurement: 1 honest job in 1,200 over the strike line (3 on the wasm check), so our own run before a strike stays; nothing left to run there. Check-in 03:59Z.
 - **Jan 1, 02:49Z. Main aab5666e11298c5b2fce73ce3e3d92e98c16ee2f: #2002 merged** (20 of 20, 2,592 passed, 0/0). Live look, then Eric's link (hunchess.com/sizes?change). Every helper's handoff is in notes/PAUSED.md with the order they come back in; the bars and the climb go on. The climb now uses the real runs (4 and 17 games).
 - **Jan 1, 02:36Z. ERIC (285):** played the 1 v 1 tutorial live and missed the climb ("Is it not live yet?"). It goes live now for him and the admins to try (numbers provisional; TUTORIAL.live stays false): session_01JuCWRtHYNna31GhPyPDvU3, claude/tutorial-climb. Clips sent again.
   - **The two that go on through the pause:** the tutorial's bars (session_01JuCWRs4DfTaxvaV98xhfij, claude/tutorial-bars-wait) and the climb.
