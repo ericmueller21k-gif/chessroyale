@@ -15,7 +15,7 @@ const SAID = new Set(["aria-label", "aria-description", "aria-roledescription", 
 /** Whole files in English on purpose. */
 const FILES: readonly (readonly [RegExp, string])[] = [
   [/^screens\/Legal\.tsx$/, "the privacy policy and the terms"],
-  [/^(dev|sizes)\//, "our own pages"],
+  [/^(control|dev|sizes)\//, "our own pages"],
   [/(^|\/)(scenes|scene-views)\.tsx$/, "our own pages' made-up screens"],
   [/^rush\//, "Rush, a prototype only admins see (docs/areas/rush.md)"],
   [/^tutorial\/sample\//, "the tutorial kit's example, never shown"],
