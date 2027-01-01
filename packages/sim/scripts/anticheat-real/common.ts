@@ -64,6 +64,23 @@ export type GameRec = [
   (number | null)[] | null,
 ];
 
+/**
+ * The base and increment (s) a side really has: in a tournament a player can give up half the clock and the whole increment ("berserk"),
+ * which shows as a first clock at half the base (no other first clock is near it).
+ */
+export function sideClock(r: GameRec, side: 0 | 1): [base: number, inc: number] {
+  const [base, inc] = r[2].split("+").map(Number) as [number, number];
+  const first = r[12][side];
+  return first !== undefined && first <= base * 0.55 ? [base / 2, 0] : [base, inc];
+}
+
+/** Each ply's time taken (ms) and the clock left before it (s). */
+export function clocksOf(r: GameRec): { think: number[]; clock: number[] } {
+  const own = [sideClock(r, 0), sideClock(r, 1)] as const;
+  const clock = r[12].map((_, i) => (i >= 2 ? r[12][i - 2]! : own[i % 2]![0]));
+  return { clock, think: r[12].map((c, i) => Math.max(0, Math.round((clock[i]! - c + (i >= 2 ? own[i % 2]![1] : 0)) * 1000))) };
+}
+
 /** A Lichess evaluation as centipawns from White's side (mate in n: ±(30000 − n)). */
 export function evalCp(e: string): number {
   if (e.startsWith("#")) {

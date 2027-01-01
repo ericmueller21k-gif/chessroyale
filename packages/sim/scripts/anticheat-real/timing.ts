@@ -17,6 +17,7 @@ import {
 import { createInterface } from "node:readline";
 import { createGunzip } from "node:zlib";
 import {
+  sideClock,
   CACHE,
   expectedOfCp,
   groupOf,
@@ -162,7 +163,7 @@ export function lichessMoves(r: GameRec, side: 0 | 1): TMove[] {
   const san = r[11].split(" ");
   const clk = r[12];
   const ev = r[13];
-  const [base, inc] = r[2].split("+").map(Number) as [number, number];
+  const [base, inc] = sideClock(r, side);
   const out: TMove[] = [];
   const dest = (m: string) => m.replace(/[+#]|=[QRBN]/g, "").slice(-2);
   for (let i = 16; i < san.length; i++) {

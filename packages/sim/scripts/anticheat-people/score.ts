@@ -13,7 +13,7 @@ import { DEFAULT_SETTINGS } from "@chessroyale/core";
 import { HumanUciEngine } from "@chessroyale/chess";
 import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../src/maia-process.ts";
-import { ROOT, type GameRec } from "../anticheat-real/common.ts";
+import { ROOT, clocksOf, type GameRec } from "../anticheat-real/common.ts";
 import { judgeSide, toUci, type Judged } from "../anticheat-real/judge.ts";
 import { CHUNK, chunkGames, fileSize } from "../anticheat-real/scan.ts";
 import { Sealed } from "../anticheat-real/seal.ts";
@@ -55,14 +55,6 @@ export type PlanRow = [shard: number, c: number, o: number, x: number, side: Pla
 
 export const OTHER_NODES = 60_000;
 
-/** The think times and clocks of a game's plies from its clock record. */
-function times(rec: GameRec): { think: number[]; clock: number[] } {
-  const [base, inc] = rec[2].split("+").map(Number) as [number, number];
-  const clk = rec[12];
-  const clock = clk.map((_, i) => (i >= 2 ? clk[i - 2]! : base));
-  return { clock, think: clk.map((c, i) => Math.max(0, Math.round((clock[i]! - c + (i >= 2 ? inc : 0)) * 1000))) };
-}
-
 export async function engines() {
   const s = DEFAULT_SETTINGS;
   const engine = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
@@ -81,7 +73,7 @@ export async function judgeLine(s: Planned, rec: GameRec, e: Awaited<ReturnType<
     levels: s.lv,
     ...(alt ? { other: async (fen: string) => (await e.other.topMovesAt(fen, 3, OTHER_NODES)).map((x) => x.move) } : {}),
   });
-  return { ...s, term: rec[10], moves, ...times(rec), plies: plies.map(({ maiaLv, maia: _, ...j }) => ({ ...j, ...(maiaLv ? { maia: maiaLv } : {}) })) };
+  return { ...s, term: rec[10], moves, ...clocksOf(rec), plies: plies.map(({ maiaLv, maia: _, ...j }) => ({ ...j, ...(maiaLv ? { maia: maiaLv } : {}) })) };
 }
 
 async function main(name: string): Promise<void> {
