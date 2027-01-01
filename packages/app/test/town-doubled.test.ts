@@ -44,14 +44,13 @@ describe("the town doubled: its bake", () => {
   }, 120_000);
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("files each half's pictures apart: every district of the second half has its own full page and far copy, most of its twin's pixels, and no picture of a copy shares a place with the art it copies", () => {
+  it("files each half's pictures apart: every district of the second half has its own full page, most of its twin's pixels, and no picture of a copy shares a place with the art it copies", () => {
     const m = baked.manifest;
     expect(manifestFrom(JSON.parse(JSON.stringify(m)))).not.toBeNull();
     const t = baked.totals.districts;
     for (const d of BASE.districts) {
       const [a, b] = [t[d.id]!, t[`${d.id}-2`]!];
       expect(b.files, `${d.id}-2's full pages`).toBeGreaterThanOrEqual(1);
-      expect(b.far.files, `${d.id}-2's far copies`).toBeGreaterThanOrEqual(1);
       // (A copy has its homes' buildings, not their bosses or the homes only one town draws: at least half its twin's pixels.)
       expect(b.pixels / a.pixels, `${d.id}-2's pixels against ${d.id}'s`).toBeGreaterThan(0.5);
     }

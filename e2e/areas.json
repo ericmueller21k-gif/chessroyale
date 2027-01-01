@@ -179,6 +179,7 @@
     "packages/*/test/**",
     "packages/sim/**",
     "packages/chess/scripts/**",
+    "packages/server/scripts/**",
     "packages/chess/data/sources/**",
     "packages/chess/data/theory-masters.txt.gz",
     "packages/chess/src/node.ts",

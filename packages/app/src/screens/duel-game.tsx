@@ -1,8 +1,8 @@
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { RANKED_1V1, duelControl } from "@chessroyale/core";
+import { duelControl } from "@chessroyale/core";
 import { other, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
-import { useMedia, useRedrawOn } from "../hooks.ts";
+import { useMedia, useRedrawOn, useTapReady } from "../hooks.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
 import { seatKey } from "../board/yours.ts";
 import { BrainLoadingCard } from "../components/BrainLoadingCard.tsx";
@@ -306,16 +306,9 @@ export interface BareMoves {
   look: ((ply: number) => void) | null;
 }
 
-/**
- * Their draw offer: its words, Accept and Decline. The two come up where other buttons were (a phone's Next arrow, a computer's Resign),
- * so for a moment they take no tap: one already on its way would answer the offer (`drawAnswerWaitMs`, Dec 30).
- */
+/** Their draw offer: its words, Accept and Decline. The two come up where a phone's Next arrow and a computer's Resign were. */
 function DrawOffer({ session, name }: { session: DuelSession; name: string }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const id = setTimeout(() => setReady(true), RANKED_1V1.drawAnswerWaitMs);
-    return () => clearTimeout(id);
-  }, []);
+  const ready = useTapReady();
   return (
     <>
       <span class="dv-draw-words">{t("duel.offersDraw", { name })}</span>

@@ -18,7 +18,8 @@ report, and the load and the bake. Moved from [town-square.md](town-square.md) o
   second reload (`Town.tsx fail`, gl-fail.ts), reported as "no-context" or "not-back", then "retry".
   (Dec 7 to 8 a failing start loaded the old town once instead.) A context lost and back: the loading card comes up, the town's pages are
   fetched again and put on the GPU (`Town3D.refill`, `Town.tsx restoreTown3D`), then it draws again; nothing is drawn meanwhile
-  (`dark()`). Guards (unchanged, now on the engine): `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …",
+  (`dark()`). Lost while the town loads (`loadTown`), the same under the load's own card: the engine builds all but the pictures, and they go
+  on the GPU once the context is back (since Dec 31; until then the town came up without its buildings, or stayed blank). Guards (unchanged, now on the engine): `e2e/town-street-render.spec.ts` "the street town's WebGL context lost: …",
   `e2e/problems.spec.ts` "the town on a device without WebGL 2 …"; the failing start: `e2e/town-street-render.spec.ts` "the world engine
   can't start: …".
 - **The engine** (`packages/app/src/world/`) knows nothing about the town. `types.ts`: a world as data (ground, blocks, sprites, light).
@@ -451,8 +452,8 @@ shades it by its light. Test: `town-kit.test.ts` ("one roof painting a building�
 `districts` names 12 pieces of the plan (every square in exactly one). The bake files a picture under the one district that draws it
 (`pictures.ts` `Want.at`), or under `common` when several do, as for the sidekicks (a page each). A district's pictures are one full page
 (`full.<district>`; what only a player's or an admin's town draws there, a page of its own), so adding a building usually changes its
-district's file and no other. Each comes again at half size on the district's far copies (`far.<district>`): no town loads those since the old
-renderer went (it loaded by district; the engine loads the whole town once). Manifest: `manifest.ts`. Tests: `town-bake.test.ts`.
+district's file and no other. The engine loads the whole town once. (Until Dec 31 the bake also
+made each district's pictures at half size, `far.<district>`, for the old renderer.) Manifest: `manifest.ts`. Tests: `town-bake.test.ts`.
 
 ## Tests
 
