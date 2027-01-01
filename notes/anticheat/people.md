@@ -4,7 +4,7 @@ Newest first. Counts only: never a name, a game link or which random number belo
 
 ## Handoff, Jan 1, 02:40Z (paused)
 1. **Done:** part 1, run 53063231357 (100 learn players). Files: artifacts `shard-0` to `shard-7`. **Download by Jan 4, 01:35Z.** Every reader but builder B has been told.
-2. **Next: choose's main part, on hold for the game's own test runs. The director starts it.** From a checkout of `claude/case-people-plans`: `bash packages/sim/data/anticheat-real-batch/people-go.sh c1 8 learn` (plan sha 11197e783).
+2. **Next: choose's main part, on hold for the game's own test runs. The director starts it.** From a checkout of `claude/case-people-plans`: `bash packages/sim/data/anticheat-real-batch/people-go.sh c1 8 learn` (plan sha 9234bfd94).
 3. **Then, in order** (same script: plan, runners, readers): `k1 8 kept`, `c2 4 mixed`, `l2 8 learn`, `l3 8 learn`, `l4 4 mixed`. The director gives the go for each.
 4. **`k1` is the 50 v 50 test's people.** Start it only once the crowd helper says their key still exists or sends a new one.
 5. **The exam:** the director alone, with their own key. Plans `people-plan-e1` to `e3` (first exam) and `f1` to `f3` (last, 1,000 people), `-to1.sealed` on that branch. Open one, save it gzipped as `people-e1.json.gz` in the same folder, commit and push, then `people-go.sh e1 8 director`.
