@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 01 00:44Z.** #1998 (1 v 1 tutorial: how a move is checked) MERGED, main f71a0b141: when live, look, then tell Eric with hunchess.com/?tutorial=duel. Small matches' rank limit built (claude/anticheat-not-engines 0ece96ebc), reviewer session_01JuCWRvPhmVi5zN4HSUkVgA. Ideas helper's verdict: one idea works (`refit+move late`, top of notes/anticheat/ideas.md): next the duel helper's July check, then its own PR, logged first. Private bars list: by message only (transcript of this session); five values to start, code right before opening.
+  - ERIC (00:43Z): somebody who cheats on a steady 20% of moves plays "exceptionally well in 1 out of every 5 moves", which no human does, above all on hard moves: can't we see that from normal games? Ideas helper tests it over 10 to 100 games, on hard moves, and as a mix by move. Owed to him: at how many games half of them are found.
+
 - **Jan 01 00:39Z.** ERIC (00:31Z): a third opt-in check, JUMP AROUND (random earlier spots, your opponent's move plays, you answer again fast, not in order, game at least 15 to 20 moves deep); he wants it beside the playback. In the brief; helper D draws it first. Design page: notes/anticheat/opt-in.md.
   - SENT TO ERIC, waiting for his yes: the climbing tutorial mockup (claude/tutorial-climb 56abd969e; session_01JuCWRtHYNna31GhPyPDvU3). Numbers and lengths are placeholders. The second player must be a share of moves of which MORE than half are found (40% isn't), from the duel helper.
   - DUEL numbers corrected (held-out players, devices' numbers only, within 20 games): every move 100%, 40% of moves 28% (the earlier 89% from 9 players was wrong), spikes in 4 games of 5 30%; honest 0 of 736. Guard: 4 judged moves + the later ones at 20 to 1 (my yes). Stricter lock if the real players confirm it.
