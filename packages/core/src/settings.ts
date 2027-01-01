@@ -5177,10 +5177,10 @@ export const EXTRA_CHECKS = {
   back: 4, backSecondsEach: 3, backSecondsMore: 2,
   /**
    * The openings: this many, `openMoves` moves of yours in each (the other side's are played for you), this many seconds a move: cold is slower
-   * than in a game (there 95 in 100 of a real 2200's own moves come within 3 s), and nobody has measured it. The player's own openings first: a
-   * position they've made the same move in at least `openSeen` times, between these plies (from move 4 on).
+   * than in a game (there 99 in 100 of a real 2200's own moves come within 5 s in blitz), and nobody has measured it. (The bench can take 5.) The player's own openings first: a
+   * position they've made the same move in at least `openSeen` times, between these plies (6: move 4 on, popular ones too).
    */
-  openings: 3, openMoves: 1, openSeconds: 10, openSeen: 3, openFrom: 6, openTo: 20,
+  openings: 3, openMoves: 1, openSeconds: 8, openSeen: 3, openFrom: 6, openTo: 20,
   /** Then this many fast moves each, this long for each, and how fast the bot answers. Out of time: a share of the starting time, once. */
   fast: 2, fastSeconds: 3, botFastMs: [700, 1_800], costShare: 0.05, costFloorMs: 10_000,
   /** On the bench it comes by itself from a random one of these moves of yours (a real game's would be 15 to 22), and again this many later. */

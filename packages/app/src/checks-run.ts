@@ -18,7 +18,7 @@ export interface CheckSettings {
   openings: number;
   openMoves: number;
   openSeconds: number;
-  /** The opening's name is shown. */
+  /** The opening's name is shown with the position, else once you've answered. */
   named: boolean;
   fast: number;
   fastSeconds: number;
@@ -440,7 +440,7 @@ export class DuelChecks {
       yours: asked || replaying || mine,
       seconds,
       line: step === "jump" ? "An earlier position" : this.aside ? "That works too" : this.late ? "Time's up" : step === "back" || open ? (this.wrong ? "Not that one" : open || ply < last ? `${toMove === "w" ? "White" : "Black"}'s move` : "All done") : step === "fast" ? (mine ? "Your move" : "Their move") : "Clocks stopped",
-      title: live ? "Fast moves" : open ? (set.named ? open.name : "An opening") : set.kind === "open" ? "Openings" : set.kind === "jump" ? "Jump around" : "Play it back",
+      title: live ? "Fast moves" : open ? (set.named || this.spotAt === "played" ? open.name : "An opening") : set.kind === "open" ? "Openings" : set.kind === "jump" ? "Jump around" : "Play it back",
       words: live
         ? `${fast[0]!.toUpperCase()}${fast.slice(1)} fast moves each, with ${WORD[set.fastSeconds]} seconds for each.`
         : step === "wait"

@@ -160,7 +160,8 @@ export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => 
             <Pick label="Moves to play back" disabled={set.kind !== "back"} options={["3", "4", "5"].map((n) => [n, n] as const)} at={String(set.back)} onPick={(n) => change({ back: Number(n) })} />
             <Pick label="Which openings" disabled={!open} options={two("Your own", "Popular ones")} at={popular ? "b" : "a"} onPick={(id) => setPopular(id === "b")} />
             <Pick label="Your moves in each opening" disabled={!open} options={["1", "2", "3"].map((n) => [n, n] as const)} at={String(set.openMoves)} onPick={(n) => change({ openMoves: Number(n) })} />
-            <Pick label="The opening's name" disabled={!open} options={two("Shown", "Hidden")} at={set.named ? "a" : "b"} onPick={(id) => change({ named: id === "a" })} />
+            <Pick label="Seconds for each opening move" disabled={!open} options={two("5 seconds", "8 seconds")} at={set.openSeconds === 5 ? "a" : "b"} onPick={(id) => change({ openSeconds: id === "a" ? 5 : 8 })} />
+            <Pick label="The opening's name" disabled={!open} options={two("Name first", "Name after")} at={set.named ? "a" : "b"} onPick={(id) => change({ named: id === "a" })} />
             <Pick label="Fast moves" options={two("2", "3")} at={set.fast === 2 ? "a" : "b"} onPick={(id) => change({ fast: id === "a" ? 2 : 3 })} />
             <Pick label="Checks in a game" options={two("One", "Three")} at={set.times === 1 ? "a" : "b"} onPick={(id) => change({ times: id === "a" ? 1 : 3 })} />
             <Pick label="How you play" options={two("On your own", "Through a second board")} at={how === "own" ? "a" : "b"} onPick={(id) => setHow(id === "a" ? "own" : "copy")} />

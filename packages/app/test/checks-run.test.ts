@@ -159,8 +159,9 @@ describe("an extra check in the bot game", () => {
     await ms(E.noticeMs);
     await asked(check, "London System");
     await ms(400);
-    check.move("e7e6");
-    expect(view()).toMatchObject({ steps: ["done", "now", "next"], lastMove: "e7e6", yours: false });
+    expect(view().ply, "its most common move played first: six half-moves deep").toBe(6);
+    check.move("g1f3");
+    expect(view()).toMatchObject({ steps: ["done", "now", "next"], lastMove: "g1f3", yours: false });
     await ms(E.openLandMs);
     await asked(check, "Queen's Gambit Declined");
     check.move("a2a4");
@@ -192,10 +193,10 @@ describe("an extra check in the bot game", () => {
     check.start();
     await ms(startMs + E.noticeMs);
     await asked(check, "London System");
-    check.move("c7c5");
+    check.move("c2c3");
     await ms(E.landMs);
-    expect(view()).toMatchObject({ yours: true, lastMove: "c2c3", steps: ["done", "now", "next", "next", "next", "next"] });
-    check.move("d8b6");
+    expect(view()).toMatchObject({ yours: true, lastMove: "b8c6", steps: ["done", "now", "next", "next", "next", "next"] });
+    check.move("b1d2");
     await ms(E.openLandMs);
     const spot = popularSpots().find((s) => s.name === "Queen's Gambit Declined")!;
     const real = spot.next;
@@ -208,6 +209,19 @@ describe("an extra check in the bot game", () => {
     expect(view()).toMatchObject({ lastMove: "c4d5", steps: ["done", "done", "done", "now", "next", "next"] });
     expect(events.at(-1)![1]).toMatchObject({ known: true, same: false, out: false });
     (spot as { next: typeof real }).next = real;
+    check.dispose();
+    g.dispose();
+  });
+
+  it("the name after: hidden until you've answered", async () => {
+    const { g, check } = await game("w", 20, "open", { named: false });
+    check.start();
+    await ms(startMs + E.noticeMs);
+    await asked(check, "An opening");
+    check.move("c2c3");
+    expect(check.view(Date.now())!.title).toBe("London System");
+    await ms(E.openLandMs);
+    await asked(check, "An opening");
     check.dispose();
     g.dispose();
   });

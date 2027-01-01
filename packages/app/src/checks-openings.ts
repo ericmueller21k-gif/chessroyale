@@ -38,7 +38,16 @@ export function plain(line: readonly string[], fen: string, usual: string): bool
 }
 
 let made: readonly OpeningSpot[] | null = null;
-export const popularSpots = (): readonly OpeningSpot[] => (made ??= popular.openings.map(({ name, moves }) => ({ name, own: false, seen: 0, moves: moves.split(" "), next: popularNext })));
+/** Each popular opening, from `openFrom` half-moves on: a shallower one (the start is quick to copy) goes on by its most common moves, to one worth asking. */
+export const popularSpots = (): readonly OpeningSpot[] =>
+  (made ??= popular.openings.map((o) => {
+    const moves = o.moves.split(" ");
+    for (let fen = fenOf(moves), usual = popularNext(fen)[0]; usual && (moves.length < E.openFrom || plain(moves, fen, usual)); usual = popularNext(fen)[0]) {
+      moves.push(usual);
+      fen = applyMove(fen, usual);
+    }
+    return { name: o.name, own: false, seen: 0, moves, next: popularNext };
+  }).filter((s) => asks(s, 1)));
 
 /** Whether the usual moves go on for this many plies from a position. */
 export function goesOn(spot: OpeningSpot, fen: string, plies: number): boolean {
@@ -89,7 +98,10 @@ export function ownSpots(games: readonly PastGame[], library: readonly Opening[]
   return found;
 }
 
-/** `n` openings to ask: the player's own first (then the made-up ones), then popular ones, no two of one family; today's color before the other. Never a position of this game. */
+/**
+ * `n` openings to ask: the player's own first (then the made-up ones), today's color before the other; then popular ones of either
+ * color, no two of one family. Never a position of this game.
+ */
 export function pickSpots(n: number, moves: number, own: readonly OpeningSpot[], game: PastGame, used: ReadonlySet<string> = new Set()): OpeningSpot[] {
   const here = new Set([START_FEN]);
   game.moves.reduce((fen, m) => (here.add(keyOf(applyMove(fen, m))), applyMove(fen, m)), START_FEN);
@@ -97,7 +109,7 @@ export function pickSpots(n: number, moves: number, own: readonly OpeningSpot[],
   const side = (s: OpeningSpot) => Number((s.moves.length % 2 ? "b" : "w") !== game.you);
   const family = (s: OpeningSpot) => s.name.split(/[:,]/)[0];
   const picked: OpeningSpot[] = [];
-  for (const s of [...mix(own).sort((a, b) => Number(!!a.made) - Number(!!b.made) || side(a) - side(b)), ...mix(popularSpots()).sort((a, b) => side(a) - side(b))]) {
+  for (const s of [...mix(own).sort((a, b) => Number(!!a.made) - Number(!!b.made) || side(a) - side(b)), ...mix(popularSpots())]) {
     if (picked.length === n) break;
     if (!used.has(s.name) && !picked.some((p) => p.name === s.name || (!s.own && family(p) === family(s))) && !here.has(keyOf(fenOf(s.moves))) && asks(s, moves)) picked.push(s);
   }
