@@ -1,0 +1,235 @@
+From dc0c967be38fcdb982bf8a64f1b67abcecc1fe33 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 02:14:39 +0000
+Subject: [PATCH] 1 v 1: our own program scores a few moves of every ranked
+ game
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtWVkafY8ikhuYHd1q
+
+diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
+index 9e79e1f51..7d924ffde 100644
+--- a/docs/areas/fairplay.md
++++ b/docs/areas/fairplay.md
+@@ -385 +385,3 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+-    different builds). No move counts from one device alone, so nothing waits on the engine server first and no evidence is projected.
++    different builds), `spot` (plies drawn, and scored by us). **In a game both devices agreed on, our program scores `spotPlies` (2) plies a
++    side too** (Jan 1, [the decision](../decisions/2027-01-01-duel-rescore.md)), drawn at random on the server once every ply has a number (`drawSpot`;
++    `judged.s`); one that differs on the same build, and it scores the rest (`spotWanted`). No move counts from one device alone, so nothing waits on the engine server first and no evidence is projected.
+@@ -564 +566 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+-  - 1.6: our program re-scores a random share of the games both devices agreed on (two colluding devices write the evidence today).
++  - 1.6: done Jan 1, a few plies of every game (`spotPlies`, above).
+diff --git a/docs/areas/ops.md b/docs/areas/ops.md
+index 37f5d94a5..804d9db28 100644
+--- a/docs/areas/ops.md
++++ b/docs/areas/ops.md
+@@ -462 +462 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
+-    a difference, two builds), with `judge.ts` (`GET /api/admin/residents/judge` lists them oldest first, `POST` the numbers with its
++    a difference, two builds) or that was drawn at random (`spotPlies`, 4 a game, Jan 1), with `judge.ts` (`GET /api/admin/residents/judge` lists them oldest first, `POST` the numbers with its
+diff --git a/docs/decisions/2027-01-01-duel-rescore.md b/docs/decisions/2027-01-01-duel-rescore.md
+new file mode 100644
+index 000000000..c057a8485
+--- /dev/null
++++ b/docs/decisions/2027-01-01-duel-rescore.md
+@@ -0,0 +1,19 @@
++# 1 v 1: our own program scores a few moves of every ranked game (Jan 1, 2027)
++
++**Why:** our own program should have a say in every ranked 1 v 1 game.
++
++**Now:** once both devices agree on every move, the server draws two of each player's moves at random (`FAIRPLAY.duel.spotPlies`), and our
++residents' program scores them with the same build. The game settles when they're in.
++
++- Our numbers stand for those moves.
++- A device's number that differs from ours on the same build: our program scores the rest of the game, and the game is read on our numbers.
++- The difference is noted on the side's check as before (`x`), for a person. It raises no watch or review by itself (`disputeWatch`).
++
++**Calls made**
++- The draw is made on the server and kept on the game's row. The app gets the same answer as before.
++- Our program away: the game settles on the devices' numbers after the existing `programWaitHours`. The check shows how many of the drawn
++  moves were scored (`n.spot`), and nobody is held to account for it.
++- A game against a resident, or between two accounts on one device, has every move scored by our program already, so nothing is drawn.
++- A game's level now comes when our program has scored it (`settleMinutes` after the game at the earliest), where it came at once before.
++
++**Cost:** 4 moves a game, about 3 s of the host's time.
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index dbfcd9c6d..c607f2860 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -8201,0 +8202,5 @@ export const FAIRPLAY = {
++    /**
++     * Plies a side our residents' program scores too in a ranked game between two people, drawn at random once both devices' numbers are in
++     * (Jan 1, docs/decisions/2027-01-01-duel-rescore.md). 0: none, and a game both devices agree on settles at once.
++     */
++    spotPlies: 2,
+diff --git a/packages/server/src/admin.ts b/packages/server/src/admin.ts
+index 7448c2606..f6848d4d0 100644
+--- a/packages/server/src/admin.ts
++++ b/packages/server/src/admin.ts
+@@ -1232 +1232 @@ function duelCard(g: CaseDetail["duels"][number]): string {
+-  const counts = n ? ` · ${n.agreed ?? 0} agreed by both devices, ${n.ours ?? 0} scored by our program${n.builds ? ` (${n.builds} where the devices ran different builds)` : ""}, ${n.missing ?? 0} scored by nobody${c.sameDevice ? " (the two accounts share a device: our program scored every move)" : ""}` : "";
++  const counts = n ? ` · ${n.agreed ?? 0} agreed by both devices, ${n.ours ?? 0} scored by our program${n.spot ? ` (${n.spot[1]} of ${n.spot[0]} drawn at random)` : ""}${n.builds ? ` (${n.builds} where the devices ran different builds)` : ""}, ${n.missing ?? 0} scored by nobody${c.sameDevice ? " (the two accounts share a device: our program scored every move)" : ""}` : "";
+diff --git a/packages/server/src/fairplay-duel.ts b/packages/server/src/fairplay-duel.ts
+index d548003dc..d50a82515 100644
+--- a/packages/server/src/fairplay-duel.ts
++++ b/packages/server/src/fairplay-duel.ts
+@@ -13 +13,2 @@
+- *     lied (Dec 1, simplified: no side is left alone). It prices every move with Maia (`residentsHumanList` / `residentHuman`).
++ *     lied (Dec 1, simplified: no side is left alone). In a game both devices agreed on, it scores a few plies drawn at random too
++ *     (`duel.spotPlies`, drawSpot, Jan 1). It prices every move with Maia (`residentsHumanList` / `residentHuman`).
+@@ -64,0 +66,2 @@ export interface DuelCounts {
++  /** Plies drawn for our program to score too (`duel.spotPlies`), and how many of them it did before the game settled. */
++  spot?: [drawn: number, scored: number];
+@@ -338,0 +342,2 @@ interface Judged {
++  /** The plies drawn for our program to score too, once every ply had both devices' number (drawSpot). */
++  s?: number[];
+@@ -362,0 +368,27 @@ function oursWanted(j: Judged, plies: readonly number[], resident: Record<Color,
++/** `n` plies of each side at random (never told to a device). */
++function drawSpot(plies: readonly number[], n: number): number[] {
++  const out: number[] = [];
++  for (const c of ["w", "b"] as const) {
++    const left = plies.filter((p) => sideOf(p) === c);
++    while (left.length && out.filter((p) => sideOf(p) === c).length < n) {
++      const at = Math.floor((crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32) * left.length);
++      out.push(...left.splice(at, 1));
++    }
++  }
++  return out.sort((a, b) => a - b);
++}
++
++/** Whether a device's number for a ply differs from our program's on the same build, where two honest runs are identical. */
++const differs = (j: Judged, ply: number): boolean =>
++  (["w", "b"] as const).some((c) => !!j.v?.r && j.v[c] === j.v.r && !!j.r?.[ply] && !!j[c]?.[ply] && !same(j[c]![ply], j.r![ply]));
++
++/**
++ * The drawn plies our program hasn't scored yet (`s`); once it has, and a device's number for one differs from ours, the rest of the game:
++ * it's read on our numbers then.
++ */
++function spotWanted(j: Judged, plies: readonly number[]): number[] {
++  const left = (j.s ?? []).filter((p) => !j.r?.[p]);
++  if (left.length || !(j.s ?? []).some((p) => differs(j, p))) return left;
++  return plies.filter((p) => !j.r?.[p]);
++}
++
+@@ -374 +406 @@ const versionOf = (v: unknown, max: number): string | null => (typeof v === "str
+- * number standing (plyOf), it settles at once. Answers only whether it has settled: never what was kept (the review's N2).
++ * number standing (plyOf), it settles; between two people, only once our program has scored a few plies drawn then (drawSpot, spotWanted). Answers only whether it has settled: never what was kept (the review's N2).
+@@ -404,0 +437,9 @@ async function takeNumbers(sql: Sql, row: GameRow & { fair_at: number | null },
++  if (!residents.size && !j.s && FAIRPLAY.duel.spotPlies) {
++    // (Drawn once: of two posts at the same instant, the first's draw stands. Plies our program scored already need no second look.)
++    const drawn = drawSpot(plies.filter((p) => !j.r?.[p]), FAIRPLAY.duel.spotPlies);
++    if (drawn.length) {
++      await sql.run("UPDATE ranked_1v1_games SET judged = json_set(judged, '$.s', json(?)) WHERE id = ? AND fair_at IS NULL AND json_extract(judged, '$.s') IS NULL", JSON.stringify(drawn), row.id);
++      return false;
++    }
++  }
++  if (!residents.size && spotWanted(j, plies).length) return false;
+@@ -443 +484 @@ const slotOf = (id: string, slots: number) => [...id].reduce((a, ch) => (a * 31
+- * settled right here. `slot`: the program's judge loop of `slots` (N-a).
++ * settled right here. The plies drawn for our program in a game its devices agreed on (spotWanted) are listed alike. `slot`: the program's judge loop of `slots` (N-a).
+@@ -467 +508 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(),
+-    const need = oursWanted(j, plies, resident, shared);
++    const need = [...new Set([...oursWanted(j, plies, resident, shared), ...(resident.w || resident.b ? [] : spotWanted(j, plies))])].sort((a, b) => a - b);
+@@ -764,0 +806,2 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
++    const drawn = resident[other(c)] ? [] : (j.s ?? []).filter((p) => sideOf(p) === c);
++    if (drawn.length) n.spot = [drawn.length, drawn.filter((p) => j.r?.[p]).length];
+diff --git a/packages/server/test/fairplay-duel-detection.test.ts b/packages/server/test/fairplay-duel-detection.test.ts
+index 0cda9723f..0b7c43f53 100644
+--- a/packages/server/test/fairplay-duel-detection.test.ts
++++ b/packages/server/test/fairplay-duel-detection.test.ts
+@@ -117 +117,8 @@ const side = async (sql: Sql, id: string, c: "w" | "b") => JSON.parse((await row
+-const post = (sql: Sql, user: { id: string }, id: string, r: Record<string, JudgeReport>, at: number, version: { app: string; engine: string } | undefined = BUILD) => acceptJudging(sql, user, { game: id, reports: r, ...(version ? { version } : {}) }, at);
++/** A device's post alone; `post` has our program score the plies drawn once both devices agree (duel.spotPlies) right after, as the devices did. */
++const send = (sql: Sql, user: { id: string }, id: string, r: Record<string, JudgeReport>, at: number, version: { app: string; engine: string } | undefined = BUILD) => acceptJudging(sql, user, { game: id, reports: r, ...(version ? { version } : {}) }, at);
++const post: typeof send = async (sql, user, id, r, at, version) => {
++  const out = await send(sql, user, id, r, at, version);
++  const drawn = (JSON.parse((await row(sql, id))?.judged ?? "{}") as { s?: number[] }).s;
++  if (!drawn) return out;
++  return residentJudging(sql, { game: id, reports: Object.fromEntries(drawn.map((p) => [String(p), r[String(p)]!])), version: { engine: duelJudgeVersion() } }, at);
++};
+@@ -199 +206 @@ describe("both devices score a finished game, and our residents' program what th
+-  it("both alike on one build: settled at once, each player's moves from the other's device, agreed; our program isn't asked", async () => {
++  it("both alike on one build: settled once our program has scored the plies drawn, each player's other moves from the other's device, agreed; it isn't asked again", async () => {
+@@ -210 +217 @@ describe("both devices score a finished game, and our residents' program what th
+-    expect(await side(sql, id, "w")).toMatchObject({ src: "devices", done: true, n: { agreed: whites, ours: 0, missing: 0 } });
++    expect(await side(sql, id, "w")).toMatchObject({ src: "devices", done: true, n: { agreed: whites - FAIRPLAY.duel.spotPlies, ours: FAIRPLAY.duel.spotPlies, missing: 0 } });
+@@ -221,0 +229,77 @@ describe("both devices score a finished game, and our residents' program what th
++  describe("a few plies of an agreed game are scored by our program too (docs/decisions/2027-01-01-duel-rescore.md)", () => {
++    const honest: Who = { w: human, b: human };
++    const drawnOf = async (sql: Sql, id: string) => (JSON.parse((await row(sql, id))!.judged ?? "{}") as { s?: number[] }).s;
++    /** A game between Ann and Bob both devices agree on, its plies drawn. */
++    const game = async (n: number, at = T0) => {
++      const s = await setup();
++      const moves = line(n);
++      const id = await s.play(moves, at);
++      const r = reports(moves, honest);
++      const answers = [await send(s.sql, s.ann, id, r, at + MIN), await send(s.sql, s.bob, id, r, at + MIN)];
++      return { ...s, moves, id, r, answers };
++    };
++
++    it("drawn once both agree, duel.spotPlies a side, and told to nobody; then the game settles, its numbers the same", async () => {
++      const { sql, ann, moves, id, r, answers } = await game(21);
++      expect(answers).toEqual([{ ok: true, settled: false }, { ok: true, settled: false }]);
++      const drawn = (await drawnOf(sql, id))!;
++      for (const c of [0, 1]) expect(new Set(drawn.filter((p) => p % 2 === c)).size).toBe(FAIRPLAY.duel.spotPlies);
++      expect(drawn.every((p) => duelJudgePlies(moves).includes(p))).toBe(true);
++      // (A device posting again neither changes the draw nor settles the game.)
++      expect(await send(sql, ann, id, r, T0 + 2 * MIN)).toEqual({ ok: true, settled: false });
++      expect(await drawnOf(sql, id)).toEqual(drawn);
++      expect((await residentsJudgeList(sql, 20, due)).games).toEqual([{ game: id, moves, plies: drawn }]);
++      await program(sql, { [id]: moves }, honest, due);
++      expect((await row(sql, id))!.fair_at).toBe(due);
++      const w = await side(sql, id, "w");
++      expect(w.n.spot).toEqual([FAIRPLAY.duel.spotPlies, FAIRPLAY.duel.spotPlies]);
++      expect(w.x).toBeUndefined();
++      expect(w.m).toHaveLength(duelJudgePlies(moves).filter((p) => p % 2 === 0).length);
++      expect((await residentsJudgeList(sql, 20, due + MIN)).games).toEqual([]);
++    });
++
++    it("the draw is at random: the same game gives different plies", async () => {
++      const seen = new Set<string>();
++      for (let i = 0; i < 6; i++) {
++        const { sql, id } = await game(21);
++        seen.add(JSON.stringify(await drawnOf(sql, id)));
++      }
++      expect(seen.size).toBeGreaterThan(1);
++    });
++
++    it("a number that differs from ours: the whole game is scored again and read on our numbers, noted, and nobody's level moves for the difference alone", async () => {
++      const { sql, ann, bob, moves, id } = await game(22);
++      const drawn = (await drawnOf(sql, id))!;
++      const off = drawn[0]!;
++      const all = reports(moves, honest);
++      const ours: Record<string, JudgeReport> = { ...all, [off]: report(duelPositions(moves)[off]!, moves[off]!, (m, p) => human(off)(m, p) - 0.1) };
++      const says = (plies: number[]) => residentJudging(sql, { game: id, reports: Object.fromEntries(plies.map((p) => [String(p), ours[String(p)]!])), version: { engine: duelJudgeVersion() } }, due);
++      expect(await says(drawn)).toEqual({ ok: true, settled: false });
++      const rest = duelJudgePlies(moves).filter((p) => !drawn.includes(p));
++      expect((await residentsJudgeList(sql, 20, due)).games).toEqual([{ game: id, moves, plies: rest }]);
++      expect(await says(rest)).toEqual({ ok: true, settled: true });
++      const [w, b] = [await side(sql, id, "w"), await side(sql, id, "b")];
++      expect([w.n.agreed, b.n.agreed, w.n.missing, b.n.missing]).toEqual([0, 0, 0, 0]);
++      expect((off % 2 ? b : w).x).toEqual({ own: 1, theirs: 1 });
++      expect((off % 2 ? w : b).x).toBeUndefined();
++      for (const u of [ann, bob]) expect(await sql.first("SELECT status FROM fairplay_cases WHERE user_id = ? AND status != 'none'", u.id)).toBeNull();
++    });
++
++    it("another build of ours proves no difference; our program away, the game settles on the devices' numbers after programWaitHours, held against nobody", async () => {
++      const A = await game(23);
++      const drawn = (await drawnOf(A.sql, A.id))!;
++      const other = reports(A.moves, { w: () => engine, b: () => engine });
++      expect(await residentJudging(A.sql, { game: A.id, reports: Object.fromEntries(drawn.map((p) => [String(p), other[String(p)]!])), version: { engine: "another build" } }, due)).toEqual({ ok: true, settled: true });
++      expect((await side(A.sql, A.id, "w")).x).toBeUndefined();
++      const B = await game(23);
++      const late = T0 + (FAIRPLAY.duel.programWaitHours * 60 + 1) * MIN;
++      expect(await duelRun(B.sql, late - 2 * MIN)).toMatchObject({ settled: 0 });
++      expect(await duelRun(B.sql, late)).toMatchObject({ settled: 1 });
++      for (const c of ["w", "b"] as const) {
++        const x = await side(B.sql, B.id, c);
++        expect(x.n).toMatchObject({ ours: 0, missing: 0, spot: [FAIRPLAY.duel.spotPlies, 0] });
++        expect(x.x).toBeUndefined();
++      }
++    });
++  });
++
+@@ -257 +341,2 @@ describe("both devices score a finished game, and our residents' program what th
+-    expect(w.n).toMatchObject({ ours: 1, missing: 0 });
++    // (Its ply 8, and the plies drawn once every ply had a number.)
++    expect(w.n).toMatchObject({ ours: 1 + FAIRPLAY.duel.spotPlies, missing: 0 });

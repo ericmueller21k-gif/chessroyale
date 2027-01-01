@@ -3,6 +3,8 @@
 Everything we know, are building and still can't do, in one place, for any agent that lends a hand. Eric, Dec 31: "we definitely need all of this somewhere consolidated … where the agents can be collaboratively kind of seeing this."
 **Treat the repo as private (Eric, Jan 1):** numbers, weak spots, designs and results all stand here. Only these stay out: which kinds of engine user the locked exam keeps back (the builders read this page, and the exam has to surprise them), and, as anywhere, keys, real people's names and player emails.
 
+**The helpers' own messages, word for word:** `notes/messages/` (findings, numbers and handoffs by day, with a list).
+
 Live system: `docs/areas/fairplay.md` (main), code `packages/anticheat`, `packages/server/src/fairplay*.ts`, the host's program `scripts/residents/`. Reports: `reports/fairplay*.md`, `reports/anticheat-pool.md`. Reviewer's API: `docs/fairplay-reviewer.md`.
 **Each lane keeps its own page here: `notes/anticheat/<lane>.md`** (newest first: what was tried, on how many players, the result, dead or alive). Edit only your own; the director keeps this one.
 

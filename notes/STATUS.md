@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 04:10Z: EVERYTHING THAT WAS HELD "BY MESSAGE ONLY" IS NOW ON GITHUB** (Eric, twice tonight: if one more thing isn't put in GitHub because it's public, he shuts everything down). `notes/messages/` has 513 of the helpers' messages word for word, with a list in its README: the reviewers' findings, weak spots, the Control Room's protection plan, the judges' and reader A's handoffs, all numbers. `notes/patches/duel-rescore.patch` (base 8e33f47c5, `git apply --unidiff-zero --index`) and `notes/patches/crowd-held-sim.ts` (the crowd's frozen file) too. **Any older line here that says "by message only", "not public" or "in no file" is void.** New findings go straight into notes and PRs. Not saved, for reasons that have nothing to do with the repo being public: the exam's hidden kinds (the builders read these notes) and keys.
+
 - **Jan 1, 04:16Z.** 1 v 1 rules: **PR #2010** open at e54010041 (full-e2e); the helper holds its pushes until it merges. Step 1 of the every-move job is in `notes/anticheat/duel.md`: pooled by game 1 / 2 / 3 / 4 / 5 in 12 / 31 / 46 / 59 / 72%, honest 0; the cause is that 57% of the moves after the book are dropped as already decided (the 12-move minimum is only 3%; Eric told, with my correction). Step 2 under way: a to i.
 - **The climb** is saved at claude/tutorial-climb d47ab5b87 (bars and main joined, the sweep fixed). Before it goes on: the two new runs, the new "notices" line, and the "first 10 games" line out. The counts themselves stay: Eric asked for the real number on Jan 1 ("I want the actual number there").
 
