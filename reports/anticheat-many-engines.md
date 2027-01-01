@@ -4,6 +4,46 @@
 
 Ranges are 95%, with players drawn again.
 
+## How many games it takes to catch an every-move user (bar B)
+
+The 1 v 1 helper's rule: the odds over the last 2, 3, 4, 5 or 6 games in a row pass a bar that one honest run in 50,000 passes, and the moves past each game's first 8 point to an engine too (1.5 or more). Won positions, only moves and recaptures count, lost ones don't. No bar goes below 0. Each run length has its own bar. Each engine is read by a fit that never met it. 114 people with every engine's moves put into their first 6 games; the bars stand on 142 honest people's 2,772 games.
+
+| Engine on every move | Game 2 | Game 3 | Game 4 | Game 5 | Game 6 | Half caught by | 9 in 10 caught by |
+|---|---|---|---|---|---|---|---|
+| our judge's own | 96% | 98% | 99% | 99% | 99% | game 2 | game 2 |
+| Stockfish 19, full network | 72% | 87% | 94% | 98% | 98% | game 2 | game 4 |
+| Stockfish 16, phone | 76% | 89% | 97% | 98% | 99% | game 2 | game 4 |
+| Stockfish 10 | 41% | 61% | 79% | 86% | 89% | game 3 | past game 6 |
+| Ethereal 12 | 25% | 46% | 62% | 76% | 81% | game 4 | past game 6 |
+| Stockfish 16, weak | 18% | 38% | 49% | 57% | 69% | game 5 | past game 6 |
+| Toga II 3 | 18% | 32% | 44% | 57% | 63% | game 5 | past game 6 |
+| Glaurung 2.2 | 10% | 23% | 30% | 39% | 46% | past game 6 | past game 6 |
+
+- **Honest people:** none of 2,057 to 2,625 runs of each length passed. The bars (8.6, 7.1, 7.3, 0, 0 for 2 to 6 games) come from a curve carried past what was seen.
+- **Five run lengths are five chances.** At 1 in 50,000 for all five together: Stockfish 19 62% by game 2 and 92% by game 4; Stockfish 10 half by game 4; Ethereal by game 5; weak Stockfish 16 and Toga by game 6; Glaurung 36% by game 6.
+- **Reading the last 2 games alone** (no longer runs) gets 31% of Glaurung's and 46% of Toga's by game 6.
+- **Learned openings:** with 8 moves past the book learned in every game, 0.2% of honest runs of 2 pass and 0 of longer ones; with 12, 16% of runs of 2 and 7% of runs of 6.
+- **Ranges:** about 9 points either way (114 people). A second way to set the bars (any games of one person, 200 draws each) moves the rows by 7 points at most.
+- **Not covered:** people read well below their real strength (new, back after a break, strong at one speed). Their later games lean the same way each time, so longer runs are the risk for them.
+
+`packages/sim/scripts/anticheat-engines/games-to-catch.ts`, `FLOOR=0` (`SPLIT=1` for the five together, `DRAWN=1` for the second way).
+
+## Four rules side by side after two games
+
+Bars that catch none of 2,138 honest pairs of games (132 people) and none of the 10 theory players' 247 pairs; 20 moves or more; every move, won positions included.
+
+| Rule | Bar | Stockfish 19 | Stockfish 16, phone | Stockfish 10 | Ethereal 12 | Stockfish 16, weak | Toga II 3 | Glaurung 2.2 | Honest pairs over it with 4 / 8 learned moves |
+|---|---|---|---|---|---|---|---|---|---|
+| First choice, share | 76% | 25% | 19% | 8% | 5% | 3% | 4% | 4% | 0.3% / 8.0% |
+| Within 20 centipawns, share | 86% | 33% | 31% | 9% | 4% | 6% | 4% | 4% | 0.2% / 3.1% |
+| A run of 8 in 10, then the share | 76% | 14% | 14% | 4% | 1% | 3% | 3% | 1% | 0.1% / 4.5% |
+| The odds | 0.4 | 87% | 89% | 75% | 57% | 55% | 47% | 33% | 2.1% / 23% |
+
+- **The odds were kept, the other three dropped** (director, Jan 1). Bar B sits higher than this table's, so it catches fewer after two games.
+- **Honest people who came closest by the odds:** -4.2 (read at 2319), -5.3 (1293), -6.4 (2026), -6.5 (1222), -7.1 (1000), -7.5 (1472). Their own middle pairs are between -22 and -38.
+
+`four-rules.ts` beside it.
+
 ## Caught after one, two, three and five games, by today's counted moves
 
 The bars are today's (8 for one game, 11 for two in a row, 14 for a longer run), with the guard: the moves past each game's first four must say so on their own. The honest players were never flagged at these bars.

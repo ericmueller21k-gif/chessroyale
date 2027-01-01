@@ -10,6 +10,8 @@ import { COUNTS, edgeGames, engineGames, fitOf, odds, prepared, type Fit, type G
 const LENGTHS = [2, 3, 4, 5, 6];
 const PER = Number(process.env.PER ?? 50_000) * (process.env.SPLIT ? LENGTHS.length : 1);
 const [CUT, NEED] = [8, 1.5];
+/** FLOOR=0: never pooled on games that add up to a person's. */
+const FLOOR = Number(process.env.FLOOR ?? -Infinity);
 const counts = (g: Game): Game => ({ ...g, by: Object.fromEntries(Object.entries(g.by).map(([k, v]) => [k, v.filter((m) => COUNTS.has(m.why))])) });
 const mine = engineGames(process.env.DATA!).filter((g) => g.full).map(counts);
 const first = mine.filter((g) => g.n < 2);
@@ -47,7 +49,7 @@ const barFor = (e: string | null, h: number, k: number) => {
   const v = barRuns.get(k)!.map((r) => r.reduce((t, g) => t + once.get(g)!, 0)).sort((a, b) => b - a);
   const c = Math.max(5, Math.round(v.length / 100));
   const beta = v.slice(0, c).reduce((t, x) => t + x - v[c]!, 0) / c;
-  const out = { bar: v[c]! + beta * Math.log((c / v.length) * PER), top: v[0]!, n: v.length };
+  const out = { bar: Math.max(FLOOR, v[c]! + beta * Math.log((c / v.length) * PER)), top: v[0]!, n: v.length };
   bars.set(key, out);
   return out;
 };
