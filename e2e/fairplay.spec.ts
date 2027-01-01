@@ -332,11 +332,12 @@ test("ranked 1 v 1 (Dec 1): both players' devices score the finished game, each 
   const ids = { w: await myId(white), b: await myId(black) };
   const row = () => localSql(page, "SELECT fair_at, checked FROM ranked_1v1_games WHERE white_id = ? AND black_id = ?", ids.w, ids.b) as Promise<{ fair_at: number | null; checked: string | null }[]>;
   await expect.poll(async () => (await row())[0]?.fair_at ?? null, { timeout: 60_000 }).not.toBeNull();
-  const checked = JSON.parse((await row())[0]!.checked!) as Record<"w" | "b", { src: string; n: Record<string, number>; m: unknown[] }>;
+  const checked = JSON.parse((await row())[0]!.checked!) as Record<"w" | "b", { src: string; n: Record<string, number | number[]>; m: unknown[] }>;
   for (const c of ["w", "b"] as const) {
     expect(checked[c].src).toBe("devices");
-    // (Both apps name the same build, so their numbers are compared and agree: our program isn't asked. Dec 1, simplified.)
-    expect(checked[c].n).toEqual({ agreed: 2, ours: 0, missing: 0 });
+    // (Both apps name the same build, so their numbers are compared and agree: nothing waits for our program. Both plies a side are drawn for it to
+    // score later, which it hasn't here. Jan 1.)
+    expect(checked[c].n).toEqual({ agreed: 2, ours: 0, missing: 0, spot: [2, 0] });
     expect(checked[c].m).toHaveLength(2);
   }
 });
@@ -416,8 +417,8 @@ test("ranked 1 v 1 (Dec 1): a cheating account's games, posted by both devices a
   await expect(admin.locator(".card", { hasText: /^1 v 1 level: review/ })).toBeVisible();
   await admin.getByRole("button", { name: "Weigh their 1 v 1 games now" }).click();
   await expect(admin.getByText(/^1 v 1 level: review \(evidence [\d.]+\)\.$/)).toBeVisible();
-  // Each checked game: both devices agreed on every move, and every move of Ed's near the engine's best.
-  await expect(admin.locator(".card", { hasText: /(\d+) agreed by both devices, 0 scored by our program, 0 scored by nobody.*The judge's numbers: near the engine's best on \1 of \1 moves checked/ })).toHaveCount(3);
+  // Each checked game: both devices agreed on every move (two a side drawn for our program, not scored yet), and every move of Ed's near the engine's best.
+  await expect(admin.locator(".card", { hasText: /(\d+) agreed by both devices, 0 scored by our program \(0 of 2 drawn at random\), 0 scored by nobody.*The judge's numbers: near the engine's best on \1 of \1 moves checked/ })).toHaveCount(3);
   // The 1 v 1 tab: Ed, at review and pooled, with his signals; Hal nowhere.
   await admin.goto("/admin/fairplay?status=1v1");
   const row = admin.locator("tr", { has: admin.locator(`a[href="/admin/fairplay/case/${ed}"]`) });
