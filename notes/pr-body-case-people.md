@@ -5,6 +5,7 @@
 - `anticheat-people/find.ts` finds players no earlier run could have drawn.
 - `anticheat-people/plan.ts` draws them (evenly over ratings and clocks), splits them by player into learn, choose and exam, leaves out accounts Lichess marked or closed, and writes each part's plan and its sealed player table. 250 choose players are kept for one 50 v 50 test.
 - `anticheat-people/score.ts` scores a part on GitHub's runners: the judge, Maia at several strengths, and a second engine for one player in three. Every result is sealed to its readers' keys.
+- `anticheat-people/fill.ts` scores the moves that batch passes over, for a reader that needs every move (version 1's second reading). On 174 moves already scored, it gave identical numbers.
 - `anticheat-real/judge.ts` and `scan.ts` gain options for this. Without them, both take the same path as before.
 - **Clock error fixed** in judge, scale, slow, timing and anchored: a tournament player who gives up the increment for half the clock had it added to every think time. One shared function now, `clocksOf` in `anticheat-real/common.ts`.
 - **Memory error fixed** in `scan.ts`: each kept game held on to the 35 MB of text its player's name was cut from, which crashed the second batch. Both readers give identical games on one shard (517 sides); a whole process now peaks at 1.4 GB.
