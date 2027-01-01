@@ -153,6 +153,30 @@ describe("the quick moves at the lower level (logged only)", () => {
 });
 
 describe("the judge's loop (scripts/residents/judge.ts, judgeLoop)", () => {
+  it("after a long game it reads the list again, so what's more urgent comes first; one the server failed on holds up no other", async () => {
+    const moves = Array.from({ length: 16 }, (_, i) => ["g1f3", "g8f6", "f3g1", "f6g8"][i % 4]!);
+    const long = Array.from({ length: 13 }, (_, i) => i + 2);
+    const posts: string[] = [];
+    const done = new Set<string>();
+    let reads = 0;
+    const api = {
+      async request(method: string, _path: string, opts: { body?: { game: string } } = {}) {
+        if (method === "GET") {
+          reads++;
+          const listed = [...(reads > 1 ? [{ game: "URGENT", plies: [2] }] : []), { game: "A", plies: long }, { game: "B", plies: long }];
+          return { status: 200, body: { games: listed.filter((g) => !done.has(g.game)).map((g) => ({ ...g, moves })) } };
+        }
+        const id = opts.body!.game;
+        if (posts.at(-1) !== id) posts.push(id);
+        if (id === "A") return { status: 500, body: null };
+        done.add(id);
+        return { status: 200, body: { ok: true, settled: true } };
+      },
+    };
+    await judgeLoop(api as unknown as Parameters<typeof judgeLoop>[0], { stopping: () => reads >= 5, error: () => {}, log: () => {}, paused: () => {} }, 0, 1, 1);
+    expect(posts).toEqual(["A", "URGENT", "B"]);
+  }, 60_000);
+
   it("other plies of a game it just scored are new work, scored at once; the same plies, refused, aren't asked again", async () => {
     const moves = ["e2e4", "e7e5", "g1f3", "b8c6"];
     const posts: string[][] = [];
@@ -215,10 +239,30 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
     const filled = { ...work(false), price: async (_ask: HumanAsk, quick?: QuickPrices) => (Object.assign(quick!, { "8": 0.2 }), { "8": [0.5, 0.3, 0.5] as [number, number, number] }) };
     await humanPass(api, world, filled, new Map());
     const body = (c: typeof calls) => c.find((x) => x.method === "POST" && x.path === "/api/admin/residents/human")!.body;
-    expect(body(calls)).toEqual({ game: "G1", side: "w", level: 1800, prices: { "8": [0.5, 0.3, 0.5] }, quick: { "8": 0.2 }, low: 1000 });
+    expect(body(calls)).toEqual({ game: "G1", side: "w", level: 1800, fixed: 0, prices: { "8": [0.5, 0.3, 0.5] }, quick: { "8": 0.2 }, low: 1000 });
     const bare = server([side], []);
     await humanPass(bare.api, world, work(false), new Map());
     expect(body(bare.calls)).not.toHaveProperty("quick");
+  });
+
+  it("sends back when the side's moves last changed, a failed try too; refused since they changed again (409), it's asked for at once", async () => {
+    const posts: { fixed?: number; failed?: boolean }[] = [];
+    let fixed = 5;
+    const api = {
+      async request(method: string, path: string, opts: { body?: unknown } = {}) {
+        if (method === "GET") return { status: 200, body: { sides: path.includes("/human") ? [{ ...side, fixed }] : [] } };
+        posts.push(opts.body as { fixed?: number });
+        if (fixed === 6) return { status: 200, body: { ok: true, done: false } };
+        fixed = 6;
+        return { status: 409, body: null };
+      },
+    } as unknown as Parameters<typeof humanPass>[0];
+    const tried = new Map<string, number>();
+    for (let i = 0; i < 4; i++) await humanPass(api, world, work(false), tried);
+    // (Taken the second time, yet still listed: not again before RETRY_MS.)
+    expect(posts.map((p) => p.fixed)).toEqual([5, 6]);
+    await humanPass(api, world, work(true), new Map());
+    expect(posts.at(-1)).toMatchObject({ fixed: 6, failed: true });
   });
 
   it("M1: a deep post the server refuses as malformed (400) is posted again as failed, so it's listed after the rest", async () => {

@@ -116,6 +116,8 @@ interface Stored {
   t?: number;
   sd?: 1;
   x?: { own: number; theirs: number };
+  /** When our program's scores last changed its moves (ms; spotNumbers): prices asked for before it are refused (residentHuman). */
+  fixed?: number;
   /** The app versions the devices named (`own`: the mover's, `theirs`: the other player's), kept for a person (the #1127 review's N1). */
   a?: { own?: string; theirs?: string };
   dm?: DuelPacked[];
@@ -583,8 +585,8 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
   }
   if (games.length < want) {
     // (Last, so they hold nothing up: the plies drawn in settled games, spotNumbers. The rest of a game that differed comes after every
-    // draw, one game at a time: a whole game takes about half a minute, and the list is read again after it.)
-    let rest: (typeof games)[number] | undefined;
+    // draw; the program reads the list again after each, judge.ts: a whole game takes about half a minute.)
+    const rest: typeof games = [];
     const spot = await sql.all<GameRow & { judged: string }>(
       `SELECT ${GAME_COLS}, judged FROM ranked_1v1_games INDEXED BY ranked_1v1_games_spot WHERE fair_at IS NOT NULL AND judged IS NOT NULL ORDER BY ended_at LIMIT ?`,
       RESIDENT_SCAN,
@@ -595,13 +597,13 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
       const moves = splitMoves(r);
       const j = parseJson<Judged>(r.judged);
       const plies = j ? spotWanted(j, duelJudgePlies(moves)) : [];
-      if (plies.some((p) => !j!.s!.includes(p))) rest ??= { game: r.id, moves, plies };
+      if (plies.some((p) => !j!.s!.includes(p))) rest.push({ game: r.id, moves, plies });
       else if (plies.length) games.push({ game: r.id, moves, plies });
       // (Everything scored, not yet taken in; or a game with nothing drawn, whose numbers nobody needs.)
       else if (j?.s) await spotNumbers(sql, r, {}, null, now);
       else await sql.run("UPDATE ranked_1v1_games SET judged = NULL WHERE id = ? AND fair_at IS NOT NULL", r.id);
     }
-    if (rest && games.length < want) games.push(rest);
+    games.push(...rest.slice(0, want - games.length));
   }
   return { games };
 }
@@ -653,7 +655,7 @@ async function lateNumbers(sql: Sql, row: GameRow, reports: Record<string, unkno
     more ||= missing > 0;
     checks[c] = next;
     // (Never onto a game cleared since it was read: it has its summary now, ranked.ts purgeDuelGames.)
-    await sql.run("UPDATE ranked_1v1_games SET checked = ?, human_wait = 1 WHERE id = ? AND moves != ''", JSON.stringify(checks), row.id);
+    await sql.run("UPDATE ranked_1v1_games SET checked = ?, human_wait = ? WHERE id = ? AND moves != ''", JSON.stringify(checks), humanWaitOf(checks), row.id);
     await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE id = ?`, row.id);
     await duelRelevel(sql, c === "w" ? row.white_id : row.black_id, now);
   }
@@ -697,6 +699,7 @@ async function spotNumbers(sql: Sql, row: GameRow & { judged: string | null }, r
       // (Maia's chances were for the moves near the best by the old numbers: asked again for these plies.)
       for (const k of ["h", "ht", "q"] as const) if (next[k]) next[k] = { ...next[k]!, v: Object.fromEntries(Object.entries(next[k]!.v).filter(([p]) => !moved.includes(p))) } as never;
       delete next.hf;
+      next.fixed = now;
     }
     checks[c] = next;
   }
@@ -757,6 +760,8 @@ export interface HumanAsk {
   level: number;
   plies: { ply: number; near: string[]; good: string[]; best?: number; quick?: 1 }[];
   low?: number;
+  /** When its moves were last changed by our program's scores (none: never): sent back with the prices. */
+  fixed?: number;
 }
 
 /**
@@ -779,8 +784,8 @@ function unpriced(s: Stored | undefined, top = false): HumanAsk["plies"] {
 }
 
 /**
- * A side's place in the pricing list at one of its levels (the v2 review's S4): 1 its first prices are wanted, 2 only plies priced before
- * (corrected since, spotNumbers: behind every game not read yet), 3 the program failed on it (last, so one it can't price never holds up the
+ * A side's place in the pricing list at one of its levels (the v2 review's S4): 1 its first prices are wanted, 2 the rest of it was priced
+ * before (plies corrected or filled in since, spotNumbers and lateNumbers: behind every game not read yet), 3 the program failed on it (last, so one it can't price never holds up the
  * rest); 0 when nothing is left to price.
  */
 const placeOf = (s: Stored | undefined, top: boolean): number => (!unpriced(s, top).length ? 0 : s!.hf !== undefined ? 3 : (top ? s!.ht : s!.h) ? 2 : 1);
@@ -823,7 +828,7 @@ export async function residentsHumanList(sql: Sql, limit = 3, slot: { k: number;
       // (Its level's prices, then an anchored side's at its review level: Fable's point 5.)
       for (const top of [false, true]) {
         const plies = unpriced(checks[c], top);
-        if (plies.length) sides.push({ game: r.id, side: c, moves: splitMoves(r), level: top ? checks[c]!.T! : checks[c]!.L!, ...(top ? { plies } : withQuick(r, c, checks[c]!, plies)), order: placeOf(checks[c], top) });
+        if (plies.length) sides.push({ game: r.id, side: c, moves: splitMoves(r), level: top ? checks[c]!.T! : checks[c]!.L!, ...(checks[c]!.fixed !== undefined ? { fixed: checks[c]!.fixed } : {}), ...(top ? { plies } : withQuick(r, c, checks[c]!, plies)), order: placeOf(checks[c], top) });
       }
     }
   }
@@ -872,7 +877,7 @@ function pricesOf(raw: unknown, want: ReadonlySet<number>, was: Prices["v"] = {}
  * the quick moves' chances at the lower level `low`, kept for later reading (`q`); their absence or faults change nothing else.
  */
 export async function residentHuman(sql: Sql, body: unknown, now: number): Promise<{ ok: true; done: boolean } | { ok: false; status: number; message: string }> {
-  const b = body as { game?: unknown; side?: unknown; level?: unknown; prices?: unknown; quick?: unknown; low?: unknown; failed?: unknown } | null;
+  const b = body as { game?: unknown; side?: unknown; level?: unknown; prices?: unknown; quick?: unknown; low?: unknown; fixed?: unknown; failed?: unknown } | null;
   const failed = b?.failed === true;
   if (!b || typeof b.game !== "string" || (b.side !== "w" && b.side !== "b") || typeof b.level !== "number" || (!failed && (!b.prices || typeof b.prices !== "object"))) return { ok: false, status: 400, message: "Bad request" };
   const c = b.side as Color;
@@ -882,6 +887,8 @@ export async function residentHuman(sql: Sql, body: unknown, now: number): Promi
   // (At its level, or an anchored side's review level: Fable's point 5. The two always differ: the review level is the higher.)
   const top = s.T !== undefined && s.T === b.level && s.L !== b.level;
   if (s.L === undefined || (s.L !== b.level && !top)) return { ok: false, status: 409, message: "Not at that level" };
+  // (Asked for before our program's scores changed its moves: the chances are for the old ones. A program from before this sends nothing.)
+  if (typeof b.fixed === "number" && b.fixed !== (s.fixed ?? 0)) return { ok: false, status: 409, message: "Its moves changed" };
   const uid = c === "w" ? row.white_id : row.black_id;
   if (failed) {
     await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.hf', ?) WHERE id = ?`, now, row.id);
@@ -1603,8 +1610,8 @@ export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: str
 
 /**
  * The daily digest's 1 v 1 line (alerts.ts through admin.ts fairPlayDigest): players flagged (the tab's), games waiting to settle (for their devices
- * or our program) and the oldest's age, sides waiting for the deep check by tier, games waiting for the human-move check's prices. "⚠️"
- * first when the oldest game waiting to settle is `duel.alertHours` past our program's wait, or a game settled that long ago still isn't
+ * or our program) and the oldest's age, sides waiting for the deep check by tier, games waiting for the human-move check's prices, and settled
+ * games waiting for our program's own scores (spotNumbers). "⚠️" first when the oldest game waiting to settle is `duel.alertHours` past our program's wait, or a game settled that long ago still isn't
  * priced (the residents' program is down: detection is quietly stopping; the review's S4).
  */
 export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
@@ -1612,7 +1619,9 @@ export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
   const flagged = await sql.all<{ level: string; n: number }>(`SELECT d.level, COUNT(*) AS n FROM fairplay_duel d LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE ${UNDECIDED} GROUP BY d.level`);
   const settle = await sql.first<{ n: number; oldest: number | null }>("SELECT COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL");
   const waits = await sql.all<{ t: number; n: number; oldest: number }>("SELECT server_wait AS t, COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE server_wait > 0 GROUP BY server_wait ORDER BY server_wait");
-  const pricing = await sql.first<{ n: number; oldest: number | null; at: number | null }>("SELECT COUNT(*) AS n, MIN(ended_at) AS oldest, MIN(fair_at) AS at FROM ranked_1v1_games WHERE human_wait > 0");
+  // (A game priced before and corrected since, place 2, isn't late: it settled long ago and comes after the others.)
+  const pricing = await sql.first<{ n: number; again: number; at: number | null }>("SELECT COALESCE(SUM(human_wait != 2), 0) AS n, COALESCE(SUM(human_wait = 2), 0) AS again, MIN(CASE WHEN human_wait != 2 THEN fair_at END) AS at FROM ranked_1v1_games WHERE human_wait > 0");
+  const spot = await sql.first<{ n: number; at: number | null }>("SELECT COUNT(*) AS n, MIN(fair_at) AS at FROM ranked_1v1_games INDEXED BY ranked_1v1_games_spot WHERE fair_at IS NOT NULL AND judged IS NOT NULL");
   const pools = await sql.first<{ n: number; day: number; two: number; dayTwo: number }>(
     `SELECT COUNT(*) AS n, COALESCE(SUM(day), 0) AS day, COALESCE(SUM(two), 0) AS two, COALESCE(SUM(day AND two), 0) AS dayTwo
      FROM (SELECT at > ? AS day, reason LIKE ? AS two FROM fairplay_log WHERE action = 'pool' AND reason LIKE ?)`,
@@ -1630,7 +1639,7 @@ export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
     `${late ? "⚠️ " : ""}**1 v 1:** review ${n("review")}, watch ${n("watch")};`,
     `${settle?.n ?? 0} games waiting to settle${settle?.n ? ` (the oldest ${hours(oldest)} h)` : ""};`,
     `the deep check: ${waits.length ? waits.map((w) => `tier ${w.t - 1}: ${w.n} (the oldest ${hours(w.oldest)} h)`).join(", ") : "nothing waiting"};`,
-    `${pricing?.n ?? 0} games waiting for the human-move check's prices${pricing?.n ? ` (settled the longest ${hours(unpricedAt)} h ago)` : ""}.`,
+    `${pricing?.n ?? 0} games waiting for the human-move check's prices${pricing?.n ? ` (settled the longest ${hours(unpricedAt)} h ago)` : ""}${pricing?.again ? `, ${pricing.again} to price again` : ""}${spot?.n ? `; ${spot.n} settled games waiting for our program's own scores (the longest ${hours(spot.at)} h)` : ""}.`,
     `An engine's moves in games in a row, to the silent pool: in the last day ${day[0]} by two games and ${day[1]} by three to six, in all ${all[0]} and ${all[1]}.`,
   ].join(" ");
 }

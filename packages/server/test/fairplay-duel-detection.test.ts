@@ -326,7 +326,7 @@ describe("both devices score a finished game, and our residents' program what th
       }
     });
 
-    it("the rest of a game that differed comes after every game's draw, one game at a time", async () => {
+    it("the rest of a game that differed comes after every game's draw", async () => {
       const s = await setup();
       const ids: string[] = [];
       for (let i = 0; i < 4; i++) ids.push(await agreed(s, line(38 + i), T0 + i * MIN, honest));
@@ -339,8 +339,44 @@ describe("both devices score a finished game, and our residents' program what th
       }
       const list = async (n: number) => (await residentsJudgeList(s.sql, n, due)).games.map((g) => [g.game, g.plies.length]);
       const whole = duelJudgePlies(line(38)).length - 2 * SPOT;
-      expect(await list(20)).toEqual([[ids[2], 2 * SPOT], [ids[3], 2 * SPOT], [ids[0], whole]]);
+      expect(await list(20)).toEqual([[ids[2], 2 * SPOT], [ids[3], 2 * SPOT], [ids[0], whole], [ids[1], whole]]);
+      expect(await list(3)).toEqual([[ids[2], 2 * SPOT], [ids[3], 2 * SPOT], [ids[0], whole]]);
       expect(await list(2)).toEqual([[ids[2], 2 * SPOT], [ids[3], 2 * SPOT]]);
+    });
+
+    it("prices asked for before our scores changed a side's moves are refused, and asked for again at once; one from a program that sends no time is taken", async () => {
+      const g = await game(42);
+      const first = (await residentsHumanList(g.sql, 20)).sides;
+      for (const a of first) await residentHuman(g.sql, { game: g.id, side: a.side, level: a.level, failed: true }, due);
+      // (A side's prices are on their way as ours land.)
+      await g.says(g.sql, g.drawn, [...g.drawn]);
+      await g.says(g.sql, g.rest);
+      const post = (a: (typeof first)[number], fixed: number | undefined, extra: object = { prices: Object.fromEntries(a.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]])) }) => residentHuman(g.sql, { game: g.id, side: a.side, level: a.level, fixed, ...extra }, due);
+      for (const a of first) {
+        expect(a.fixed).toBeUndefined();
+        expect(await post(a, 0)).toMatchObject({ ok: false, status: 409 });
+        expect(await post(a, 0, { failed: true })).toMatchObject({ ok: false, status: 409 });
+        expect((await side(g.sql, g.id, a.side)).h).toBeUndefined();
+        expect((await side(g.sql, g.id, a.side)).hf).toBeUndefined();
+      }
+      const again = (await residentsHumanList(g.sql, 20)).sides;
+      expect(again.map((a) => a.fixed)).toEqual([due, due]);
+      expect(await post(again[0]!, again[0]!.fixed)).toMatchObject({ ok: true });
+      expect(await post(again[1]!, undefined)).toEqual({ ok: true, done: true });
+    });
+
+    it("the digest: corrected games and waiting draws are counted on their own, and a late correction is no warning", async () => {
+      const g = await game(43);
+      const later = T0 + (FAIRPLAY.duel.alertHours + 14) * 60 * MIN;
+      await price(g.sql, { w: PLAIN, b: PLAIN }, due);
+      expect(await duelDigestLine(g.sql, later)).toContain(`0 games waiting for the human-move check's prices; 1 settled games waiting for our program's own scores (the longest ${FAIRPLAY.duel.alertHours + 14} h).`);
+      await g.says(g.sql, g.drawn, [...g.drawn]);
+      await g.says(g.sql, g.rest);
+      const said = await duelDigestLine(g.sql, later);
+      expect(said).toContain("0 games waiting for the human-move check's prices, 1 to price again.");
+      expect(said).not.toContain("⚠️");
+      // (A game never priced that long still warns.)
+      await game(44).then(async (x) => expect(await duelDigestLine(x.sql, later)).toMatch(/^⚠️ .* 1 games waiting for the human-move check's prices \(settled the longest \d+ h ago\)/));
     });
 
     it("games priced again never hold up a newer game's first prices", async () => {
@@ -622,6 +658,23 @@ describe("both devices score a finished game, and our residents' program what th
     const after = await side(sql, id, "w");
     expect(after.n).toMatchObject({ missing: 0 });
     expect(String(after.want ?? "")).not.toMatch(/nobody scored/);
+  });
+
+  it("a late number takes its true place in the pricing list: after every first price once the side's other plies were priced, first if none were", async () => {
+    for (const priced of [true, false]) {
+      const { sql, ann, bob, play } = await setup();
+      const moves = line(45);
+      const id = await play(moves, T0);
+      const { "8": last, ...short } = reports(moves, { w: human, b: human });
+      for (const u of [ann, bob]) await post(sql, u, id, short, T0 + MIN);
+      const late = T0 + (FAIRPLAY.duel.programWaitHours * 60 + 1) * MIN;
+      await duelRun(sql, late);
+      if (priced) await price(sql, { w: PLAIN, b: PLAIN }, late);
+      await residentJudging(sql, { game: id, reports: { "8": last }, version: BUILD }, late);
+      expect((await row(sql, id))!.human_wait).toBe(priced ? 2 : 1);
+      await residentsHumanList(sql, 20);
+      expect((await row(sql, id))!.human_wait).toBe(priced ? 2 : 1);
+    }
   });
 
   it("a side settled before theory was left out, its missing count holding theory plies: late numbers for the plies still scored clear it (review of #1131, finding 3)", async () => {

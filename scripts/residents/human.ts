@@ -204,13 +204,15 @@ async function pricePass(api: Pick<Api, "request">, world: JudgeWorld, work: Hum
       // v2 review's S4. A fresh Maia process for the next one.)
       world.error("human-price");
       world.log(`human: ${ask.game} ${ask.side}: ${String(e)}`);
-      await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, failed: true } });
+      await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, fixed: ask.fixed ?? 0, failed: true } });
       work.reset("maia");
       continue;
     }
-    const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, prices, ...(Object.keys(quick).length ? { quick, low: ask.low } : {}) } });
+    const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, fixed: ask.fixed ?? 0, prices, ...(Object.keys(quick).length ? { quick, low: ask.low } : {}) } });
     if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/human");
     if (p.status !== 200) world.error(`human-${p.status}`);
+    // (Its moves or its level changed as it was priced: asked for afresh at once.)
+    if (p.status === 409) tried.delete(key);
     // (Nothing left to price in that game: listed again, it's for new numbers (fairplay-duel.ts spotNumbers), so it's asked at once.)
     if ((p.body as { done?: boolean } | null)?.done) for (const k of tried.keys()) if (k.startsWith(`${ask.game}:`) && k.includes(":h:")) tried.delete(k);
     humanStats.sides++;

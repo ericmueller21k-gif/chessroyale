@@ -18,6 +18,8 @@ export interface HumanAsk {
   /** (`quick`: the move was made fast, so Maia's chance of it is asked at the lower level `low` too: human.ts quickSide. Logged only.) */
   plies: { ply: number; near: string[]; good: string[]; best?: number; quick?: 1 }[];
   low?: number;
+  /** When our program's scores last changed its moves (none: never): sent back with the prices. */
+  fixed?: number;
 }
 
 /**

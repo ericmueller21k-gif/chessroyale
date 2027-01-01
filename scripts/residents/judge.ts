@@ -86,6 +86,8 @@ export async function judgeLoop(api: Pick<Api, "request">, world: JudgeWorld, sl
         tried.set(key, now);
         engine ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
         worked = (await scoreGame(api, world, engine, g)) || worked;
+        // (A long one: the list is read again after it, as something more urgent may be waiting.)
+        if (g.plies.length > CHUNK) break;
       }
     } catch (e) {
       world.error("judge");
