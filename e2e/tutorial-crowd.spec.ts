@@ -59,6 +59,15 @@ test("the rank's example: three of the losing team who gained, one of the winnin
 });
 
 test("the end screen's XP stands still behind the podium, and fills at the step about it", async ({ page }) => {
+  // (The page notes when the step's line came up, and when its bar first moved.)
+  await page.addInitScript(() => {
+    const seen = ((window as unknown as { tutXp: { lit?: number; moved?: number } }).tutXp = {} as { lit?: number; moved?: number });
+    new MutationObserver(() => {
+      if (!document.querySelector('.tut-root[data-step="xp"][data-state="line"]')) return;
+      seen.lit ??= performance.now();
+      if (!document.querySelector('[data-testid="es-now-xp"]')?.textContent?.startsWith("0 ")) seen.moved ??= performance.now();
+    }).observe(document, { subtree: true, childList: true, characterData: true, attributeFilter: ["data-step", "data-state"] });
+  });
   await page.goto("/?nolanding&tutorial=crowd&at=podium");
   const at = (step: string) => page.locator(`.tut-root[data-step="${step}"][data-state="line"]`);
   await expect(at("podium")).toBeVisible({ timeout: 60_000 });
@@ -71,6 +80,10 @@ test("the end screen's XP stands still behind the podium, and fills at the step 
     await expect(at("xp")).toBeVisible({ timeout: 400 });
   }).toPass({ intervals: [50], timeout: 15_000 });
   await expect(page.getByTestId("es-now-xp")).toHaveText(/^50 /, { timeout: 15_000 });
+  await expect(page.getByTestId("es-track-xp")).toContainText("+50 XP");
+  // (It moves as the light arrives: about half a second, with room for a slow machine; a count first took 3.)
+  const ms = await page.evaluate(() => (({ lit, moved }) => moved! - lit!)((window as unknown as { tutXp: { lit?: number; moved?: number } }).tutXp));
+  expect(ms).toBeLessThan(1_500);
 });
 
 test("skipping the 50 v 50 tutorial goes to its end card", async ({ page }) => {

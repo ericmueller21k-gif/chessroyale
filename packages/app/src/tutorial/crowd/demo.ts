@@ -379,7 +379,7 @@ export class CrowdDemo implements GameView {
   }
 
   /** The end screen's bars fill (once, from where they waited), or are at their end. Come ahead to (a return), they're at their end. */
-  fill(bars: EndCue): void {
+  cueBars(bars: EndCue): void {
     this.bars = this.ctx.ahead() || this.bars !== "wait" ? "end" : bars;
     this.ctx.redraw();
   }
