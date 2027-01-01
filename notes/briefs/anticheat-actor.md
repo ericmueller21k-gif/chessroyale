@@ -65,3 +65,27 @@ think of something clever like that that could really mess with somebody who has
    player waiting, a bad line, move sounds, screen readers, Focus mode, both sides getting the same number. How much does it throw off an honest player's next moves?
    The explaining line must be true. It's a screen players see: a proposal and a mockup for Eric, never built without his yes.
 One slow answer is never proof: it only adds to the other evidence. Recommend one version to start with, with its numbers.
+
+### Helper C, Eric's second word (Jan 1 2027, ~00:26Z)
+He likes the REAL blunders best: time how fast reported and watched players punish them, against what's normal. (The moves, scores and times of a 1 v 1 game are stored already, so
+say what it would cost to read for everybody, not only them.) The fake move he now finds "too complicated": it goes last. He wants to aim at people who pass moves along by hand; a program that
+reads the page is out of this part.
+
+## Helper D: a 1 v 1 with extra cheat checks, turned on by choice (Eric, Jan 1 2027, ~00:26Z; page `opt-in.md`)
+**Eric, shortened:** "For the next several moves you have only a few seconds each, and it happens randomly, for both players … say at a certain rank, 2000 or above … it would prove to us:
+if they're manually cheating they're just not going to be able to input those moves quick enough … it's really hard to cheat in one-minute games for this exact reason, so we're forcing the
+game to be faster for a few turns … we expect players to play a little worse when they move quicker, but not considerably worse … cheaters don't actually know what's going on during the game,
+they're gonna be lost. … It's opt-in. When you queue for 1 v 1 you can activate this anti-cheat thing, and it explains the different things that may occur during the game, and that we know you're
+gonna make a mistake. … I think we should try to experiment and build something like this. … Have a helper come up with any other ideas that manipulate the game a bit."
+
+1. **The rush of fast moves, designed.** How many moves, how many seconds each, how often, when in the game (a calm position, so it doesn't decide the game by itself), how both players are told and how long before
+   (a long warning lets somebody prepare), what happens if the seconds run out, what the big clock does, premoves, a bad line, draw offers, Focus mode, the same number for both sides.
+2. **Who it applies to.** Director's pick: both players turned it on, and the line pairs them with each other. Somebody who uses an engine then either stays out, which already makes those games cleaner, or gets checked.
+   Look at what it does to waiting when few people are online, and at Eric's other version (one player's switch counts for both).
+3. **Other ideas in the same spirit,** at least six, each with what it asks of an honest player and what it shows. One to start from: a quick question that changes nothing on the board, clocks stopped ("tap the piece that's
+   under attack"); somebody who only passes moves along isn't following the game.
+4. **Show it:** the switch where you look for a 1 v 1, its short explanation, the moment it starts, the fast moves, the end of it, on a phone and the whole computer page; one clip. Plain words
+   (docs/rules/writing.md): true, short, friendly, nothing that calls anybody a cheater. Stills to the director first.
+5. **Then a try-out Eric can play himself** against a practice bot, admins only, off for everybody else, never touching rank. Say what it needs from the 1 v 1 code before you start it.
+Numbers come from helper B: how much an honest player's moves get worse with 2, 3 and 5 seconds, against their own slower moves, by rating, and how many such moments tell a 1400 from a 2200.
+One bad rush is never proof.
