@@ -164,6 +164,8 @@ export interface Rules {
   watchTop?: number;
   /** Real people in one 50 v 50 match at most (100: everyone in the slot together, the most a saving from `reuse` can be). */
   lobby?: number;
+  /** Times as many crowd matches a player a day (1: about 1.3 on average). */
+  busy?: number;
 }
 const TODAY: Rules = { name: "today", hostSides: 589, crowdSearches: FAIRPLAY.deep.dailySearches, desk: 10 };
 const NEW_LOCK = "nearly 12, 3+ games, 2 after 8";
@@ -210,6 +212,10 @@ const RULES: Rules[] = [
         { ...o, name: at("both-min2-fair-best2"), reuse: true, oneSearch: true, watchMin: 2, fairReview: true, crowdOrder: "best2" },
       ];
     }),
+  ),
+  // (The fixes in the order they'd land: answers kept and one search, the fairer review, the two highest matches first; by how busy the modes are.)
+  ...[Infinity, 500].flatMap((n) =>
+    [1, 2.3].flatMap((busy) => [100, 20, 4].map((lobby): Rules => ({ ...CROWD, crowdSearches: n, busy, lobby, reuse: true, oneSearch: true, fairReview: true, crowdOrder: "best2", name: `fixes${n === Infinity ? "all" : n}-x${busy}-${lobby}` }))),
   ),
   { ...CROWD, name: "crowd500person", desk: 10 },
   { ...CROWD, name: "crowdallperson", crowdSearches: Infinity, desk: 10 },
@@ -1120,7 +1126,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
         check(at, "1 v 1");
         hostRun(at + HOUR);
         check(at, "the host");
-        const crowd = on.filter((p) => rng() < p.crowdRate / SLOTS);
+        const crowd = on.filter((p) => rng() < (p.crowdRate * (o.busy ?? 1)) / SLOTS);
         for (let i = crowd.length - 1; i > 0; i--) {
           const j = Math.floor(rng() * (i + 1));
           [crowd[i], crowd[j]] = [crowd[j]!, crowd[i]!];
