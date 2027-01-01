@@ -1,5 +1,6 @@
 import { devices, expect, type Page, type WebSocket } from "@playwright/test";
 import { Chess } from "chess.js";
+import { duelJudgeVersion } from "@chessroyale/chess/duel";
 import { createLobbyFromHome, joinFromInvite, named, test } from "./helpers.ts";
 
 const phase = (p: Page) => p.evaluate(() => (window as any).match?.phase.kind ?? "none");
@@ -63,6 +64,8 @@ test("many judges: two devices in one online match each check their speed, judge
 
   // Each device ran its speed check on joining and told the lobby (nodes per second).
   for (const tap of [tapD, tapP]) await expect.poll(() => tap.sent.find((m) => m.t === "speed")?.nps ?? 0, { timeout: 30_000 }).toBeGreaterThan(10_000);
+  // (And the judge's build its page runs, so our own run is compared with the same build.)
+  for (const tap of [tapD, tapP]) expect(tap.sent.find((m) => m.t === "speed")?.build).toBe(duelJudgeVersion());
 
   await desk.getByRole("button", { name: /^Start with 2 players/ }).click();
   const judgedReveals = () => tapP.got.filter((m) => m.t === "reveal" && m.judged).length;

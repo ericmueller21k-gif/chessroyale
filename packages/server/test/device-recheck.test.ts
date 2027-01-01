@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES } from "@chessroyale/core";
 import { legalMoves, type MoveScore } from "@chessroyale/chess";
 import { createGuest, ensureSchema } from "../src/accounts.ts";
+import { duelJudgeVersion } from "@chessroyale/chess/duel";
 import { queueReplay, replayList, replayVerdict } from "../src/judge-replays.ts";
 import { ringMatch, truth } from "./judges-ring.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -179,6 +180,20 @@ describe("close calls the engine server can't re-check go to players' devices", 
       expect(shift(L, a), how).toBeCloseTo(0, 9);
       expect(strikes(L), how).toEqual({});
       expect(L.rechecks, how).toEqual([]);
+    }
+  });
+
+  it("a device that let a whole window pass is never asked: with too few others, the quick numbers stand at once", async () => {
+    for (const marked of [false, true]) {
+      const L = match({ k: 3 });
+      const [job] = await L.judgeNext();
+      const [stays, leaves] = job!.judges as [string, string];
+      const third = L.ids.find((id) => !job!.judges.includes(id))!;
+      if (marked) L.core.record.judges!.devices[third]!.quiet = true;
+      L.core.disconnect(leaves);
+      L.serve("refused");
+      expect(L.rechecks.map((a) => a.id).sort()).toEqual(marked ? [] : [stays, third].sort());
+      expect(phase(L)).toBe(marked ? "reveal" : "scoring");
     }
   });
 
@@ -364,7 +379,11 @@ describe("close calls the engine server can't re-check go to players' devices", 
       await queueReplay(sql, { ...kept!, accounts }, 1);
       const [ask] = (await replayList(sql, 10, 2)).jobs;
       const verdict = await replayVerdict(sql, { id: ask!.id, answers: ask!.searches.map((q) => q.moves.map((move) => ({ move, expected: truth(ask!.fen, move) }))) }, 3);
-      expect(verdict, `${out} ${lies}`).toMatchObject({ ok: true, struck: lies ? 2 : 0 });
+      expect(verdict, `${out} ${lies}`).toMatchObject({ ok: true, struck: 0, ...(lies ? { again: true } : {}) });
+      // (Too far off: run again on the devices' own build at their node count, which an honest re-check matches.)
+      const own = (await replayList(sql, 10, 4)).own;
+      expect(own.map((x) => x.job.again)).toEqual(lies ? [kept!.moves] : []);
+      for (const x of own) expect(await replayVerdict(sql, { id: x.id, report: { top: [], extra: [], deep: x.job.again!.map((move) => ({ move, expected: truth(x.job.fen, move) })) }, engine: duelJudgeVersion() }, 5)).toMatchObject({ ok: true, struck: 2 });
       const notes = await sql.all<{ reason: string }>("SELECT reason FROM fairplay_log WHERE by = 'judges'");
       expect(notes).toHaveLength(lies ? 2 : 0);
       for (const n of notes) expect(n.reason).toContain("its re-check of close calls on");
