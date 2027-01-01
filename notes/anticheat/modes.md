@@ -41,10 +41,11 @@ Branch `claude/anticheat-modes`. Read from the code and area pages (main 9404c07
 
 **Status:** 1 and 2 are live (#2016, merged Jan 1). 3 isn't started, and J7's Squads rule (`claude/anticheat-squads`) has overtaken it: see below.
 
-**Handoff (Jan 1, 10:00Z)**
-1. **`claude/after-caught`** adds one line at the top of `advancePayouts`' loop (events.ts) and has to keep it when it merges main.
-2. **Pick 3: proposed as a check, not a build.** J7 measured Squads on 92 real people and wrote a rule from them. What's left is a run of that finished rule on people it has never seen, after version 1's stamp. Nothing is run yet, and the rule and the pass mark are written down before anyone looks.
-3. **The data, downloaded and opened on this session's box** (files ending `-to4.sealed`; join by `p` and `n`; skip lines with `error`; 1 v 1 games with no crowd; Maia's prices included):
+**Handoff (Jan 1, 10:20Z)**
+1. **The sign-off card's fix** (it could say "Over the bar" when the live two-game rule doesn't) is on `claude/anticheat-modes` at 6f20a4c2e, tested. Body: `notes/pr-body-anticheat-cup-card.md`. It has to merge before the next Cup is signed off.
+2. **Pick 3 is a check, not a build (the director's yes, after the stamp).** J7 measured Squads on 92 real people and wrote a rule from them. What's left is a run of that finished rule on people it has never seen, after version 1's stamp. Nothing is run yet, and the rule and the pass mark are written down before anyone looks.
+3. **`claude/after-caught`** adds one line at the top of `advancePayouts`' loop (events.ts) and has to keep it when it merges main.
+4. **The data, downloaded and opened on this session's box** (files ending `-to4.sealed`; join by `p` and `n`; skip lines with `error`; 1 v 1 games with no crowd; Maia's prices included):
 
 | Part | Runs | People | Good sides | On GitHub until |
 |---|---|---|---|---|
