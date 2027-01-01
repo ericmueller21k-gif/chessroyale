@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 05:20Z.** #2008 merged (main 636c8a001), live and looked at: the 1 v 1 tutorial's bars wait. Still to tell Eric.
+- **Two-game rule, J5's trigger table** (counting moves as today): top 3, 9 of 10 moves, fires in game 1 on 40% (Stockfish 19) to 15% (Glaurung) of every-move users and on 6% of honest games; first choice 9 of 10 on 8% and 0%. Cause: only 43% of games have 10 counted moves. **Decided: won positions count toward the trigger too.** Top 3 only opens the second step. J4's re-read: even half run 53093479826, the odd half starts by itself and stays unread until the 1 v 1 helper says "final".
+- **J7: the flat-position change is HELD** (no better than a higher watch bar); its code comes out of claude/anticheat-squads. Next: the watch bar just over 3 for 50 v 50 (honest 4.4% → 2% or less, every-pick users 74 → 72%).
+
 - **Jan 1, 05:14Z. ERIC'S TOP JOB (05:08Z):** two ranked 1 v 1 games in a row with nearly every move an engine's = straight into the silent pool, automatically, before the third game. Its own simple rule and PR, ahead of the finer reading: 1 v 1 helper builds it on the join's tip, J5 and J4 measure the bar (won positions counted). Owed to Eric before it goes live: how many it catches after two games, and how many honest people it gets wrong.
 - **#2014 open:** judges (claude/anticheat-judges 1140801dc, full-e2e, reviewed, ship). Best merged while nobody plays.
 - **Not engines:** reviewed (notes/review-not-engines.md): SHIP AFTER FIXES, F1 and F2 with the author session_01JuCWRs42FjvAVhBM1dZM31.
