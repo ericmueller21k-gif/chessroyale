@@ -24,6 +24,7 @@ import { BubbleIcon, ChatPanel, useMedia, type ChatPeople } from "../components/
 import { useDrawHold, useDuelCues } from "../duel-cues.ts";
 import { BoardFinisher } from "../components/BoardFinisher.tsx";
 import { DuelVote } from "../components/DuelVote.tsx";
+import { CheckSwitch } from "../components/CheckSwitch.tsx";
 import { FocusSwitch } from "../components/FocusSwitch.tsx";
 import { DuelRankButton, DuelRankPill } from "../components/DuelRankPill.tsx";
 import { DuelStage, type StageSide } from "../components/DuelStage.tsx";
@@ -362,7 +363,7 @@ export function DuelFront({
   const snap = session.snapshot();
   if (snap.gone && !snap.end)
     return <DuelGone why={snap.gone} onHome={onHome} />;
-  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current, focusSwitch && <FocusSwitch fixed={false} />));
+  if (snap.phase === "waiting" || snap.phase === "versus") return frame(versusStage(snap, searched.current, <>{snap.checksOn !== undefined && <CheckSwitch fixed={snap.checksOn} />}{focusSwitch && <FocusSwitch fixed={false} />}</>));
   const board = (
     <PlayedIn value={playedDuel(session, snap)}>
       <DuelBoard session={session} snap={snap} now={now} onHome={onHome} onAgain={onAgain} home={town ? t("duel.backToTown") : t("duel.home")} over={over} arrows={arrows} played={played} />

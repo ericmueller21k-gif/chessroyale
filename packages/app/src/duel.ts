@@ -1,4 +1,5 @@
 import { pageLocation } from "./fit/page.ts";
+import type { DuelCheckView } from "./checks.ts";
 import { sayWords } from "./say-words.ts";
 import { controlLabel, BOSS_BRAIN, BOT_STAND_IN, DUEL_LINK, ENGINE_MAX_ELO, ENGINE_MIN_ELO, QUICK_CHAT, RANKED_1V1, RESIDENTS, TEST_LADDER, WATCH_REFUSED, botLook, chatCheck, chatPicks, chatSay, chatSays, chatSent, cleanCountry, noChatSent, ownedChatPacks, rankView, votedControl, type ChatSay, type ChatSent, type DuelControl, type DuelZone, type ChampionWorn, type InviteEnd, type ItemLook, type RankView, type WornEtching } from "@chessroyale/core";
 import { applyMove, legalMoves, toSan, type ClientMessage, type HumanUciEngine } from "@chessroyale/chess";
@@ -127,6 +128,12 @@ export interface DuelSnapshot {
   pending?: { move: string; at: number };
   /** The game's socket dropped and is being reconnected (a game against a person). */
   reconnecting?: boolean;
+  /** An extra check is on (checks.ts; scenes only so far). */
+  check?: DuelCheckView;
+  /** The check is just over: the clocks run again. */
+  checkOver?: boolean;
+  /** You asked for extra checks: whether this game has them. */
+  checksOn?: boolean;
   /** Opened at its own address, and the server hasn't answered yet: nobody was just found (it may be long over). */
   back?: boolean;
 }
