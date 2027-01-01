@@ -18,6 +18,12 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 01 00:56Z.** ERIC'S 20% QUESTION, first answer (ideas helper, 340 real clean people, simulated engine users, rule written before looking): honest people find 10.5 to 12.3% of hard moves at every rating, somebody on the engine for a random 20% finds 22 to 23% (38 to 45% if saved for hard moves). Half of random 20% users found somewhere between 10 and 25 games at about 1 honest in 60 over: too many honest for an automatic step. → becomes a logged-only Reading from 25 games on in J1's full file; needs about 1,000 honest people with 25+ games.
+  - Duel helper: tutorial's second player = HALF their moves (72% in the pool within 20 games, median 13; every move: median 3). Provisional: 31% of planted moves still come from our own judge; being replaced, 3+ hours. **Spikes: the "30% within 20 games" is WRONG by own moves (about 2%, 21 people): tell Eric.**
+  - Guard review (Control Room part 4): SHIP AFTER FIXES, no way past a lock; author does one push → reviewer's last look → PR. Contact form review: SHIP AFTER FIXES (1 to 9); author fixing, branch free after #1996. Player tools (part 2) ready at aaafed413: reviewer's brief control-players-review.md.
+  - Runners: J4 and J5 may each use 8 for an hour. Exam helper swaps two kinds (by message only); J5's answer waits for its confirmation. J2 moves no player data.
+  - Not-engines helper's third commit (two accounts on one device don't count against each other in 50 v 50): approved, after the limit and signal 1; patch on its way.
+
 - **Jan 01 00:54Z. ERIC (00:46Z): more helpers on the anti-cheat now; PAUSE ALL BUT TWO at 02:57Z** (2 h 12 min after his message; weekly reset 03:00Z), resume the others as helpers finish. Scheduled: 02:40Z (push + handoffs into notes/PAUSED.md), 02:57Z (interrupt, never archive). Order of resuming: what ships soonest.
   - Surge: brief notes/briefs/anticheat-surge.md, eight lanes J1 to J8 (ids in anticheat/README.md). J7 and J8 exist but wait for a free place (a limit on sessions open at once): send each one short message when helpers finish.
   - ERIC (00:47Z): the tutorial shows real numbers in words ("about 3 games on average"), never "N". Sent to the climb helper and the duel helper (median over ALL test players of a kind).
