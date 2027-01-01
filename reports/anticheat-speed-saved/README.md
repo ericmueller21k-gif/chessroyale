@@ -12,8 +12,7 @@ whole patch to restore it. It goes in only if prepared strong players are at the
 
 - `both-*.json`: the bank's counted positions, by today's five searches and by one. `v-plain.txt`, `v-refit.txt`: the matches played with each.
 - `rp.json`, `rboth-*.json`, `real-final.txt`: 39 real people, 369 moves. Players are numbers; no names were kept.
-- `strong-all.json`, `sp.json`, `sboth-*.json`: 103 strong real players, 1,147 moves. **Unfinished here**: the last positions were still
-  being read when this was saved.
+- `strong-all.json`, `sp.json`, `sboth-*.json`, `strong-final.txt`: 103 strong real players' games, 102 with counted moves (1,147 moves).
 - `rep-*.json`: the 1 v 1 queue's sim, by round (`fairplay-report-sim.ts`). `db-*.txt`: the queries' times.
 - `second-bank.tar.gz`: 24 more games, generated but not yet priced. `scripts/bank2b.sh` does the rest.
 - `scripts/`: the run scripts as used, with this machine's paths in `S=`. The sims they call are in `packages/sim/scripts`.
@@ -30,7 +29,11 @@ whole patch to restore it. It goes in only if prepared strong players are at the
 | Engine when their own move is a mistake | 176 | 206 |
 | Blend of the first three | 99 | 111 |
 
-Searches a position: 5.01 and 1.07. One search flags more strong honest players, so it waits for the 103 real players' result.
+Searches a position: 5.01 and 1.07.
+
+Strong real players (rated 2250 to 2720, 85 with a full match) show the same rise: evidence up 0.94 a match (95%: 0.25 to 1.63), and 8 then
+14 of 400 records at review or more, none at the ban bar. The records are drawn again and again from those 85 games, so they are not 400
+separate people. By the rule set before the test (only if strong real players show no rise), one search does not go in.
 
 ## Shared answers with five searches: open question
 
