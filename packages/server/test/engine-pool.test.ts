@@ -134,13 +134,13 @@ describe("into the pool", () => {
     const after = (await publicProfile(sql, p.id, T0))!;
     expect(after).toMatchObject({ banned: false, rating: before.rating, topPercent: before.topPercent });
     // The second match, in the pool, at the ban level again: locked (HunChess AntiCheat; before, only a note: the #1139 review's design
-    // gap). More evidence and reports: they stay locked in the pool (only a person takes them out), the log notes it.
+    // gap). More evidence: they stay locked in the pool (only a person takes them out), the log notes it. A cheating report adds no line.
     expect(await sql.first<{ locked: number | null; mode: string | null }>("SELECT locked_at AS locked, mode FROM anticheat_pool WHERE user_id = ?", p.id)).toEqual({ locked: T0 + 1000, mode: "crowd" });
     await recordFairPlay(sql, p.id, { lobby: "CCCCC", mode: "crowd", moves: bar }, T0 + 2000, mail);
     const reporter = await player(sql, "Rae");
     await reportPlayer(sql, reporter, p.id, "Cheating", "CCCCC", T0 + 3000);
     expect((await caseOf(sql, p.id))?.status).toBe("pool");
-    expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", p.id)).map((l) => l.action)).toEqual(["pool", "locked", "note", "note"]);
+    expect((await sql.all<{ action: string }>("SELECT action FROM fairplay_log WHERE user_id = ? ORDER BY id", p.id)).map((l) => l.action)).toEqual(["pool", "locked", "note"]);
   });
 
   it("a case in review pools with no mode, a person's to release, both ways in: the level path and the new-account rule (the delta review's D5)", async () => {
@@ -481,12 +481,17 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     await setCase(sql, pat.id, "pool", "detection", "level ban: one match", T0, null, "crowd");
     return pat;
   }
-  /** A match at the crowd's review level (the engine's moves, no deep re-check, so never the ban bar), and a quiet one (none). */
+  /** The engine's moves (no deep re-check, so never the ban bar): two such matches are at the crowd's review level; and a quiet one (none). */
   const review = engineMatch(false);
   const quiet = engineMatch(false).map((m) => ({ ...m, move: "a1b1", loss: 12 }));
+  /** Two of them, the second the one that reaches the review level: what it came to. */
+  const toReview = async (sql: Sql, id: string, lobby: string, at: number, mail?: CaseMailer) => {
+    expect(await recordFairPlay(sql, id, { lobby: `${lobby.slice(0, 4)}2`, mode: "crowd", moves: review }, at - 1, mail)).toMatchObject({ verdict: { level: "watch" }, acted: "watch" });
+    return recordFairPlay(sql, id, { lobby, mode: "crowd", moves: review }, at, mail);
+  };
   const queued = async (sql: Sql, id: string) => (await sql.all<{ q: number | null }>("SELECT deep_queued AS q FROM fairplay_matches WHERE user_id = ?", id)).map((r) => r.q ?? 0);
 
-  it("a new account on a pooled account's device starts at watch, every match of it queued for the deep re-check, and its first review-level match pools it; nothing it sees differs", async () => {
+  it("a new account on a pooled account's device starts at watch, every match of it queued for the deep re-check, and the match that puts it at the review level pools it; nothing it sees differs", async () => {
     vi.setSystemTime(T0 + DAY);
     const { sql } = memoryDb();
     await ensureSchema(sql);
@@ -504,10 +509,10 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     // A quiet match is queued for the deep re-check all the same (and checked first: fairplay-deep.ts).
     expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAA", mode: "crowd", moves: quiet }, T0 + DAY + 4)).toMatchObject({ verdict: { level: "none" }, acted: "none" });
     expect(await queued(sql, alt.id)).toEqual([1]);
-    // One match at the review level pools it, quietly, released by the crowd's own look if it looks human; no email.
+    // The match that reaches the review level pools it, quietly, released by the crowd's own look if it looks human; no email.
     const mail = vi.fn<CaseMailer>(async () => {});
-    expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAB", mode: "crowd", moves: review }, T0 + DAY + 5, mail)).toMatchObject({ verdict: { level: "review" }, acted: "pool" });
-    expect(await caseOf(sql, alt.id)).toMatchObject({ status: "pool", reason: expect.stringMatching(new RegExp(`^level review \\(${LINKED} ${pat.id}\\): a match scored`)) });
+    expect(await toReview(sql, alt.id, "ALTAB", T0 + DAY + 5, mail)).toMatchObject({ verdict: { level: "review" }, acted: "pool" });
+    expect(await caseOf(sql, alt.id)).toMatchObject({ status: "pool", reason: expect.stringMatching(new RegExp(`^level review \\(${LINKED} ${pat.id}\\): \\d matches averaged [\\d.]+`)) });
     expect(await poolOf(sql, alt.id)).toMatchObject({ mode: "crowd", again: false });
     expect(mail).not.toHaveBeenCalled();
     expect(await eligibleForRanked(sql, alt.id)).toBe(true);
@@ -545,7 +550,7 @@ describe("a pooled player's new account (Fable 1.4)", () => {
       expect(await isLinked(sql, u.id)).toBe(false);
       expect(await recordFairPlay(sql, u.id, { lobby: `Q${u.name.slice(0, 4).toUpperCase()}`, mode: "crowd", moves: quiet }, T0 + DAY + 2)).toMatchObject({ acted: "none" });
       expect(await queued(sql, u.id)).toEqual([0]);
-      expect(await recordFairPlay(sql, u.id, { lobby: `R${u.name.slice(0, 4).toUpperCase()}`, mode: "crowd", moves: review }, T0 + DAY + 3)).toMatchObject({ verdict: { level: "review" }, acted: "review" });
+      expect(await toReview(sql, u.id, `R${u.name.slice(0, 4).toUpperCase()}`, T0 + DAY + 3)).toMatchObject({ verdict: { level: "review" }, acted: "review" });
       expect((await caseOf(sql, u.id))?.status).toBe("review");
     }
   });
@@ -567,7 +572,7 @@ describe("a pooled player's new account (Fable 1.4)", () => {
       { action: "watch", by: "evasion" },
       { action: "watch", by: "admin:eric@example.com" },
     ]);
-    expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAC", mode: "crowd", moves: review }, T0 + DAY + 4)).toMatchObject({ acted: "review" });
+    expect(await toReview(sql, alt.id, "ALTAC", T0 + DAY + 4)).toMatchObject({ acted: "review" });
   });
 
   it("a linked account is a person's: off the reviewer's open list (a person's list marks it), and the reviewer's decision on it refused, until the link ends (the #1169 review's M1, P1)", async () => {
@@ -611,7 +616,7 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     expect(await isLinked(sql, alt.id)).toBe(false);
     await banCheck(sql, alt, DEVICE, T0 + 2 * DAY + 11);
     expect(await isLinked(sql, alt.id)).toBe(false);
-    expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAE", mode: "crowd", moves: review }, T0 + 3 * DAY)).toMatchObject({ verdict: { level: "review" }, acted: "review" });
+    expect(await toReview(sql, alt.id, "ALTAE", T0 + 3 * DAY)).toMatchObject({ verdict: { level: "review" }, acted: "review" });
   });
 
   it("linked once per pooling: the crowd's release holds at the next PLAY; a watch that closed on its own is linked again (the #1169 review's M3 b, P2, P7)", async () => {
@@ -621,7 +626,7 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     await pooledPat(sql);
     const alt = await made(sql, "Alt", T0 + DAY);
     await banCheck(sql, alt, DEVICE, T0 + DAY + 1);
-    expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAB", mode: "crowd", moves: review }, T0 + DAY + 5)).toMatchObject({ acted: "pool" });
+    expect(await toReview(sql, alt.id, "ALTAB", T0 + DAY + 5)).toMatchObject({ acted: "pool" });
     // The crowd's one look releases it (crowdPoolAct's own write).
     await setCase(sql, alt.id, "watch", "anticheat", "released: looks human now (their first 5 pooled matches)", T0 + 5 * DAY);
     expect(await isLinked(sql, alt.id)).toBe(false);
@@ -630,7 +635,7 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     expect(await isLinked(sql, alt.id)).toBe(false);
     expect((await sql.all("SELECT id FROM fairplay_log WHERE user_id = ?", alt.id)).length).toBe(lines);
     // Its next review-level match goes to a person, as anyone's: never a second pooling.
-    expect(await recordFairPlay(sql, alt.id, { lobby: "ALTAD", mode: "crowd", moves: review }, T0 + 6 * DAY)).toMatchObject({ acted: "review" });
+    expect(await toReview(sql, alt.id, "ALTAD", T0 + 6 * DAY)).toMatchObject({ acted: "review" });
     expect(await poolOf(sql, alt.id)).toBeNull();
     // A link whose watch closed on its own (nothing new in evidenceDays) comes back at the next PLAY: waiting it out doesn't end it.
     const kid = await made(sql, "Kid", T0 + DAY);
@@ -731,7 +736,7 @@ describe("a pooled player's new account (Fable 1.4)", () => {
     await banCheck(sql, kid, DEVICE, later + 1);
     expect((await caseOf(sql, kid.id))?.status).toBe("closed");
     // Its review-level crowd match goes to a person, as anyone's: never the pool.
-    expect(await recordFairPlay(sql, kid.id, { lobby: "KIDAA", mode: "crowd", moves: review }, later + 2)).toMatchObject({ verdict: { level: "review" }, acted: "review" });
+    expect(await toReview(sql, kid.id, "KIDAA", later + 2)).toMatchObject({ verdict: { level: "review" }, acted: "review" });
   });
 
   it(`an account deleted while pooled or in review keeps its identities and device markers ${FAIRPLAY.deletedKeepDays} days, or until a person decides it; a ban's stay`, async () => {
