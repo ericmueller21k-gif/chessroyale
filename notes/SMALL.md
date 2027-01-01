@@ -40,3 +40,5 @@
 - **50 v 50 frames (Dec 31, measured, no change needed):** votes smooth on a normal phone, 20-37% dropped on one 4x slower, no single cause; reveal, capture, chat and end page smooth.
 - **ranked-1v1.spec.ts:474's tablet read (Dec 31), once Eric says yes to the five guard tests (claude/test-retries-guards):** it reads the board and the chat once, right after `setViewportSize`, before the page has drawn that width (84 px in place of 24, once in a helper's run; 10 of 10 after). Wrap the read in `settled(white, …)`. It's in the guard's own test, so it goes with those five.
 - TOWN_PICTURES.fullAhead, atlasPages, swapGap, againMs (and maybe strip) in settings.ts: no reader left since #1986 (helper 2, Dec 31); cut with the next settings change.
+- (Jan 1) The service worker's list downloads the sizes page, the scenes' drawings and the chandy preview to every player's device (found by the Control Room's part 3, asked to fix it in its next round).
+- (Jan 1) Tutorial narrator: for one frame the next line can show whole before it types (`Narrator.tsx`, `typed` keeps the last line's count); seen once in a recorded clip by the climb helper.
