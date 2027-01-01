@@ -1657,6 +1657,7 @@ test("a fight plays to a result, HP changes by the rule, and the next round star
   expect(Number(k2[1]) + Number(b2[1])).toBe(9);
   // Black's pieces land on the half at the bottom of the screen, on the offered square; the held bishop lands on its own.
   const slot = shown.findIndex((o) => o.kind === "p" && o.square !== "e5");
+  await page.waitForTimeout(AUTOCHESS.newRoundTapMs);
   await tap(page, card(page, slot));
   await expect(piece(page, "black", "pawn", shown[slot]!.square)).toBeVisible();
   await tap(page, held(page).first());
