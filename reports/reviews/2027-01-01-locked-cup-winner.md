@@ -46,3 +46,11 @@ With it the freed winner's game was asked for again, read, and the prize came fr
 
 Checks: the server's typecheck passed on f5e16bd36; 208 tests passed on d6d052cf2 (detection, events, contact), one word of one test before it. Not run:
 e2e, the full suites.
+
+# Third look (8fde3fc42)
+
+**Verdict: SHIP.** The `cup` line is in with its own test, so nothing is left over from the second look. The lock is now read in the query that fetches the
+winner's games: the same answer for every game, and no query of its own. The one query added is the `cup` removal, at most once a game each time a winner
+is locked. I had missed the extra query for each winner in the change I suggested keeping; the full suite caught it.
+
+Checks: the server's typecheck passed; 75 scheduled-run and events tests and the 6 prize-hold tests passed. Not run: e2e, the full suites.
