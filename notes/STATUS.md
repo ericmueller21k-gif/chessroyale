@@ -17,6 +17,13 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 01:45Z.** #2001 at c634dc2a7 (one Portuguese word shorter), its tests queued.
+  - Crowd watch review: ship after fixes; the author fixes 1 to 8 from review/anticheat-crowd (bbaa803f), then a last look by session_01JuCWRuHGYcX3q13VUKkrSU.
+  - Control Room part 3: part3.patch on stills/control-draw (397a483eb); base = control-look 2bc8d1b75 + control-lock 78be1dc1b. **Must before any merge:** the server keeps the exact commit Eric approved and refuses any other. Asked for now.
+  - People: part 1 about 5.3 runner-seconds a side; "choose" goes out at 02:35Z on 8 runners (about 3.2 h); last exam cut to 1,000 people.
+  - Contact form 5b7305890 and the Cup's prize hold b17d3e026: both reviewers asked for their last look by 02:35Z.
+  - Opening check's position set: claude/opening-check-honest eafe43a2b, 40 openings; fuller table about 01:50Z.
+  - Archived as finished: the Auto chess/puzzles sweep session_01JuCWRuX9y94Jch2Hf1tMWt (unarchive if #2001 fails); case reader B session_01JuCWRrJ1rMx8Byd29d8Rfv (waits for the people's scores).
 - **Jan 1, ~01:45Z. Eric, on fair play's fitted numbers staying out of the public repo: "We can put it anywhere. Like, I thought that I've said that a million times. Like, we don't have a choice."** So the Readers' fitted numbers go in the settings file: no server secret. Told J1, ideas, crowd. Don't bring up keeping fair play's numbers private again. (Keys, passwords, real names and player emails still never.)
   - People helper: the crowd's extra reading is frozen by fingerprint; it's scored only once the director holds the file and it matches.
   - Judges: fix the review's 1, 2 and 4, then the exact re-run, then a last look.
