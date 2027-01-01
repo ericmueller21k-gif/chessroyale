@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 11:08Z. #2020 merged** (28d776a41; 2,626 passed, 0 failed, 2 retries: ranked-1v1 tablet 84 px, known; tower-party:389 desktop at 900 x 700, the ninja's words 1 px over a teammate: #2019's fix leaves about a pixel, in SMALL.md). The bench's fix is on my branch for the next small PR.
+
 - **Jan 1, 11:03Z. The second reading PASSES its one read of the 300 unseen people:** 0 of 300 pooled in 12 games; its own risk 1.6 per 1,000 over 100 games (limit 2); nearest honest pair 5.7 of 11. The live rule pooled nobody there either; on those 300 alone its stretched risk reads 14 (range 0.6 to 81), mostly one 1300 in bullet whose pair read 7.4 of 9.6. All 1,135 people: 1.7 (0.4 to 8.2). Almost nothing said about players above about 2,400. Next: the Cup card's leftover, units, the reviewer, PR full-e2e. People's helper: the 246 stay sealed; the plain copy waits only for Eric's yes in its chat. Live: a22896dcc.
 
 - **Jan 1, 10:57Z. The exam is ready** (claude/case-exam 72518a525, body notes/pr-body-case-exam.md; its helper stopped): after claude/case-people's PR, full lane with an independent review. Use 72518a52 or later. Results on choose: `exam-only/results-jan1.zip` (not for the readers' builders). After the stamp.
