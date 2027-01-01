@@ -99,7 +99,8 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
  * `pricing`: their pool games still waiting for Maia's prices (the release waits).
  *   - Locked already: nothing (a person decides).
  *   - **The lock** (any mode's pooling): past 1 v 1's review bars at `lockTimes` over their newest games: locked.
- *   - **The release** (1 v 1's pooling, not a second one; `s.release`): a person's moves and not an engine's, below watch together.
+ *   - **The release** (1 v 1's pooling, not a second one; `s.release`): a person's moves and not an engine's, below watch together; or
+ *     their newest `release.long.games` long games below watch together.
  */
 export function poolRead(games: readonly DuelGameInput[], rating: number | null, now: number, pool: PoolState, pricing = 0, s: AntiCheatSettings = FAIRPLAY.anticheat, d: DuelSettings = FAIRPLAY.duel): PoolRead {
   const newest = [...games].sort((a, b) => b.at - a.at);
@@ -119,6 +120,8 @@ export function poolRead(games: readonly DuelGameInput[], rating: number | null,
   const clean = (gs: readonly DuelGameInput[]) => duelLevel(gs, rating, now, { ...d, windowGames: gs.length, windowDays: Infinity } as DuelSettings).level === "none";
   const all = release.all.person >= R.evidence && clean(newest);
   const later = !all && release.later.moves >= R.moves && release.later.person >= R.later && clean(newest.map((g) => without(g, R.after)));
+  const long = newest.filter((g) => (g.deep ?? []).filter((m) => duelSkip(m) === null).length >= R.long.minCounted).slice(0, R.long.games);
+  if (!all && !later && long.length >= R.long.games && clean(long)) return { ...out, action: "release", why: `released: the newest ${long.length} long pool games clean together` };
   if (!all && !later) return { ...out, why: `${out.readable} pool games: not clearly a person's yet` };
   const by = all ? release.all : release.later;
   return { ...out, action: "release", why: `released: ${by.games} clean pool games, a person's moves (evidence ${by.person} over ${by.moves} moves${all ? "" : ` after each game's first ${R.after}`})` };

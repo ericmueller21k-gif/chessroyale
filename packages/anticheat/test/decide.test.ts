@@ -167,6 +167,21 @@ describe("a pooled player's pool games", () => {
     expect(first.release!.later.person).toBeGreaterThanOrEqual(R.later);
   });
 
+  it("or `release.long.games` long games clean together, whatever the sums say; short ones are passed over", () => {
+    // (Sixteen of 24 moves near the best where a person plays one half the time: nothing like an engine, but the sums don't say a person.)
+    const near = (k: number) => game(k, Array.from({ length: 24 }, (_, i) => ((i * 7) % 24 < 2 ? 25 : (i * 7) % 24 < 18 ? 0 : 12)), {}, plain);
+    const long = (n: number) => Array.from({ length: n }, (_, k) => near(k));
+    const short = humanGame(30, R.long.minCounted - 1);
+    const r = poolRead([...long(R.long.games), short], 1500, NOW, pooled);
+    expect(r).toMatchObject({ action: "release", why: expect.stringMatching(/long pool games clean together$/) });
+    expect(Math.max(r.release!.all.person, r.release!.later.person)).toBeLessThan(R.evidence);
+    expect(poolRead([...long(R.long.games - 1), short], 1500, NOW, pooled).action).toBe("none");
+    // (An engine's game among them, a game waiting for the deep check, or a second pooling: not released.)
+    expect(poolRead([...long(R.long.games - 1), engineGame(31)], 1500, NOW, pooled).action).not.toBe("release");
+    expect(poolRead([...long(R.long.games), { ...short, deep: undefined, deepWait: true }], 1500, NOW, pooled)).toMatchObject({ action: "none", waitingDeep: 1 });
+    expect(poolRead(long(R.long.games), 1500, NOW, { ...pooled, again: true }).action).toBe("none");
+  });
+
   it("resigning every game at once gets nobody out: a few moves a game say too little", () => {
     expect(poolRead(Array.from({ length: R.games + 1 }, (_, i) => humanGame(i, 2)), 1500, NOW, pooled).action).toBe("none");
     // (A game with no counted move is passed over.)

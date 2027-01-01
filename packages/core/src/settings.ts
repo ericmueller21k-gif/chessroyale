@@ -7861,9 +7861,10 @@ export const FAIRPLAY = {
      * likelier (a prepared opening doesn't hold anyone). Nothing of theirs waiting for prices or the deep check. Short games count for what
      * they hold, so resigning quickly neither helps nor gets in the way. Still pooled after `personAfterGames` such games: a person looks.
      * On release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
-     * games read for it. Until Jan 2027: the newest 10 games of 12 counted moves or more, below watch together.
+     * games read for it. `long`: or, as before Jan 2027, the newest `long.games` of `long.minCounted` counted moves or more, below watch
+     * together, whatever the sums say (an honest player whose moves often match an engine's gets out this way).
      */
-    release: { games: 4, moves: 30, evidence: 2, after: 4, later: 3.5, engine: { share: 0.3, some: 1 / 3 }, personAfterGames: 20, read: 60 },
+    release: { games: 4, moves: 30, evidence: 2, after: 4, later: 3.5, engine: { share: 0.3, some: 1 / 3 }, personAfterGames: 20, read: 60, long: { games: 10, minCounted: 12 } },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
     /**

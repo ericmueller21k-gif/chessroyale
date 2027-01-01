@@ -43,11 +43,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     over at least `games` (4) deep-checked games and `moves` (30) counted moves, and below watch together. A player whose first moves keep the sum up is released on the moves past
     each game's first `after` (4) alone, at stricter odds (`later` 3.5, 33 to 1). Every counted move adds up, so a short game counts for what it
     has; a game the deep check gave up on is passed over. The newest `release.read` (60) pool games since the pooling are read, however
-    old (the delta review's D1). Nothing is decided while a game waits for prices or the deep check.
+    old (the delta review's D1). Or the newest `release.long.games` (10) deep-checked games of `long.minCounted` (12) counted moves or more, below
+    watch together, whatever the sums say (the rule before Jan 2027). Nothing is decided while a game waits for prices or the deep check.
   - **Still pooled after `release.personAfterGames` (20) read games**, neither locked nor released: a person decides. One log line a stay
     (`notePooled`) puts them in the "nobody sits pooled forever" list below; nothing changes for the player.
-    Why all of this: [the decision](../decisions/2027-01-01-duel-pool-rules.md). Before Jan 2027: ten solid games clean together
-    (the simulations keep that rule in `packages/sim/scripts/anticheat-real/before.ts`).
+    Why all of this: [the decision](../decisions/2027-01-01-duel-pool-rules.md). The rules before Jan 2027 are kept for the
+    simulations in `packages/sim/scripts/anticheat-real/before.ts`.
   - **The crowd's release** (a "crowd" row, a first pooling): "Looks human now" (core `looksHuman`, `FAIRPLAY.release`: the newest 10
     of 8+ counted moves, each deep-checked, human together) applied automatically, once, to their first `release.lookAt` (20) pool
     matches (`crowdPoolAct`: a fixed set, read when every one of them is deep-checked; the delta review's D2). First the lock over them
