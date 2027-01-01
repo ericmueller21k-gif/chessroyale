@@ -9,10 +9,10 @@ Newest first. Counts only: never a name, a game link or which random number belo
 4. **`k1` is the 50 v 50 test's people.** Start it only once the crowd helper says their key still exists or sends a new one.
 5. **The exam:** the director alone, with their own key. Plans `people-plan-e1` to `e3` (first exam) and `f1` to `f3` (last, 1,000 people), `-to1.sealed` on that branch. Open one, save it gzipped as `people-e1.json.gz` in the same folder, commit and push, then `people-go.sh e1 8 director`.
 6. **Keys:** mine is in the gitignored cache on my box, `packages/sim/data/anticheat-real/2026-06/people/key.pem`. The director holds a sealed backup. Helper 3 has a new key (7636b895ef66); builder B's is lost.
-7. **Still only on my box** (Jan 1, 04:40Z): the draw, Lichess's marks, the used tags and part 1 opened. My push of them was stopped by the permission check, and it's with the director. My scripts and what would be lost: `notes/patches/case-people/README.md`. Without the draw no new parts can be cut (60 and 90 games, extra rows), but everything above still runs.
+7. **The draw without names, the marked numbers, the used tags and part 1 opened are on GitHub** (Eric said yes, Jan 1). Where, and how to use them: `notes/patches/case-people/README.md`. Only on my box: usernames and my key.
 8. **Code:** `claude/case-people`, pushed and ready for its PR. Body: `notes/pr-body-case-people.md`. CI hasn't run on it. Full lane, needs its independent review.
 9. **Still to do after choose:** run the ideas helper's and helper A's honest counts on all of learn, and send them only the totals.
-10. **When all parts are in:** delete `claude/case-people-plans`.
+10. **When all parts are in:** move the `draw/` folder off `claude/case-people-plans`, then delete that branch.
 
 ## Jan 1, 02:20Z: part 1 is in, and the clock error is fixed
 - **Part 1:** 100 learn players x 30 games. 3,000 sides, 2,952 good, 48 (1.6%) with moves that couldn't be read. 72 players have all 30 games.
