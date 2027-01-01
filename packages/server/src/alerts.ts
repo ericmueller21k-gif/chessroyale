@@ -20,8 +20,9 @@
  * own page can't keep state in D1, so its repeat is held in this instance's memory only.
  * Text players can write (error messages, report notes) goes only inside a code block, and no post can ping anyone but the page's.
  */
-import { ALERTS, CHAT_MOD, FAIRPLAY, JUDGE_REPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
+import { ALERTS, FAIRPLAY, JUDGE_REPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
+import { chatReportsWaiting, newestChatReport } from "./chat-reports.ts";
 import { health } from "./health.ts";
 import { fairPlayDigest } from "./admin.ts";
 import { needsDigest } from "./needs.ts";
@@ -378,35 +379,6 @@ export async function checkAlerts(env: AlertEnvFull, sql: Sql, now: number, opts
   return sent;
 }
 
-// ---------------- Chat reports ----------------
-
-const CHAT_REASONS = [FAIRPLAY.reports.typedReason, FAIRPLAY.reports.chatReason] as const;
-
-/** When the newest chat report (a chat report, or a town line's) was made, or null for none (the index on reason and time). */
-async function newestChatReport(sql: Sql): Promise<number | null> {
-  return (await sql.first<{ at: number | null }>("SELECT MAX(at) AS at FROM reports WHERE reason IN (?, ?)", ...CHAT_REASONS))?.at ?? null;
-}
-
-/**
- * Chat reports waiting for a moderator: no person's decision on the reported player's case or chat since the report. Only those from
- * the last CHAT_MOD.keepDecisionsDays: pruneChatMod deletes a decision and the report's words that long after, so an older report
- * would read as waiting again with nothing left to act on (the delta review of #1220, Should 1). The bound also keeps the count to
- * that range of the reasons' index.
- */
-export async function chatReportsWaiting(sql: Sql, now: number): Promise<number> {
-  return (
-    (
-      await sql.first<{ n: number }>(
-        `SELECT COUNT(*) AS n FROM reports r WHERE r.reason IN (?, ?) AND r.at > ?
-         AND NOT EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = r.target AND l.at >= r.at AND l.by LIKE 'admin:%')
-         AND NOT EXISTS (SELECT 1 FROM chat_mod_log m WHERE m.user_id = r.target AND m.at >= r.at AND m.by LIKE 'admin:%')`,
-        ...CHAT_REASONS,
-        now - CHAT_MOD.keepDecisionsDays * DAY,
-      )
-    )?.n ?? 0
-  );
-}
-
 const hours = (ms: number) => `${Math.round(ms / HOUR)} h`;
 
 /** The late page's words. */
@@ -418,7 +390,7 @@ const replayStall = (q: { waiting: number; oldestMs: number | null }) =>
 export const replaysLine = (q: { waiting: number; oldestMs: number | null } | null, dropped: number) =>
   `**Judges' replays:** ${q ? `${q.waiting} waiting${q.oldestMs !== null ? `, the oldest ${hours(q.oldestMs)}` : ""}` : "the queue didn't read"}, ${dropped} dropped unreplayed in 24 h.`;
 
-export const chatReportsLine = (n: number) => `**${n} chat report${n === 1 ? "" : "s"} waiting** for a moderator.`;
+const chatReportsLine = (n: number) => `**${n} chat report${n === 1 ? "" : "s"} waiting** for a moderator.`;
 
 // ---------------- The digest ----------------
 
@@ -428,7 +400,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
   const since = hourOf(now - DAY);
   const fallback = TOWN_GL_FALLBACK.kind;
   const safe = <T>(p: Promise<T>, none: T) => p.catch(() => none);
-  const [before, newKinds, fair, stuck, cupWaiting, chatWaiting, replays, dropped, needs] = await Promise.all([
+  const [before, newKinds, fair, stuck, cupWaiting, replays, dropped, needs] = await Promise.all([
     safe(sql.first<{ n: number | null }>("SELECT SUM(count) AS n FROM ops_errors WHERE hour >= ? AND hour < ? AND kind != ?", since - DAY, since, fallback), null),
     // (New: not seen in the week before the last 24 hours.)
     safe(
@@ -451,7 +423,6 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     // (The Weekly Cup's events waiting for a person's sign-off: nothing is paid before it.)
     safe(awaitingSignOff(sql), []),
     // (Chat reports no person has acted on yet.)
-    safe(chatReportsWaiting(sql, now), 0),
     // (The judges' checks waiting for the residents' host, and those dropped unreplayed.)
     safe(replayQueue(sql, now), null),
     safe(replayDrops(sql, now - DAY), []),
@@ -473,7 +444,6 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     `**Live now:** ${h.live ? `${h.live.online} online, ${h.live.players} in lobbies` : "no answer from the live hub"}. **D1:** ${h.d1.ok ? `ok (${h.d1.ms} ms)` : "failing"}. **Deployed:** ${plain(h.deploy.version, 20)}.`,
     ...(needs ? [`${needs} <${new URL(ALERTS.opsPage).origin}/admin/needs>`] : []),
     ...(fair ? [fair] : []),
-    ...(chatWaiting ? [`💬 ${chatReportsLine(chatWaiting)} <${new URL(ALERTS.opsPage).origin}/admin/fairplay>`] : []),
     ...(cupWaiting.length ? [`**Weekly Cup:** waiting for sign-off: ${cupWaiting.map((e) => `${e.id} (over since ${central(e.ended_at ?? e.starts_at, { weekday: "short", hour: "numeric", minute: "2-digit" })} Central)`).join(", ")}. Nothing is paid until a person signs it off. <${new URL(ALERTS.opsPage).origin}/admin/events>`] : []),
     ...(stuck?.n ? [`**Closed accounts:** ${stuck.n} past their days not erased yet: the scheduled erase failed, and it's tried again after the others due. The errors are on the ops page; each account's page has the mark. <${new URL(ALERTS.opsPage).origin}/admin/payments>`] : []),
     `**Engine server:** ${h.engine.on ? "on" : "off"}, ${h.engine.searches} of ${h.engine.cap} searches today${h.engine.lastFail && now - h.engine.lastFail.at < DAY ? `, last failure ${clock(h.engine.lastFail.at)}` : ""}${h.engine.recluse.noResults || h.engine.recluse.noResultsYesterday ? `; the Hidden Boss's fights with no result (UTC days): yesterday ${h.engine.recluse.noResultsYesterday}, today so far ${h.engine.recluse.noResults}` : ""}. **Fair play's re-checks:** ${h.fairplay.searches} of ${h.fairplay.cap}.`,

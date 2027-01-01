@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CONTACT_FORM, FAIRPLAY, NEEDS, SERVER_LINES, SUPPORT_EMAIL } from "@chessroyale/core";
+import { CHAT_MOD, CONTACT_FORM, FAIRPLAY, NEEDS, SERVER_LINES, SUPPORT_EMAIL } from "@chessroyale/core";
 import type { FairMove } from "@chessroyale/anticheat";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { createGuest, createSession, ensureSchema, getUser, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
@@ -244,6 +244,26 @@ describe("Needs you", () => {
     expect(html).toContain("1 day late");
     expect(html).toContain("answer first");
     expect(await needsDigest(w.sql, w.now)).toBe("**Needs you:** 7 waiting, 1 late, the oldest for 4 days.");
+  });
+
+  it("chat reports: one line a player with how many wait, due in 2 days, never the words; a person's decision takes it off", async () => {
+    const w = await world();
+    const report = (target: string, d: number, reason: string = FAIRPLAY.reports.typedReason) =>
+      w.sql.run("INSERT INTO reports (reporter, target, reason, at, lines) VALUES ('r', ?, ?, ?, ?)", target, reason, w.now - d * DAY, JSON.stringify({ lines: [{ text: "secret words" }] }));
+    const bea = await w.player("bea");
+    await report(w.ann.id, 3);
+    await report(w.ann.id, 1, FAIRPLAY.reports.chatReason);
+    await report(bea.id, 1);
+    await report(w.boss.id, 1, "Cheating");
+    await report(w.boss.id, CHAT_MOD.keepDecisionsDays + 1);
+    const { items } = await needsYou(w.sql, w.now);
+    expect(items.map((i) => [i.kind, i.title, i.href, i.at, i.due])).toEqual([
+      ["chat reports", "2 chat reports", `/admin/fairplay/case/${w.ann.id}`, w.now - 3 * DAY, w.now - DAY],
+      ["chat reports", "1 chat report", `/admin/fairplay/case/${bea.id}`, w.now - DAY, w.now + DAY],
+    ]);
+    expect((await w.admin("/admin/needs")).html).not.toContain("secret words");
+    await w.sql.run("INSERT INTO chat_mod_log (user_id, at, action, by) VALUES (?, ?, 'warn', 'admin:a')", w.ann.id, w.now);
+    expect((await needsYou(w.sql, w.now)).items.map((i) => i.title)).toEqual(["1 chat report"]);
   });
 
   it("nothing waiting says so, and the digest has no line", async () => {

@@ -8,6 +8,7 @@
 import { FAIRPLAY, NEEDS } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { longPooled } from "./admin.ts";
+import { chatReportedPlayers } from "./chat-reports.ts";
 import { contactDue, topicOf, type ContactMessage } from "./contact.ts";
 import { awaitingSignOff } from "./events.ts";
 
@@ -56,6 +57,16 @@ export const NEED_SOURCES: Record<string, NeedSource> = {
       at: a.at,
       due: a.at + NEEDS.dueDays.appeal * DAY,
       href: casePage(a.user_id),
+    })),
+  // (One a player, however many reports. A decision on their case or chat takes them off.)
+  "chat reports": async (sql, now) =>
+    (await chatReportedPlayers(sql, now, MAX)).map((r) => ({
+      kind: "chat reports",
+      title: r.n === 1 ? "1 chat report" : `${r.n} chat reports`,
+      who: r.name,
+      at: r.at,
+      due: r.at + NEEDS.dueDays.chat * DAY,
+      href: casePage(r.user_id),
     })),
   // (Reviews close by themselves once their games read clean; one still open after a while is a person's to read.)
   reviews: async (sql, now) =>

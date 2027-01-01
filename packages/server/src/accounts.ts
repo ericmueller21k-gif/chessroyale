@@ -258,7 +258,7 @@ const SCHEMA = [
     at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter, at)`,
-  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes, alerts.ts chatReportsWaiting.)
+  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes and "Needs you", chat-reports.ts.)
   `CREATE INDEX IF NOT EXISTS reports_reason ON reports (reason, at)`,
   // Fair play: cases and their log (fairplay.ts).
   ...FAIRPLAY_SCHEMA,

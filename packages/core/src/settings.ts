@@ -6972,7 +6972,7 @@ export type ContactTopic = (typeof CONTACT_FORM.topics)[number]["id"];
 
 /** "Needs you" (server/needs.ts): how soon each other kind of thing should be looked at, and the most of one kind it reads. */
 export const NEEDS = {
-  dueDays: { appeal: 7, pooled: 7, review: 7, prize: 7, cup: 3 },
+  dueDays: { chat: 2, appeal: 7, pooled: 7, review: 7, prize: 7, cup: 3 },
   /** A review open this long comes to a person. */
   reviewAfterDays: 7,
   perKind: 100,
