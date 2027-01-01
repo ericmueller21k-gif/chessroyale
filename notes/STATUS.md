@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:30Z.** #2000's Portuguese line fixed: 81987cd90, its whole run is queued (watcher bain8dsjq). Crowd watch abaa8a831: reviewer says SHIP; PR after the full file merges.
+  - **Keys:** case reader B's and the exam helper's private keys went with their archived machines. Choose: B's share is sealed again to a new key when needed. The exam: my key still opens it, so I run it (or a fresh helper with a new key). The people, crowd, J4 and Cup helpers each send me their key sealed to my public key before 02:45Z. **Rule from now on: before archiving a helper that reads sealed files, get its key sealed first.**
+  - People part 1: 3,000 sides, 48 unreadable (1.6%), 16.9 s a side; the rest about 135 runner-hours after the last cut: starts only on my word. `choice.ts` still has the clock error (branches duel, honest-edge, sum).
 - **Jan 1, 02:27Z.** #2007 fair-reviews: reviewer says SHIP on 4280f055b (archived). Merge on its own green.
 - **Jan 1, 02:25Z.** Crowd watch's three fixes: abaa8a831, last look by session_01JuCWRuHGYcX3q13VUKkrSU. After the pause the crowd helper builds the crowd's way out as its own change (crowd.md, "The way out"), merging only if the sealed test holds.
 - **Jan 1, 02:23Z.** Cup hold 0ef11a7e3: reviewer says SHIP (archived), pictures seen. Waits for #2006 and #2004, then one merge of main by its author (session_01JuCWRvVwKi8PHCK3Q5ZajN), suites, push, PR (full-e2e).
