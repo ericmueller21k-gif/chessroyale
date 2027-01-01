@@ -22,3 +22,5 @@ Squads' second reading (J7) and the 1 v 1 re-score (reviewed and merged right af
 2. The 1 v 1 re-score (claude/anticheat-judges 29e7ca524): a fresh reviewer, then its PR.
 3. The 3-minute wait for a device that left.
 4. Squads' second reading (J7), by its final table.
+
+**1.1, first (Jan 1, 12:00Z): a faster way out for honest players.** 22 of 97 are out within 10 pool games, 35 of 86 within 20. Lopsided games give too few counted moves, so pooled players should meet residents near their own rating.

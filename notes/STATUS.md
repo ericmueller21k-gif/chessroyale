@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 12:00Z. The proof's third report:** residents do come to the pool (in 64 to 118 s), but a wrongly moved 1500 had only 16 of 30 counted moves after 6 games; 3 of 6 residents were about 2430 and won fast. 3b is wired up: 6 of 6 mixers moved after game 2 (the easiest case; the old rule got them in 2 to 3). "Needs you" listed the 20-game look with a date up to 14 days ahead: fixed. Its PR comes after #2023, page included. **First thing after version 1: the way out.** Idea: a pooled player gets the free resident nearest their rating; the helper is reading what it takes.
+
 - **Jan 1, 11:55Z. #2023: SHIP from the reviewer**; merge on its green run. Follow-up by the 1 v 1 helper on a fresh branch: the first reading's 14.4 per 1,000 on the 300 (0.6 to 81) in the note, a test for the second reading's notice, and how many mixers get back out of the pool (unmeasured; over 1 in 10 by 20 games, it tells me first). Count wrong poolings closely from the start.
 
 - **Jan 1, 11:50Z. #2022 merged** (a426b0271; 100 passed, 0/0): main's check is green again. The proof's Cup fix got SHIP at f5e16bd36 (one rare case left, one line, its helper has it).
