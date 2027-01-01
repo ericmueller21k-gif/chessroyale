@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, ~04:50Z. Eric (298): more than two helpers at once for now, "4 or 5, whatever", until the anti-cheat is finished** (overrides the two at a time here and in PAUSED.md; back to two after). He said yes in J4's chat (pushed, a72f7bbb3) and told both to push. Told him: no HunChess player's data is on GitHub, it stays in Cloudflare's D1; the test data is public Lichess games under random numbers. Say "practice games", never "player data".
+- **Going:** 1 v 1 step 2; J1 the join of four; judges' fixes; not-engines (all three as one PR, one-sided pairs and shared device with it); J7 Squads; small ones: #2000's check, #2006's join. Next when one ends: J4 reads its two batch runs, J5 reads 53066926609, the Weekly Cup after #2006, then a reviewer for the join.
+- **Practice games for the case reader, "choose" part: started on 8 of GitHub's machines** (c1, learn; about 3 h).
+
 - **Jan 1, ~04:45Z. Eric (297):** get the ENTIRE anti-cheat built and in; keys on Cloudflare are fine; helpers that keep refusing: replace them with fresh ones. Done: Control Room 4 archived (its work is in main, its plan and findings in `notes/messages/`). **Every new anti-cheat job goes to a fresh helper once #2009 is in main** (CLAUDE.md then says the repo rule, which is what the refusers check).
 - **Two pushes blocked by the permission check, waiting for Eric's yes in those two chats:** J4 honest edge (frozen.json + test players' numbers, no names) and People (the draw, marked players' numbers, no names). Don't work around it.
 - **#2010** clashed with #2007: run canceled, the 1 v 1 helper joins main and pushes, its step 2 scripts with it. Early sign (14 pairs only, don't quote): counting won positions is what was missing.
