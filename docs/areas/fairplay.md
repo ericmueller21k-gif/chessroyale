@@ -406,6 +406,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     above. An unpriced move isn't read; while a game
     in the window waits for its prices the level never falls (S1), unless the program failed on it or the level is from before the
     case's last decision (N3).
+  - **Quick moves, logged only** (Jan 1, 2027; [why](../decisions/2027-01-01-quick-move-prices.md)): with a side's prices the program also
+    asks Maia's chance of each move made within `duel.quick.maxMs` with over `leftMs` on the clock, at a level `below` under the side's (none
+    when that's under `human.levelMin`). The list marks them (`quick`, `low`); the side keeps them as `q`, read back as a move's `humanLow`
+    and the game's `low`. Nothing waits for them, and no level, case or result reads them: only `duelQuick` (`quick-moves.ts`) does, a reading
+    for the full file.
   - **The deep check** (Dec 1, simplified; Fable's point 4, the #1126 review's S4, S5): the full network at `deep.nodes` on the
     residents' host (`scripts/residents/deep-check.ts`, run by the pricing loop when nothing waits to be priced), one search a position over
     `duel.deep.group` moves: the move played, the judge's best, the moves Maia gives a person at the level `deep.realChance` or more, then

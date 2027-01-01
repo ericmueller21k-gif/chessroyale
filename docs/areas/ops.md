@@ -468,6 +468,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     `GET`/`POST /api/admin/residents/human`), one loop on its own Maia process (about 400 MB). About 80 ms a position: 2 s a side, 4 s of
     CPU a game between two people, $0.00008 a game. Where the judge's top 8 moves are all sound (about 3 positions in 10), it first scores
     Maia's likely moves the judge didn't, on its own judge engine at the game's budget (Dec 1, simplified): about 0.3 s a ply, 2 s a side.
+    Quick moves priced at a lower level too (Jan 1, logged only): about 1 s more a side, at most about 4,100 s a day at 1,000 daily players.
     The digest's 1 v 1 line counts the games waiting for prices and warns past `alertHours`. Its heartbeat has `priced`.
   - **The deep check** (Dec 1, simplified; it was the engine server's): with nothing to price, the same loop reads one side with the full
     network (Stockfish 19's WebAssembly build, its own process, 2M nodes, one search a position over 8 moves: `deep-check.ts`; `GET`/`POST
