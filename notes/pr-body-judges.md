@@ -6,7 +6,7 @@ The judges' side of keeping move scores right (`packages/server/src/lobby.ts`, `
 - **A check also looks at moves the devices didn't list.** They can score the job, and they never blame anybody. That search goes once the listed moves are in and waits at most 2 s, so it never holds up another lobby's check.
 - **A pair's audit that's due anyway is asked at the first answer.** The same share is audited for the same moves, and no device is sent anything new. Strikes aren't exactly as before: both devices behind failed numbers get one.
 - **A dispute whose third device never answers gets an outcome.** A strike needs the same margin with two answers as with one. [Decision for these three](docs/decisions/2026-12-31-judge-checks.md)
-- **In a match these judges score, distance alone puts nothing on an account.** Our own host first runs the job again on the devices' build at their node count. The same numbers mean no strike. New column: `judge_replays.own`. [Decision](docs/decisions/2027-01-01-own-build-before-a-strike.md)
+- **In a match these judges score, numbers alone put nothing on an account**, be they far from the engine server's or unlike two other devices'. Our own host first runs the job again on the devices' build at their node count. The same numbers mean no strike. A device names its page's build with its speed check (optional `build` on `speed`), and only numbers of the same build are compared. New column: `judge_replays.own`. [Decision](docs/decisions/2027-01-01-own-build-before-a-strike.md)
 
 Players see no new text. Rounds in a small lobby with a slow phone score sooner.
 
@@ -18,9 +18,9 @@ Players see no new text. Rounds in a small lobby with a slow phone score sooner.
 
 ## Tests
 
-- On `8e33f47c5`: every app, server, core, chess and anticheat unit test (13,454 passed, 6 skipped) and the whole typecheck. No e2e run yet: this PR's run is the first.
-- Rules broken on purpose, one at a time: 17 on the first changes, 24 on the review's fixes and the own run. Each fails a test but one: an owed audit keeping the agreed numbers in place of the sent ones, which were equal in every test.
-- Lane: full, as this is fair play and stored data (label `full-e2e`). The own run hasn't had its independent review.
+- On `2b5688717`: every app, server, core, chess and anticheat unit test (13,462 passed, 6 skipped) and the whole typecheck. `e2e/judges.spec.ts` passes locally; the rest of e2e hasn't run.
+- Rules broken on purpose, one at a time: 17 on the first changes, 24 on the first review's fixes and the own run, 14 on the second's. Each fails a test but one: an owed audit keeping the agreed numbers in place of the sent ones, which were equal in every test.
+- Lane: full, as this is fair play and stored data (label `full-e2e`). Two independent reviews; the second's fixes wait for a look.
 
 **Checks changed (old → new), none guarding a rule in `docs/rules/eric.md`:**
 
@@ -28,4 +28,5 @@ Players see no new text. Rounds in a small lobby with a slow phone score sooner.
 - `engine-queue.test.ts`, added moves: each request's added search after its own listed moves → after every listed move waiting; the first of two goes without it.
 - `judges-audit.test.ts`, a failed audit and a silent third device: a note for the account at once → none, and the job queued for our own run.
 - `judge-replays.test.ts` (3) and `device-recheck.test.ts` (1): a failed replay strikes at once → only after our own run differs too.
-- `account-data.test.ts`: the pinned columns gain `own`.
+- `judges.test.ts`, a cheater whose honest partner was late: each strike kept with why for the account → none kept until our own run.
+- `e2e/judges.spec.ts`: each device's speed check names its build (added). `account-data.test.ts`: the pinned columns gain `own`. No check was removed.

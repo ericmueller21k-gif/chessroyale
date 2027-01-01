@@ -30,3 +30,9 @@ Lane: `packages/server/src/lobby.ts` and `judges.ts`. How it works in full: `doc
 ## Tried and dropped
 - Scoring every listed move again with the added ones in one search: it changes the numbers blame reads. A separate search doesn't.
 - Benching a silent device or noting it on its account: it would blame people whose phone went to sleep.
+
+## The second review's fixes (claude/anticheat-judges 2b5688717, Jan 1, 05:07Z)
+- **Gap left by naming the build:** a changed app can name no build, and then nothing it sends reaches its account; the match still benches it at 2 strikes. **Decided (director): yes, a follow-up once this has been live a few days and old tabs are gone: no judging jobs to a device that names no build, or another one.**
+- **A cost for honest players:** when the day's checks are spent and nobody in a job is on our build, that job fails closed and its judges' results pay as a solo game's. It touches matches running when this deploys, later only when a deploy changes the engine build.
+- **Boss moves have their own strike by numbers** (`bossServerScored`, lobby.ts, older than this branch): a boss move far worse than the other device's is noted on the account at once, without our own run. Look at it with the Squads follow-up.
+- The host program is updated together with the server.
