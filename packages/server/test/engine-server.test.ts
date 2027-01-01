@@ -25,7 +25,11 @@ vi.mock("@cloudflare/containers", () => ({
         return new Promise<never>(() => undefined);
       }
       if (failing.at.has(failing.calls++)) return new Response("", { status: 503 });
-      const body = JSON.parse(init.body) as { fen: string; moves: string[]; nodes: number };
+      const body = JSON.parse(init.body) as { fen: string; moves: string[]; nodes: number; top?: number };
+      if (body.top) {
+        sent.push({ instance, fen: body.fen, moves: [`top ${body.top}`] });
+        return new Response(JSON.stringify({ moves: [{ move: "e2e4", expected: 0.5 }] }));
+      }
       if (new Set(body.moves).size > failing.max) return new Response(JSON.stringify({ error: "bad request" }), { status: 400 });
       sent.push({ instance, fen: body.fen, moves: body.moves });
       failing.nodes.push(body.nodes);
@@ -253,6 +257,10 @@ describe("the engine server never gets a position Stockfish refuses", () => {
     expect(sent).toEqual([]);
     expect(await search(C960, C960_MOVES)).toHaveLength(2);
     expect(sent).toEqual([{ instance: "fairplay-1", fen: C960, moves: C960_MOVES }]);
+    // (No moves named: every legal one, the engine's own best 8 asked.)
+    expect(await search(REFUSED.ninePawns, null)).toBeNull();
+    await search(START_FEN, null);
+    expect(sent.at(-1)).toEqual({ instance: "fairplay-1", fen: START_FEN, moves: ["top 8"] });
   });
 });
 
@@ -483,6 +491,29 @@ describe("the Hidden Boss's searches: never refused for the day's budget, counte
 describe("the judges' searches over the container's 8 moves (the delta review 3 of #1194, M1)", () => {
   // (A position with 33 legal moves: the anchor and 32 others.)
   const ITALIAN = "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4";
+
+  it("`top`: one search over every legal move, that many lines; over 8, or none and no moves, a 400", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "engine-top-"));
+    const goes = join(dir, "go.log");
+    const port = 20_000 + Math.floor(Math.random() * 20_000);
+    const root = new URL("../../../", import.meta.url);
+    const server = spawn(process.execPath, [new URL("engine/server.mjs", root).pathname], {
+      env: { ...process.env, ENGINE_PORT: String(port), STOCKFISH: new URL("packages/server/test/fixtures/fake-stockfish.mjs", root).pathname, FAKE_SF_LOG: goes },
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    try {
+      const url = `http://127.0.0.1:${port}`;
+      for (let i = 0; i < 100; i++) {
+        if (await fetch(`${url}/ping`).then((r) => r.ok, () => false)) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      const ask = (body: object) => fetch(`${url}/score`, { method: "POST", body: JSON.stringify({ fen: START_FEN, nodes: 10_000, ...body }) }).then((r) => r.status);
+      expect([await ask({ top: 8 }), await ask({ top: 9 }), await ask({ top: 0 }), await ask({ moves: ["e2e4"] })]).toEqual([200, 400, 400, 200]);
+      expect(readFileSync(goes, "utf8").trim().split("\n")).toEqual(["multipv 8 go nodes 10000", "multipv 1 go nodes 10000 searchmoves e2e4"]);
+    } finally {
+      server.kill();
+    }
+  }, 20_000);
 
   it("the container's own limit is ENGINE_SERVER.movesMax (engine/server.mjs keeps its own copy of the number)", () => {
     const src = readFileSync(new URL("../../../engine/server.mjs", import.meta.url), "utf8");

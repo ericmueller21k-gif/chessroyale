@@ -69,7 +69,7 @@ export const engineMatch = (read = 0): FairMove[] =>
     ply: 14 + 2 * i, fen: "8/8/8/8/8/8/8/K6k w - - 0 1", move: "a1a2", best: "a1a2", loss: 0, bestExp: 0.55, near: 1, gap: 3, crowd: 40, crowdFound: i % 4 === 0 ? 2 : 24, thinkMs: 3500, away: 0, legal: 3,
     top: ["a1a2", "a1b1", "a1b2"], ...(i < read ? { deep: { best: "a1a2", rank: 1, loss: 0, top: ["a1a2", "a1b1", "a1b2"] } } : {}),
   }));
-export const engineSearch: DeepSearch = async (_fen, moves) => moves.map((m) => ({ move: m, expected: m === "a1a2" ? 0.55 : 0.5 }));
+export const engineSearch: DeepSearch = async (_fen, moves) => moves!.map((m) => ({ move: m, expected: m === "a1a2" ? 0.55 : 0.5 }));
 
 export async function world() {
   const m = memoryDb();

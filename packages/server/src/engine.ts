@@ -140,6 +140,7 @@ export async function markEngine(env: EngineEnv, ok: boolean, why = ""): Promise
  * position Stockfish refuses (`stockfishRefuses`) is never sent: Stockfish ends its process on one, and the container
  * goes down with it until it restarts, taking every lobby's re-checks along. It's "no answer" instead (null), which
  * every caller already handles (DECISIONS.md, "The engine server never gets a position Stockfish refuses", Oct 15).
+ * `moves` null: every legal move searched at once, the engine's own best ENGINE_SERVER.movesMax answered (fair play's deep re-check).
  * `rejected`: called when the search will never be answered however often it's asked: such a position, or the container's 400 (more
  * than ENGINE_SERVER.movesMax moves, a move or position it can't read). The judges fail that job closed at once rather than rest (the
  * delta review 3 of #1194, M1: a 400 read as a blip rested the lobby, and an owed audit asked it again after every rest).
@@ -148,12 +149,12 @@ export async function containerScore(
   env: EngineEnv,
   instance: string,
   fen: string,
-  moves: readonly string[],
+  moves: readonly string[] | null,
   nodes: number,
   timeoutMs: number,
   rejected?: () => void,
 ): Promise<MoveScore[] | null> {
-  if (!engineOn(env) || !moves.length) return null;
+  if (!engineOn(env) || moves?.length === 0) return null;
   const refused = stockfishRefuses(fen);
   if (refused) {
     console.log(`engine server: not sent, a position Stockfish refuses (${refused}): ${fen}`);
@@ -168,7 +169,7 @@ export async function containerScore(
     const stub = getContainer(env.ENGINE!, instance);
     const res = await Promise.race([
       // (`within`: how long this waits, so the container skips the search once nobody waits for it: engine/server.mjs.)
-      stub.fetch("http://engine/score", { method: "POST", body: JSON.stringify({ fen, moves: [...new Set(moves)], nodes, within: timeoutMs }) }),
+      stub.fetch("http://engine/score", { method: "POST", body: JSON.stringify({ fen, ...(moves ? { moves: [...new Set(moves)] } : { top: ENGINE_SERVER.movesMax }), nodes, within: timeoutMs }) }),
       new Promise<null>((r) => setTimeout(() => r(null), timeoutMs)),
     ]);
     if (!res || !res.ok) {

@@ -1,9 +1,10 @@
 /**
  * Fair play's deep re-check: a flagged player's counted moves searched again on the engine server (native Stockfish
  * 17.1, the full network, FAIRPLAY.deep.nodes), over every legal move of the position: the candidates are the engine's
- * own, never the judges' list, which a device sent and could have forged (the outside review of Nov 10, finding 3). The
- * engine server takes at most ENGINE_MOVES_MAX moves a search, so the legal moves go in near-equal groups (moveGroups, as
- * 1 v 1's check: fairplay-duel.ts), one search each from the day's budget. It answers the question the judges' quick
+ * own, never the judges' list, which a device sent and could have forged (the outside review of Nov 10, finding 3). One search lists
+ * the engine's own best 8 (ENGINE_MOVES_MAX), and a pick outside them gets a second beside the best 7 of those (Dec 31; before, every
+ * legal move in groups of 8, about 5 searches a position). The answers are kept for the rest of the room, who met the same positions
+ * (`fairplay_positions`): written here alone, from our own engine. It answers the question the judges' quick
  * search can't settle on its own: are the picks the moves a strong engine plays, far more often than even a very strong
  * player's would be? A ban needs this confirmation (core/fairplay.ts, playerLevel).
  *
@@ -17,7 +18,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import { databaseDown, type Sql } from "./accounts.ts";
 import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
-import { moveGroups } from "./judges.ts";
+import { ENGINE_MOVES_MAX } from "./judges.ts";
 import { counted } from "./query-count.ts";
 
 /** A position's legal moves, or none (a position chess.js can't read: never searched). */
@@ -29,8 +30,11 @@ function legalOf(fen: string): string[] {
   }
 }
 
-/** One deep search over some moves: each one's expected score (the mover's), or null when the server can't answer. */
-export type DeepSearch = (fen: string, moves: readonly string[]) => Promise<{ move: string; expected: number }[] | null>;
+/**
+ * One deep search over some moves (null: over every legal one, the engine's own best ENGINE_MOVES_MAX answered): each one's expected score
+ * (the mover's), or null when the server can't answer.
+ */
+export type DeepSearch = (fen: string, moves: readonly string[] | null) => Promise<{ move: string; expected: number }[] | null>;
 
 /** Takes `n` searches from today's budget, all or none; false when fewer are left (the 1 v 1 check shares it: fairplay-duel.ts). */
 export async function takeBudget(sql: Sql, now: number, n = 1, key = "", cap: number = FAIRPLAY.deep.dailySearches): Promise<boolean> {
@@ -49,37 +53,99 @@ export async function giveBudget(sql: Sql, now: number, n: number, key = ""): Pr
   if (n > 0) await sql.run("UPDATE fairplay_budget SET searches = MAX(0, searches - ?) WHERE day = ?", n, new Date(now).toISOString().slice(0, 10) + key);
 }
 
-/** Where a search's budget comes from: the day's (the default), or a share of it (1 v 1's: fairplay-duel.ts). */
+/** Where a search's budget comes from. */
 export interface Budget {
   take(n: number): Promise<boolean>;
   give(n: number): Promise<void>;
 }
-export const dayBudget = (sql: Sql, now: number): Budget => ({ take: (n) => takeBudget(sql, now, n), give: (n) => giveBudget(sql, now, n) });
+
+type Scores = { move: string; expected: number }[];
+/** A position's kept answers: the engine's best moves (`top`), and each pick outside them searched since, as `outside` scores it. */
+interface Kept {
+  top: Scores;
+  more: Scores;
+}
+/** The kept answers of the positions a run has met; `changed`: those to store (saveKept). */
+interface KeptAnswers {
+  at: Map<string, Kept>;
+  changed: Set<string>;
+}
 
 /**
- * Every legal move of a position scored, one search a group (moveGroups), the whole position's budget taken before the first search:
- * a day's budget never runs out halfway through a position, its searches thrown away (the review of #610, m4). `scores` null when the
- * budget is short or the server doesn't answer (the searches it never made go back to the budget); `made`: the searches sent.
+ * A kept answer's key: all that changes it. The position whole (its clocks too: the engine counts the fifty moves), the nodes and the
+ * engine's build. A boss's rules never reach the search: it plays chess over legalMoves (a move a boss's power made isn't counted).
+ */
+const keptKey = (fen: string) => `${FAIRPLAY.deep.engine}|${FAIRPLAY.deep.nodes}|${fen}`;
+
+/** Reads the kept answers of some positions, in one query. */
+async function loadKept(sql: Sql, kept: KeptAnswers, fens: readonly string[]): Promise<void> {
+  const keys = [...new Set(fens.map(keptKey))].filter((k) => !kept.at.has(k));
+  if (!keys.length) return;
+  for (const r of await sql.all<{ key: string; scores: string }>("SELECT key, scores FROM fairplay_positions WHERE key IN (SELECT value FROM json_each(?))", JSON.stringify(keys))) {
+    kept.at.set(r.key, JSON.parse(r.scores) as Kept);
+  }
+}
+
+/** Stores the answers found since the last time, in one query. */
+async function saveKept(sql: Sql, kept: KeptAnswers, now: number): Promise<void> {
+  if (!kept.changed.size) return;
+  const rows = [...kept.changed].map((key) => [key, JSON.stringify(kept.at.get(key)!)]);
+  kept.changed.clear();
+  await sql.run(
+    "INSERT OR REPLACE INTO fairplay_positions (key, scores, at) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?2 FROM json_each(?1)",
+    JSON.stringify(rows),
+    now,
+  );
+}
+
+/** A pick outside the engine's best moves, searched beside the first of them (`two`): its score on the first search's scale, as far from the best as it was there. */
+export function outside(pick: string, top: Scores, two: Scores): number | null {
+  const own = two.find((x) => x.move === pick);
+  const rest = two.filter((x) => x.move !== pick);
+  return own && rest.length && top.length ? Math.max(...top.map((x) => x.expected)) + own.expected - Math.max(...rest.map((x) => x.expected)) : null;
+}
+
+/**
+ * A position's scores: the engine's own best moves and the pick, from the kept answers or searched (at most `most` searches, each from the
+ * budget; an answer paid for is kept even when the next can't be). `scores` null when it can't be finished now: `silent`, the server gave no
+ * answer; else the budget or the run's share is short.
  */
 export async function searchPosition(
-  sql: Sql,
   search: DeepSearch,
+  kept: KeptAnswers,
   fen: string,
-  groups: readonly string[][],
-  now: number,
-  budget: Budget = dayBudget(sql, now),
-): Promise<{ scores: { move: string; expected: number }[] | null; made: number }> {
-  if (!(await budget.take(groups.length))) return { scores: null, made: 0 };
-  const scores: { move: string; expected: number }[] = [];
-  for (let i = 0; i < groups.length; i++) {
-    const got = await search(fen, groups[i]!);
-    if (!got) {
-      await budget.give(groups.length - i - 1);
-      return { scores: null, made: i + 1 };
-    }
-    scores.push(...got);
+  legal: readonly string[],
+  pick: string,
+  most: number,
+  budget: Budget,
+): Promise<{ scores: Scores | null; made: number; silent: boolean }> {
+  const key = keptKey(fen);
+  let made = 0;
+  const ask = async (moves: readonly string[] | null): Promise<Scores | null | "short"> => {
+    if (made >= most || !(await budget.take(1))) return "short";
+    made++;
+    return search(fen, moves);
+  };
+  const store = (k: Kept) => {
+    kept.at.set(key, k);
+    kept.changed.add(key);
+    return k;
+  };
+  let k = kept.at.get(key);
+  if (!k) {
+    const top = await ask(legal.length > ENGINE_MOVES_MAX ? null : legal);
+    if (!top || top === "short") return { scores: null, made, silent: !top };
+    k = store({ top, more: [] });
   }
-  return { scores, made: groups.length };
+  if (!k.top.concat(k.more).some((x) => x.move === pick)) {
+    const best = [...k.top].sort((a, b) => b.expected - a.expected).slice(0, ENGINE_MOVES_MAX - 1);
+    const two = await ask([pick, ...best.map((x) => x.move)]);
+    if (!two || two === "short") return { scores: null, made, silent: !two };
+    const expected = outside(pick, k.top, two);
+    if (expected === null) return { scores: null, made, silent: true };
+    k = store({ top: k.top, more: [...k.more, { move: pick, expected }] });
+  }
+  return { scores: [...k.top, ...k.more.filter((x) => x.move === pick)], made, silent: false };
 }
 
 /** Whether `now` is off-peak (FAIRPLAY.deep.offPeakUtc). */
@@ -165,7 +231,7 @@ async function lookKept(sql: Sql, now: number): Promise<number> {
  * never waits for good. When a search gets no answer, KNOWN is asked, then the position again: KNOWN silent too, the server is down, so the
  * run ends and nothing is counted; the position alone silent, its match has had a try and is passed over for the run (at most `failTries`
  * matches a run), and after `deep.failTries` tries it waits behind every other, in a random order, so each still has its turn. Each counted
- * move is searched once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
+ * move is read once; a match is done when all of them are (or can't be). Outside a review, a ban or the engine pool (off-peak,
  * beside watch) a match is checked only as far as a ban could need (FAIRPLAY.levels.banMatchChecked counted moves), then leaves the queue undone: a review queues the rest again
  * (setCase). The player's level is worked out again afterwards. Returns how many searches it made (a position's whole budget). A
  * resident's matches are never searched (residents.ts: they'd spend the engine server's day before a real player's), nor those of a player
@@ -193,6 +259,7 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
   let searches = 0;
   let matches = 0;
   const touched = new Set<string>();
+  const answers: KeptAnswers = { at: new Map(), changed: new Set() };
   let begun = false;
   // (The look's searches this run, counted against its share of the day at the end; the matches passed over.)
   let looked = 0;
@@ -207,9 +274,9 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
       await sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0 WHERE id = ?", row.id);
       continue;
     }
-    // (A query a position still to read, 5 to store the match, and its player's level: past the run's share of D1's, it waits.)
-    const toRead = Math.min(moves.filter((m) => !m.deep && skipReason(m) === null).length, perRun - searches);
-    if (begun && used() + toRead + 5 + dp.levelQueries * new Set([...touched, row.user_id]).size > (opts.queries ?? Infinity)) break;
+    // (A query a search, at most 2 a position still to read, 7 for the kept answers and to store the match, and its player's level: past the run's share of D1's, it waits.)
+    const toRead = Math.min(2 * moves.filter((m) => !m.deep && skipReason(m) === null).length, perRun - searches);
+    if (begun && used() + toRead + 7 + dp.levelQueries * new Set([...touched, row.user_id]).size > (opts.queries ?? Infinity)) break;
     begun = true;
     // (Anyone else's matches leave the look what's kept for it.)
     const budget: Budget = { take: (n) => takeBudget(sql, now, n, "", dp.dailySearches - (row.look ? 0 : kept)), give: (n) => giveBudget(sql, now, n) };
@@ -226,7 +293,8 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
       down = true;
       if (!(await budget.take(2))) return null;
       searches++;
-      if (!(await search(KNOWN.fen, KNOWN.moves))) {
+      // (Asked the same way: a container from before `top`, seen while a deploy rolls out, answers neither, so no match is blamed for it.)
+      if (!(await search(KNOWN.fen, moves && KNOWN.moves))) {
         await budget.give(1);
         return null;
       }
@@ -244,28 +312,24 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
     // (A match that throws has had a try, as one whose position gets no answer: the others are still read.)
     let broke: unknown;
     try {
+      await loadKept(sql, answers, moves.filter((m) => !m.deep && skipReason(m) === null).map((m) => m.fen));
       for (const m of moves) {
         // (A position Stockfish refuses is never sent, so it never gets an answer: passed over rather than waited on, or
         // the queue would stop at it every run. No game makes one: engine.ts, containerScore.)
         if (m.deep || skipReason(m) !== null || stockfishRefuses(m.fen)) continue;
-        // Every legal move, the pick's group first: the engine's own candidates (a pick that isn't legal here gets no result).
-        const groups = moveGroups(legalOf(m.fen), m.move);
-        if (!groups.length) continue;
+        // (A pick that isn't legal here gets no result, and no search.)
+        const legal = legalOf(m.fen);
+        if (!legal.includes(m.move)) continue;
         if (checked >= cap) {
           capped = true;
           break;
         }
-        // (All of a position's groups within this run's share, or it waits for the next run: half a position is never kept.)
-        if (searches + groups.length > perRun) {
-          complete = false;
-          break;
-        }
-        const { scores, made } = await searchPosition(sql, ask, m.fen, groups, now, budget);
+        const { scores, made, silent: noAnswer } = await searchPosition(ask, answers, m.fen, legal, m.move, perRun - searches, budget);
         searches += made;
         if (!scores) {
-          // The day's budget is short (nothing sent), or the server didn't answer: try again on a later run.
+          // The day's budget or this run's share is short, or the server didn't answer: the rest on a later run.
           complete = false;
-          silent = made > 0;
+          silent = noAnswer;
           unread = m.fen;
           break;
         }
@@ -276,6 +340,7 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
           checked++;
         }
       }
+      await saveKept(sql, answers, now);
       if (changed || complete) await saveDeep(sql, row, moves, complete ? (capped ? "capped" : "done") : "waiting");
       if (changed) touched.add(row.user_id);
     } catch (e) {

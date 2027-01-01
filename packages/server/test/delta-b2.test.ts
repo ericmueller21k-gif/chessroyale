@@ -23,7 +23,7 @@ async function player(sql: Sql, name: string): Promise<User> {
 function engineMatch(n = 20): FairMove[] {
   return Array.from({ length: n }, (_, i) => ({
     ply: 14 + 2 * i,
-    fen: "8/8/8/8/8/8/8/K6k w - - 0 1",
+    fen: `8/8/8/8/8/8/8/K6k w - - 0 ${i + 1}`,
     move: "a1a2",
     best: "a1a2",
     loss: 0,
@@ -42,8 +42,8 @@ function engineMatch(n = 20): FairMove[] {
 function fakeSearch(best = "a1a2") {
   const calls: string[][] = [];
   const search: DeepSearch = async (_fen, moves) => {
-    calls.push([...moves]);
-    return moves.map((m) => ({ move: m, expected: m === best ? 0.55 : 0.5 }));
+    calls.push([...moves!]);
+    return moves!.map((m) => ({ move: m, expected: m === best ? 0.55 : 0.5 }));
   };
   return { calls, search };
 }

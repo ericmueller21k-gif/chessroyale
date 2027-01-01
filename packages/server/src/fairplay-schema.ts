@@ -112,6 +112,14 @@ export const FAIRPLAY_SCHEMA = [
     day TEXT PRIMARY KEY,
     searches INTEGER NOT NULL
   )`,
+  // The deep re-check's answers, kept `deep.keepDays` days (fairplay-deep.ts): a room's players meet the same positions, so each is searched
+  // once. `key`: the engine's build, its nodes and the position; `scores`: the engine server's own answers (JSON). Nobody's account in it.
+  `CREATE TABLE IF NOT EXISTS fairplay_positions (
+    key TEXT PRIMARY KEY,
+    scores TEXT NOT NULL,
+    at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS fairplay_positions_at ON fairplay_positions (at)`,
   // HunChess AntiCheat's silent pool (Dec 2; fairplay-pool.ts): a pooled player's row beside their `pool` case (when, a second pooling,
   // the lock, the detection that pooled them, their ranked 1 v 1 record when pooled and the level their pool games are read at); and the
   // events Rank Protection reads (a game a release undid: 'undone') and where the crowd's one look ended ('look'). Indexed by player and by opponent: an account's deletion

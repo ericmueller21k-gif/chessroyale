@@ -604,7 +604,7 @@ describe("the way out of the engine pool", () => {
     const { sql, player } = await world();
     const wes = await player("Wes");
     // Three engine matches, the engine server agreeing on every move: pooled.
-    const search: DeepSearch = async (_fen, moves) => moves.map((move) => ({ move, expected: move === "a1a2" ? 0.55 : 0.4 }));
+    const search: DeepSearch = async (_fen, moves) => moves!.map((move) => ({ move, expected: move === "a1a2" ? 0.55 : 0.4 }));
     const peak = Date.UTC(2026, 11, 2, 18);
     for (let i = 0; i < 3; i++) await recordFairPlay(sql, wes.id, { lobby: `ENGI${"BCD"[i]}`, mode: "crowd", moves: judged(true, false) }, T0 + i * 60_000);
     await deepCheckRun(sql, search, peak, { perRun: 500 });
@@ -638,7 +638,7 @@ describe("the way out of the engine pool", () => {
     expect(await row(quinn.id)).toMatchObject({ deep_queued: 1, keep_until: at + FAIRPLAY.evidenceDays * DAY });
     expect((await row(later.id))!.deep_queued).not.toBe(1);
     // At the peak hour (watch cases wait for off-peak): checked at once, every counted move (past levels.banMatchChecked).
-    const search: DeepSearch = async (_fen, moves) => moves.map((move) => ({ move, expected: move === "a1a2" ? 0.55 : 0.4 }));
+    const search: DeepSearch = async (_fen, moves) => moves!.map((move) => ({ move, expected: move === "a1a2" ? 0.55 : 0.4 }));
     const peak = Date.UTC(2026, 11, 2, 18);
     expect(await caseOf(sql, quinn.id)).toMatchObject({ status: "cleared" });
     await deepCheckRun(sql, search, peak, { perRun: 500 });

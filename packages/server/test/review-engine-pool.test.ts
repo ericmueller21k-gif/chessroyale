@@ -147,7 +147,7 @@ describe("the review of #618: its findings, fixed", () => {
   it("m1: a pooled player's matches are deep-checked in full, as a review's", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
-    const search: DeepSearch = async (_fen, moves) => moves.map((m) => ({ move: m, expected: m === "a1a2" ? 0.55 : 0.5 }));
+    const search: DeepSearch = async (_fen, moves) => moves!.map((m) => ({ move: m, expected: m === "a1a2" ? 0.55 : 0.5 }));
     const checked = async (status: "pool" | "review") => {
       const u = await player(sql, `U${status}`);
       await setCase(sql, u.id, status, "detection", "test", QUIET - 3 * HOUR);

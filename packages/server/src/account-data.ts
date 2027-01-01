@@ -557,6 +557,7 @@ export const NO_ACCOUNT_DATA: Record<string, string> = {
   live_lobbies: "running lobbies for the live line: codes, modes and counts",
   queue_waits: "how long the queue took: mode, time, players, wait",
   fairplay_budget: "the deep re-check's searches per day",
+  fairplay_positions: "the engine server's scores of chess positions, for a few days, naming no match or player",
   engine_usage: "the engine server's searches per day (engine.ts)",
   meta: "the schema's version",
   email_claims: "an address someone just proved is theirs, for the 10 minutes they're asked which account gave it, before any sign-in (typed-emails.ts)",

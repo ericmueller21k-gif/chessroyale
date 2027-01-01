@@ -1267,7 +1267,7 @@ export async function purgeEvidence(sql: Sql, now: number, force = false): Promi
   const gone = `SELECT c.user_id FROM fairplay_cases c INDEXED BY fairplay_cases_status WHERE c.status IN ('review', 'pool') AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = c.user_id)
     AND EXISTS (SELECT 1 FROM fairplay_log d WHERE d.user_id = c.user_id AND d.action = 'account deleted' AND d.at <= ?)`;
   const ended = now - FAIRPLAY.deletedKeepDays * DAY;
-  await sql.batch([stmt(`DELETE FROM fairplay_identities WHERE user_id IN (${gone})`, ended), stmt(`DELETE FROM fairplay_devices WHERE user_id IN (${gone})`, ended)]);
+  await sql.batch([stmt(`DELETE FROM fairplay_identities WHERE user_id IN (${gone})`, ended), stmt(`DELETE FROM fairplay_devices WHERE user_id IN (${gone})`, ended), stmt("DELETE FROM fairplay_positions WHERE at < ?", now - FAIRPLAY.deep.keepDays * DAY)]);
   // (Open: watch, review or the pool, or a ban with an appeal still waiting.)
   await sql.run(
     `UPDATE fairplay_matches SET moves = NULL, keep_until = NULL, deep_queued = 0

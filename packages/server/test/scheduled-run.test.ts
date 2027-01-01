@@ -93,7 +93,7 @@ describe("the 15-minute scheduled run's D1 queries", { timeout: 60_000 }, () => 
         // (Two matches each waiting, so a small count reads them in two runs.)
         await w.sql.run("INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, perf, score, level, summary, moves, keep_until, deep_done, deep_queued) SELECT user_id, 'M2', mode, played_at + 1, counted, perf, score, level, summary, moves, keep_until, 0, 1 FROM fairplay_matches WHERE id = ?", m.id);
       }
-      const search: DeepSearch = async (fen, moves) => (fen.includes("K5k1") ? moves.map((m) => ({ move: m, expected: m === "a1b1" ? 0.6 : 0.4 })) : engineSearch(fen, moves));
+      const search: DeepSearch = async (fen, moves) => (fen.includes("K5k1") ? moves!.map((m) => ({ move: m, expected: m === "a1b1" ? 0.6 : 0.4 })) : engineSearch(fen, moves));
       await lateGames(w, 6);
       let runs = 0;
       for (; runs < 60 && Object.values((await w.sql.first<object>(WAITING))!).some((x) => x > 0); runs++) {

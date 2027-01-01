@@ -7994,12 +7994,16 @@ export const FAIRPLAY = {
   holdBackDays: 7,
   /**
    * The deep re-check (server/fairplay-deep.ts): a flagged player's counted moves searched again on the engine server
-   * (native Stockfish, the full network), over every legal move (in groups of at most 8, one search each: the engine's
-   * own candidates, never the judges' list; Nov 10). "Deep match": the pick is at or near the deep search's best (`nearBestLoss`). Run by the Worker's schedule: cases in review at once, others off-peak, within a daily
+   * (native Stockfish, the full network), over every legal move: one search that lists the engine's own best 8, and a second for a pick
+   * outside them (never the judges' list; Nov 10, one search since Dec 31). A position's answers are kept for the rest of its room. "Deep match": the pick is at or near the deep search's best (`nearBestLoss`). Run by the Worker's schedule: cases in review at once, others off-peak, within a daily
    * budget of its own (its own container instance, so matches never wait behind it).
    */
   deep: {
     nodes: 2_000_000,
+    /** The engine container's Stockfish (engine/Dockerfile): in a kept answer's key, so another build's answers are never read as its own. */
+    engine: "sf-17.1",
+    /** Days a position's answers are kept (`fairplay_positions`): the room's other flagged players are read from them. */
+    keepDays: 3,
     /** Matches queued for it: a match scoring this much, or any match of a player with an open case or a report. */
     queueScore: 2,
     /** Searches a day, and per scheduled run. */

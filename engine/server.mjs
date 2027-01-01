@@ -1,6 +1,7 @@
 // HunChess engine server: native Stockfish behind a tiny HTTP API, run in a Cloudflare Container.
 // POST /score {fen, moves[], nodes} -> {moves: [{move, expected}]}: one search restricted to those moves,
 // the same numbers the game's own engine gives (expected score from Stockfish's win/draw/loss, mover's side).
+// `top` (1 to 8) instead of `moves`: one search over every legal move, its own best that many, best first (fair play's deep re-check).
 // One search at a time (Stockfish is single-threaded here); requests queue. A request may say how long its caller waits (`within`, ms):
 // one still queued past that is answered 503 without a search, since nobody is left to read it and every request behind it would wait
 // out its search too (the outside audit of Dec 4, finding 3).
@@ -96,11 +97,11 @@ const isChess960Fen = (fen) => /[A-Ha-h]/.test(fen.split(" ")[2] ?? "");
 
 const EXPIRED = "expired";
 
-function score(fen, moves, nodes, deadline) {
+function score(fen, moves, nodes, deadline, top = 0) {
   return serial(async () => {
     if (deadline !== null && Date.now() >= deadline) throw new Error(EXPIRED);
     send("ucinewgame");
-    send(`setoption name MultiPV value ${moves.length}`);
+    send(`setoption name MultiPV value ${top || moves.length}`);
     await ready();
     if (isChess960Fen(fen) !== chess960) {
       chess960 = !chess960;
@@ -108,7 +109,7 @@ function score(fen, moves, nodes, deadline) {
     }
     send(`position fen ${fen}`);
     const done = until((l) => l.startsWith("bestmove"));
-    send(`go nodes ${nodes} searchmoves ${moves.join(" ")}`);
+    send(top ? `go nodes ${nodes}` : `go nodes ${nodes} searchmoves ${moves.join(" ")}`);
     return searchLines(await done);
   });
 }
@@ -131,15 +132,16 @@ createServer((req, res) => {
   const arrived = Date.now();
   req.on("end", async () => {
     try {
-      const { fen, moves, nodes, within } = JSON.parse(raw);
-      const unique = [...new Set(moves)];
-      if (typeof fen !== "string" || !FEN.test(fen) || !unique.length || unique.length > 8 || !unique.every((m) => typeof m === "string" && UCI.test(m))) {
+      const { fen, moves, nodes, within, top } = JSON.parse(raw);
+      const own = Number.isInteger(top) && top >= 1 && top <= 8 ? top : 0;
+      const unique = own ? [] : [...new Set(moves)];
+      if (typeof fen !== "string" || !FEN.test(fen) || (!own && !unique.length) || unique.length > 8 || !unique.every((m) => typeof m === "string" && UCI.test(m))) {
         return reply(400, { error: "bad request" });
       }
       const n = Math.max(10_000, Math.min(MAX_NODES, Number(nodes) || 2_000_000));
       const t = Date.now();
       const deadline = typeof within === "number" && within > 0 ? arrived + Math.min(within, 120_000) : null;
-      const out = await score(fen, unique, n, deadline);
+      const out = await score(fen, unique, n, deadline, own);
       reply(200, { moves: out, ms: Date.now() - t });
     } catch (e) {
       if (e instanceof Error && e.message === EXPIRED) return reply(503, { error: EXPIRED });

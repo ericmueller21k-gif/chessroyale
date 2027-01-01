@@ -47,7 +47,7 @@ function forgedMatch(n = 20): FairMove[] {
 }
 
 /** The engine server's answer: a1a2 0.60, every other move 0.25 (an only move: 35 points, past FAIRPLAY.signals.onlyGap). */
-const onlyMoveSearch: DeepSearch = async (_fen, moves) => moves.map((m) => ({ move: m, expected: m === "a1a2" ? 0.6 : 0.25 }));
+const onlyMoveSearch: DeepSearch = async (_fen, moves) => moves!.map((m) => ({ move: m, expected: m === "a1a2" ? 0.6 : 0.25 }));
 
 describe("the review of #610: its findings, fixed", () => {
   it("M1 (still open, so the reviewer never bans): which moves count (only move, decided) comes from the judges' numbers, not the deep search's", () => {

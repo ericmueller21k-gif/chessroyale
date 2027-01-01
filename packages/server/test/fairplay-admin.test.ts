@@ -26,7 +26,7 @@ function mailbox() {
 }
 
 function picks(n: number): FairMove[] {
-  return Array.from({ length: n }, (_, i) => ({ ply: 14 + 2 * i, fen: "8/8/8/8/8/8/8/K6k w - - 0 1", move: "a1a2", best: "a1a2", loss: 0, bestExp: 0.55, near: 2, gap: 3, crowd: 40, crowdFound: i % 4 === 0 ? 2 : 24, thinkMs: 3500, away: 0, legal: 3 }));
+  return Array.from({ length: n }, (_, i) => ({ ply: 14 + 2 * i, fen: `8/8/8/8/8/8/8/K6k w - - 0 ${i + 1}`, move: "a1a2", best: "a1a2", loss: 0, bestExp: 0.55, near: 2, gap: 3, crowd: 40, crowdFound: i % 4 === 0 ? 2 : 24, thinkMs: 3500, away: 0, legal: 3 }));
 }
 
 describe("bans", () => {
@@ -552,7 +552,7 @@ describe("the review page's deep re-check button", () => {
     await recordFairPlay(sql, cheat.id, { lobby: "AAAAA", mode: "crowd", moves: picks(12).map((m, i) => (i === 1 ? { ...m, move: "a1b1" } : m)) }, Date.now() - 1000);
     const cookie = `hc_session=${await createSession(sql, eric.id, Date.now())}`;
     const searched: string[][] = [];
-    const search = async (_fen: string, moves: readonly string[]) => (searched.push([...moves]), moves.map((m) => ({ move: m, expected: m === "a1a2" ? 0.6 : m === "a1b1" ? 0.595 : 0.5 })));
+    const search = async (_fen: string, moves: readonly string[] | null) => (searched.push([...moves!]), moves!.map((m) => ({ move: m, expected: m === "a1a2" ? 0.6 : m === "a1b1" ? 0.595 : 0.5 })));
     const res = (await handleAdmin(
       new Request(`https://hunchess.test/admin/fairplay/case/${cheat.id}`, { method: "POST", body: new URLSearchParams({ action: "deep" }), headers: { cookie, origin: "https://hunchess.test", "content-type": "application/x-www-form-urlencoded" } }),
       { DB: d1, ADMIN_EMAILS: "eric@example.com" },

@@ -1,9 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
 import { matchSignals, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { banCheck, caseOf, decide, isLinked, queueDeep, recordFairPlay, relevel, setCase, type CaseMailer } from "../src/fairplay.ts";
+import { banCheck, caseOf, decide, isLinked, purgeEvidence, queueDeep, recordFairPlay, relevel, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { deepCheckRun, deepResult, offPeak, type DeepSearch } from "../src/fairplay-deep.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -17,11 +17,15 @@ async function player(sql: Sql, name: string): Promise<User> {
   return signInWithIdentity(sql, g.user, "email", `${name.toLowerCase()}@example.com`, {}, 1000);
 }
 
+/** A position nobody met before (its move number is its own), so no answer is kept for it. */
+let met = 1;
+const fresh = (fen: string) => fen.replace(/\d+$/, String(++met));
+
 /** An engine user's match: every counted move the best; every fourth position one the crowd missed. */
 function engineMatch(n = 20): FairMove[] {
   return Array.from({ length: n }, (_, i) => ({
     ply: 14 + 2 * i,
-    fen: "8/8/8/8/8/8/8/K6k w - - 0 1",
+    fen: fresh("8/8/8/8/8/8/8/K6k w - - 0 1"),
     move: "a1a2",
     best: "a1a2",
     loss: 0,
@@ -41,8 +45,8 @@ function engineMatch(n = 20): FairMove[] {
 function fakeSearch(best = "a1a2") {
   const calls: string[][] = [];
   const search: DeepSearch = async (_fen, moves) => {
-    calls.push([...moves]);
-    return moves.map((m) => ({ move: m, expected: m === best ? 0.55 : 0.5 }));
+    calls.push([...moves!]);
+    return moves!.map((m) => ({ move: m, expected: m === best ? 0.55 : 0.5 }));
   };
   return { calls, search };
 }
@@ -198,27 +202,30 @@ describe("the deep re-check", () => {
     expect(await row()).toEqual({ deep_done: 1, deep_queued: 0 });
   });
 
-  it("a position's whole budget is taken before its first search: never half a position searched and thrown away (the review of #610, m4)", async () => {
+  it("a search paid for is never thrown away: a position the day's budget ran out on is finished from its kept answer (the review of #610, m4)", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const p = await player(sql, "Pat");
-    // Kings and a rook: 19 legal moves, three searches a position.
-    const fen = "6k1/8/6K1/8/8/8/8/R7 w - - 0 1";
-    await recordFairPlay(sql, p.id, { lobby: "AAAAA", mode: "crowd", moves: engineMatch(12).map((m) => ({ ...m, fen, move: "a1a8", best: "a1a8" })) }, QUIET - HOUR);
+    // (Each pick is outside the engine's best 8: two searches a position.)
+    await recordFairPlay(sql, p.id, { lobby: "AAAAA", mode: "crowd", moves: matchOf("engine").slice(0, 12).map((m) => ({ ...m, move: RANKED[20]! })) }, QUIET - HOUR);
     await setCase(sql, p.id, "review", "reports", "3 reports", QUIET - HOUR);
     const day = new Date(QUIET).toISOString().slice(0, 10);
     const used = async () => (await sql.first<{ searches: number }>("SELECT searches FROM fairplay_budget WHERE day = ?", day))?.searches;
     await sql.run("INSERT OR REPLACE INTO fairplay_budget (day, searches) VALUES (?, ?)", day, FAIRPLAY.deep.dailySearches - 5);
-    const { calls, search } = fakeSearch("a1a8");
-    // Room for one position (3), not two: one searched, the second never started, its 2 left in the budget.
-    expect(await deepCheckRun(sql, search, QUIET, { perRun: 100 })).toEqual({ searches: 3, matches: 0 });
-    expect(calls).toHaveLength(3);
-    expect(await used()).toBe(FAIRPLAY.deep.dailySearches - 2);
+    // Room for two positions and half a third.
+    expect(await deepCheckRun(sql, rankSearch, QUIET, { perRun: 100 })).toEqual({ searches: 5, matches: 0 });
+    expect(await used()).toBe(FAIRPLAY.deep.dailySearches);
+    // (The next day, one search of a run finishes the third.)
+    const calls: (readonly string[] | null)[] = [];
+    expect(await deepCheckRun(sql, async (fen, ms) => (calls.push(ms), rankSearch(fen, ms)), QUIET + 24 * HOUR, { perRun: 1 })).toEqual({ searches: 1, matches: 0 });
+    expect(calls).toEqual([[RANKED[20], ...RANKED.slice(0, 7)]]);
+    const done = (JSON.parse((await sql.first<{ moves: string }>("SELECT moves FROM fairplay_matches"))!.moves) as FairMove[]).filter((m) => m.deep);
+    expect(done).toHaveLength(3);
     // A server that stops answering halfway: the searches it never made go back. (Three made: the answered one, the silent one and the
     // known position's, which tells a server that's down from a position with no answer.)
     await sql.run("UPDATE fairplay_budget SET searches = 0 WHERE day = ?", day);
     let n = 0;
-    await deepCheckRun(sql, async (_f, ms) => (++n === 1 ? ms.map((m) => ({ move: m, expected: 0.5 })) : null), QUIET, { perRun: 100 });
+    await deepCheckRun(sql, async (f, ms) => (++n === 1 ? rankSearch(f, ms) : null), QUIET, { perRun: 100 });
     expect(n).toBe(3);
     expect(await used()).toBe(3);
   });
@@ -269,27 +276,96 @@ describe("the deep re-check", () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const p = await player(sql, "Victim");
-    // Kings and a rook: 19 legal moves for White, so three searches (7, 6 and 6). The engine's best is the mate in one (a1a8), which the
+    // Kings and a rook: 19 legal moves for White, so one search over them all, its own best 8 listed. The engine's best is the mate in one (a1a8), which the
     // forged list leaves out; it names the pick (g6h6) best among two other king moves.
     const fen = "6k1/8/6K1/8/8/8/8/R7 w - - 0 1";
     const forged = engineMatch(12).map((m) => ({ ...m, fen, move: "g6h6", best: "g6h6", top: ["g6h6", "g6f6", "g6f5"] }));
     await recordFairPlay(sql, p.id, { lobby: "AAAAA", mode: "crowd", moves: forged }, QUIET - HOUR);
     await setCase(sql, p.id, "review", "reports", "forged", QUIET - HOUR);
-    const calls: string[][] = [];
+    const calls: (readonly string[] | null)[] = [];
     const search: DeepSearch = async (_fen, moves) => {
-      calls.push([...moves]);
-      return moves.map((m) => ({ move: m, expected: m === "a1a8" ? 1 : m === "g6h6" ? 0.6 : 0.55 }));
+      calls.push(moves);
+      const score = (m: string) => ({ move: m, expected: m === "a1a8" ? 1 : m === "g6h6" ? 0.6 : 0.55 });
+      return (moves ?? legalMoves(fen)).map(score).sort((a, b) => b.expected - a.expected).slice(0, 8);
     };
     await deepCheckRun(sql, search, QUIET, { perRun: 100 });
-    // Every legal move searched, at most 8 a search, the pick's group first.
-    expect(calls.slice(0, 3).flat().sort()).toEqual(legalMoves(fen).sort());
-    expect(calls.every((c) => c.length <= 8)).toBe(true);
-    expect(calls[0]![0]).toBe("g6h6");
+    // Every legal move searched, none of the list's named to the engine. (The same position 12 times: searched once, the rest read from it.)
+    expect(calls).toEqual([null]);
     const kept = JSON.parse((await sql.first<{ moves: string }>("SELECT moves FROM fairplay_matches"))!.moves) as FairMove[];
     const checked = kept.filter((m) => m.deep);
     expect(checked.length).toBeGreaterThan(0);
     // The engine's best is its own (the mate), so the pick is never a "deep match".
     expect(checked.every((m) => m.deep!.best === "a1a8" && m.deep!.rank === 2)).toBe(true);
+  });
+
+  it("a pick outside the engine's best 8 gets a second search beside the best 7 of them, and its loss is by that one", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const p = await player(sql, "Odd");
+    const pick = RANKED[20]!;
+    await recordFairPlay(sql, p.id, { lobby: "AAAAA", mode: "crowd", moves: matchOf("engine").slice(0, 12).map((m, i) => (i === 0 ? { ...m, move: pick, loss: 12 } : m)) }, QUIET - HOUR);
+    await setCase(sql, p.id, "review", "reports", "odd", QUIET - HOUR);
+    const calls: (readonly string[] | null)[] = [];
+    // (The second search scores everything 0.1 lower than the first: only the distance to its own best counts.)
+    const search: DeepSearch = async (fen, moves) => (calls.push(moves), (await rankSearch(fen, moves))!.map((s) => ({ ...s, expected: s.expected - (moves ? 0.1 : 0) })));
+    expect((await deepCheckRun(sql, search, QUIET, { perRun: 100 })).searches).toBe(13);
+    expect(calls.filter(Boolean)).toEqual([[pick, ...RANKED.slice(0, 7)]]);
+    const first = (JSON.parse((await sql.first<{ moves: string }>("SELECT moves FROM fairplay_matches"))!.moves) as FairMove[])[0]!;
+    expect(first.deep).toEqual({ best: RANKED[0], rank: 9, loss: 40, top: RANKED.slice(0, 3) });
+  });
+
+  it("a room's players met the same positions: each is searched once and read for them all, until its answers are too old", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const room = matchOf("engine");
+    const names = ["Ann", "Ben", "Cal"];
+    const made: number[] = [];
+    const deeps: unknown[] = [];
+    for (const [i, name] of names.entries()) {
+      const p = await player(sql, name);
+      // (Cal's first pick is outside the engine's best 8: one search more, for that move alone.)
+      await recordFairPlay(sql, p.id, { lobby: "ROOM", mode: "crowd", moves: room.map((m, j) => (i === 2 && j === 0 ? { ...m, move: RANKED[20]! } : m)) }, QUIET - HOUR);
+      await setCase(sql, p.id, "review", "reports", name, QUIET - HOUR);
+      made.push((await deepCheckRun(sql, rankSearch, QUIET + i, { perRun: 100 })).searches);
+      deeps.push((JSON.parse((await sql.first<{ moves: string }>("SELECT moves FROM fairplay_matches WHERE user_id = ?", p.id))!.moves) as FairMove[]).map((m) => m.deep));
+    }
+    expect(made).toEqual([20, 0, 1]);
+    expect(deeps[1]).toEqual(deeps[0]);
+    expect((deeps[2] as unknown[]).slice(1)).toEqual((deeps[0] as unknown[]).slice(1));
+    // (What's spent of the day's budget is what was searched.)
+    expect((await sql.first<{ searches: number }>("SELECT searches FROM fairplay_budget"))!.searches).toBe(21);
+    const kept = async () => (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_positions"))!.n;
+    await purgeEvidence(sql, QUIET + FAIRPLAY.deep.keepDays * 24 * HOUR, true);
+    expect(await kept()).toBe(20);
+    await purgeEvidence(sql, QUIET + FAIRPLAY.deep.keepDays * 24 * HOUR + 10, true);
+    expect(await kept()).toBe(0);
+  });
+
+  it("a kept answer is for its own position, nodes and engine build alone", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    const room = matchOf("engine");
+    const read = async (name: string, moves: FairMove[]) => {
+      const p = await player(sql, name);
+      await recordFairPlay(sql, p.id, { lobby: "ROOM", mode: "crowd", moves }, QUIET - HOUR);
+      await setCase(sql, p.id, "review", "reports", name, QUIET - HOUR);
+      return (await deepCheckRun(sql, rankSearch, QUIET, { perRun: 100 })).searches;
+    };
+    const deep = FAIRPLAY.deep as { nodes: number; engine: string };
+    const was = { ...deep };
+    try {
+      expect(await read("Ann", room)).toBe(20);
+      deep.engine = "another";
+      expect(await read("Ben", room)).toBe(20);
+      deep.engine = was.engine;
+      deep.nodes = 1;
+      expect(await read("Cal", room)).toBe(20);
+      deep.nodes = was.nodes;
+      expect(await read("Dee", room.map((m) => ({ ...m, fen: m.fen.replace(" 2 ", " 3 ") })))).toBe(20);
+      expect(await read("Eve", room)).toBe(0);
+    } finally {
+      Object.assign(deep, was);
+    }
   });
 
   it("a position Stockfish refuses is passed over, not waited on: the match is still done", async () => {
@@ -304,7 +380,7 @@ describe("the deep re-check", () => {
     const fens: string[] = [];
     const search: DeepSearch = async (fen, ms) => {
       fens.push(fen);
-      return stockfishRefuses(fen) ? null : ms.map((m) => ({ move: m, expected: m === "a1a2" ? 0.55 : 0.5 }));
+      return stockfishRefuses(fen) ? null : ms!.map((m) => ({ move: m, expected: m === "a1a2" ? 0.55 : 0.5 }));
     };
     const r = await deepCheckRun(sql, search, QUIET, { perRun: 100 });
     expect(fens).toHaveLength(11);
@@ -315,17 +391,17 @@ describe("the deep re-check", () => {
 });
 
 const DAY = 24 * HOUR;
-/** A real position (27 legal moves: 4 searches), its moves in the order the fake engine ranks them. */
+/** A real position (27 legal moves), its moves in the order the fake engine ranks them. */
 const OPEN = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
 const RANKED = legalMoves(OPEN).sort();
-const rankSearch: DeepSearch = async (_fen, moves) => moves.map((m) => ({ move: m, expected: 0.55 - 0.02 * RANKED.indexOf(m) }));
-/** A match of 20 counted moves (80 searches): an honest 1,900's, or an engine's. */
-const PER_MATCH = 80;
+const rankSearch: DeepSearch = async (_fen, moves) => (moves ?? RANKED.slice(0, 8)).map((m) => ({ move: m, expected: 0.55 - 0.02 * RANKED.indexOf(m) }));
+/** A match of 20 counted moves (20 searches): an honest 1,900's, or an engine's. */
+const PER_MATCH = 20;
 function matchOf(kind: "honest" | "engine"): FairMove[] {
   return Array.from({ length: 20 }, (_, i) => {
     const off = kind === "honest" && i % 3 !== 0;
     const move = RANKED[kind === "engine" ? 0 : off ? (i % 2 ? 1 : 5) : i % 2 ? 1 : 0]!;
-    return { ply: 14 + 2 * i, fen: OPEN, move, best: off ? RANKED[0]! : move, loss: off ? 10 : 0, bestExp: 0.55, near: 2, gap: 3, crowd: 40, crowdFound: i % 4 === 0 ? 2 : 24, thinkMs: 3500, away: 0, legal: 27, top: RANKED.slice(0, 3) };
+    return { ply: 14 + 2 * i, fen: fresh(OPEN), move, best: off ? RANKED[0]! : move, loss: off ? 10 : 0, bestExp: 0.55, near: 2, gap: 3, crowd: 40, crowdFound: i % 4 === 0 ? 2 : 24, thinkMs: 3500, away: 0, legal: 27, top: RANKED.slice(0, 3) };
   });
 }
 
@@ -442,7 +518,13 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
   });
 
   const MIDNIGHT = QUIET - 5 * HOUR;
-  const daily = FAIRPLAY.deep.dailySearches;
+  // (A day of about six matches, as it was at 80 searches a match: a quarter of the day's and the run's searches, a match being 20.)
+  const deep = FAIRPLAY.deep as { dailySearches: number; perRun: number };
+  const was = { ...deep };
+  const daily = 125;
+  const perRun = 10;
+  beforeAll(() => void Object.assign(deep, { dailySearches: daily, perRun }));
+  afterAll(() => void Object.assign(deep, { dailySearches: was.dailySearches, perRun: was.perRun }));
   const share = Math.floor(daily * FAIRPLAY.deep.lookShare);
   /** The schedule's runs from hour `from` to hour `to` of the day that starts at `day`, as shipped: how many searches they made. */
   async function schedule(sql: Sql, day: number, from: number, to: number, search: DeepSearch = rankSearch): Promise<number> {
@@ -478,11 +560,10 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
       await setCase(w.sql, rev, "review", "detection", "a match scored 9", MIDNIGHT - 2 * HOUR);
       await pool(w.sql, pat, MIDNIGHT - DAY);
       if (waits) await w.play(pat, MIDNIGHT - HOUR);
-      // (Before the off-peak hours: all but the share, within a position's 4 searches.)
+      // (Before the off-peak hours: all but the share, the twelve runs' searches with none waiting.)
       const early = await schedule(w.sql, MIDNIGHT, 0, 3);
-      expect(early).toBeGreaterThan((waits ? daily - share : 480) - 4);
-      expect(early).toBeLessThanOrEqual(waits ? daily - share : 480);
-      // (Then the look's one match, 80 searches, and what's left of its share to the review.)
+      expect(early).toBe(waits ? daily - share : 12 * perRun);
+      // (Then the look's one match, 20 searches, and what's left of its share to the review.)
       expect(early + (await schedule(w.sql, MIDNIGHT, 3, 24))).toBe(daily);
       expect((await w.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE user_id = ? AND deep_done = 1", pat))!.n).toBe(waits ? 1 : 0);
       // (Its searches, over the runs they took, are on the look's own row: what's kept for it is worked out from that.)
@@ -506,7 +587,7 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
   });
 
   it("three or four matches with such a position at the front never stop the queue: each has its tries, one ops line, and the rest are read", async () => {
-    const bad = OPEN.replace(" 2 3", " 2 4");
+    const bad = OPEN.replace(" 2 3", " 5 3");
     for (const stuck of [3, 4]) {
       const w = await world();
       const ids: string[] = [];
@@ -524,6 +605,8 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
   });
 
   it("an engine asleep at each run's start counts against no match: the look is read as soon as with one awake", async () => {
+    // (The real run's size: the three searches a sleeping engine costs are a small part of it.)
+    deep.perRun = was.perRun;
     const out: number[] = [];
     for (const asleep of [false, true]) {
       const w = await world();
@@ -541,11 +624,12 @@ describe("the queue and the crowd's one look (Dec 22)", () => {
     }
     expect(out[0]).toBeLessThan(6);
     expect(out[1]).toBe(out[0]);
+    deep.perRun = perRun;
   });
 
   it("a match whose position gets no answer never holds up those behind it, nor counts as read; a server that's down counts against none", async () => {
     const w = await world();
-    const bad = OPEN.replace(" 2 3", " 2 4");
+    const bad = OPEN.replace(" 2 3", " 5 3");
     const pat = (await player(w.sql, "Pat")).id;
     await pool(w.sql, pat, START);
     for (let i = 0; i < LOOK; i++) await w.play(pat, START + (i + 1) * 60_000);
