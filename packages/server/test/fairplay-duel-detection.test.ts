@@ -1912,7 +1912,7 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect(await side(s.sql, id, "w")).toEqual({});
     expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
     // (Freed or banned before the prize is checked, which takes the pool's row away: still nobody's to score.)
-    await setCase(s.sql, s.ann.id, "none", "admin:test", "freed", T0 + 20 * MIN);
+    await setCase(s.sql, s.ann.id, "cleared", "admin:test", "freed", T0 + 20 * MIN);
     expect(await poolRow(s.sql, s.ann.id)).toBeNull();
     expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
     await setCase(s.sql, s.ann.id, "banned", "admin:test", "banned", T0 + 21 * MIN);
