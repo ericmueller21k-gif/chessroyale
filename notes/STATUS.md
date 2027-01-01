@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 10:04Z.** #2019 MERGED (main 4b189d295), live, looked at. Main's run on 33a883381: 1 retry, recluse.spec:1092, which #2019 fixes.
+  - **Cheaters who mix (frozen rule, 114 people), pooled by game 2 / 4 / 6, Stockfish 19 | 16 phone:** best always 68/90/97 | 69/91/98; best half else 2nd or 3rd 35/66/84 | 31/63/81; any of the top 3 25/53/73 | 20/47/66; only 2nd or 3rd 4/17/29 | 4/11/20. So a second reading fitted on people who mix joins version 1 (1 v 1 helper; honest cost of both together stays at what Eric was told; checked once on 300 of People's 546).
+  - Reader A: "tight" taken; then stops until after the stamp. People's plain copy: blocked by auto mode, waits for Eric's yes in the chat "Case reader: people (honest games)". The Cup's card fix: Weekly Cup helper, before Saturday's Cup.
+
 - **Jan 1, 09:59Z.** People's scored results are on claude/case-people-plans (30af8f0fe, packages/sim/data/anticheat-real-batch/results/; checked with my key: 19,380 sides). They're locked with keys that live only in sessions, so I asked for a plain zipped copy beside them. **Never delete that branch.**
   - The proof so far (7 accounts): best move every time caught after game 2, 7 of 7; top 3 at random mixed; only 2nd and 3rd choices never moved; an honest player not out of the pool after 13 games against an engine user. Both are version 1 work.
 
