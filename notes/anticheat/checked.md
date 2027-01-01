@@ -30,22 +30,37 @@
 | Plain recaptures' seconds | **Honest side holds, catch is a guess** | See below |
 
 ## `refit+move after`, on people nobody had read
-46 people from Lichess, June 2026, rated 1000 to 2300 (two the ideas lane had used were dropped). First look: the 38 with enough moves, 6 games each. The lane's frozen numbers, its bars (9 and 14; today 8 and 14) and the guard at 4 for all. Engine users are another modern engine's moves planted in these games, 4 draws each. Found per 1,000 people:
-| 40% of moves from | Today | `move after` | The version with no engine's habits (STORED, flat seat) |
-|---|---|---|---|
-| another modern engine (not the lane's) | 33 | 151 | 125 |
-| the lane's own second engine | 26 | 171 | 86 |
-| our judge's best | 243 | 664 | 467 |
-| the near-best move that looks most human | 243 | 283 | 336 |
-| an old engine | 0 | 7 | 0 |
+**It holds, and it is bigger than I expected.** 45 people from Lichess, June 2026, rated 1000 to 2300, median 11 games, 5,181 counted moves (two the ideas lane had used were dropped). The lane's frozen numbers and bars (9 and 14; today 8 and 14), and the 1 v 1 lane's final guard for both. Engine users have an engine's moves planted in these games, 4 draws each. Found per 1,000 people, with the 95% range by person:
+| Moves from | Share | Today | Full version | Version with no engine's habits (STORED, flat seat) |
+|---|---|---|---|---|
+| another modern engine (not the lane's) | every move | 956 | 978 | 956 |
+| | 40% | 133 (78 to 200) | 428 (317 to 539) | 378 (272 to 489) |
+| | 30% | 22 (0 to 50) | 144 (83 to 211) | 111 (56 to 172) |
+| | 20% | 11 (0 to 28) | 39 (11 to 78) | 28 (6 to 56) |
+| | spikes of 2 to 8 moves, 4 games in 5 | 17 (0 to 44) | 94 (56 to 139) | 83 (44 to 128) |
+| the near-best move that looks most human | 40% | 572 (461 to 678) | 556 (450 to 656) | 672 (567 to 772) |
+| | 30% | 150 | 183 | 289 (200 to 383) |
+| our judge's best (too easy, for comparison) | 40% | 572 | 817 | 750 |
+| an old engine | every move | 356 (222 to 511) | 689 (556 to 822) | 689 (556 to 822) |
+| | 40% | 0 | 39 (11 to 72) | 22 (6 to 44) |
 
-- **The gain is real:** 40% users, 42 people, 30 to 149 per 1,000, a gain of 60 to 190 (95%, by person). The habit-free version gains 48 to 155.
-- **At 30% and 20% of moves nothing is shown yet:** every gain's range includes 0 at 6 games.
-- **An old engine's user is missed:** every move played from one is found 211 (today) to 289 times in 1,000, against 947 for a modern one. The engines helper (J5) finds the same on other people.
-- **Honest: 0 of 38.** That still allows 92 per 1,000.
+- **Build the habit-free version.** It keeps most of the gain (40% users: 161 to 339 more found per 1,000) and is the only one that beats today against the human-looking pick (61 to 150 more). The full version doesn't (-67 to +39).
+- **An old engine's user is mostly missed:** on 40% of moves almost nobody is found. The engines helper (J5) sees the same on other people. About 6% of that engine's moves were outside the judge's scores and stayed the person's own, so these rows read a little low.
+- **At 20% of moves** it finds 3 in 100 at most.
+- **Honest: 0 of 45 for all three**, 0 of 11 at 2100 and up. That still allows 79 per 1,000, so the honest rate has to come from the lanes' larger counts.
+
+### The guard at 4, its first test on fresh people
+The final form (after 4 counted moves, hard moments apart, evidence 4) was chosen on July, so these are the first people it hadn't seen.
+| Honest people with an engine's moves prepared in every game | Today, no guard | Today, guard | Habit-free, guard |
+|---|---|---|---|
+| first 4 counted moves | 289 | 0 of 45 | 1 of 45 |
+| first 8 counted moves | 1,000 | 1,000 | 978 |
+
+- **It does what it was built for.** At 4 prepared moves it takes the honest reviews away.
+- **It fails the worst case every lane agreed to test:** 12 own moves prepared is about 8 counted ones. The 1 v 1 lane confirmed it on July (93% within 20 games). Its reason for keeping the cut is that real players hardly prepare past known theory, and 0 of 576 were reviewed. A cup with a prize is where that could stop being true, so a person should look at the first 12 moves before acting on any cup case.
 
 ### If our ratings mean something else than Lichess's
-The same people and games, with Maia asked again at another level:
+The same people, their first 6 games, with Maia asked again at another level:
 | Honest people read | Over, today / new | Highest one-game evidence, today (bar 8) / new (bar 9) | 40% users found, today / new |
 |---|---|---|---|
 | as rated | 0 / 0 | 2.8 / 6.7 | 33 / 151 |
@@ -56,9 +71,6 @@ The same people and games, with Maia asked again at another level:
 - The new reading leaves honest people less room than today's, and least where a level is too high. On these people it comes from the "which good move" part (3.7 without it, 7.0 with it, at 400 higher): a stronger Maia is surer which good move to play, so a person who picks another one looks less human. It is probably one person's one game.
 - **New accounts** are read at their rating plus 2 deviations, so they're the ones read too high. Nobody has tested that kind. I'd do it before the new reading ever counts.
 - A rating 400 too high hides engine users: today's check finds 7 per 1,000 of the 40% users, not 33.
-
-## Prepared openings: the guard doesn't cover the agreed worst case
-`duel.md` sets the worst case every lane must test at 12 own moves prepared in every game, which is about 8 judged moves. With the guard at 4, **930 of 1,000** such honest people are still reviewed (no guard: 939). A cut of 8 leaves 107. The lane found that real players hardly prepare past known theory, so this may be rare, but a cup with a prize is where it would show.
 
 ## Recaptures' seconds, run again
 The lane's shipped numbers, unchanged, on 478 new people from June 2026 (outside every earlier sample). Flagged at a score of 3 (20 to 1):

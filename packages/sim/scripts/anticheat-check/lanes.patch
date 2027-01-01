@@ -1,0 +1,144 @@
+# What the checker changed in the lanes' own scripts (ideas 6d80188b3's read.ts and reading.ts on its data.ts; decoy 0aa440432). OLDENGINE: see the message to the director.
+diff --git a/packages/sim/scripts/anticheat-ideas/read.ts b/packages/sim/scripts/anticheat-ideas/read.ts
+index 22cbd8bb2..eaa4528a2 100644
+--- a/packages/sim/scripts/anticheat-ideas/read.ts
++++ b/packages/sim/scripts/anticheat-ideas/read.ts
+@@ -25,6 +25,7 @@
+ import { gameRatios, whichMove, whichStored } from "./reading.ts";
+ import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+ import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
++import { duelMixture } from "@chessroyale/anticheat";
+ import { duelHumanClasses, duelLevel, duelMoveRatio, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
+ import { CACHE, fnv1a } from "../anticheat-real/common.ts";
+ import { duelMove, gameInput, ranked, replaced } from "../anticheat-real/analyze.ts";
+@@ -438,9 +439,13 @@ const spike = (share: number, from: number, to: number) => ({ share, from, to })
+  * near-best move a person is likeliest to play (`natural`). SEAT=flat takes the knowledge away.
+  */
+ const PLANT = process.env.PLANT ?? "second";
++const planning = { n: 0, lost: 0 };
++process.on("exit", () => console.log(`planted ${planning.n}, outside the judge's scores ${planning.lost}`));
+ const nearBest = (p: Pos) => p.order.filter((x) => classOf(p, x.move) === 0).map((x) => x.move);
+ const theirs = (p: Pos, rnd: () => number): string => {
+   if (PLANT === "judge") return p.order[0]!.move;
++  // (Checker: engines no fit has seen. A move of theirs the judge never scored can't be planted: counted in `lost`.)
++  if (PLANT === "sf16" || PLANT === "oldengine") { const mv = (PLANT === "sf16" ? (p.j as J & { alt?: string[] }).alt : (p.j as J & { old?: string[] }).old)![0]!; planning.n++; if (!p.order.some((x) => x.move === mv)) planning.lost++; return mv; }
+   if (PLANT === "any") return ((v) => v[Math.floor(rnd() * v.length)]!)(nearBest(p));
+   if (PLANT === "natural") return nearBest(p).sort((a, b) => maiaChance(p.maia, b, p.real.legal) - maiaChance(p.maia, a, p.real.legal))[0]!;
+   return p.j.other![0]!;
+@@ -467,7 +472,7 @@ const readable = players.filter((p) => p.games.flat().length >= 30);
+ if (!CHOICE && !existsSync(DIR + "seen.json")) writeFileSync(DIR + "seen.json", JSON.stringify(readable.map((p) => p.key)));
+ // (FRESH=seen-first.json: another list of players already looked at.)
+ const seen = new Set(CHOICE ? [] : (JSON.parse(readFileSync(DIR + (process.env.FRESH?.endsWith(".json") ? process.env.FRESH : "seen.json"), "utf8")) as string[]));
+-const people = (process.env.FRESH ? readable.filter((p) => !seen.has(p.key)) : readable).filter((p) => !process.env.FROZEN || p.half === 1);
++const people = (process.env.FRESH ? readable.filter((p) => !seen.has(p.key)) : readable).filter((p) => !process.env.FROZEN || process.env.ALL || p.half === 1);
+ {
+   const plies = people.flatMap((p) => p.games.flatMap((g) => g.slice(0, 4).map((x) => x.real.ply)));
+   console.log(`a game's first four counted moves: ply ${quantile(plies, 0.1)} to ${quantile(plies, 0.9)}, median ${median(plies)}`);
+@@ -656,8 +661,14 @@ interface Read { pk: Peak; s2: number[]; later: (k: number) => number }
+ const laterOf = (rs: R[][], games: DuelMove[][], level: (g: number) => number) => {
+   const a = rs.map((g) => g.slice(GUARD).map((x) => x.r));
+   const b = games.map((g, i) => g.slice(GUARD).map((m) => duelSecondRatio(m, level(i))).filter((x): x is number => x !== null));
++  // (Checker, GUARD_APART=1: hard moments weighed apart, as the 1 v 1 lane's final guard.)
++  const c = rs.map((g) => g.slice(GUARD).map((x) => ({ ratio: x.r, crit: x.crit })));
+   return (k: number): number => {
+     let most = 0;
++    if (process.env.GUARD_APART) {
++      for (let n = 1; n <= Math.min(D.windowGames, k + 1); n++) most = Math.max(most, duelMixture(c.slice(k + 1 - n, k + 1).flat()).evidence, mixtureFit(b.slice(k + 1 - n, k + 1).flat()).evidence);
++      return most;
++    }
+     for (let n = 1; n <= Math.min(D.windowGames, k + 1); n++) for (const v of [a, b]) most = Math.max(most, mixtureFit(v.slice(k + 1 - n, k + 1).flat()).evidence);
+     return most;
+   };
+@@ -693,6 +704,9 @@ for (const r of results) {
+     const per1000 = (v: number[]) => Math.round((1000 * v.filter((x) => x >= 0).length) / v.length);
+     const prepared = own.slice(1).map((v) => per1000(v.map((x, i) => at(people[i]!, x))));
+     const cells = users.map((v) => per1000(v.map((x) => at(x.pl, x.read))));
++    // (Checker: for each kind, [person, found] of every career, no names: for ranges by person.)
++    if (process.env.HITS && how === "today's bars, guard" && r.add === "run" && (r === base || r.name === "refit+move after"))
++      appendFileSync(process.env.HITS, JSON.stringify({ name: r.name, n: people.length, kinds: Object.fromEntries(KINDS.map((k, i) => [k.name, users[i]!.map((x) => [people.indexOf(x.pl), at(x.pl, x.read) >= 0 ? 1 : 0])])) }) + "\n");
+     // (Today's row against the game's own code: does duelLevel say review at some game exactly when this reading does?)
+     if (r === base && how === "today's bars")
+       for (const x of users.flat().filter((y) => y.draw === 0 && fnv1a(y.pl.key) % Math.ceil(people.length / 60) === 0)) {
+diff --git a/packages/sim/scripts/anticheat-ideas/data.ts b/packages/sim/scripts/anticheat-ideas/data.ts
+index 68bc210db..93f822a3b 100644
+--- a/packages/sim/scripts/anticheat-ideas/data.ts
++++ b/packages/sim/scripts/anticheat-ideas/data.ts
+@@ -13,7 +13,8 @@
+  *
+  *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-ideas/data.ts players | games | labels | run 0 4 | keys | batch | open <dir>
+  */
+-import { spawnSync } from "node:child_process";
++import { spawn, spawnSync } from "node:child_process";
++import { createInterface } from "node:readline";
+ import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+ import { zstdDecompressSync } from "node:zlib";
+@@ -174,7 +175,26 @@ async function labels(): Promise<void> {
+   console.log(`${keys.length} players: ${v.filter((x) => x?.tos).length} marked, ${v.filter((x) => x?.closed && !x.tos).length} closed, ${v.filter((x) => !x).length} missing`);
+ }
+ 
++/** Checker: engines no fit here has seen, run as their own programs (Stockfish 16, OLDENGINE ): their best moves. */
++function native(cmd: string, nodes: number, lines: number): (fen: string) => Promise<string[]> {
++  const c = spawn(cmd, [], { stdio: ["pipe", "pipe", "ignore"] });
++  const rl = createInterface({ input: c.stdout });
++  let got: string[] = [];
++  let end: ((v: string[]) => void) | null = null;
++  rl.on("line", (l) => {
++    const m = / multipv (\d+) .* pv (\S+)/.exec(l);
++    if (m) got[Number(m[1]) - 1] = m[2]!;
++    else if (l.startsWith("bestmove")) { const b = l.split(" ")[1]!; if (got[0] !== b) got = [b, ...got.filter((x) => x !== b)]; end?.(got.filter(Boolean).slice(0, lines)); }
++  });
++  c.stdin.write(`uci\nsetoption name MultiPV value ${lines}\nsetoption name Hash value 32\nucinewgame\n`);
++  return (fen) => new Promise((r) => { got = []; end = r; c.stdin.write(`position fen ${fen}\ngo ${nodes < 100 ? "depth" : "nodes"} ${nodes}\n`); });
++}
++let sf16: ReturnType<typeof native>;
++let oldengine: ReturnType<typeof native>;
++
+ async function engines() {
++  sf16 = native("/usr/games/stockfish", 150_000, 3);
++  oldengine = native("/usr/games/oldengine", 9, 1);
+   const s = DEFAULT_SETTINGS;
+   const engine = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
+   const other = await createNodeEngine({ nodes: OTHER_NODES, hashMb: 32 }, STOCKFISH_FULL_BUILD);
+@@ -190,6 +210,8 @@ async function judgeWith(side: Side, engine: UciEngine, other: UciEngine, maia:
+   for (const j of out as (Judged & { other?: string[]; menu?: [string, number][] })[]) if (j.m) {
+       const top = await other.topMovesAt(fens[j.ply]!, OTHER_TOP, OTHER_NODES);
+       j.other = top.slice(0, 3).map((x) => x.move);
++      (j as Judged & { alt?: string[]; old?: string[] }).alt = await sf16(fens[j.ply]!);
++      (j as Judged & { old?: string[] }).old = await oldengine(fens[j.ply]!);
+       if (OTHER_TOP > 3) j.menu = top.map((x) => [x.move, Math.round(x.expected * 1e4) / 1e4]);
+     }
+   return out;
+diff --git a/packages/sim/scripts/anticheat-decoy/find.ts b/packages/sim/scripts/anticheat-decoy/find.ts
+index 721a69dc1..08ea6b64e 100644
+--- a/packages/sim/scripts/anticheat-decoy/find.ts
++++ b/packages/sim/scripts/anticheat-decoy/find.ts
+@@ -80,7 +80,9 @@ function curl(args: string[], input?: string): { status: number; body: string }
+ 
+ async function games(): Promise<void> {
+   const all = JSON.parse(readFileSync(DIR + "names.json", "utf8")) as Record<string, Name>;
+-  const order = Object.keys(all).sort((a, b) => fnv1a(a + "#decoy") - fnv1a(b + "#decoy"));
++  // (Checker: nobody an earlier run could have read.)
++  for (const k of Object.keys(all)) if (fnv1a(k) % 8 === 0 || fnv1a(k) % 16 === 3) delete all[k];
++  const order = Object.keys(all).sort((a, b) => fnv1a(a + "#checker") - fnv1a(b + "#checker"));
+   const marksFile = DIR + "marks.json";
+   const marks: Record<string, Mark> = existsSync(marksFile) ? JSON.parse(readFileSync(marksFile, "utf8")) : {};
+   const asked = new Set(existsSync(DIR + "asked.txt") ? readFileSync(DIR + "asked.txt", "utf8").split("\n") : []);
+@@ -133,7 +135,7 @@ async function games(): Promise<void> {
+   };
+   for (;;) {
+     // Who's marked: 300 names a request, one every 20 s.
+-    if (marked < MARKED && Date.now() - lastAsk > 20_000) {
++    if (order.filter((n) => marks[n] && !marks[n]!.tos && !asked.has(n)).length < 600 && Date.now() - lastAsk > 20_000) {
+       const ids: string[] = [];
+       while (at < order.length && ids.length < 300) {
+         const n = order[at++]!;
+@@ -162,7 +164,7 @@ async function games(): Promise<void> {
+     else if (at >= order.length) break;
+     else await sleep(3);
+     if (asked.size % 20 === 0) console.log(`${new Date().toISOString().slice(11, 16)} asked ${asked.size}, names checked ${Object.keys(marks).length} (${Object.values(marks).filter((x) => x.tos).length} marked): random ${count.map((x) => x.join("/")).join("  ")}, marked ${marked}, ${sides} games`);
+-    if (marked >= MARKED && count.every((b) => b.every((x) => x >= PER_BAND / 3))) break;
++    if (count.every((b) => b.every((x) => x >= PER_BAND / 3))) break;
+   }
+   console.log("done");
+ }
