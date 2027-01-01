@@ -7,7 +7,7 @@ Helper B. Branch `claude/anticheat-beyond-moves`, scripts in `packages/sim/scrip
 ## Handoff
 - Done: the examiner (dropped), two speeds, seconds left, which moves people pick, quick moves, recaptures for helper C, what the act earns, the design below, the FAQ draft agreed with helper A.
 - The quick-move Reader is written (`quick-reader.ts`) and tried on real people. It isn't wired in. J1's full file takes it with `trial: true` (kept, out of the sum, off the page).
-- To wire it, the residents' program must price quick moves at a level 800 lower and keep the number. Today it prices only counted moves, and the ideas helper needs a number in the same place, so it's one change for both. The director's call.
+- **Built (Jan 1, 01:57Z, in review, logged only):** the residents' program prices each quick move at a level 800 lower too and the side keeps the number. About 1 second of our host more a side, never more than 5. Nothing is logged until the program on the host is updated. Next: read our own honest players in the log before it counts for anything.
 - Next: J6's time for copying by hand, then a logged run on our own players.
 - The caches aren't in git. Each script's top comment says how to rebuild them.
 
