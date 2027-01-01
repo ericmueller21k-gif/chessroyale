@@ -2,6 +2,18 @@
 
 Newest first. Counts only: never a name, a game link or which random number belongs to whom. Code: `packages/sim/scripts/anticheat-people/` (`find.ts` finds, `plan.ts` chooses, `score.ts` judges).
 
+## Handoff, Jan 1, 02:40Z (paused)
+1. **Done:** part 1, run 53063231357 (100 learn players). Files: artifacts `shard-0` to `shard-7`. **Download by Jan 4, 01:35Z.** Every reader but builder B has been told.
+2. **Next: choose's main part, on hold for the game's own test runs. The director starts it.** From a checkout of `claude/case-people-plans`: `bash packages/sim/data/anticheat-real-batch/people-go.sh c1 8 learn` (plan sha 11197e783).
+3. **Then, in order** (same script: plan, runners, readers): `k1 8 kept`, `c2 4 mixed`, `l2 8 learn`, `l3 8 learn`, `l4 4 mixed`. The director gives the go for each.
+4. **`k1` is the 50 v 50 test's people.** Start it only once the crowd helper says their key still exists or sends a new one.
+5. **The exam:** the director alone, with their own key. Plans `people-plan-e1` to `e3` (first exam) and `f1` to `f3` (last, 1,000 people), `-to1.sealed` on that branch. Open one, save it gzipped as `people-e1.json.gz` in the same folder, commit and push, then `people-go.sh e1 8 director`.
+6. **Keys:** mine is in the gitignored cache on my box, `packages/sim/data/anticheat-real/2026-06/people/key.pem`. The director holds a sealed backup. Helper 3 has a new key (7636b895ef66); builder B's is lost.
+7. **Only on my box, never on GitHub:** who the random numbers are, and Lichess's marks. Without them no new parts can be cut (60 and 90 games, extra rows), but everything above still runs.
+8. **Code:** `claude/case-people`, pushed and ready for its PR. Body: `notes/pr-body-case-people.md`. CI hasn't run on it. Full lane, needs its independent review.
+9. **Still to do after choose:** run the ideas helper's and helper A's honest counts on all of learn, and send them only the totals.
+10. **When all parts are in:** delete `claude/case-people-plans`.
+
 ## Jan 1, 02:20Z: part 1 is in, and the clock error is fixed
 - **Part 1:** 100 learn players x 30 games. 3,000 sides, 2,952 good, 48 (1.6%) with moves that couldn't be read. 72 players have all 30 games.
 - **Cost, all 32 processes:** 16.9 s a side on average (the first runner alone was 21.3). What's left is about 150 runner-hours with the last exam cut to 1,000 people (the director's yes, 01:41Z): choose 24, learn 33, the 50 v 50 test 9, first exam 42, last exam 35, and about 7 to start runners and download. This replaces the 250 below.
