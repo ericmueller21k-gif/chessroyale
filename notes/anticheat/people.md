@@ -8,16 +8,17 @@ Newest first. Counts only: never a name, a game link or which random number belo
    - **Download the `report` artifact of each by Jan 15** (the separate `shard-` ones go on Jan 4). Part 1's is there until Jan 15, 03:07Z too.
    - All 16,380 planned sides, once each, 546 people: 16,084 good, 296 that couldn't be read (1.8%). 385 people have all 30 games, the fewest is 21. 592 good sides have no counted move.
    - About 20 runner-hours, against 24 planned.
+   - **Part 1 and choose are also kept on GitHub for good**, encrypted to each reader: `claude/case-people-plans` (30af8f0fe), `packages/sim/data/anticheat-real-batch/results/`. Its README says how to open them with your key.
    - **Cause:** each kept game held on to the 35 MB of text its player's name was cut from, and choose keeps five times as many games per process as part 1. Fixed in the reader (9a4626a26), with a test. Shard 20's reading went from over 4 GB (crash) to 12 MB held; a whole process peaks at 1.4 GB.
    - Each side is written as soon as it's scored. A runner that is shut down still loses its own files, since GitHub uploads them at the end.
-3. **Then, in order** (same script: plan, runners, readers): `k1 8 kept`, `c2 4 mixed`, `l2 8 learn`, `l3 8 learn`, `l4 4 mixed`. The director gives the go for each.
+3. **Nothing more starts until version 1 is stamped** (the director, Jan 1, 09:52Z). Then, in order (same script: plan, runners, readers): `k1 8 kept`, `c2 4 mixed`, `l2 8 learn`, `l3 8 learn`, `l4 4 mixed`. The director gives the go for each.
 4. **`k1` is the 50 v 50 test's people.** Start it only once the crowd helper says their key still exists or sends a new one.
 5. **The exam:** the director alone, with their own key. Plans `people-plan-e1` to `e3` (first exam) and `f1` to `f3` (last, 1,000 people), `-to1.sealed` on that branch. Open one, save it gzipped as `people-e1.json.gz` in the same folder, commit and push, then `people-go.sh e1 8 director`.
 6. **Keys:** mine is in the gitignored cache on my box, `packages/sim/data/anticheat-real/2026-06/people/key.pem`. The director holds a sealed backup. Helper 3 has a new key (7636b895ef66); builder B's is lost.
 7. **The draw without names, the marked numbers, the used tags and part 1 opened are on GitHub** (Eric said yes, Jan 1). Where, and how to use them: `notes/patches/case-people/README.md`. Only on my box: usernames and my key.
 8. **Code:** `claude/case-people`, pushed and ready for its PR. Body: `notes/pr-body-case-people.md`. CI hasn't run on it. Full lane, needs its independent review.
 9. **Still to do after choose:** run the ideas helper's and helper A's honest counts on all of learn, and send them only the totals.
-10. **When all parts are in:** move the `draw/` folder off `claude/case-people-plans`, then delete that branch.
+10. **When all parts are in:** move the `draw/` and `results/` folders off `claude/case-people-plans`, then delete that branch.
 
 ## Jan 1, 02:20Z: part 1 is in, and the clock error is fixed
 - **Part 1:** 100 learn players x 30 games. 3,000 sides, 2,952 good, 48 (1.6%) with moves that couldn't be read. 72 players have all 30 games.
