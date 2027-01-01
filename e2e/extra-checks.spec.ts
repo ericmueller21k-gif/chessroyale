@@ -67,6 +67,40 @@ test("play it back: both sides' moves, a different one put right, then two fast 
   await fastMoves(page, ["c1e3", "d1d2"]);
 });
 
+test("openings: the next moves of three, for both sides, each by name, one put right; nothing moves", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/?scene=duel-check-openings");
+  await expect(line(page)).toHaveText("Your move", { timeout: 30_000 });
+  const before = [await box(page, "[data-board]"), await box(page, "[data-tut=duel-status]")];
+  const at = async () => [await box(page, ".ck-in strong"), await box(page, ".ck-steps")].map((b) => b!.y);
+  let places: number[] | null = null;
+  const asks = [
+    ["London System", "Pretend you've played this 6 times.", "f4g3 e8g8 f1d3"],
+    ["Queen's Gambit Declined", "Pretend you've played this 6 times.", "f1d3 a7a5 d1c2"],
+    ["Sicilian Defense, Najdorf", "A popular opening.", "c1g5 e7e6 f2f4"],
+  ] as const;
+  for (const [i, [name, words, moves]] of asks.entries()) {
+    await expect(card(page)).toContainText(name, { timeout: 15_000 });
+    await expect(card(page)).toContainText(`${words} Play three moves, for both sides.`);
+    await expect(card(page)).toContainText("Your real game is waiting.");
+    await expect(page.locator(".ck-earlier")).toHaveCount(1);
+    expect([await box(page, "[data-board]"), await box(page, "[data-tut=duel-status]")]).toEqual(before);
+    for (const [k, move] of moves.split(" ").entries()) {
+      await expect(line(page)).toHaveText(k === 1 ? "Black's move" : "White's move");
+      await expect(seconds(page)).toBeVisible();
+      places ??= await at();
+      const [inner, outer] = [(await box(page, ".ck-in"))!, (await box(page, ".ck-card"))!];
+      expect(inner.y >= outer.y && inner.y + inner.height <= outer.y + outer.height, "the words inside the card").toBe(true);
+      await tap(page, move);
+      const wrong = move === "a7a5";
+      if (wrong) await expect(line(page)).toHaveText("Not that one");
+      expect(await at(), "the name and the dots stay where they are").toEqual(places);
+      await expect(card(page).locator(".ck-steps i").nth(3 * i + k)).toHaveClass(wrong ? "missed" : "done");
+    }
+  }
+  await fastMoves(page, ["d3d4", "a4c2"]);
+});
+
 test("the try-out on the bench: the practice bot's game with extra checks on, and the way back to it", async ({ page }) => {
   test.setTimeout(90_000);
   await asAdmin(page);

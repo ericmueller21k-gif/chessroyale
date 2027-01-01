@@ -1,12 +1,17 @@
+import { useRef } from "preact/hooks";
 import type { DuelCheckView } from "../checks.ts";
+import { useFitLines } from "./Fit.tsx";
 import "./check-card.css";
 
 /** An extra check's card, in the chat's place and size while it runs (checks.ts). */
 export function CheckCard({ check }: { check: DuelCheckView }) {
+  const card = useRef<HTMLDivElement>(null);
+  // (A long opening's name gets smaller: always one line, so nothing under it moves.)
+  useFitLines(card, check.title, 12);
   return (
-    <div class="lchat dv-chat ck-card" role="status">
+    <div ref={card} class="lchat dv-chat ck-card" role="status">
       <div class="ck-in">
-        <strong>{check.title}</strong>
+        <strong data-fit>{check.title}</strong>
         <p>{check.words}</p>
         <span class="ck-steps" aria-hidden="true">
           {check.steps.map((s, i) => (
