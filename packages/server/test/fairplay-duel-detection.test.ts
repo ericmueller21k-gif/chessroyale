@@ -1932,6 +1932,21 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     }
   });
 
+  it("the Weekly Cup's prize hold: a winner locked after their games were asked for, then freed, has them asked for again (the review's second look)", async () => {
+    const s = await setup();
+    await s.sql.run("UPDATE ranked_1v1 SET games = 200, rd = 50");
+    const id = await agreed(s, line(2102), T0 + 10 * MIN, { w: human, b: human });
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    await setCase(s.sql, s.ann.id, "pool", "detection", "1 v 1: a test", T0 + 15 * MIN, null, "1v1");
+    await s.sql.run("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ?", T0 + 20 * MIN, s.ann.id);
+    expect((await residentsDeepList(s.sql, 20, T0 + 30 * MIN)).sides.filter((x) => x.game === id && x.side === "w")).toEqual([]);
+    expect(await side(s.sql, id, "w")).toMatchObject({ cup: 1 });
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+    await setCase(s.sql, s.ann.id, "cleared", "admin:test", "freed", T0 + 40 * MIN);
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    expect(await side(s.sql, id, "w")).toMatchObject({ want: "a Weekly Cup prize", cup: 1 });
+  });
+
   it("pooled while anchored by a climb: her pool games' review level is the top of the pooled record, priced there, and the lock reads them (the #1157 review's S2)", async () => {
     const s = await setup();
     const a = FAIRPLAY.duel.human.anchor;

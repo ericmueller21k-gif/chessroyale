@@ -1661,6 +1661,8 @@ export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userI
     if (s?.dm) continue;
     if (!s?.done || locked) {
       unread++;
+      // (Asked for again if they're freed: the dropped request would read as nothing to read.)
+      if (s?.cup) await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.cup') WHERE id = ?`, row.id);
       continue;
     }
     // (The deep check gave up on it: not read, so a person looks before the prize goes out.)
