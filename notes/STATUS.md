@@ -17,6 +17,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:22Z.** J3's formula on games our own judge read: mostly the same look as our two Readers (12% of steady 20% users at 25 games, either Reader 44%, together 45%): not built. Kept from it: both Readers start at move 15 (honest people with 6 prepared moves over: 16 and 22 of 30 -> 1 and 1; finds 18/40% -> 14/28%). J1 adds that on top of the saved patch.
+  - J4's sealed runs can only be opened by a key on its own machine: bring it back before its machine is gone, or the bank is made again (about an hour).
 - **Jan 1, 02:20Z. Cup hold** is at 0ef11a7e3 (claude/anticheat-modes), looked at in all 8 sizes, last look by session_01JuCWRrwP9ohU3gkVzk8btU. Its PR waits: it clashes with #2006 (alerts.ts) and #2004 (account-data.test.ts), so the author merges main once after both are in, then the PR (notes/pr-body-anticheat-modes.md, full-e2e).
   - **Clashes between waiting branches** (git merge-tree, 02:18Z): fair-reviews x contact form (one paragraph of fairplay.md), small matches x others (an import line in languages-match.spec.ts), boss/quick/crowd/cup x full file (they need fair-reviews in main first), crowd x full file (index.ts, full-file.ts), lock x contact (alerts.ts).
   - **Call:** when a PR's whole run is green and main then clashes only in docs, its join with main merges on a green `check`, without the whole run again: no code differs from what was tested. Any clash in code gets its run.
