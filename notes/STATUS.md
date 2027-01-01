@@ -17,6 +17,7 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:10Z.** #2007 opened: fairer reviews, 4280f055b, full-e2e; last look at the join by session_01JuCWRuFWNtWLM5edQDjmAB (don't merge before it). Then the full file's PR. Later: #1995's decision note still says a report moves a game up.
 - **Jan 1, 02:08Z.** Quick moves' price reviewed (3eb8e2d3c): ship after fixes, B is doing all eight; then a last look by session_01JuCWRvGLkwCWrhHQY4Wwmi.
   - Duel draft 902159575: the new way out (4 games, 30 moves) is much faster for most honest players but leaves a slow tail (15 of 62 still pooled after 40 games; with a prepared opening 0 of 30 out, 11 of 31 before). Don't quote "96% out within 40 games". Decided beforehand: both ways out side by side if the running measurement shows no honest tail and no more engine users freed; else the new one, with a person at 20 games. Review starts on the sha that follows.
 - **Jan 1, 02:06Z.** Full file: reviewer says SHIP on f181a54d0 (claude/anticheat-full-file); reviewer archived. PR opens after fair-reviews merges: notes/pr-body-anticheat-full-file.md, with "the newest 100 of each kind" and J1's new lines, full-e2e.
