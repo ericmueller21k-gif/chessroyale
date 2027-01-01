@@ -31,7 +31,7 @@ the bars it came with. A kind stands out when more of it is flagged than of the 
 | `frozen.json` | the ideas lane's fit (numbers only) |
 | `people.json` | each chosen person's random number, kind, weaker speed's rating, days away |
 | `../../data/anticheat-real-batch/edge-a`, `-b`, `-c.json.gz` | every chosen person's games (moves, clocks, random numbers) |
-| `../../data/anticheat-real-batch/won-even`, `-odd.json.gz` | the same games with the moves `score-won.ts` reads again: everybody's own moves in positions already won or lost (even random numbers: for setting a bar; odd: unseen until the 1 v 1 lane's final test) |
+| `../../data/anticheat-real-batch/won-even`, `-odd.json.gz` | the same games with the moves `score-won.ts` reads again: everybody's own moves after the book that had no Maia prices: won positions, only moves and recaptures, and lost ones, which it skips (even random numbers: for setting a bar; odd: unseen until the 1 v 1 lane's final test) |
 | `../../data/anticheat-edge/*.sealed` | the judged sides of all 292 people (the two batch runs, `edge-a-*` and `edge-b-*`; plan c; and the early runs of 63 people), sealed: they need the run's key |
 | `../../data/anticheat-edge/clocks.jsonl.gz` | 480 people's games with clocks in hundredths, for `plain-edge.ts`; dates made relative |
 | `results/` | the printed totals behind the page |
