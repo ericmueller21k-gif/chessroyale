@@ -3,6 +3,29 @@
 Branch claude/anticheat-spikes. Scripts and full tables: `packages/sim/scripts/anticheat-real/spikes*.ts`, `spikes-*.txt`. Newest first.
 No live rule is changed.
 
+## Step 2b, set before anything was measured (Jan 1): can we read each move better?
+
+A trial on used people only. Nothing here can ship: a reading that passes still has to meet fresh people once.
+
+**The kill line (the director's).** If no reading brings spikes in 4 games of 5 under about 25 games for half of the users, at 1 honest person in 1,000 over 100 games, the idea is dead and this page says so.
+
+**What counts as passing.** The same reading has to be under 25 games twice: for users of an engine that's on its list, and for users of a modern engine or depth that isn't. Ethereal, an engine of another family, is told beside it.
+
+**The people.** The 268 with both engines' choices in 10 or more games, their first 10 such games each. They are the honest side and, with an engine's moves put in, the cheaters. Every reading gets the same people, games, places and draws, so they differ only in the reading. Anything fitted is fitted on one half of the people and read on the other, both ways.
+
+**The moves.** Only those past each game's first 8 readable ones. A spike still falls anywhere in the game, so some are never seen.
+
+**The readings**
+1. Our judge as now.
+2. The deep check as it runs today: one search of 2 million positions over 8 moves, full network.
+3. The same search at 6 million, on 1 person in 8: what it adds to a game beside reading 2 on the same games. Too few people for a bar of its own.
+4. The first choice of any engine on a list, counted once however many agree: Stockfish 19 full at 60,000 and 1 million positions, Stockfish 16 at 250,000, and the phone builds of 17.1 and 18 at 250,000 and 1 million.
+5. The same list read one engine at a time over the whole run of games, as somebody mostly keeps to one engine.
+
+**Off the list:** Stockfish 19 full at 300,000, Stockfish 16 at 1 million, and Ethereal 12. Each version on the list is also left out in turn and read by the others.
+
+**Told beside each:** honest people who prepare (the theory group, and the first 12 readable moves learned from a strong engine), and our host's seconds for each player read, with 6% of honest people noticed.
+
 ## Step 1 (Jan 1, 17:50Z): what version 1 finds, the ceiling, three sums
 **In short**
 - Version 1 pools about 2% of spike users within 20 games and 4% within 40. For 3 moves in 10 it's about 9% and 19%.
