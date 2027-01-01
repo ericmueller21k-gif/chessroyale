@@ -3,10 +3,11 @@
  * CC0), their moves that fair play counts, scored by the judge as a match's are. No name, game id or date is kept. Beside each move, what
  * another engine plays there (Stockfish's light build), so the same positions are read for engine users too.
  *
- *   curl -s https://database.lichess.org/standard/lichess_db_standard_rated_2014-06.pgn.zst | zstd -dc | npx tsx packages/sim/scripts/deep-real-games.ts <players a band> <out.json>
+ *   curl -s https://database.lichess.org/standard/lichess_db_standard_rated_2014-06.pgn.zst | zstd -dc | npx tsx packages/sim/scripts/deep-real-games.ts <players a band> <games.json>
+ *   npx tsx packages/sim/scripts/deep-real-games.ts <games.json> <out.json> <worker> <workers>
  */
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { Chess } from "chess.js";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
@@ -33,7 +34,18 @@ export interface RealPick {
 }
 const BANDS = [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2350];
 const PER_GAME = 14;
-const each = Number(process.argv[2] ?? 12);
+interface Game {
+  p: number;
+  elo: number;
+  white: boolean;
+  sans: string[];
+}
+const [a, file, worker, workers] = [process.argv[2]!, process.argv[3]!, Number(process.argv[4]), Number(process.argv[5])];
+if (process.argv[4] === undefined) await choose(Number(a), file);
+else await score(JSON.parse(readFileSync(a, "utf8")) as Game[]);
+process.exit(0);
+
+async function choose(each: number, to: string): Promise<void> {
 const seen = new Set<string>();
 const got = new Map<number, { elo: number; white: boolean; sans: string[] }[]>(BANDS.map((b) => [b, []]));
 let [w, b, we, be, ok] = ["", "", 0, 0, true];
@@ -59,16 +71,19 @@ for await (const line of createInterface({ input: process.stdin })) {
     if ([...got.values()].every((x) => x.length >= each)) break;
   }
 }
-const judge = await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
-const other = await createNodeEngine({ nodes: 1_000_000, hashMb: 64 });
-const out: RealPick[] = [];
-let p = 0;
 // (A player of each band in turn, so a run cut short has every strength.)
-for (let i = 0; i < each; i++)
-  for (const band of BANDS) {
-    const game = got.get(band)![i];
-    if (!game) continue;
-    p++;
+const games: Game[] = [];
+for (let i = 0; i < each; i++) for (const band of BANDS) if (got.get(band)![i]) games.push({ p: games.length + 1, ...got.get(band)![i]! });
+writeFileSync(to, JSON.stringify(games));
+console.log(`${games.length} players`);
+}
+
+async function score(games: Game[]): Promise<void> {
+const judge = await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
+const other = await createNodeEngine({ nodes: 300_000, hashMb: 64 });
+const out: RealPick[] = [];
+for (let i = worker; i < games.length; i += workers) {
+    const game = games[i]!;
     const chess = new Chess();
     let taken = 0;
     for (let ply = 0; ply < game.sans.length && taken < PER_GAME; ply++) {
@@ -85,12 +100,12 @@ for (let i = 0; i < each; i++)
       const order = [...top].sort((x, y) => y[1] - x[1]);
       const [best, bestExp] = order[0]!;
       const loss = (x: string) => Math.max(0, (bestExp - top.get(x)!) * 100);
-      const row: RealPick = { p, elo: game.elo, ply, fen, legal, played: move, best, bestExp, gap: order[1] ? (bestExp - order[1][1]) * 100 : null, near: order.filter(([x]) => loss(x) <= 3).length, loss: loss(move), recapture: !!last?.captured && best.slice(2, 4) === last.to, other: own, otherLoss: own.map(loss) };
+      const row: RealPick = { p: game.p, elo: game.elo, ply, fen, legal, played: move, best, bestExp, gap: order[1] ? (bestExp - order[1][1]) * 100 : null, near: order.filter(([x]) => loss(x) <= 3).length, loss: loss(move), recapture: !!last?.captured && best.slice(2, 4) === last.to, other: own, otherLoss: own.map(loss) };
       if (skipReason({ ...row, move, crowd: 0, crowdFound: 0, thinkMs: 5000, away: 0 }) !== null) continue;
       taken++;
       out.push(row);
     }
-    writeFileSync(process.argv[3]!, JSON.stringify(out));
+    writeFileSync(file, JSON.stringify(out));
   }
-console.log(`${p} players, ${out.length} counted moves`);
-process.exit(0);
+console.log(`${out.length} counted moves`);
+}

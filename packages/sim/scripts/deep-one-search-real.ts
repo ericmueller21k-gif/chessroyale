@@ -45,6 +45,17 @@ for (const [q, is] of ASK) {
 }
 
 // ---- Matches and records ----
+// (Each person's own counted moves as one match: how far its evidence moves, and the spread over people.)
+const byPerson = [...new Set(real.map((r) => r.p))].map((p) => real.filter((r) => r.p === p)).filter((g) => g.length >= 8);
+const asMatch = (g: RealPick[], pick: (r: RealPick) => string, how: typeof five) =>
+  matchSignals(g.map((r): FairMove => ({ ply: r.ply, fen: r.fen, move: pick(r), best: r.best, loss: pick(r) === r.played ? r.loss : r.otherLoss[0]!, bestExp: r.bestExp, near: r.near, gap: r.gap, crowd: 0, crowdFound: 0, thinkMs: 5000, away: 0, legal: r.legal, deep: how(both.get(r.fen)!, pick(r)) })), g[0]!.elo);
+for (const [who, pick] of [["people", (r: RealPick) => r.played], ["another engine's first", (r: RealPick) => r.other[0]!]] as const) {
+  const d = byPerson.map((g) => [asMatch(g, pick, five), asMatch(g, pick, one)] as const);
+  const moved = d.map(([x, y]) => y.evidence - x.evidence);
+  const mean = (xs: number[]) => xs.reduce((t, x) => t + x, 0) / xs.length;
+  const se = Math.sqrt(mean(moved.map((x) => (x - mean(moved)) ** 2)) / moved.length);
+  console.log(`${who}, one match each (${d.length}): evidence by groups ${mean(d.map(([x]) => x.evidence)).toFixed(2)}, by one ${mean(d.map(([, y]) => y.evidence)).toFixed(2)}, moved ${mean(moved).toFixed(2)} (95%: ${(mean(moved) - 2 * se).toFixed(2)} to ${(mean(moved) + 2 * se).toFixed(2)}); scores of 4 or more: ${d.filter(([x]) => x.score >= 4).length}, ${d.filter(([, y]) => y.score >= 4).length}`);
+}
 const rng = mulberry32(5);
 const KINDS: [string, (r: RealPick) => string][] = [
   ["the people themselves", (r) => r.played],

@@ -321,8 +321,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   the shop's page ([shop.md](shop.md)) has the rest.
 - **A ban needs the deep re-check:** a flagged player's counted moves searched again on the engine server (its own
   instance, `fairplay-1`, its own daily budget, from the Worker's schedule: cases in review at once, the rest
-  off-peak), over every legal move in groups of at most 8 (`moveGroups`), never the judges' list, which a device
-  sent (Nov 10); every match of a pooled player is queued, whatever it scored; a position's whole budget taken before its first search, and outside a review, a ban or the pool a match only as far as
+  off-peak), never the judges' list, which a device sent (Nov 10): one search over every legal move lists the engine's own best 8, and a
+  pick outside them gets a second beside the best 7 of those (`searchPosition`, Dec 31; [the decision](../decisions/2026-12-31-one-deep-search.md)).
+  Each position's answers are kept `deep.keepDays` (3) days for the rest of its room (`fairplay_positions`, keyed by the engine's build,
+  the nodes and the position; a new build in `engine/Dockerfile` changes `deep.engine`), so a position is searched once however many of
+  its players are read. Every match of a pooled player is queued, whatever it scored; outside a review, a ban or the pool a match only as far as
   `levels.banMatchChecked` (8) moves (a review queues the rest: `setCase`). The judges' quick numbers can open a review, never a ban. **Detection never bans since Nov 10**
   (the outside review's finding 3): at the ban bar it pools (`FAIRPLAY.enforcement: "pool"`); bans are a person's. A move in a position Stockfish refuses is
   passed over (the engine server never gets one: [engine.md](engine.md)), so it can't stop the queue.

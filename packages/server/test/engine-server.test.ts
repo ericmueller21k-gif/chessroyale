@@ -39,7 +39,7 @@ vi.mock("@cloudflare/containers", () => ({
   }),
 }));
 
-import { ENGINE_SERVER, RECLUSE_ONLINE } from "@chessroyale/core";
+import { ENGINE_SERVER, RECLUSE_ONLINE, FAIRPLAY } from "@chessroyale/core";
 import worker, { type Env } from "../src/index.ts";
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { SESSION_COOKIE } from "../src/api.ts";
@@ -514,6 +514,11 @@ describe("the judges' searches over the container's 8 moves (the delta review 3 
       server.kill();
     }
   }, 20_000);
+
+  it("a kept deep answer's key names the Stockfish the container runs (engine/Dockerfile)", () => {
+    const release = readFileSync(new URL("../../../engine/Dockerfile", import.meta.url), "utf8").match(/download\/sf_([\d.]+)\//)![1];
+    expect(FAIRPLAY.deep.engine).toBe(`sf-${release}`);
+  });
 
   it("the container's own limit is ENGINE_SERVER.movesMax (engine/server.mjs keeps its own copy of the number)", () => {
     const src = readFileSync(new URL("../../../engine/server.mjs", import.meta.url), "utf8");

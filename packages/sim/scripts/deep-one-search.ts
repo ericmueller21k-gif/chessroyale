@@ -47,6 +47,7 @@ const counted: { fen: string; played: string; picks?: string[] }[] = picksFile
 const port = 31_000 + Math.floor(Math.random() * 20_000);
 const child = spawn(process.execPath, [fileURLToPath(new URL("../../../engine/server.mjs", import.meta.url))], { env: { PATH: process.env.PATH ?? "", STOCKFISH: stockfish, ENGINE_PORT: String(port) }, stdio: ["ignore", "pipe", "inherit"] });
 process.once("exit", () => void child.kill());
+for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => process.exit(1));
 await new Promise<void>((ready) => child.stdout.on("data", (c: Buffer) => c.toString().includes("ready") && ready()));
 const search = async (fen: string, body: { moves: readonly string[] } | { top: number; nodes?: number }): Promise<Scores> => {
   const r = await fetch(`http://127.0.0.1:${port}/score`, { method: "POST", body: JSON.stringify({ fen, nodes: FAIRPLAY.deep.nodes, ...body }) });
