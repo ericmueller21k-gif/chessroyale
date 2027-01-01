@@ -6,7 +6,7 @@
 3. `refit+move late` gets part of it back: 59% and 35%. On 40% of moves, nearly nobody using D or E is found by any reading.
 4. Search depth hardly matters for a modern Stockfish: phone speed, 60,000 nodes and a deep search read the same.
 5. **What must be fixed:** the reading expects an engine user to make almost no mistakes by our judge's count. These engines make 13 to 21%. Not tried here: a second picture of an engine user who errs more, at an equal honest rate.
-6. **Still running:** GitHub run 53066926609 (8 runners; four had started by 02:21Z). Its output is sealed and only this session's box holds the key. If the box is lost, the run has to be made again.
+6. **Still running:** GitHub run 53066926609 (8 runners; four had started by 02:21Z). Its output is sealed. This session's box holds the key, and the director was sent a copy sealed to theirs.
 7. **To read it:** unzip its artifacts, then `data.ts open <dir>`, `data.ts labels`, and `read.ts` with `ENGINES=1` and the ideas lane's frozen fit, in a new `IDEAS_SET` holding the same `key.pem`.
 8. Which engine is which letter goes to the director by message, not on this page.
 
@@ -65,7 +65,8 @@ Two simulated careers a person; the ranges draw people again.
 
 - **By level, today, every move:** under 1500 a modern Stockfish is found in 67% of careers, because low-rated games have few counted moves (3 to 6 a game for most). From 1500 on it's all of them. E is found in none of 20 careers at 1900 and up.
 - **Until comfortably ahead** costs a cheater nothing in our eyes: found as often as every move, since decided positions aren't counted anyway.
-- **Only when worse** is nearly invisible within 12 games.
+- **Only when worse** is found in 3% of careers today and 11 to 14% by the new readings.
+- **The branch sits on the ideas lane's 7cbf908a8.** Its `read.ts` has been split up since, so the two need a merge by hand before anything goes further.
 
 ## Not measured
 - The deep check, the crowd's reading and the Squads score on these engines.
