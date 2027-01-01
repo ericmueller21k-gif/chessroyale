@@ -7,8 +7,10 @@
 
 **Player-visible changes:** none.
 
-**Cost:** about 1 second of our host more a side, at most about 4,100 seconds a day per 1,000 daily players
+**Cost:** about 1 second of our host more a side, at most about 4,100 seconds a day per 1,000 daily players. The extra questions get 5 seconds in all for a side (`limitMs`); past that the prices are posted without `q`.
 
-**Changed checks (old → new):** none changed or removed. New: `quick-moves.test.ts` (6), 2 in `residents-human.test.ts`, 2 in `fairplay-duel-detection.test.ts`.
+**Changed checks (old → new):** none changed or removed. New: `quick-moves.test.ts` (6), 4 in `residents-human.test.ts`, 2 in `fairplay-duel-detection.test.ts`.
 
 **Lane:** full (fair play), with an independent review. It takes effect once the residents' program on the host is updated too.
+
+**Checked by the author:** typecheck of every package and the full unit suite. Not run: any e2e.

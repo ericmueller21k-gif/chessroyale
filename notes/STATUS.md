@@ -17,6 +17,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:00Z.** B's quick moves' price is ready at 3eb8e2d3c (claude/anticheat-beyond-moves): in review (notes/briefs/quick-prices-review.md, branch review/quick-prices). Then the PR (notes/pr-body-quick-prices.md, full-e2e), then the residents' program on the host is updated, or nothing is logged. B's handoff: notification 6d3a4b1b-9f95-5512-b7d8-6192b2b72688.
+  - Crowd: newest commit 6786bd75a (one line of sim data on top of e67d0006f). Seeds 21 to 24 stand. The people helper sends choose at 02:35Z, the crowd's part after it.
 - **Jan 1, 02:02Z.** Not engines (session_01JuCWRs42FjvAVhBM1dZM31), after #2003 merges, one PR at a time: opponents who stayed (tell its reviewer: a leaver takes the last place open, so leaving after a cut still counts for the cut player), then one-sided pairs (notes/pr-body-one-sided-pairs.md), then shared device. All ready locally; patches rebuild them. Handoff: notification 81632e7d-7fa6-5f7c-ab5e-e9f38a6bdba8.
 - **Jan 1, 02:00Z.** J3's frozen rule passed on 160 unseen people read once (0 over 20 to 1 at 25 games; 38 of 160 accounts marked on Lichess over, marks for any reason; simulated: a steady 20% found 72% in 50 games, middle one after 32). Next: the ideas helper fits it on games our judge has read. Logged only when built.
   - Eric's odd openings: answered, nothing to build (ideas.md, "Eric's question"). Number 4 there is worth a second test on the people helper's players.
