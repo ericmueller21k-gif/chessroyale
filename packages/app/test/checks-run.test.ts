@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EXTRA_CHECKS as E, RANKED_1V1 } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
+import { popularSpots } from "../src/checks-openings.ts";
 
 /** A 1 v 1's extra check run in the real bot game (checks-run.ts, duel.ts's hold and release), the engine answering at once. */
 const line = "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 e1g1 e8g8 f1e1 a7a6 c4b3 c5a7 h2h3 h7h6 b1d2 f8e8 d2f1 c8e6 c1e3 e6b3 d1b3 a7e3 e1e3 a8b8 a1d1 d8d7 f1g3 d7e6".split(" ");
@@ -27,14 +28,14 @@ afterEach(() => {
 const ms = (n: number) => vi.advanceTimersByTimeAsync(n);
 
 /** The bot game with `you` on this side, played along `line` until your move at `upTo`. */
-async function game(you: "w" | "b", upTo: number, kind: "jump" | "back") {
+async function game(you: "w" | "b", upTo: number, kind: "jump" | "back" | "open", more: Partial<import("../src/checks-run.ts").CheckSettings> = {}) {
   const { BotDuel } = await import("../src/duel.ts");
   const { DuelChecks, CHECK_TRY } = await import("../src/checks-run.ts");
   vi.spyOn(Math, "random").mockReturnValue(you === "w" ? 0.1 : 0.9);
   const g = new BotDuel(2_500);
   vi.spyOn(Math, "random").mockReturnValue(0.5);
   const events: [string, Record<string, unknown>][] = [];
-  const check = new DuelChecks(g, { ...CHECK_TRY, kind, from: null }, (k, d) => void events.push([k, d]));
+  const check = new DuelChecks(g, { ...CHECK_TRY, kind, from: null, ...more }, (k, d) => void events.push([k, d]), undefined, null, () => ["London System", "Queen's Gambit Declined", "Scotch Game"].map((n) => popularSpots().find((s) => s.name === n)!));
   g.pick("blitz");
   for (let i = 0; i < 4_000; i++) {
     const s = g.snapshot();
@@ -131,6 +132,122 @@ describe("an extra check in the bot game", () => {
     const { clockAt } = await import("../src/duel.ts");
     expect(clockAt(after, "w", Date.now())).toBe(stopped.w - after.clock!.baseSeconds * 1000 * E.costShare);
     expect(after.clocks.b).toBe(stopped.b);
+    check.dispose();
+    g.dispose();
+  });
+
+  /** The step on screen, the position's moves asked for after the other side's is played. */
+  async function asked(check: { view: (now: number) => import("../src/checks.ts").DuelCheckView | undefined; move: (m: string) => boolean }, name: string) {
+    const view = () => check.view(Date.now())!;
+    expect(view()).toMatchObject({ step: "open", title: name, earlier: true, yours: false });
+    const before = view().moves!.length;
+    // (A tap before it's asked goes nowhere: never to the real game.)
+    expect(check.move(legalMoves(view().fen)[0]!)).toBe(true);
+    await ms(E.stillMs);
+    expect(view()).toMatchObject({ yours: true, ply: before + 1 });
+    expect(view().moves, "their move, played for you").toHaveLength(before + 1);
+  }
+
+  it("three openings, one move of yours in each: a known one, one that isn't, out of time; then the real game as it was", async () => {
+    const { g, check, events } = await game("w", 20, "open", { openMoves: 1, both: false });
+    const before = g.snapshot();
+    const view = () => check.view(Date.now())!;
+    expect(check.start()).toBe(true);
+    await ms(startMs);
+    expect(view()).toMatchObject({ step: "notice", title: "Openings", steps: ["next", "next", "next"] });
+    const clocks = g.snapshot().clocks;
+    await ms(E.noticeMs);
+    await asked(check, "London System");
+    await ms(400);
+    expect(view().ply, "its most common move played first: six half-moves deep").toBe(6);
+    check.move("g1f3");
+    expect(view()).toMatchObject({ steps: ["done", "now", "next"], lastMove: "g1f3", yours: false });
+    await ms(E.openLandMs);
+    await asked(check, "Queen's Gambit Declined");
+    check.move("a2a4");
+    expect(view()).toMatchObject({ line: "Not that one", yours: false });
+    expect(check.move("c4d5"), "one answer").toBe(true);
+    await ms(E.wrongMs);
+    expect(view()).toMatchObject({ steps: ["done", "missed", "now"], lastMove: "c4d5" });
+    await ms(E.openLandMs);
+    await asked(check, "Scotch Game");
+    await ms(E.openFirstSeconds * 1000 + E.slackMs);
+    expect(view()).toMatchObject({ line: "Time's up", yours: false });
+    await ms(E.wrongMs);
+    expect(view()).toMatchObject({ steps: ["done", "missed", "missed"], lastMove: "g8f6" });
+    const open = events.filter(([k]) => k === "open").map(([, d]) => d);
+    expect(open.map((d) => [d.n, d.step, d.known, d.same, d.out, d.own, d.plain])).toEqual([[1, 1, true, false, false, false, false], [2, 1, false, false, false, false, false], [3, 1, false, false, true, false, false]]);
+    expect(open[0]!.ms).toBe(400);
+    expect(g.snapshot().moves).toEqual(before.moves);
+    expect(g.snapshot().clocks).toEqual(clocks);
+    await ms(E.openLandMs + E.otherMs + E.fastNoticeMs);
+    expect(view()).toMatchObject({ step: "fast", earlier: false, yours: true, fen: before.fen });
+    expect(view().moves).toBeUndefined();
+    check.dispose();
+    g.dispose();
+  });
+
+  it("both sides' moves, in order: more seconds for the first, and each says whose it is", async () => {
+    const { g, check, events } = await game("w", 20, "open");
+    const view = () => check.view(Date.now())!;
+    check.start();
+    await ms(startMs + E.noticeMs);
+    await asked(check, "London System");
+    expect(view()).toMatchObject({ line: "White's move", seconds: { w: E.openFirstSeconds } });
+    expect(view().steps).toHaveLength(9);
+    await ms(1_000);
+    check.move("c2c3");
+    expect(view()).toMatchObject({ line: "Black's move", yours: true, seconds: { w: E.openSeconds } });
+    await ms(600);
+    check.move("a7a6");
+    expect(view()).toMatchObject({ line: "Not that one", yours: false });
+    await ms(E.wrongMs);
+    expect(view()).toMatchObject({ line: "White's move", yours: true, lastMove: "b8c6" });
+    await ms(E.openSeconds * 1000 + E.slackMs);
+    expect(view().line).toBe("Time's up");
+    await ms(E.wrongMs + E.openLandMs);
+    await asked(check, "Queen's Gambit Declined");
+    const open = events.filter(([kind]) => kind === "open").map(([, d]) => d);
+    expect(open.map((d) => [d.step, d.mine, d.known, d.out, d.ms])).toEqual([[1, true, true, false, 1_000], [2, false, false, false, 600], [3, true, false, true, E.openSeconds * 1000 + E.slackMs]]);
+    check.dispose();
+    g.dispose();
+  });
+
+  it("two moves in an opening: theirs between them is played for you; a known move that nothing known follows still counts", async () => {
+    const { g, check, events } = await game("w", 20, "open", { openMoves: 2, both: false });
+    const view = () => check.view(Date.now())!;
+    check.start();
+    await ms(startMs + E.noticeMs);
+    await asked(check, "London System");
+    check.move("c2c3");
+    await ms(E.landMs);
+    expect(view()).toMatchObject({ yours: true, lastMove: "b8c6", steps: ["done", "now", "next", "next", "next", "next"] });
+    check.move("b1d2");
+    await ms(E.openLandMs);
+    const spot = popularSpots().find((s) => s.name === "Queen's Gambit Declined")!;
+    const real = spot.next;
+    await asked(check, spot.name);
+    const aside = applyMove(view().fen, "g1f3");
+    (spot as { next: typeof real }).next = (f) => (f === aside ? [] : real(f));
+    check.move("g1f3");
+    expect(view()).toMatchObject({ line: "That works too", yours: false });
+    await ms(E.wrongMs);
+    expect(view()).toMatchObject({ lastMove: "c4d5", steps: ["done", "done", "done", "now", "next", "next"] });
+    expect(events.at(-1)![1]).toMatchObject({ known: true, same: false, out: false });
+    (spot as { next: typeof real }).next = real;
+    check.dispose();
+    g.dispose();
+  });
+
+  it("the name after: hidden until you've answered", async () => {
+    const { g, check } = await game("w", 20, "open", { named: false, openMoves: 1 });
+    check.start();
+    await ms(startMs + E.noticeMs);
+    await asked(check, "An opening");
+    check.move("c2c3");
+    expect(check.view(Date.now())!.title).toBe("London System");
+    await ms(E.openLandMs);
+    await asked(check, "An opening");
     check.dispose();
     g.dispose();
   });
