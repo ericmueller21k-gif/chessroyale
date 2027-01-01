@@ -23,7 +23,7 @@ export interface ClimbRun {
 // Both are to be confirmed before this ships.
 const game = (found: number, odd = false): ClimbGame => ({ odd, found });
 export const RUNS: Record<ClimbRun["id"], ClimbRun> = {
-  open: { id: "open", games: [game(0, true), game(0.94, true), game(1, true)], standsOut: null },
+  open: { id: "open", games: [game(0.65, true), game(0.81, true), game(1, true)], standsOut: null },
   careful: {
     id: "careful",
     games: [0.25, 0.25, 0.25, 0.25, 0.3, 0.43, 0.36, 0.4, 0.59, 0.64].map((f) => game(f)).concat(game(0.87, true), game(0.91), game(1, true)),
