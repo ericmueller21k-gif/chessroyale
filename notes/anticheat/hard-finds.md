@@ -23,6 +23,7 @@ The rule was chosen on the first 217 people at 25 games. It's now frozen and rea
 | From move 15, after every game (not frozen) | 2 | 40 |
 
 - Marked accounts are marked for any reason, and some cheat rarely or in other games, so 24% is not a catch rate for engine users. 25 of the 38 are past evidence 10, far over the bar.
+- Lichess analyzes suspicious games itself, and those analyses may be in this data. The marked accounts' games here may be their most suspicious ones, so expect less over all their games.
 - It is the same size of sample with the same rating mix, drawn the same way: people with 30 or more evaluated games in the month.
 - Simulated users on these fresh people, from move 15, after every game: 20% users 46% by 25 games, 25% users 64%. On the first people it was 42% and 62%.
 
