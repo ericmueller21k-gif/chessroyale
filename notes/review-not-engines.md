@@ -96,7 +96,8 @@ left-out accounts in, as `writeResult` does; the probes as first written expect 
     | `read` 3,000 | 57 | listed, all 5 |
     | `read` 5,000 | 57 | listed, all 5 |
 
-  - It took 1.1 s as sent, 1.9 s at 3,000 and 2.8 s at 5,000 in the test database. With 2,000 people, or with half the games, nothing was lost.
+  - It took 1.1 s as sent, 1.9 s at 3,000 and 2.8 s at 5,000 in the test database. With 2,000 people, or with half the games, the fed account
+    and the pairs list were whole, but the new list still showed only 20 of 93 accounts, and 20 of 45.
   - The accounts somebody has looked at add to it: all of their pairs are read from then on, one-sided or not.
   - **Fix:** give each list its own cap, so the pairs list reads what it did before; give the new one about 5,000; and show a line on the page when a cap is
     reached. Ordering by `lead * lead / n` alone isn't enough: the fed account came back, but the pairs list fell to 32.
