@@ -15,13 +15,14 @@
  *
  * SEASON_PLAYERS (3000), SEASON_DAYS (90), SEASON_SHARES (engine users' shares: 0.01,0.03,0.1), SEASON_SEEDS (1), SEASON_HONEST (skill,maia:
  * how honest people pick, below), SEASON_RULES (today: see RULES), SEASON_DIR (each run's JSON), SHARD=i/N (every N-th run),
- * SEASON_REPORT=<path> (no runs: reads every JSON in SEASON_DIR and writes the report there).
+ * SEASON_LIST (rules@share pairs in place of the two), SEASON_STAYS (the way-out rules' file, or ref:<commit>). Tables: fairplay-season-report.ts.
  *
  * Honest people, two ways, since neither is a real person: "skill" picks as Stockfish's limited strength does and reads more like an
  * engine than people do (reports/anticheat-real.md), so it's the high end; "maia" picks as Maia-3 does at their level, the model that
  * prices the moves in 1 v 1, so it's the low end.
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { CROWD_KNOCKOUTS, CROWD_STAGE_ROUNDS, FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
 import {
   duelAnchor,
@@ -213,6 +214,21 @@ const RULES: Rules[] = [
   { ...CROWD, name: "crowd500person", desk: 10 },
   { ...CROWD, name: "crowdallperson", crowdSearches: Infinity, desk: 10 },
   { ...TODAY, name: "fair", fairReview: true },
+  // Everything that's ready to try, together; with a person, and by itself.
+  ...[10, null].map(
+    (desk): Rules => ({
+      ...TODAY,
+      name: desk ? "all" : "allnobody",
+      desk,
+      stays: ["each 2, 30 moves, 4 games, or after 4"],
+      lock: NEW_LOCK,
+      fairReview: true,
+      crowdOrder: "best2",
+      reuse: true,
+      oneSearch: true,
+      watchMin: 2,
+    }),
+  ),
   { ...TODAY, name: "best", crowdOrder: "best2" },
   { ...TODAY, name: "nobody", desk: null },
   { ...TODAY, name: "nolimit", hostSides: Infinity, crowdSearches: Infinity },
@@ -227,6 +243,26 @@ interface StayLib {
   stayGame(g: DuelGameInput): unknown;
   STAY_RULES: Record<string, (newestFirst: readonly unknown[], rating: number | null) => boolean>;
   LOCK_RULES: Record<string, (newestFirst: readonly unknown[]) => boolean>;
+}
+
+/** The file, or `ref:<commit>`: that commit's own copy, fetched and put aside for this run (the lane's branch isn't merged). */
+function staysFile(from: string, root: string): string {
+  if (!from.startsWith("ref:")) return from;
+  const sha = from.slice(4);
+  const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
+  try {
+    git("cat-file", "-e", sha);
+  } catch {
+    git("fetch", "--depth=1", "origin", sha);
+  }
+  const to = `${root}packages/sim/.season-runs/stays-${process.pid}/`;
+  const dir = "packages/sim/scripts/anticheat-real/";
+  for (const f of git("ls-tree", "--name-only", sha, dir).trim().split("\n")) {
+    if (!f.endsWith(".ts")) continue;
+    mkdirSync(to, { recursive: true });
+    writeFileSync(to + f.slice(dir.length), git("show", `${sha}:${f}`));
+  }
+  return `${to}release-rule.ts`;
 }
 
 interface Rec {
@@ -315,9 +351,8 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
   const DAYS = Number(process.env.SEASON_DAYS ?? 90);
   const list = (name: string, or: string) => (process.env[name] ?? or).split(",");
   const dir = process.env.SEASON_DIR ?? `${lib.root}packages/sim/.season-runs/`;
-  if (process.env.SEASON_REPORT) return;
   mkdirSync(dir, { recursive: true });
-  const stays = process.env.SEASON_STAYS ? ((await import(process.env.SEASON_STAYS)) as StayLib) : null;
+  const stays = process.env.SEASON_STAYS ? ((await import(staysFile(process.env.SEASON_STAYS, lib.root))) as StayLib) : null;
   const SHORT = (JSON.parse(readFileSync(`${lib.root}packages/sim/data/duel-counted.json`, "utf8")) as { share: number[] }).share;
   const clip = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
   const eloP = (a: number, b: number) => 1 / (1 + 10 ** ((b - a) / 400));
@@ -1115,10 +1150,12 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
   }
 
   // ---------------- The runs ----------------
-  const jobs = list("SEASON_RULES", "today").flatMap((name) => {
+  // (SEASON_LIST: rules@share pairs, each with every model and seed; else SEASON_RULES by SEASON_SHARES.)
+  const pairs = process.env.SEASON_LIST ? list("SEASON_LIST", "").map((x) => x.split("@") as [string, string]) : list("SEASON_RULES", "today").flatMap((name) => list("SEASON_SHARES", "0.01,0.03,0.1").map((share): [string, string] => [name, share]));
+  const jobs = pairs.flatMap(([name, share]) => {
     const o = RULES.find((r) => r.name === name);
     if (!o) throw new Error(`no rules called ${name}: ${RULES.map((r) => r.name).join(", ")}`);
-    return list("SEASON_SHARES", "0.01,0.03,0.1").flatMap((share) => list("SEASON_HONEST", "skill,maia").flatMap((model) => list("SEASON_SEEDS", "1").map((seed) => ({ o, share: Number(share), model: model as "skill" | "maia", seed: Number(seed) }))));
+    return list("SEASON_HONEST", "skill,maia").flatMap((model) => list("SEASON_SEEDS", "1").map((seed) => ({ o, share: Number(share), model: model as "skill" | "maia", seed: Number(seed) })));
   });
   const [i, n] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
   for (const j of jobs.filter((_, k) => k % n === i)) {
@@ -1158,5 +1195,4 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
       `${j.o.name} ${j.share} ${j.model} ${j.seed}: ${Math.round((Date.now() - t0) / 1000)} s; honest pooled ${h.filter((r) => r.poolDays.length).length}/${h.length}, locked ${h.filter((r) => r.locks).length}, reviewed ${h.filter((r) => r.reviews).length}; engine users out ${c.filter((r) => r.firstOut !== null).length}/${c.length}; spoiled 1v1 ${((100 * sum((d) => d.duelMet)) / sum((d) => d.duel)).toFixed(2)}% crowd final ${((100 * sum((d) => d.crowdFinal)) / sum((d) => d.crowd)).toFixed(1)}%; desk ${sum((d) => d.deskNew)}; host asked ${sum((d) => d.hostAsked)} read ${sum((d) => d.hostRead)}; crowd searches asked ${sum((d) => d.crowdAsked)} made ${sum((d) => d.crowdSearched)}, matches waiting ${daily.at(-1)!.crowdQueue}`,
     );
   }
-  void readdirSync;
 }
