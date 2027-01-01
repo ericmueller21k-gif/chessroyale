@@ -118,6 +118,12 @@ export class Player {
     return a;
   }
 
+  /** A page (no JSON), as their browser opens it; `form`: a button on it, sent as its form is. */
+  async text(method: string, path: string, form?: Record<string, string>): Promise<string> {
+    const res = await fetch(`${this.api.target.origin}${path}`, { method, headers: { cookie: this.api.jar.header() ?? "", origin: this.api.target.origin }, redirect: "manual", ...(form ? { body: new URLSearchParams(form) } : {}) });
+    return res.text();
+  }
+
   /** Makes an account with a username and a password, then opens the app's first page. */
   async signUp(): Promise<void> {
     const r = await this.ask("POST", "/api/auth/signup", { name: this.name, password: `${this.name} seven green lanterns` });

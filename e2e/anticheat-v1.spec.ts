@@ -15,8 +15,8 @@ import { localSql } from "./helpers.ts";
 const LONG = process.env.ANTICHEAT_LONG === "1";
 test.skip(() => test.info().project.name !== "desktop", "no screen in it: once is enough");
 
-/** Words no answer to a player may hold: they'd say a player is noticed, moved or locked. */
-const TELLS = /fair.?play|anti.?cheat|cheat|suspic|noticed|\bpool(ed)?\b|\blocked\b|detection|under review|holdUntil|"held"|flagged/i;
+/** Words that could say a player is noticed, moved or locked. An answer everyone gets may hold one (the data download names fair play's rules). */
+const TELLS = /fair.?play|anti.?cheat|cheat|suspic|noticed|\bpool(ed)?\b|\blocked\b|detection|review|holdUntil|"held"|flagged/gi;
 
 class World {
   readonly engines = new Engines();
@@ -104,20 +104,21 @@ class World {
     }
   }
 
-  /**
-   * Nothing any player heard says a thing: no telling word, and every answer to `cheats` has only fields that answers of the same kind to
-   * `honest` have too.
-   */
+  /** Nothing in what the server told `cheats` is theirs alone: no telling word and no field that the same answer to `honest` doesn't have. */
   quiet(cheats: Player[], honest: Player[]) {
-    for (const p of this.players) for (const h of p.heard) expect(h.text.replaceAll(this.tag, "").match(TELLS)?.[0], `${p.name}, ${h.from}`).toBeUndefined();
-    const fields = (ps: Player[]) => {
+    const heard = (ps: Player[]) => {
       const all = new Map<string, Set<string>>();
-      for (const h of ps.flatMap((p) => p.heard)) for (const f of shapeOf(h.text)) (all.get(h.from) ?? all.set(h.from, new Set()).get(h.from)!).add(f);
+      for (const { from, text } of ps.flatMap((p) => p.heard)) {
+        const has = all.get(from) ?? new Set<string>();
+        all.set(from, has);
+        for (const f of shapeOf(text)) has.add(`field ${f}`);
+        for (const m of text.match(TELLS) ?? []) has.add(`word ${m.toLowerCase()}`);
+      }
       return all;
     };
-    const usual = fields(honest);
-    const odd = [...fields(cheats)].flatMap(([from, fs]) => [...fs].filter((f) => !usual.get(from)?.has(f)).map((f) => `${from}: ${f}`));
-    expect(odd, "fields only a cheater's answers have").toEqual([]);
+    const usual = heard(honest);
+    const odd = [...heard(cheats)].flatMap(([from, has]) => [...has].filter((x) => !usual.get(from)?.has(x)).map((x) => `${from}: ${x}`));
+    expect(odd, "what only a cheater's answers have").toEqual([]);
   }
 
   async untouched(honest: Player[]) {
@@ -148,12 +149,14 @@ test("two accounts that play the engine's best moves are noticed after a game, m
     const line = `${w.tag}all`;
     let met: (string | null)[] = await Promise.all([ada.search(line, 12_000), hal.search(line, 12_000)]);
     expect(met).toEqual([null, null]);
-    // All four, to everyone's fifth game (short ones): the pooled two together, the honest two together, every time.
+    // All four, to everyone's fifth game (short ones, the last long enough to earn its coins): the pooled two together, the honest two
+    // together, every time.
     for (let i = ada.games.length; i < RANKED_1V1.placements.games; i++) {
       met = await Promise.all([ada, wes, hal, kim].map((p) => p.search(line)));
       expect([met[0], met[2]]).toEqual([met[1], met[3]]);
       expect(met[0]).not.toBe(met[2]);
-      await Promise.all([w.play(met[0]!, ada, wes, 12), w.play(met[2]!, hal, kim, 12)]);
+      const plies = i === RANKED_1V1.placements.games - 1 ? 24 : 12;
+      await Promise.all([w.play(met[0]!, ada, wes, plies), w.play(met[2]!, hal, kim, plies)]);
     }
     await w.untouched([hal, kim]);
 
@@ -167,6 +170,139 @@ test("two accounts that play the engine's best moves are noticed after a game, m
     w.quiet([ada, wes], [hal, kim]);
     expect(w.errors).toEqual([]);
   } finally {
+    await w.stop();
+  }
+});
+
+test("the long play-through: every kind of player, the lock, the way out and a Weekly Cup's prizes", async ({ request, baseURL }) => {
+  test.skip(!LONG, "ANTICHEAT_LONG=1 runs it");
+  test.setTimeout(90 * 60_000);
+  const w = new World(request, baseURL!, Number(process.env.DEEP || 50_000));
+  await w.start();
+  const DAY = 86_400_000;
+  /** Our games' clocks turned back a day (the day's three rated games a pair start again). */
+  const nextDay = async () => {
+    for (const p of w.players) await w.sql("UPDATE ranked_1v1_games SET started_at = started_at - ?, ended_at = ended_at - ? WHERE white_id = ?", DAY, DAY, p.id);
+  };
+  const cron = async () => expect((await request.get("/cdn-cgi/local/scheduled")).ok()).toBe(true);
+  /** One cheater against two people in turn, until they're moved or have played `most` games. */
+  const hunt = async (cheat: Player, people: Player[], most = 12) => {
+    let noticed = 0;
+    for (let n = 1; n <= most; n++) {
+      await w.game(cheat, people[n % people.length]!);
+      const s = await w.state(cheat);
+      if (s.noticed && !noticed) noticed = n;
+      if (s.status !== "none") return w.say(`== ${cheat.name}: noticed after ${noticed}, ${s.status} after ${n}: ${s.reason}`);
+    }
+    w.say(`== ${cheat.name}: ${noticed ? `noticed after ${noticed}` : "never noticed"}, not moved in ${most}`);
+  };
+  try {
+    const people: Player[] = [];
+    const names = ["Hal", "Ivy", "Joy", "Kim", "Lou", "Moe", "Ned", "Oz"];
+    for (const [i, n] of names.entries()) people.push(await w.player(n, 1500, 20 + i));
+    const [ada, bix, cyd, wes] = [await w.player("Ada", "best", 1), await w.player("Bix", "top3", 2), await w.player("Cyd", "second", 3), await w.player("Wes", "best", 7)];
+    await Promise.all([hunt(ada, people.slice(0, 2)), hunt(bix, people.slice(2, 4)), hunt(cyd, people.slice(4, 6)), hunt(wes, people.slice(6, 8))]);
+    for (const p of [ada, wes]) expect((await w.state(p)).status, p.name).toBe("pool");
+    await w.untouched(people);
+
+    // Moved by mistake, as far as anyone can tell: from here Wes plays as a person does, against others in the pool, until the server lets go.
+    wes.style = 1500;
+    const pooled = [ada, ...((await w.state(bix)).status === "pool" ? [bix] : [])];
+    let out = 0;
+    for (let n = 1; n <= 20 && !out; n++) {
+      if (n % (3 * pooled.length) === 0) await nextDay();
+      await w.game(wes, pooled[n % pooled.length]!);
+      // (The deep check reads each pool game before anything is decided.)
+      await expect
+        .poll(async () => (await w.state(wes)).status !== "pool" || (await w.sql<{ n: number }>("SELECT COUNT(*) AS n FROM ranked_1v1_games WHERE server_wait > 0 AND (white_id = ?1 OR black_id = ?1)", wes.id))[0]!.n === 0, { timeout: 240_000, intervals: [1000] })
+        .toBe(true);
+      if ((await w.state(wes)).status !== "pool") out = n;
+    }
+    w.say(`== ${wes.name}: ${out ? `out after ${out} pool games` : "still in after 20 pool games"}: ${(await w.state(wes)).reason}`);
+    expect(out).toBeGreaterThan(0);
+    for (const p of pooled) {
+      const s = await w.state(p);
+      w.say(`== ${p.name}: ${s.status}${s.locked ? ", locked" : ""} after ${p.games.length} games: ${s.reason}`);
+    }
+    // Back with everyone: Wes meets a person at once, and a pooled player no more.
+    const line = `${w.tag}out`;
+    const met = await Promise.all([wes.search(line), people[0]!.search(line)]);
+    expect(met[0]).toBe(met[1]);
+    await w.play(met[0]!, wes, people[0]!, 12);
+    expect(await Promise.all([wes.search(line, 12_000), ada.search(line, 12_000)])).toEqual([null, null]);
+
+    // The Weekly Cup: everyone's ten rated games (short ones), then the week's event, its clocks moved up.
+    const apart = await Promise.all(w.players.map(async (p) => ((await w.state(p)).status === "pool" ? "pool" : "all")));
+    const sides = ["pool", "all"].map((k) => w.players.filter((_, i) => apart[i] === k));
+    const rated = async (p: Player) => (await w.sql<{ games: number }>("SELECT games FROM ranked_1v1 WHERE user_id = ?", p.id))[0]?.games ?? 0;
+    for (let i = 0; i < 40; i++) {
+      const pairs: [Player, Player][] = [];
+      for (const side of sides) {
+        const counts = await Promise.all(side.map(rated));
+        const order = side.map((p, k) => ({ p, n: counts[k]! })).sort((a, b) => a.n - b.n);
+        for (let k = 0; k + 1 < order.length; k += 2) if (order[k]!.n < 10) pairs.push([order[k]!.p, order[k + 1]!.p]);
+      }
+      if (!pairs.length) break;
+      if (i % 3 === 0) await nextDay();
+      await Promise.all(pairs.map(([a, b]) => w.game(a, b, 12)));
+    }
+    for (const p of w.players) await w.sql("UPDATE users SET created_at = created_at - ? WHERE id = ?", 9 * DAY, p.id);
+    await cron();
+    const [cup] = await w.sql<{ id: string }>("SELECT id FROM events WHERE status = 'scheduled' ORDER BY starts_at LIMIT 1");
+    const at = `/api/events/${cup!.id}`;
+    await w.sql("UPDATE events SET starts_at = ? WHERE id = ?", Date.now() + 60_000, cup!.id);
+    for (const p of w.players) expect([p.name, (await p.ask("POST", `${at}/register`)).body]).toEqual([p.name, { ok: true }]);
+    await w.sql("UPDATE events SET starts_at = ? WHERE id = ?", Date.now() - 1000, cup!.id);
+    const wake = () => request.post(`${at}/wake`, { data: {} });
+    for (let round = 1; round <= 7; round++) {
+      await wake();
+      await expect.poll(async () => (await w.sql<{ round: number }>("SELECT round FROM events WHERE id = ?", cup!.id))[0]!.round, { timeout: 30_000 }).toBe(round);
+      const boards = new Map<string, Player[]>();
+      await expect
+        .poll(async () => {
+          boards.clear();
+          for (const p of w.players) {
+            const g = (await p.ask("GET", at)).body.you?.game as { code: string; round: number } | null;
+            if (g?.round === round) boards.set(g.code, [...(boards.get(g.code) ?? []), p]);
+          }
+          return [...boards.values()].filter((b) => b.length === 2).length;
+        }, { timeout: 30_000 })
+        .toBe(w.players.length / 2);
+      w.say(`Weekly Cup, round ${round}`);
+      await Promise.all([...boards].map(([code, [a, b]]) => w.play(code, a!, b!, [a!, b!].some((p) => typeof p.style === "string") ? undefined : 40)));
+      // (The minute between rounds has passed.)
+      await w.sql("UPDATE event_games SET ended_at = ended_at - 61000 WHERE event_id = ?", cup!.id);
+      await w.sql("UPDATE events SET round_at = round_at - 300000, round_starts_at = round_starts_at - 300000 WHERE id = ?", cup!.id);
+    }
+    await wake();
+    type Prize = { user_id: string; place: number; coins: number; status: string; paid_coins: number };
+    const prizes = () => w.sql<Prize>("SELECT user_id, place, coins, status, paid_coins FROM event_payouts WHERE event_id = ? ORDER BY place", cup!.id);
+    const named = (x: Prize) => `${w.players.find((p) => p.id === x.user_id)!.name} ${x.place}: ${x.coins} coins, ${x.status}, ${x.paid_coins} paid`;
+    await expect.poll(async () => (await cron(), (await prizes()).map((x) => x.status)), { message: "the prizes checked", timeout: 15 * 60_000, intervals: [5000] }).not.toContain("held");
+    for (const x of await prizes()) w.say(named(x));
+
+    // A person signs it off on the admins' page: the honest winners are paid, the pooled ones' prizes wait, and the page says why.
+    const boss = await w.player("Boss", 1500, 99);
+    w.players.pop();
+    await w.sql("UPDATE users SET email = ? WHERE id = ?", `ops-admin-anticheat-v1-${test.info().project.name}@e2e.test`, boss.id);
+    const html = await boss.text("GET", "/admin/events");
+    for (const m of html.matchAll(/<b>Waits\.<\/b>[^<]*/g)) w.say(m[0]);
+    const card = /action="\/admin\/events\/[^"]+\/signoff"[\s\S]*?name="prizes" value="([^"]*)"/.exec(html)![1]!.replaceAll("&quot;", '"').replaceAll("&amp;", "&");
+    await boss.text("POST", `/admin/events/${cup!.id}/signoff`, { prizes: card });
+    const after = await prizes();
+    for (const x of after) w.say(named(x));
+    for (const x of after) expect([named(x), x.paid_coins > 0]).toEqual([named(x), (await w.state(w.players.find((p) => p.id === x.user_id)!)).status !== "pool"]);
+
+    for (const p of w.players) await w.look(p, w.players.filter((o) => o !== p));
+    for (const p of w.players) await p.ask("GET", at);
+    const cheats = [];
+    for (const p of w.players) if ((await w.state(p)).status === "pool") cheats.push(p);
+    w.quiet(cheats, people);
+    await w.untouched(people);
+    for (const p of w.players) w.say(`${p.name}: ${JSON.stringify(await w.state(p))}`);
+    expect(w.errors).toEqual([]);
+  } finally {
+    w.say(JSON.stringify(w.errors));
     await w.stop();
   }
 });
