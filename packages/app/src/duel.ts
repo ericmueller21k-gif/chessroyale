@@ -807,10 +807,12 @@ export class BotDuel implements DuelSession {
   constructor(
     private readonly rating: number,
     town: TownBotGame | null = null,
+    /** The bench's (bench/bench-duel.ts): your color, and a time control with no vote. */
+    private readonly preset: { you: Color; control: string } | null = null,
   ) {
     const now = Date.now();
     this.town = town;
-    this.you = Math.random() < 0.5 ? "w" : "b";
+    this.you = preset?.you ?? (Math.random() < 0.5 ? "w" : "b");
     const look = town ? town.look : botLook(`bot-${Math.floor(Math.random() * 1e9)}`).look;
     const bot: DuelSide = { uid: null, name: town?.name ?? "Bot", look, rank: { ...rankView(null), placement: null, tier: "Bot", label: town ? String(rating) : "Unranked" }, bot: true, ...(town?.face ? { face: town.face } : {}) };
     // (A town game is casual: your pill says so, not your 1 v 1 rank.)
@@ -851,7 +853,7 @@ export class BotDuel implements DuelSession {
     const test = Number(testParams().get("clock"));
     const zones: DuelZone[] = ["bullet", "blitz", "rapid"];
     setTimeout(() => this.botPick(zones[Math.floor(Math.random() * 3)]!), voteAt - Date.now() + rnd(RESIDENTS.duel.pickMs[0], RESIDENTS.duel.pickMs[1]));
-    return newDuel(voteAt, { testSeconds: Number.isFinite(test) && test > 0 ? test : null });
+    return newDuel(voteAt, { testSeconds: Number.isFinite(test) && test > 0 ? test : null, ...(this.preset ? { fixed: this.preset.control } : {}) });
   }
 
   /** This device's Stockfish didn't answer again beside Maia (short of memory): Maia goes, the bot plays Stockfish. */
@@ -982,7 +984,7 @@ export class BotDuel implements DuelSession {
    * takes over from the next move once she's loaded. Else the bots' stand-in (botStandIn), up to BOT_STAND_IN.upTo,
    * and Stockfish at that strength above it.
    */
-  private async engineMove(fen: string, budgetMs: number): Promise<string> {
+  protected async engineMove(fen: string, budgetMs: number): Promise<string> {
     const m = this.maia;
     if (m?.ready()) {
       const asked = m.candidates(fen, Math.round(this.rating), null, { temperature: BOSS_BRAIN.temperature, topP: BOSS_BRAIN.topP, multipv: BOSS_BRAIN.multipv }).catch(() => null);

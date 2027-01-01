@@ -1003,6 +1003,10 @@
       "paths": ["packages/app/src/colosseum/**"],
       "specs": ["e2e/colosseum.spec.ts"]
     },
+    "fair play's bench, for admins (/bench)": {
+      "paths": ["packages/app/src/bench/**", "scripts/bench-read.ts", "docs/fairplay-bench.md"],
+      "specs": ["e2e/bench.spec.ts"]
+    },
     "Rush, a prototype for admins (/rush)": {
       "paths": ["packages/app/src/rush/**", "packages/chess/src/rush/**", "docs/areas/rush.md", "scripts/bake-rush.ts", "scripts/rush-sounds.ts"],
       "specs": ["e2e/front-door.spec.ts", "e2e/rush.spec.ts", "e2e/rush-hands.spec.ts", "e2e/rush-cards.spec.ts"]
