@@ -129,7 +129,7 @@ async function shard(i: number, n: number): Promise<void> {
   if (!size) throw new Error(`no size for ${URL_}`);
   const dir = process.env.OUT ?? join(root, "reports/duel-short-games");
   mkdirSync(dir, { recursive: true });
-  const tmp = join(root, `.short-${i}.zst`);
+  const tmp = join(process.env.OUT ?? root, `.short-${i}.zst`);
   // (Spread over the month: shard i reads at i/n of the file, so the games come from every day of it.)
   const from = Math.floor((size * i) / n);
   const picked: { h: Record<string, string>; moves: string[] }[] = [];
