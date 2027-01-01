@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 10:30Z. The second reading (cheaters who mix) is frozen:** claude/anticheat-duel 32c1933b5, pass mark in writing (none of the 300 pooled in 12 games; its own risk at most 2 per 1,000 over 100 games). Both together, by game 2/4/6, Stockfish 19: any of the top 3 39/70/88; best half 43/73/90; only 2nd or 3rd 37/69/87; always best unchanged. Honest 3.7 to 4.2 per 1,000 over 100 games (live rule alone 3.1); opening experts 10.1. The 300 read at about 10:45Z, then review, then PR.
+
 - **Jan 1, 10:28Z.** The 1 v 1 tutorial without the fake rook move: PR open from claude/tutorial-strong-moves e2a4852d5 (stills in 69544b57d; I looked at every cell; pictures sent to Eric). Merge when green. The climb then takes 4 small clashes (its helper's list: steps.ts drop `report`/`sheet`, View.tsx imports, the spec's step list, ranked.md). Our program on the host runs 4b189d295 since 10:03Z.
 
 - **Jan 1, 10:24Z. #2020** (354fffa18, my branch: the Cup's card fix 6f20a4c2e + the 1 v 1 helper's two small ones 949e00c07), full-e2e, with #2018's reviewer. Merge before Saturday's Cup.
