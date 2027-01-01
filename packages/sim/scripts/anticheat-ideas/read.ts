@@ -20,6 +20,8 @@
  * on the second half only (common.ts splitOf goes by the player's name, so nobody read was in the fit, whatever the month). SAMPLE=choice
  * reads the cache ../anticheat-real/choice.ts leaves (its `alt` engine's moves for the planted kinds) in place of data.ts's.
  *
+ * ENGINES=1: engine users of many kinds in place of KINDS (../anticheat-engines), on the games put to those engines.
+ *
  *   ANTICHEAT_MONTH=2026-08 [FRESH=1] [CHECKS=1] npx tsx packages/sim/scripts/anticheat-ideas/read.ts [maxGames=24]
  */
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -29,9 +31,11 @@ import { CACHE, fnv1a } from "../anticheat-real/common.ts";
 import { duelMove, gameInput, ranked, replaced } from "../anticheat-real/analyze.ts";
 import { maiaChance, type Judged, type Side } from "../anticheat-real/judge.ts";
 import { logisticFit, median, quantile } from "../anticheat-real/stats.ts";
+import { askedSides } from "../anticheat-engines/engines.ts";
+import { HABITS, SOURCES, type Seen } from "../anticheat-engines/kinds.ts";
 import { DIR as OWN } from "./data.ts";
 
-type J = Judged & { other?: string[] };
+type J = Judged & { other?: string[]; at?: Record<string, string[]>; more?: [string, number][] };
 type S = Side & { set: "R" | "I" | "N" };
 const CHOICE = process.env.SAMPLE === "choice";
 const DIR = CHOICE ? CACHE : OWN;
@@ -78,6 +82,13 @@ if (CHOICE)
       const o = JSON.parse(l) as { id: string; top: Record<string, string[]> };
       for (const j of judged.get(o.id) ?? []) if (o.top[j.ply]?.length) j.other = o.top[j.ply]!;
     }
+const MANY = !!process.env.ENGINES;
+const asked = new Set<string>();
+if (MANY)
+  for (const a of askedSides()) {
+    asked.add(a.key + ":" + a.g);
+    for (const j of judged.get(a.key + ":" + a.g) ?? []) if (a.at[j.ply]) Object.assign(j, { at: a.at[j.ply], more: a.more[j.ply] });
+  }
 const labels = JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed?: boolean; disabled?: boolean; missing?: boolean }>;
 const players: Player[] = [];
 const marked: Player[] = [];
@@ -87,7 +98,7 @@ for (const [key, sides] of bySide) {
   const games: Pos[][] = [];
   for (const s of sides.sort((a, b) => a.n - b.n)) {
     const js = judged.get(key + ":" + s.g);
-    if (!js || games.length >= MAX) break;
+    if (!js || games.length >= MAX || (MANY && !asked.has(key + ":" + s.g))) break;
     const g: Pos[] = [];
     for (const j of js) {
       const real = duelMove(s, j);
@@ -400,7 +411,10 @@ const tail = (x: number[]) => {
 
 /** Spikes: in a share of the games, one run of the player's own moves in a row (counted or not), from a counted move at random. */
 const spike = (share: number, from: number, to: number) => ({ share, from, to });
-const KINDS: { name: string; spike?: ReturnType<typeof spike>; when: (p: Pos, game: number, rnd: () => number) => boolean; pick: (p: Pos, rnd: () => number) => string }[] = [
+const seenAt = (p: Pos): Seen => ({ bestExp: p.real.bestExp, judge: p.order[0]!.move, full: p.j.other![0]!, at: p.j.at ?? {} });
+/** A planted move as the check would record it: one our judge didn't list among its best is scored as a pick is (`more`). */
+const swapped = (p: Pos, move: string | null): DuelMove | null => (move === null ? null : replaced(p.s, p.j.more ? { ...p.j, scores: [...p.j.scores!, ...p.j.more] } : p.j, move));
+const KINDS: { name: string; spike?: ReturnType<typeof spike>; when: (p: Pos, game: number, rnd: () => number) => boolean; pick: (p: Pos, rnd: () => number) => string | null }[] = MANY ? HABITS.map((h) => ({ name: h.name, when: (p, _g, r) => h.when(seenAt(p), r), pick: (p, r) => h.pick(seenAt(p), r) })) : [
   { name: "every move", when: () => true, pick: (p) => p.j.other![0]! },
   { name: "40% of moves", when: (_p, _g, r) => r() < 0.4, pick: (p) => p.j.other![0]! },
   { name: "30% of moves", when: (_p, _g, r) => r() < 0.3, pick: (p) => p.j.other![0]! },
@@ -516,6 +530,37 @@ if (process.env.CHECKS) {
   };
   console.log(`a game's strongest 3 / 5 / 8 moves hold ${share(3)}% / ${share(5)}% / ${share(8)}% of its evidence (${(all.length / people.reduce((t, p) => t + p.games.length, 0)).toFixed(1)} counted moves a game)`);
 }
+if (MANY) {
+  // Each engine's best move in the same positions: how it looks to our judge, and the evidence a move under each reading, with the range
+  // (95%, players drawn again) of its difference from the full network's, the engine the other lanes plant.
+  const NAMES = ["today", "refit+move late", "refit+move after"] as const;
+  const at = people.flatMap((pl, who) => pl.games.flat().map((p) => ({ p, who, half: pl.half })));
+  const ev = (name: ModelName, x: (typeof at)[number], m: DuelMove) => Math.log(ratioOf(name, M[x.half], x.p, m).r);
+  const rnd = mulberry32(11);
+  const draws = Array.from({ length: 400 }, () => people.map(() => Math.floor(rnd() * people.length)));
+  const range = (v: { who: number; d: number }[]): string => {
+    const sum = people.map(() => [0, 0]);
+    for (const x of v) (sum[x.who]![0]! += x.d), sum[x.who]![1]!++;
+    const means = draws.map((d) => d.reduce((t, i) => t + sum[i]![0]!, 0) / Math.max(1, d.reduce((t, i) => t + sum[i]![1]!, 0)));
+    return `${quantile(means, 0.025).toFixed(2)} to ${quantile(means, 0.975).toFixed(2)}`;
+  };
+  console.log(`| Whose move | Positions | Our judge's best | Near the best | Mistakes | Outside our judge's list | ${NAMES.map((n) => `${n}: evidence a move (against the full network's)`).join(" | ")} |\n|${" --- |".repeat(6 + NAMES.length)}`);
+  const rows: { name: string; of: (p: Pos) => DuelMove | null; on: (p: Pos) => boolean }[] = [
+    { name: "the person", of: (p) => p.real, on: () => true },
+    ...SOURCES.map((s) => ({ name: s.name, of: (p: Pos) => swapped(p, s.best(seenAt(p))), on: (p: Pos) => s.best(seenAt(p)) !== null })),
+  ];
+  const deep = SOURCES.find((s) => s.name.endsWith("deep"))!;
+  for (const s of SOURCES.filter((x) => x.name.endsWith("phone"))) rows.push({ name: `${s.name}, where the deep search looked`, of: (p) => swapped(p, s.best(seenAt(p))), on: (p) => deep.best(seenAt(p)) !== null });
+  for (const r of rows) {
+    const v = at.filter((x) => r.on(x.p)).flatMap((x) => ((m, full) => (m && full ? [{ x, m, full }] : []))(r.of(x.p), swapped(x.p, x.p.j.other![0]!)));
+    const pct = (f: (y: (typeof v)[number]) => boolean) => `${((100 * v.filter(f).length) / Math.max(1, v.length)).toFixed(0)}%`;
+    const cells = NAMES.map((n) => {
+      const d = v.map((y) => ({ who: y.x.who, e: ev(n, y.x, y.m), d: ev(n, y.x, y.m) - ev(n, y.x, y.full) }));
+      return `${(d.reduce((t, y) => t + y.e, 0) / Math.max(1, d.length)).toFixed(3)} (${range(d)})`;
+    });
+    console.log(`| ${r.name} | ${v.length} | ${pct((y) => y.m.move === y.x.p.order[0]!.move)} | ${pct((y) => duelOutcome(y.m) === 0)} | ${pct((y) => duelOutcome(y.m) === 2)} | ${pct((y) => !y.x.p.order.some((o) => o.move === y.m.move))} | ${cells.join(" | ")} |`);
+  }
+}
 const rowsOut: string[] = [];
 const parity = [0, 0, 0];
 // A person's moves should make an engine user no likelier on average: the mean ratio over real people's moves is 1 when the person is
@@ -576,7 +621,7 @@ const planted = KINDS.map((k) => plantable.flatMap((pl) => [0, 1].map((draw) => 
       hi = lo + 2 * (k.spike.from + Math.floor(rnd() * (k.spike.to - k.spike.from + 1)) - 1);
     }
     return g.map((p, i) => {
-      const m = k.when(p, gi, rnd) || (p.real.ply >= lo && p.real.ply <= hi) ? replaced(p.s, p.j, k.pick(p, rnd)) : null;
+      const m = k.when(p, gi, rnd) || (p.real.ply >= lo && p.real.ply <= hi) ? swapped(p, k.pick(p, rnd)) : null;
       return m ? (t ? { ...m, thinkMs: t[i]! } : m) : p.real;
     });
   }) };
