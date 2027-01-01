@@ -10,7 +10,8 @@ Our residents' program now also asks Maia how likely a much weaker player is to 
   3 seconds is our assumption until the test bench times it.
 - **The lower level is 800 under the side's,** the gap it was measured at. A side read below 1800 gets none: the lower level would be past
   Maia's range. A new account reads as 2200, so it gets them.
-- **Nothing waits for it.** The number is asked for after every price of the side is in, and saved in the same write. If it's missing or
+- **Nothing waits for it.** The numbers are asked for after every price of the side is in, with 5 seconds for all of them (`limitMs`), and saved in
+  the same write. If the time runs out, the prices are posted without them. A Maia stuck on one is closed, and the next side gets a fresh one. If it's missing or
   wrong, the side counts as priced as before. An anchored side's second pricing and the deep check's don't ask for it.
 - **Cost:** about 1 second more a side (10 real 2200s' sides: 16 quick moves each, 64 ms a move; Maia's part was 3 seconds). At 4 ranked games
   a player a day that is at most about 4,100 seconds of our host a day for 1,000 daily players, about 5% of one processor.

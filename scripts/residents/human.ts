@@ -20,6 +20,7 @@
  */
 import { DEFAULT_SETTINGS, FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, UciEngine, type EngineOptions } from "@chessroyale/chess";
+import { duelPositions } from "@chessroyale/chess/duel";
 import { STOCKFISH_BUILD, STOCKFISH_FULL_BUILD, nodeTransport } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../packages/sim/src/maia-process.ts";
 import { isPausedAnswer, type Api } from "./client.ts";
@@ -48,6 +49,27 @@ export async function answered<T>(p: Promise<T>, what: string, ms = ANSWER_MS): 
   } finally {
     clearTimeout(t);
   }
+}
+
+/**
+ * The quick moves' chances at the ask's lower level (logged only), asked once the side's prices are in: one question each, no second try, and
+ * `quick.limitMs` for them all, so they never hold the side's post. Out of time between two questions (at four fifths of it): none of them.
+ * A question that fails or is still open at the limit throws: Maia is stuck or gone, and the caller closes her.
+ */
+export async function quickSide(maia: Pick<HumanUciEngine, "candidates">, ask: HumanAsk, limitMs: number = FAIRPLAY.duel.quick.limitMs): Promise<QuickPrices> {
+  const out: QuickPrices = {};
+  const plies = ask.low === undefined ? [] : ask.plies.filter((p) => p.quick && p.ply >= 0 && p.ply < ask.moves.length);
+  if (!plies.length) return out;
+  const fens = duelPositions(ask.moves);
+  const from = Date.now();
+  for (const { ply } of plies) {
+    const spent = Date.now() - from;
+    if (spent >= limitMs * 0.8) return {};
+    const a = await answered(maia.candidates(fens[ply]!, ask.low!, null, { temperature: 0, topP: 1, multipv: 20 }), "Maia", limitMs - spent);
+    if (!a?.moves.length) throw new Error(`Maia didn't answer at ply ${ply}`);
+    out[String(ply)] = Math.round((a.moves.find((c) => c.move === ask.moves[ply])?.p ?? 0) * 10_000) / 10_000;
+  }
+  return out;
 }
 
 /** The pricing's counts for the heartbeat, and the deep check's. */
@@ -257,7 +279,16 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
       await (kind === "price" ? judgeReady() : deepReady());
     },
     async price(side, quick) {
-      return priceSide(maia, side, scorer("judge", "the judge", judgeReady), quick);
+      const prices = await priceSide(maia, side, scorer("judge", "the judge", judgeReady));
+      // (Her own process, never `ask`'s second try, which would outlive the limit and close the next side's Maia. Stuck: a fresh one next.)
+      if (quick && eng.maia)
+        try {
+          Object.assign(quick, await quickSide(eng.maia, side));
+        } catch {
+          eng.maia?.close();
+          eng.maia = null;
+        }
+      return prices;
     },
     async deep(side, between) {
       return deepSide(maia, scorer("deep", "the full network", deepReady), side, between);

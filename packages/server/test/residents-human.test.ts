@@ -4,7 +4,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelPositions } from "@chessroyale/chess/duel";
 import { priceSide, type HumanAsk, type QuickPrices } from "../../../scripts/residents/human-price.ts";
-import { EngineStart, humanPass, humanWork } from "../../../scripts/residents/human.ts";
+import { EngineStart, humanPass, humanWork, quickSide } from "../../../scripts/residents/human.ts";
 import { maiaProcess } from "../../sim/src/maia-process.ts";
 
 /**
@@ -61,34 +61,6 @@ describe("pricing a side", () => {
     expect(asked).toEqual([["zz", "yy"]]);
   });
 
-  it("logged only: a quick move's chance at the lower level too, asked once every price is in; the prices are the same with and without", async () => {
-    const moves = line(1, 12);
-    const asked: [string, number][] = [];
-    const fens = duelPositions(moves);
-    const maia = (lowFails = false) =>
-      ({
-        candidates: async (fen: string, level: number) => {
-          asked.push([fen, level]);
-          if (level === 1000 && lowFails) throw new Error("Maia died");
-          const played = moves[fens.indexOf(fen)]!;
-          return { best: "a", moves: [{ move: "zz", p: 0.1 }, { move: played, p: level === 1000 ? 0.71239 : 0.3 }], ms: 1 };
-        },
-      }) as unknown as HumanUciEngine;
-    const ask: HumanAsk = { game: "g", side: "w", moves, level: 1800, low: 1000, plies: [{ ply: 6, near: ["zz"], good: [], quick: 1 }, { ply: 8, near: ["zz"], good: [] }, { ply: 10, near: ["zz"], good: [], quick: 1 }] };
-    const plain = await priceSide(maia(), ask);
-    expect(asked.map((x) => x[1])).toEqual([1800, 1800, 1800]);
-    asked.length = 0;
-    const quick: QuickPrices = {};
-    expect(await priceSide(maia(), ask, null, quick)).toEqual(plain);
-    expect(quick).toEqual({ "6": 0.7124, "10": 0.7124 });
-    expect(asked).toEqual([[fens[6], 1800], [fens[8], 1800], [fens[10], 1800], [fens[6], 1000], [fens[10], 1000]]);
-    // (Maia failing there costs its own numbers alone; a side with no lower level is asked nothing more.)
-    const none: QuickPrices = {};
-    expect(await priceSide(maia(true), ask, null, none)).toEqual(plain);
-    expect(await priceSide(maia(true), { ...ask, low: undefined }, null, none)).toEqual(plain);
-    expect(none).toEqual({});
-  });
-
   it("the same build and input price the same, to the last digit, in two separate Maia processes (the cross-check)", async () => {
     const moves = line(7, 40);
     const fens = duelPositions(moves);
@@ -112,6 +84,61 @@ describe("pricing a side", () => {
     // (And the levels differ: the level is read.)
     expect(a[0]).not.toEqual(a[2]);
   }, 180_000);
+});
+
+describe("the quick moves at the lower level (logged only)", () => {
+  const moves = line(1, 12);
+  const fens = duelPositions(moves);
+  const ask: HumanAsk = { game: "g", side: "w", moves, level: 1800, low: 1000, plies: [{ ply: 6, near: [], good: [], quick: 1 }, { ply: 8, near: [], good: [] }, { ply: 10, near: [], good: [], quick: 1 }] };
+  const maia = (answer: (n: number) => Promise<unknown>) => {
+    const asked: [string, number][] = [];
+    return { asked, candidates: (async (fen: string, level: number) => answer(asked.push([fen, level]))) as unknown as HumanUciEngine["candidates"] };
+  };
+  const at = (fenPly: number) => ({ best: "a", moves: [{ move: "zz", p: 0.1 }, { move: moves[fenPly]!, p: 0.71239 }], ms: 1 });
+
+  it("asks each quick move once, at the lower level; nothing for a side with none or no lower level", async () => {
+    const m = maia(async (n) => at(n === 1 ? 6 : 10));
+    expect(await quickSide(m, ask)).toEqual({ "6": 0.7124, "10": 0.7124 });
+    expect(m.asked).toEqual([[fens[6], 1000], [fens[10], 1000]]);
+    const idle = maia(async () => at(6));
+    expect(await quickSide(idle, { ...ask, low: undefined })).toEqual({});
+    expect(await quickSide(idle, { ...ask, plies: [ask.plies[1]!] })).toEqual({});
+    expect(idle.asked).toEqual([]);
+  });
+
+  it("never takes longer than its limit: slow answers give none of them, and a question never answered throws", async () => {
+    const t = Date.now();
+    expect(await quickSide(maia((n) => new Promise((r) => setTimeout(() => r(at(n === 1 ? 6 : 10)), 90))), ask, 100)).toEqual({});
+    await expect(quickSide(maia(() => new Promise(() => {})), ask, 100)).rejects.toThrow(/didn't answer/);
+    await expect(quickSide(maia(async () => null), ask, 100)).rejects.toThrow(/didn't answer/);
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+
+  it("the real program: a Maia stuck on a quick move costs neither the prices nor the next side, which gets a fresh one", async () => {
+    const { work, eng } = humanWork();
+    try {
+      await work.start("price");
+      const quick: QuickPrices = {};
+      const prices = await work.price(ask, quick);
+      expect(Object.keys(prices)).toEqual(["6", "8", "10"]);
+      expect(Object.keys(quick)).toEqual(["6", "10"]);
+      // (Stuck from the first question at the lower level on.)
+      const stuck = eng.maia!;
+      const real = stuck.candidates.bind(stuck);
+      stuck.candidates = ((...q: Parameters<typeof real>) => (q[1] === 1000 ? new Promise(() => {}) : real(...q))) as typeof real;
+      const none: QuickPrices = {};
+      const t = Date.now();
+      expect(await work.price(ask, none)).toEqual(prices);
+      expect(Date.now() - t).toBeLessThan(FAIRPLAY.duel.quick.limitMs + 5000);
+      expect(none).toEqual({});
+      expect(eng.maia).toBeNull();
+      const again: QuickPrices = {};
+      expect(await work.price(ask, again)).toEqual(prices);
+      expect(again).toEqual(quick);
+    } finally {
+      work.reset("all");
+    }
+  }, 120_000);
 });
 
 describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () => {

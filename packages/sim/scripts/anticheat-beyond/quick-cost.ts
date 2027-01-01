@@ -9,7 +9,8 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { isQuick } from "@chessroyale/anticheat";
 import { HumanUciEngine, legalMoves } from "@chessroyale/chess";
 import { duelJudgePlies, duelPositions } from "@chessroyale/chess/duel";
-import { priceSide, type HumanAsk, type QuickPrices } from "../../../../scripts/residents/human-price.ts";
+import { priceSide, type HumanAsk } from "../../../../scripts/residents/human-price.ts";
+import { quickSide } from "../../../../scripts/residents/human.ts";
 import { maiaProcess } from "../../src/maia-process.ts";
 import { toUci } from "../anticheat-real/judge.ts";
 import { chunkGames, fileSize } from "../anticheat-real/scan.ts";
@@ -44,12 +45,11 @@ await priceSide(maia, asks[0]!);
 let [plain, extra, plies, quicks] = [0, 0, 0, 0];
 for (const a of asks) {
   const t = performance.now();
-  await priceSide(maia, { ...a, low: undefined });
+  await priceSide(maia, a);
   const mid = performance.now();
-  const q: QuickPrices = {};
-  await priceSide(maia, a, null, q);
+  const q = await quickSide(maia, a, 60_000);
   plain += mid - t;
-  extra += performance.now() - mid - (mid - t);
+  extra += performance.now() - mid;
   plies += a.plies.length;
   quicks += Object.keys(q).length;
 }
