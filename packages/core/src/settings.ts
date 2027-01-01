@@ -8484,6 +8484,9 @@ export const FAIRPLAY = {
      *     at most `most`: a strong blitz player whose one rating is still too low. The games being read never count toward it.
      *   - `notice`: one of their newest `games` at `bar` or more (1 honest game in 200): our program reads their next games first, and a
      *     search right after one waits up to `holdMs` for its answer. Nothing else happens to them.
+     *   - `mix`: the same moves read a second time, for somebody who mixes in the engine's 2nd and 3rd choices: its own `fit`, `bars` (null:
+     *     no row of that length) and `notice`, and everything else as above. Past either reading's bar is the pool. Both together were set
+     *     to move about 4 honest players in 1,000 by mistake over 100 games.
      */
     odds: {
       fit: [
@@ -8505,6 +8508,20 @@ export const FAIRPLAY = {
       late: { after: 8, least: 1.5 },
       results: { games: 10, free: 1, step: 2, most: 5 },
       notice: { bar: 0.5, games: 2, holdMs: 30_000 },
+      mix: {
+        fit: [
+          [0.2735, 0.2665, 0.1939, 0.0869, 0.023],
+          [0.2883, 0.2933, 0.1903, 0.0738, 0.0201],
+          [0.3272, 0.2974, 0.1784, 0.0674, 0.0155],
+          [0.5838, 0.2175, 0.0968, 0.0338, 0.0086],
+          [0.3786, 0.2304, 0.1262, 0.0567, 0.0378],
+          [0.4885, 0.244, 0.1195, 0.0463, 0.0138],
+          [0.522, 0.2393, 0.1219, 0.0327, 0.0129],
+          [0.8887, 0.065, 0.0221, 0.0069, 0.0026],
+        ] as readonly (readonly number[])[],
+        bars: [11, null, 14.5, null, 12] as readonly (number | null)[],
+        notice: 1,
+      },
     },
     /**
      * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
