@@ -645,7 +645,7 @@ test("test rank and level (Eric, Oct 28; the level real since Nov 9): an admin's
   // (This server has TEST_SWITCHES on, which lets everyone use the test switches: the app is told otherwise, as hunchess.com
   // tells a player.)
   await switchesOff(page);
-  const parts = [".fd-hero", ".fd-hero-id", ".fd-hero-icon", ".fd-hero-text", ".fd-pawn-hero", ".fd-ranked", ".fd-mode-panel", ".fd-hint", ".fd-play", ".rd-card"];
+  const parts = [".fd-hero", ".fd-hero-id", ".fd-hero-icon", ".fd-hero-text", ".fd-pawn-hero", ".fd-ranked", ".fd-mode-panel", ".fd-hint", ".fd-play", ".rd-trio"];
   const measure = async () => {
     const out: Record<string, Rect> = {};
     for (const sel of parts) out[sel] = (await page.locator(sel).first().boundingBox())!;
@@ -679,7 +679,7 @@ test("test rank and level (Eric, Oct 28; the level real since Nov 9): an admin's
   const admin = await measure();
   // (The tag is as wide as its words and centered, so a different rank ("Gold 3" for "Paragon 4") moves it sideways by half
   // the difference, and your pawn too when it stands beside the tag on a short card: those sideways boxes aren't compared,
-  // everything else is, the tag's height and top included.)
+  // everything else is, the tag's height and top included. The bottom cards by their row: an admin has a fourth, Rush's, Jan 1.)
   const byWords = new Set([".fd-hero-id", ".fd-hero-icon", ".fd-hero-text", ".fd-pawn-hero"]);
   for (const sel of parts) for (const d of ["x", "y", "width", "height"] as const) if (!(byWords.has(sel) && (d === "x" || (d === "width" && sel !== ".fd-pawn-hero")))) expect(Math.abs(admin[sel]![d] - player[sel]![d]), `${sel}'s ${d}: the same for an admin and a player`).toBeLessThanOrEqual(1);
 
