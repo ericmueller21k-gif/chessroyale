@@ -12,7 +12,8 @@
 **New tables** (made by `ensureSchema`, no change to old rows): `items_gone`, `control_log`, `control_why`, `control_waiting`. Nothing for Eric to set.
 
 **What players see**
-- The trade window says of a given item: "We gave you this, so it can't be traded." (six languages). A given crate's reveal says "Not tradeable".
+- The trade window says of a given item: "We gave you this, so it can't be traded." (six languages). A given crate's reveal says "Not tradeable", beside "Shiny!" when it shows both items.
+- That two-item card keeps its buttons in one row on tablets and computers: in German, Done was cut at the foot.
 - Privacy policy, "Your inventory and rewards": support's gifts and takes are recorded with the reason, and the details of an item deleted or taken back are kept a year so it can be returned. Dated January 1, 2027.
 - Data download: `itemsGone`, and how many support records there are.
 
@@ -20,6 +21,7 @@
 - `schema-fast.test.ts`, refused triggers logged: exactly 2 lines → one for each append-only trigger (the log's are added).
 - `account-data.test.ts`, pinned columns: + `control_log`, `control_waiting`, `control_why`, `items_gone`.
 - `control.test.ts`, the notes that need no passkey: 2 → 4 (+ preview, which writes nothing, and "no", which leaves things as they are).
+- `crate-banner.spec.ts`, the tallest end card on a tablet: English, no tag → English and German, with "Not tradeable".
 No check that guards a rule in `docs/rules/eric.md` changed.
 
 **New tests:** `control-acts` (twice at once, a gift since traded or spent, a deleted account, limits), `control-players` (through the real locks), `control-catalog` (37 phrases). `control.test.ts` asks each new address without each lock. The addresses aren't in `accounts-audit.test.ts`: its lists are the game's own address, where these answer "Not found" (`permissions.test.ts`).
