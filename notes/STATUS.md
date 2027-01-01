@@ -17,6 +17,7 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:02Z.** Not engines (session_01JuCWRs42FjvAVhBM1dZM31), after #2003 merges, one PR at a time: opponents who stayed (tell its reviewer: a leaver takes the last place open, so leaving after a cut still counts for the cut player), then one-sided pairs (notes/pr-body-one-sided-pairs.md), then shared device. All ready locally; patches rebuild them. Handoff: notification 81632e7d-7fa6-5f7c-ab5e-e9f38a6bdba8.
 - **Jan 1, 02:00Z.** J3's frozen rule passed on 160 unseen people read once (0 over 20 to 1 at 25 games; 38 of 160 accounts marked on Lichess over, marks for any reason; simulated: a steady 20% found 72% in 50 games, middle one after 32). Next: the ideas helper fits it on games our judge has read. Logged only when built.
   - Eric's odd openings: answered, nothing to build (ideas.md, "Eric's question"). Number 4 there is worth a second test on the people helper's players.
   - Full file reviewed: ship after fixes (review/anticheat-full-file 603b3a31 probes, 2cd193cb suggested fixes); J1 is doing all six, then a last look by session_01JuCWRtqy22fws6tXAtDFei. After that J1 redoes the two Readers' patch with the real numbers, on trial.
