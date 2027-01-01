@@ -15,6 +15,8 @@ const games = (v: readonly number[]): DuelGameInput[] =>
   [0, 1].map((k) => ({
     at: k,
     low: 1400,
+    level: 2200,
+    rating: 2200,
     moves: v
       .filter((_, i) => i % 2 === k)
       .map((w) => {

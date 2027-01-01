@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelLevel, duelQuick, isQuick, quickLow, type DuelGameInput, type DuelMove } from "../src/index.ts";
+import { duelAnchorLevel, duelLevel, duelQuick, isQuick, quickLow, type DuelGameInput, type DuelMove } from "../src/index.ts";
 
 /** 1 v 1's quick moves as a reading (docs/decisions/2027-01-01-quick-move-prices.md): logged only. Bars are read from the settings. */
 
@@ -49,6 +49,21 @@ describe("1 v 1's quick moves", () => {
     expect(duelQuick([game(0, 20, weak, { low: undefined }), game(1, 20, weak, { low: undefined })])).toBeNull();
     // (Slow moves aren't read, however they're priced.)
     expect(duelQuick([game(0, 20, { ...weak, thinkMs: q.maxMs + 1 }), game(1, 20, { ...weak, thinkMs: q.maxMs + 1 })])).toBeNull();
+  });
+
+  it("a new account isn't read: its level is the top of a wide range, far above an honest beginner", () => {
+    const level = duelAnchorLevel({ r: 1500, rd: 350 }, null);
+    expect(level - 1500).toBeGreaterThan(q.over);
+    const at = (g: Partial<DuelGameInput>) => duelQuick([0, 1].map((k) => game(k, 20, weak, g)));
+    expect(at({ rating: 1500, rd: 350, level, low: level - q.below })).toBeNull();
+    expect(at({ rating: null })).toBeNull();
+    // (A settled 2200, read at 2320.)
+    expect(at({ rating: 2200, rd: 60, level: duelAnchorLevel({ r: 2200, rd: 60 }, null) })).not.toBeNull();
+  });
+
+  it("bullet isn't read: it wasn't measured", () => {
+    expect(duelQuick([0, 1].map((k) => game(k, 20, weak, { speed: "bullet" })))).toBeNull();
+    expect(duelQuick([0, 1].map((k) => game(k, 20, weak, { speed: "rapid" })))).not.toBeNull();
   });
 
   it("logged only: the live level reads the same with the logged numbers and without them", () => {

@@ -53,8 +53,9 @@ export async function answered<T>(p: Promise<T>, what: string, ms = ANSWER_MS): 
 
 /**
  * The quick moves' chances at the ask's lower level (logged only), asked once the side's prices are in: one question each, no second try, and
- * `quick.limitMs` for them all, so they never hold the side's post. Out of time between two questions (at four fifths of it): none of them.
- * A question that fails or is still open at the limit throws: Maia is stuck or gone, and the caller closes her.
+ * `quick.limitMs` for them all, so they never hold the side's post. Out of time between two questions (at four fifths of it): those
+ * answered so far, so a fast player's long game isn't left out. A question that fails or is still open at the limit throws: Maia is stuck or
+ * gone, and the caller closes her.
  */
 export async function quickSide(maia: Pick<HumanUciEngine, "candidates">, ask: HumanAsk, limitMs: number = FAIRPLAY.duel.quick.limitMs): Promise<QuickPrices> {
   const out: QuickPrices = {};
@@ -64,7 +65,7 @@ export async function quickSide(maia: Pick<HumanUciEngine, "candidates">, ask: H
   const from = Date.now();
   for (const { ply } of plies) {
     const spent = Date.now() - from;
-    if (spent >= limitMs * 0.8) return {};
+    if (spent >= limitMs * 0.8) break;
     const a = await answered(maia.candidates(fens[ply]!, ask.low!, null, { temperature: 0, topP: 1, multipv: 20 }), "Maia", limitMs - spent);
     if (!a?.moves.length) throw new Error(`Maia didn't answer at ply ${ply}`);
     out[String(ply)] = Math.round((a.moves.find((c) => c.move === ask.moves[ply])?.p ?? 0) * 10_000) / 10_000;
@@ -72,8 +73,8 @@ export async function quickSide(maia: Pick<HumanUciEngine, "candidates">, ask: H
   return out;
 }
 
-/** The pricing's counts for the heartbeat, and the deep check's. */
-export const humanStats = { sides: 0, plies: 0, ms: 0 };
+/** The pricing's counts for the heartbeat (`quickLost`: sides whose quick moves Maia got stuck on, each a fresh Maia), and the deep check's. */
+export const humanStats = { sides: 0, plies: 0, ms: 0, quickLost: 0 };
 export const deepStats = { sides: 0, plies: 0, ms: 0 };
 
 /**
@@ -207,7 +208,7 @@ async function pricePass(api: Pick<Api, "request">, world: JudgeWorld, work: Hum
       work.reset("maia");
       continue;
     }
-    const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, prices, ...(Object.keys(quick).length ? { quick } : {}) } });
+    const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, prices, ...(Object.keys(quick).length ? { quick, low: ask.low } : {}) } });
     if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/human");
     if (p.status !== 200) world.error(`human-${p.status}`);
     humanStats.sides++;
@@ -285,6 +286,7 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
         try {
           Object.assign(quick, await quickSide(eng.maia, side));
         } catch {
+          humanStats.quickLost++;
           eng.maia?.close();
           eng.maia = null;
         }

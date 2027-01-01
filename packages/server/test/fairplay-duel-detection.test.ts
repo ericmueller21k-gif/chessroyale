@@ -1116,14 +1116,19 @@ describe("the human-move check (v2): the level and our program's prices", () => 
     expect(await wait(s.sql, id)).toBe(0);
   });
 
+  /** Both players settled at a rating before they play. */
+  const settledAt = async (s: Awaited<ReturnType<typeof setup>>, rating: number) => {
+    for (const u of [s.ann, s.bob]) await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES (?, ?, 60, 12, 0, 0, 0, 500)", u.id, rating);
+  };
+
   it("logged only (Jan 1): quick moves are marked with the lower level, their chances there are kept beside the prices, and nothing waits for them or changes with them", async () => {
     const s = await setup();
+    await settledAt(s, 2200);
     const moves = line(710);
     const id = await agreed(s, moves, T0);
     const { sides } = await residentsHumanList(s.sql, 20);
     const ws = sides.find((x) => x.side === "w")!;
-    // (Every move of these games took 3 s, and a new account's level is past 1,800.)
-    expect(ws.level - FAIRPLAY.duel.quick.below).toBeGreaterThanOrEqual(FAIRPLAY.duel.human.levelMin);
+    // (Every move of these games took 3 s.)
     expect(ws.low).toBe(ws.level - FAIRPLAY.duel.quick.below);
     const clocks = duelClocks(300_000, 0, moves.map(() => 3000));
     expect(ws.plies.some((p) => p.quick)).toBe(true);
@@ -1131,39 +1136,45 @@ describe("the human-move check (v2): the level and our program's prices", () => 
     const prices = Object.fromEntries(ws.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]]));
     const [a, b2, c] = ws.plies.map((p) => String(p.ply)) as [string, string, string];
     const quick = { [a]: 0.61237, [b2]: 0, [c]: 1.5, "999": 0.2 };
-    expect(await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick }, T0 + 2 * MIN)).toEqual({ ok: true, done: false });
+    expect(await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick, low: ws.low }, T0 + 2 * MIN)).toEqual({ ok: true, done: false });
     const w = await side(s.sql, id, "w");
     // (No probability, and a ply that isn't theirs: left out.)
     expect(w.q).toEqual({ L: ws.level, low: ws.low, v: { [a]: 0.6124, [b2]: 0 } });
     expect(Object.keys(w.h.v)).toHaveLength(ws.plies.length);
     const bs = sides.find((x) => x.side === "b")!;
-    const posted = (x: unknown) => residentHuman(s.sql, { game: id, side: "b", level: bs.level, prices: Object.fromEntries(bs.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]])), quick: x }, T0 + 2 * MIN);
+    const posted = (x: unknown) => residentHuman(s.sql, { game: id, side: "b", level: bs.level, prices: Object.fromEntries(bs.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]])), quick: x, low: bs.low }, T0 + 2 * MIN);
     expect(await posted("nonsense")).toEqual({ ok: true, done: true });
     expect(await side(s.sql, id, "b")).not.toHaveProperty("q");
     expect(await wait(s.sql, id)).toBe(0);
   });
 
-  it("REVIEW R2: chances asked at another lower level (the setting changed between) are never mixed under the new one", async () => {
+  it("chances asked at another lower level (the setting changed between) are never kept under the new one", async () => {
     const s = await setup();
+    await settledAt(s, 2200);
     const id = await agreed(s, line(710), T0);
     const ws = (await residentsHumanList(s.sql, 20)).sides.find((x) => x.side === "w")!;
-    const [a, b2] = ws.plies.map((p) => String(p.ply)) as [string, string];
-    const one = { [a]: [0.5, 0.3, 0.5] };
-    await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices: one, quick: { [a]: 0.6 } }, T0 + 2 * MIN);
-    const d = FAIRPLAY.duel.quick as { below: number };
-    const was = d.below;
+    const [a, b2, c] = ws.plies.map((p) => String(p.ply)) as [string, string, string];
+    const posted = (ply: string, p: number, low: number | undefined, at: number) => residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices: { [ply]: [0.5, 0.3, 0.5] }, quick: { [ply]: p }, low }, T0 + at * MIN);
+    await posted(a, 0.6, ws.low, 2);
+    const quick = FAIRPLAY.duel.quick as { below: number };
+    const was = quick.below;
     try {
-      d.below = was - 200;
-      await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices: { [b2]: [0.5, 0.3, 0.5] }, quick: { [b2]: 0.2 } }, T0 + 3 * MIN);
-      // (`a` was asked at level - 800; the side now says level - 600 for both.)
-      expect((await side(s.sql, id, "w")).q).toEqual({ L: ws.level, low: ws.level - d.below, v: { [b2]: 0.2 } });
+      quick.below = was - 200;
+      // (Asked before the change, posted after it: left out, its price kept.)
+      await posted(b2, 0.3, ws.low, 3);
+      expect((await side(s.sql, id, "w")).q).toEqual({ L: ws.level, low: ws.low, v: { [a]: 0.6 } });
+      await posted(c, 0.2, ws.level - quick.below, 4);
+      const w = await side(s.sql, id, "w");
+      expect(w.q).toEqual({ L: ws.level, low: ws.level - quick.below, v: { [c]: 0.2 } });
+      expect(Object.keys(w.h.v)).toEqual([a, b2, c]);
     } finally {
-      d.below = was;
+      quick.below = was;
     }
   });
 
   it("REVIEW: faulty, huge and missing q change nothing else; a cleared game keeps none of it; a second post keeps it", async () => {
     const s = await setup();
+    await settledAt(s, 2200);
     const id = await agreed(s, line(710), T0);
     const ws = (await residentsHumanList(s.sql, 20)).sides.find((x) => x.side === "w")!;
     const prices = Object.fromEntries(ws.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]]));
@@ -1172,18 +1183,23 @@ describe("the human-move check (v2): the level and our program's prices", () => 
     const before = await side(s.sql, id, "w");
     for (const quick of [undefined, null, 5, [], [0.1], { [a]: "0.5" }, { [a]: null }, { [a]: -1 }, { [a]: NaN }, { [a]: { x: 1 } }, huge]) {
       await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w', json(?)), human_wait = 1 WHERE id = ?", JSON.stringify(before), id);
-      expect(await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick }, T0 + 2 * MIN)).toEqual({ ok: true, done: false });
+      expect(await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick, low: ws.low }, T0 + 2 * MIN)).toEqual({ ok: true, done: false });
       const w = await side(s.sql, id, "w");
       expect(Object.keys(w.h.v)).toHaveLength(ws.plies.length);
       expect(w).not.toHaveProperty("q");
     }
     await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w', json(?)), human_wait = 1 WHERE id = ?", JSON.stringify(before), id);
+    for (const low of [undefined, null, ws.low! + 1, String(ws.low)]) {
+      await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w', json(?)), human_wait = 1 WHERE id = ?", JSON.stringify(before), id);
+      await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick: { [a]: 0.5 }, low }, T0 + 2 * MIN);
+      expect(await side(s.sql, id, "w")).not.toHaveProperty("q");
+    }
     const quick = Object.fromEntries(ws.plies.map((p) => [p.ply, 0.1234]));
     const size = async () => (await row(s.sql, id))!.checked!.length;
     await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices }, T0 + 2 * MIN);
     const without = await size();
     await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w', json(?)), human_wait = 1 WHERE id = ?", JSON.stringify(before), id);
-    await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick }, T0 + 2 * MIN);
+    await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick, low: ws.low }, T0 + 2 * MIN);
     console.log(`checked: ${without} bytes without q, ${await size()} with (${ws.plies.length} plies)`);
     await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices: {} }, T0 + 3 * MIN);
     expect(Object.keys((await side(s.sql, id, "w")).q.v)).toHaveLength(ws.plies.length);
@@ -1195,9 +1211,14 @@ describe("the human-move check (v2): the level and our program's prices", () => 
     expect(gone!.kept ?? "").not.toContain("1234");
   });
 
-  it("a side whose lower level is past Maia's range is listed as before", async () => {
+  it("a side whose lower level is past Maia's range, or a new account's, is listed as before", async () => {
+    const fresh = await setup();
+    await agreed(fresh, line(710), T0);
+    const news = (await residentsHumanList(fresh.sql, 20)).sides;
+    expect(news.map((x) => x.level)).toEqual([2200, 2200]);
+    for (const x of news) expect(x.low === undefined && !x.plies.some((p) => p.quick)).toBe(true);
     const s = await setup();
-    for (const u of [s.ann, s.bob]) await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES (?, 1300, 60, 12, 0, 0, 0, 500)", u.id);
+    await settledAt(s, 1300);
     await agreed(s, line(710), T0);
     const { sides } = await residentsHumanList(s.sql, 20);
     expect(sides.length).toBe(2);

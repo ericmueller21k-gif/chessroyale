@@ -25,16 +25,24 @@ export const isQuick = (m: Pick<DuelMove, "thinkMs" | "clockMs" | "legal">, d: D
 /** The lower level a side's quick moves are priced at (null: below Maia's range, so none are). */
 export const quickLow = (level: number, d: DuelSettings = FAIRPLAY.duel): number | null => (level - d.quick.below >= d.human.levelMin ? level - d.quick.below : null);
 
+/**
+ * Whether the level a game is read at says who they are: at most `over` above their rating going in. A new account is read at the top of a
+ * wide range (1500 ± 350 as 2200), so an honest beginner's moves would "fit a much weaker player" than that.
+ */
+export const quickKnown = (level: number | null | undefined, rating: number | null | undefined, d: DuelSettings = FAIRPLAY.duel): boolean =>
+  typeof level === "number" && typeof rating === "number" && level - rating <= d.quick.over;
+
 /** One quick move: the log of how much better it fits the weaker player (one move in 20 anybody's, as it was measured). */
 const weight = (m: DuelMove): number => Math.log((0.95 * m.humanLow! + 0.05 / m.legal) / (0.95 * m.humanPlayed! + 0.05 / m.legal));
 
 /**
  * The reading over some games (null: too few quick moves priced). Its evidence is shrunk by how much honest people of one level differ
- * (`people`), so it levels off however many moves there are. It sees big gaps alone, and nothing in a program that plays by itself.
+ * (`people`), so it levels off however many moves there are. It sees big gaps alone, and nothing in a program that plays by itself. Bullet and
+ * an account whose level isn't known yet (quickKnown) aren't read: it was measured on settled blitz and rapid players.
  */
 export function duelQuick(games: readonly DuelGameInput[], d: DuelSettings = FAIRPLAY.duel): QuickReading | null {
   const read = games
-    .filter((g) => g.low !== undefined)
+    .filter((g) => g.low !== undefined && g.speed !== "bullet" && quickKnown(g.level, g.rating, d))
     .map((g) => ({ at: g.at, w: g.moves.filter((m) => isQuick(m, d) && m.humanLow !== undefined && m.humanPlayed !== undefined).map(weight) }))
     .filter((g) => g.w.length);
   const w = read.flatMap((g) => g.w);
