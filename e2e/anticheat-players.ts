@@ -6,13 +6,14 @@ import { DUEL_PROTOCOL, duelJudgeJob, duelJudgeVersion, type Color, type DuelOut
 import { maiaProcess } from "../packages/sim/src/maia-process.ts";
 import { Api, CookieJar, type Answer, type Target } from "../scripts/residents/client.ts";
 import { humanPass, humanWork } from "../scripts/residents/human.ts";
+import { judgeLoop } from "../scripts/residents/judge.ts";
 
 /**
  * Made-up players for the anti-cheat's own proof (anticheat-v1.spec.ts; docs/areas/anticheat-v1.md), against the local server only: each signs
  * up, queues for ranked 1 v 1 and plays whole games through the app's own messages, then posts its device's numbers as the app does
  * (packages/app/src/duel-judge.ts). Engine users take their moves from the judge's search; the others play as Maia, a model of people.
- * And our residents' program (scripts/residents/human.ts, its own code) pricing and deep-reading these players' games alone, so the
- * other specs on the same server keep theirs.
+ * And our residents' program (scripts/residents/judge.ts and human.ts, its own code) scoring, pricing and deep-reading these players' games
+ * alone, so the other specs on the same server keep theirs.
  */
 
 /** How a player picks its moves. `best`: the engine's best; `top3`: any of its first three; `second`: its 2nd or 3rd; a number: a person of that rating. */
@@ -95,20 +96,19 @@ export class Player {
   readonly games: Played[] = [];
   /** Every answer and message the server gave this player, as text: what they could read. */
   readonly heard: { from: string; text: string }[] = [];
-  private readonly rng: Rng;
+  /** A game's own chances, from the player's seed, how many they've played and their color: the same game every run. */
+  private rng: Rng = Math.random;
 
   constructor(
     target: Target,
     readonly name: string,
     public style: Style,
     private readonly engines: Engines,
-    private readonly pool: string,
-    seed: number,
+    private readonly seed: number,
   ) {
     const addr = `10.${1 + (seed % 250)}.${1 + Math.floor(Math.random() * 250)}.${1 + Math.floor(Math.random() * 250)}`;
     // (An address each, as every player has: on the real site Cloudflare writes this header itself.)
     this.api = new Api({ ...target, access: { "cf-connecting-ip": addr } }, new CookieJar());
-    this.rng = mulberry32(seed);
   }
 
   /** A request as their browser makes it, its answer kept. */
@@ -125,18 +125,18 @@ export class Player {
     this.id = (await this.ask("GET", "/api/me")).body.user.id as string;
   }
 
-  /** The ranked 1 v 1 queue, as the app asks it: the game's code, or null once `ms` have passed (the search is canceled). */
-  async search(ms = 90_000): Promise<string | null> {
+  /** The ranked 1 v 1 queue `line` (a test's own, ?pool=), as the app asks it: the game's code, or null once `ms` have passed (canceled). */
+  async search(line: string, ms = 90_000): Promise<string | null> {
     const end = Date.now() + ms;
     let ticket: string | null = null;
     while (Date.now() < end) {
-      const a = await this.ask("POST", `/api/1v1/play?pool=${this.pool}${ticket ? `&ticket=${ticket}` : ""}`);
+      const a = await this.ask("POST", `/api/1v1/play?pool=${line}${ticket ? `&ticket=${ticket}` : ""}`);
       if (typeof a.body?.code === "string") return a.body.code as string;
       if (a.body?.playing || a.status >= 400) throw new Error(`${this.name}'s search: ${a.status} ${JSON.stringify(a.body)}`);
       if (a.body?.expired) ticket = null;
       else if (typeof a.body?.ticket === "string") ticket = a.body.ticket;
     }
-    if (ticket) await this.ask("POST", `/api/1v1/cancel?pool=${this.pool}&ticket=${ticket}`);
+    if (ticket) await this.ask("POST", `/api/1v1/cancel?pool=${line}&ticket=${ticket}`);
     return null;
   }
 
@@ -186,7 +186,10 @@ export class Player {
       ws.on("message", (data) => {
         this.heard.push({ from: "game", text: String(data) });
         const m = JSON.parse(String(data)) as DuelServerMessage;
-        if (m.t === "welcome") [you, game] = [m.you, m.game];
+        if (m.t === "welcome") {
+          [you, game] = [m.you, m.game];
+          this.rng = mulberry32(this.seed * 1000 + this.games.length * 2 + (you === "w" ? 0 : 1));
+        }
         else if (m.t === "game") game = m.game;
         else if (m.t === "moveNo") return over(new Error(`${this.name}'s move refused: ${m.reason}`));
         else if (m.t === "move" && game) game = { ...game, fen: m.fen, moves: [...game.moves.slice(0, m.ply), m.uci] };
@@ -223,25 +226,27 @@ export class Player {
 }
 
 /**
- * Our residents' program, for these games alone (`mine`): the human-move check's prices first, then the deep check, `deepNodes` a position (the
- * live host's: FAIRPLAY.deep.nodes). It asks again every second, where the live one waits 10 s. Returns its stop.
+ * Our residents' program, for these players' games alone (`mine`): what the devices didn't agree on, the human-move check's prices, then the
+ * deep check, `deepNodes` a position (the live host's: FAIRPLAY.deep.nodes). It asks again every second, where the live one waits 10 s.
  */
 export function program(target: Target, mine: (game: string) => boolean, deepNodes: number = FAIRPLAY.deep.nodes): { errors: string[]; stop: () => Promise<void> } {
   const api = new Api(target, new CookieJar());
   const errors: string[] = [];
   let stopping = false;
   const world = { stopping: () => stopping, error: (kind: string) => void errors.push(kind), log: (line: string) => void errors.push(line), paused: (where: string) => void errors.push(`paused: ${where}`) };
-  // (The list is read whole and cut to ours here: another spec's side waiting first would hide them.)
+  // (Each list is read whole and cut to ours here: another spec's game waiting first would hide them.)
   const ours: Pick<Api, "request"> = {
     async request(method, path, opts) {
       const a = await api.request(method, method === "GET" ? path.replace(/limit=\d+/, "limit=20") : path, opts);
-      if (method === "GET" && Array.isArray(a.body?.sides)) a.body = { sides: (a.body.sides as { game: string }[]).filter((s) => mine(s.game)).slice(0, path.includes("/deep") ? 1 : 3) };
+      if (method !== "GET") return a;
+      const most = path.includes("/deep") ? 1 : 3;
+      for (const list of ["sides", "games"]) if (Array.isArray(a.body?.[list])) a.body = { [list]: (a.body[list] as { game: string }[]).filter((s) => mine(s.game)).slice(0, most) };
       return a;
     },
   };
   const { work } = humanWork(undefined, deepNodes);
   const tried = new Map<string, number>();
-  const loop = (async () => {
+  const pricing = (async () => {
     while (!stopping) {
       const worked = await humanPass(ours, world, work, tried).catch((e: unknown) => {
         errors.push(String(e));
@@ -251,11 +256,30 @@ export function program(target: Target, mine: (game: string) => boolean, deepNod
     }
     work.reset("all");
   })();
+  const judging = judgeLoop(ours, world, 0, 1, 1000);
   return {
     errors,
-    stop: () => {
+    stop: async () => {
       stopping = true;
-      return loop;
+      await Promise.all([pricing, judging]);
     },
   };
+}
+
+/** An answer's fields, as paths: a list's items as one, and a name made of an id, a number or a code as `*`. Not JSON: none. */
+export function shapeOf(text: string): Set<string> {
+  const out = new Set<string>();
+  const walk = (v: unknown, at: string) => {
+    if (Array.isArray(v)) for (const x of v) walk(x, `${at}[]`);
+    else if (v && typeof v === "object")
+      for (const [k, x] of Object.entries(v)) {
+        const path = `${at}.${/^\d|[0-9a-f]{8}-/.test(k) ? "*" : k}`;
+        out.add(path);
+        walk(x, path);
+      }
+  };
+  const v = JSON.parse(text) as Record<string, unknown>;
+  // (A game's message by its kind.)
+  walk(v, typeof v?.t === "string" ? v.t : "");
+  return out;
 }

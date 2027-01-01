@@ -40,7 +40,7 @@ export const judgeStats = { games: 0, plies: 0, ms: 0 };
 export const judgeLoops = (cores: number) => Math.max(1, cores - 1);
 
 /** Scores one game's plies and posts them; false if the server refused (it's then asked again later). */
-async function scoreGame(api: Api, world: JudgeWorld, e: UciEngine, g: { game: string; moves: string[]; plies: number[] }): Promise<boolean> {
+async function scoreGame(api: Pick<Api, "request">, world: JudgeWorld, e: UciEngine, g: { game: string; moves: string[]; plies: number[] }): Promise<boolean> {
   const fens = duelPositions(g.moves);
   let batch: Record<string, JudgeReport> = {};
   const send = async (): Promise<boolean> => {
@@ -65,8 +65,8 @@ async function scoreGame(api: Api, world: JudgeWorld, e: UciEngine, g: { game: s
   return true;
 }
 
-/** One judge loop (`slot` of `slots`), on its own engine: until the program stops. */
-export async function judgeLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1): Promise<void> {
+/** One judge loop (`slot` of `slots`), on its own engine: until the program stops. `idleMs`: its wait once nothing was listed (a test's is shorter). */
+export async function judgeLoop(api: Pick<Api, "request">, world: JudgeWorld, slot = 0, slots = 1, idleMs = IDLE_MS): Promise<void> {
   let engine: UciEngine | null = null;
   const tried = new Map<string, number>();
   while (!world.stopping()) {
@@ -91,7 +91,7 @@ export async function judgeLoop(api: Api, world: JudgeWorld, slot = 0, slots = 1
       engine?.close();
       engine = null;
     }
-    if (!worked) await new Promise((r) => setTimeout(r, IDLE_MS));
+    if (!worked) await new Promise((r) => setTimeout(r, idleMs));
   }
   engine?.close();
 }
