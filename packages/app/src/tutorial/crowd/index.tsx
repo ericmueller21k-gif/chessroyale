@@ -1,6 +1,7 @@
 import { CROWD_SETTINGS, XP } from "@chessroyale/core";
 import { createPortal } from "preact/compat";
 import { BoardFoot } from "../../board-foot.ts";
+import { EndCued } from "../../components/EndScreen.tsx";
 import { GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
 import { MatchMenu } from "../../components/MatchMenu.tsx";
 import { useMedia, WIDE } from "../../components/QuickChat.tsx";
@@ -124,8 +125,9 @@ const steps: Step<CrowdDemo>[] = [
   }),
   { id: "won", say: say("won", "wonLimit"), light: "board", vars: (d) => ({ limit: d.settings.crowdMoveLimit! }) },
   { id: "podium", before: async (d) => { await d.finish(); bringPodium(); }, say: say("podium"), light: "podium" },
-  { id: "xp", before: () => bringUp("xp"), say: say("xp"), light: "xp", vars: () => ({ every: XP.levelRewardEvery }) },
-  { id: "rank", before: () => bringUp("rp"), say: say("rank"), light: "rp" },
+  // (The XP counts and its bar fills as he talks about it, in the light: Eric, Jan 1.)
+  { id: "xp", before: (d) => (d.fill("play"), bringUp("xp")), say: say("xp"), light: "xp", vars: () => ({ every: XP.levelRewardEvery }) },
+  { id: "rank", before: (d) => (d.fill("end"), bringUp("rp")), say: say("rank"), light: "rp" },
   { id: "rank-lost", before: (d) => d.openExample(true), say: say("rankLost"), light: "rank-ex-b", clear: ["rank-ex"] },
   { id: "rank-won", say: say("rankWon"), light: "rank-ex-w", clear: ["rank-ex"], vars: (d) => ({ name: d.rankExample.at(-1)!.player.name }) },
   { id: "rank-practice", before: (d) => (d.openExample(false), bringUp("rp")), say: say("rankPractice"), light: "rp" },
@@ -152,7 +154,11 @@ function Screen({ demo }: { demo: CrowdDemo }) {
     case "stageBreak":
       return <CrowdCut key={p.stage} match={demo} {...p} until={undefined} />;
     case "results":
-      return <ResultsScreen match={demo} placement={p.placement} winner={p.winner} onHome={noop} practice />;
+      return (
+        <EndCued.Provider value={demo.bars}>
+          <ResultsScreen match={demo} placement={p.placement} winner={p.winner} onHome={noop} practice />
+        </EndCued.Provider>
+      );
     default:
       return null;
   }
