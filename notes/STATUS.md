@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:36Z. ERIC (285):** played the 1 v 1 tutorial live and missed the climb ("Is it not live yet?"). It goes live now for him and the admins to try (numbers provisional; TUTORIAL.live stays false): session_01JuCWRtHYNna31GhPyPDvU3, claude/tutorial-climb. Clips sent again.
+  - **The two that go on through the pause:** the tutorial's bars (session_01JuCWRs4DfTaxvaV98xhfij, claude/tutorial-bars-wait) and the climb.
+  - Player tools (Control Room part 2): 63e75cabe419994945d8cfac93b41b6c2bc806a3, sheets looked at (fine); main merged in once #2004 is there, then its PR (notes/pr-body-control-players.md, full-e2e). The two-item reveal card's buttons sit a little closer on tablets and computers.
 - **Jan 1, 02:34Z. ERIC (284, picture IMG_1232):** the 1 v 1 tutorial's end page fills the rank and XP bars while it's grayed out behind "Checkmate! You won.": make it clear that you're watching them fill (wait for the message, or something better). A helper does it now.
 - **Jan 1, 02:33Z.** Quick moves: SHIP; the PR's sha is e4ee58044 (claude/anticheat-beyond-moves), after the full file. Exam handoff: the full one is notification c2405c9c-2fdf-58c8-b152-99645e87ca55 (never on a page: it names what's kept back); case-exam at ed29259f; case-people merges first; still to do there: crowd part, decision note, area lines, PR body, review. J8's page is checked.md.
   - **Small, later:** the privacy page's Fair play part says moves are kept 3 days (30 if reported); 1 v 1 games keep them 30 days, as its ranked part says. One sentence to fix.
