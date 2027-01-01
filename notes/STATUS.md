@@ -17,6 +17,7 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:05Z.** Crowd watch, last look at 6786bd75: ship after three fixes (duelRelevel drops a real 1 v 1 watch when a room-only one is open; room lines keep an ordinary watch alive; letGoOld). Trial fixes ca7601c3 on review/anticheat-crowd. The author is doing them; the same reviewer looks at those three only.
 - **Jan 1, 02:03Z.** O1 is done (opening-check.md): 98.4% of 454,090 own-line moves by 11,735 people 2200+; the other side about 89%, nearly the same for everybody. Both sides weighed by their own rates beat own moves alone. Start the live weights at 95 and 80 until a cold board is measured in O3's try-out; then its rates go into weigh.py (claude/opening-check-honest 4e1c6f3f) and the last tables are run again.
   - The tutorial's words: "We studied over a million real games by players rated 2200 and up. When an opening position they already knew came up again, they played a right move 98 times out of 100." (Lichess ratings; never said about the check itself.)
 - **Jan 1, 02:00Z.** B's quick moves' price is ready at 3eb8e2d3c (claude/anticheat-beyond-moves): in review (notes/briefs/quick-prices-review.md, branch review/quick-prices). Then the PR (notes/pr-body-quick-prices.md, full-e2e), then the residents' program on the host is updated, or nothing is logged. B's handoff: notification 6d3a4b1b-9f95-5512-b7d8-6192b2b72688.
