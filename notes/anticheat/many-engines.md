@@ -66,7 +66,21 @@ Two simulated careers a person; the ranges draw people again.
 - **By level, today, every move:** under 1500 a modern Stockfish is found in 67% of careers, because low-rated games have few counted moves (3 to 6 a game for most). From 1500 on it's all of them. E is found in none of 20 careers at 1900 and up.
 - **Until comfortably ahead** costs a cheater nothing in our eyes: found as often as every move, since decided positions aren't counted anyway.
 - **Only when worse** is found in 3% of careers today and 11 to 14% by the new readings.
-- **The branch sits on the ideas lane's 7cbf908a8.** Its `read.ts` has been split up since, so the two need a merge by hand before anything goes further.
+- **The branch has the ideas lane's 1e5a7aea9 merged in** (Jan 1, 02:28Z). The same 37 people give the same table as before the merge.
+
+## The version with no engine's habits (ideas 6d80188b3, `STORED=1 SEAT=flat`)
+It reads only what the live check stores and doesn't know how any engine picks between equal moves. Same people, same bars, 0 of 37 honest flagged. Flagged per 1,000:
+
+| Engine followed | Every move: today / `move late` / `move after` with the guard | 40%: the same three |
+|---|---|---|
+| Modern Stockfish, phone speed | 865 / 865 / 865 | 176 / 243 / 284 |
+| A | 784 / 838 / 838 | 27 / 122 / 108 |
+| B | 703 / 838 / 838 | 27 / 41 / 54 |
+| C | 595 / 730 / 730 | 14 / 0 / 27 |
+| D | 270 / 486 / 568 | 14 / 0 / 0 |
+| E | 135 / 270 / 351 | 0 / 0 / 0 |
+
+It keeps most of the gain over today and loses about 5 to 11 points of it on D and E, every move.
 
 ## Not measured
 - The deep check, the crowd's reading and the Squads score on these engines.
