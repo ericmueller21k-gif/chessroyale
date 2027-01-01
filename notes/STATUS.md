@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 14:36Z.** 7d40bb853 is live. Main's whole run on it: 53151946747 (the older one on b286919c6 canceled, covered). **Way-out helper started:** session_01JuCWRsLn4mrfQC3WuwpS3V, claude/way-out, brief notes/briefs/way-out.md; measures first, nothing merges before the stamp.
+
 - **Jan 1, 14:31Z. #2026 and #2025 merged** (main 7d40bb853bfee682c78092ac66182ec42f68fbcc). #2025: 2,628 passed, 0 failed, 1 retry (bigboy:173, in SMALL). **Left for the stamp:** main's whole run on this sha green, live look, our host's program on it.
 - **Short honest games can't get anyone moved** (proof helper, 14:19Z): the rule also needs 1.5 of evidence from moves after the 8th counted one in a game; games cut at 16, 20 or 24 plies have 4, 6 or 8 at most. 0 of 200,000 random runs of each length passed; closest 3.67 against 8. **For 1.1:** so a cheater whose games all end with 8 or fewer counted moves can't be moved by the two-game rule either.
 
