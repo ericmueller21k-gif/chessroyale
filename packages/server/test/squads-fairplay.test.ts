@@ -7,6 +7,7 @@ import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.t
 import { handleAdmin } from "../src/admin.ts";
 import { caseOf } from "../src/fairplay.ts";
 import { fallbackTop } from "../src/squads-bots.ts";
+import { fileNow } from "../src/fairplay-file.ts";
 import { fairBoards, fairMoveOf, positionAfter, type FairBoard } from "../src/squads-fair.ts";
 import { type FairAsk, type LiveMatch, type SquadsReward } from "../src/squads-lobby.ts";
 import { squadsLobby } from "./squads-fixture.ts";
@@ -585,5 +586,10 @@ describe("Squads fair play, written with each result and read by the existing sc
     const detail = (await (await call(`/api/admin/fairplay/cases/${cheat.id}`))!.json()) as { matches: { mode: string; moves: { counted: boolean; skip: string | null }[] }[] };
     expect(detail.matches[0]!.mode).toBe("squads");
     expect(detail.matches.at(-1)!.moves.at(-1)).toMatchObject({ counted: false, skip: "teammate" });
+    // The full file reads both lobbies pick by pick, once their picks are deleted too.
+    await sql.run("UPDATE fairplay_matches SET moves = NULL");
+    const read = (await fileNow(sql, cheat.id, Date.now()))!.readings.find((r) => r.name === "Squads, every pick");
+    expect(read).toMatchObject({ games: 2, moves: 40 });
+    expect(read!.evidence).toBeGreaterThan(3);
   });
 });

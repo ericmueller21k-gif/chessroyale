@@ -7,6 +7,7 @@
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelGameAbove, duelGameAnchored, duelGameLevel, duelRatios, duelReviewRatios, duelReviewTop, duelSecondRatio, duelSkip, type DuelGameInput } from "./duel-fairplay.ts";
 import { roomReader } from "./room-record.ts";
+import { squadsReading } from "./squads-read.ts";
 import { averageLine, reviewAverage, type FairMove, type FairSummary } from "./fairplay.ts";
 import { plainAnswers } from "./plain-answers.ts";
 
@@ -155,6 +156,9 @@ const crowdScores: Reader = ({ crowd }) => {
   };
 };
 
+/** Squads' picks one by one (squads-read.ts): the match scores expect too little of an honest player with no room to compare with. */
+const squadsPicks: Reader = ({ crowd }) => squadsReading(crowd.flatMap((g) => (g.mode === "squads" && g.summary.tally ? [{ at: g.at, tally: g.summary.tally }] : [])));
+
 /** How fast they answer the plainest moments (plain-answers.ts). It reads the moves the others skip, so it's a part of its own. */
 const duelPlain: Reader = ({ duel }) => {
   const r = plainAnswers(duel);
@@ -178,6 +182,7 @@ export const READERS: readonly { read: Reader; of: ReadsOf; trial?: true }[] = [
   { read: duelSecond, of: { mode: "1 v 1", part: "newest" } },
   { read: duelSlow, of: { mode: "1 v 1", part: "older" } },
   { read: crowdScores, of: { mode: "crowd" } },
+  { read: squadsPicks, of: { mode: "crowd" } },
   { read: duelPlain, of: { mode: "1 v 1", part: "plain answers" }, trial: true },
   { read: roomReader, of: { mode: "crowd" } },
 ];

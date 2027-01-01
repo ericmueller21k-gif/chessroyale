@@ -26,7 +26,7 @@ interface Line {
   plies: { ply: number; decided?: boolean; scores?: [string, number][]; more?: [string, number][]; other?: string[] }[];
 }
 /** One judged pick: `s` the judge's scores (its best 8, then the pick and any other move scored), `e` the other engine's first choice, `room` what people of each of `ROOM` play. */
-interface Pick {
+export interface Pick {
   ply: number;
   legal: number;
   move: string;
@@ -35,7 +35,7 @@ interface Pick {
   e: string;
   room: [string, number][][];
 }
-interface Game {
+export interface Game {
   p: number;
   n: number;
   rating: number;
@@ -83,7 +83,7 @@ const draw = (ms: readonly [string, number][]) => {
   return (ms.find((m) => (x -= m[1]) < 0) ?? ms[0]!)[0];
 };
 /** The pick as the lobby stores it. (Marked a premove, which leaves only its time out.) */
-function asMove(q: Pick, move: string, others: number): FairMove {
+export function asMove(q: Pick, move: string, others: number): FairMove {
   const scored = new Map(q.s);
   const high = Math.max(...scored.values());
   const judge = q.s.slice(0, FAIRPLAY.deep.candidates).map(([, e]) => Math.max(0, (high - e) * 100)).sort((a, b) => a - b);
@@ -159,10 +159,12 @@ function read(files: string[], kinds: Map<number, string>): void {
   }
 }
 
-const a = process.argv.slice(3);
-if (process.argv[2] === "prep") await prep(a[0]!, a[1]!, Number(a[2]), Number(a[3]), Number(a[4] ?? 99));
-else {
-  const cut = a.indexOf("--kinds");
-  read(cut < 0 ? a : a.slice(0, cut), new Map(cut < 0 ? [] : (JSON.parse(readFileSync(a[cut + 1]!, "utf8")) as [number, string][]).map((r) => [r[0], r[1]])));
+if (process.argv[1]?.endsWith("real-watch.ts")) {
+  const a = process.argv.slice(3);
+  if (process.argv[2] === "prep") await prep(a[0]!, a[1]!, Number(a[2]), Number(a[3]), Number(a[4] ?? 99));
+  else {
+    const cut = a.indexOf("--kinds");
+    read(cut < 0 ? a : a.slice(0, cut), new Map(cut < 0 ? [] : (JSON.parse(readFileSync(a[cut + 1]!, "utf8")) as [number, string][]).map((r) => [r[0], r[1]])));
+  }
+  process.exit(0);
 }
-process.exit(0);

@@ -14,6 +14,7 @@
  */
 import { FAIRPLAY, lossForRating, ratingForLoss } from "@chessroyale/core";
 import { atRoomWatch, roomLine, roomPicks, roomRecord, type RoomPick } from "./room-record.ts";
+import { squadsTally, type SquadsTally } from "./squads-tally.ts";
 
 /** What a room picked in one position: each move → how many, their ratings added up, and the points it gave away. */
 export type RoomAnswers = Readonly<Record<string, readonly [n: number, ratings: number, loss: number]>>;
@@ -245,6 +246,8 @@ export interface FairSummary {
   /** Match strength: the engine rating over counted moves (null with none), and their average loss. */
   perf: number | null;
   avgLoss: number | null;
+  /** With nobody else's picks to compare with (Squads): the counted picks by position and pick, for Squads' own reading once the picks are deleted. */
+  tally?: SquadsTally;
   /** Counted moves that found the best, and the longest run of them in a row. */
   found: number;
   topStreak: number;
@@ -359,6 +362,7 @@ export function matchSignals(
     counted: counted.length,
     perf,
     avgLoss: avgLoss === null ? null : round2(avgLoss),
+    ...(counted.length && counted.every((m) => !m.crowd) ? { tally: squadsTally(moves) } : {}),
     found,
     topStreak,
     hard,

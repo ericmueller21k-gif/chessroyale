@@ -7,6 +7,7 @@
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelCheat, duelExpected, duelHonest } from "./duel-fairplay.ts";
+import type { Reading } from "./full-file.ts";
 import type { SquadsTally } from "./squads-tally.ts";
 
 export const SQUADS_READ = {
@@ -58,22 +59,11 @@ export interface SquadsMatchTally {
   tally: SquadsTally;
 }
 
-/** The surge's one shape for a reading (notes/briefs/anticheat-surge.md): the full file's `Reading`. */
-export interface SquadsReading {
-  name: string;
-  evidence: number;
-  games: number;
-  moves: number;
-  from: number;
-  to: number;
-  said: string;
-}
-
 /**
  * What a player's Squads matches say together, or null with too little. The smaller of two readings stands: every counted pick, and the
  * picks from move 15 on alone, so somebody who only prepared their openings is never read as an engine user for it.
  */
-export function squadsReading(matches: readonly SquadsMatchTally[], top?: number): SquadsReading | null {
+export function squadsReading(matches: readonly SquadsMatchTally[], top?: number): Reading | null {
   const xs = matches.filter((m) => m.tally.some((n) => n > 0));
   const sum = (from: number) => Array.from({ length: 9 }, (_, i) => xs.reduce((t, m) => t + (m.tally[from + i] ?? 0), 0));
   const [early, later] = [sum(0), sum(9)];

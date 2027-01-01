@@ -159,6 +159,20 @@ describe("the full file", () => {
     expect(fullFile(games({}), [{ read: () => say(2), of: { mode: "crowd" } }, { read: () => say(NaN), of: { mode: "crowd" } }, { read: () => null, of: { mode: "1 v 1" } }])).toMatchObject({ readings: [{ name: "New" }], sum: 2 });
   });
 
+  it("Squads' matches are read pick by pick from what each match kept, its moves deleted; a room's matches aren't", () => {
+    const squads = (k: number, engine: boolean): CrowdGame => {
+      const moves = Array.from({ length: 16 }, (_, i): FairMove => ({ ...pick(i, engine), ply: 20 + 2 * i, loss: engine ? 0 : [0, 3, 8, 12][i % 4]!, crowd: 0, crowdFound: 0 }));
+      return { at: NOW - k * HOUR, mode: "squads", summary: JSON.parse(JSON.stringify(matchSignals(moves, 1500))), moves: null, deepWait: false };
+    };
+    const read = (f: ReturnType<typeof fullFile>) => f.readings.find((r) => r.name === "Squads, every pick");
+    expect(read(fullFile(games({ crowd: list(4, (k) => squads(k, true)) })))).toMatchObject({ games: 4, moves: 64, of: { mode: "crowd" } });
+    expect(read(fullFile(games({ crowd: list(4, (k) => squads(k, true)) })))!.evidence).toBeGreaterThan(3);
+    expect(read(fullFile(games({ crowd: list(4, (k) => squads(k, false)) })))!.evidence).toBeLessThan(0);
+    // 50 v 50 keeps no such counts, and another mode without a room (a raid alone) isn't Squads.
+    expect(match(0, true).summary.tally).toBeUndefined();
+    expect(read(fullFile(games({ crowd: [...list(4, (k) => match(k, true)), ...list(4, (k) => ({ ...squads(k, true), mode: "boss" }))] })))).toBeUndefined();
+  });
+
   it("a check on trial is kept apart: out of the readings and the sum", () => {
     const say = (name: string, evidence: number): Reading => ({ name, evidence, games: 1, moves: 1, from: 0, to: 1, said: "" });
     const f = fullFile(games({}), [{ read: () => say("Proven", 2), of: { mode: "crowd" } }, { read: () => say("New", 9), of: { mode: "1 v 1" }, trial: true }]);
