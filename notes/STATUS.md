@@ -18,6 +18,11 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 05:14Z. ERIC'S TOP JOB (05:08Z):** two ranked 1 v 1 games in a row with nearly every move an engine's = straight into the silent pool, automatically, before the third game. Its own simple rule and PR, ahead of the finer reading: 1 v 1 helper builds it on the join's tip, J5 and J4 measure the bar (won positions counted). Owed to Eric before it goes live: how many it catches after two games, and how many honest people it gets wrong.
+- **#2014 open:** judges (claude/anticheat-judges 1140801dc, full-e2e, reviewed, ship). Best merged while nobody plays.
+- **Not engines:** reviewed (notes/review-not-engines.md): SHIP AFTER FIXES, F1 and F2 with the author session_01JuCWRs42FjvAVhBM1dZM31.
+- J1 joins quick moves, 50 v 50 and the duel onto claude/anticheat-full-file (87913cec3 has main). Stuck on the duel's sha: it joins e5401004 itself.
+
 - **Jan 1, 05:09Z. Judges' fixes are in** (claude/anticheat-judges 2b5688717), its reviewer looks again; PR body updated. Follow-ups: no jobs to a device that names no build (after a few days live); boss moves' own strike with Squads. SHIP → PR full-e2e.
 
 - **Jan 1, 05:06Z. J5: an engine on every move, today's 1 v 1 rule, 116 real players' games (planted):** caught after game 1 / 2 / 5: our judge's own best 30/66/88% (flattering), Stockfish 19 17/37/73, Stockfish 16 at phone speed 16/34/72, Stockfish 10 3/10/35, Ethereal 12 3/8/27, weak Stockfish 16 3/6/22, Toga II 1/3/6, Glaurung 1/3/5. Honest 0 of 109. Full page: notes/anticheat/many-engines-report.md. Won and lost positions being scored for the new reading (~35 min).
