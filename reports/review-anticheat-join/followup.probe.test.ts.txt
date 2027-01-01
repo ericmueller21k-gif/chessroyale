@@ -1,0 +1,74 @@
+// Probes for the review of the full file's follow-up (tree 77819d303): what F1's fix leaves. Rows written straight in; releases go through setCase and poolLeft, as poolAct calls them.
+import { describe, expect, it } from "vitest";
+import { createGuest, ensureSchema } from "../src/accounts.ts";
+import { caseOf, poolLeft, relevel, setCase } from "../src/fairplay.ts";
+import { memoryDb } from "./memory-db.ts";
+
+const T = 1_800_000_000_000;
+const MIN = 60_000;
+const strong = JSON.stringify({ score: 12, counted: 14, perf: 2700, evidence: 13, deepChecked: 14, deepMatch: 14 });
+async function world() {
+  const { sql } = memoryDb();
+  await ensureSchema(sql);
+  const ann = (await createGuest(sql, T - 90 * 86_400_000, "Ann")).user;
+  const add = (lobby: string, at: number, score = 5) =>
+    sql.run("INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, perf, score, level, summary, moves, deep_queued) VALUES (?, ?, 'crowd', ?, 14, 2700, ?, 'none', ?, '[]', 1)", ann.id, lobby, at, score, JSON.stringify({ evidence: score, score }));
+  const read = async (lobby: string, at: number) => {
+    await sql.run("UPDATE fairplay_matches SET summary = ?, score = 12, deep_done = 1, deep_queued = 0 WHERE lobby = ?", strong, lobby);
+    return (await relevel(sql, ann.id, at)).verdict.level;
+  };
+  const pool = () => setCase(sql, ann.id, "pool", "detection", "1 v 1: a test", T, null, "1v1");
+  const release = async (at: number, between: () => Promise<unknown> = async () => undefined) => {
+    const c = await caseOf(sql, ann.id);
+    await poolLeft(sql, ann.id, T, at);
+    await between();
+    return setCase(sql, ann.id, "watch", "anticheat", "a test", at, null, null, c);
+  };
+  return { sql, ann, add, read, pool, release };
+}
+
+describe("what the fix for F1 leaves", () => {
+  it("counts a waiting pool match once read, and pools them again for a person", async () => {
+    const w = await world();
+    await w.pool();
+    await w.add("IN", T + MIN);
+    expect(await w.release(T + 10 * MIN)).toBe("set");
+    expect(await w.read("IN", T + 20 * MIN)).toBe("ban");
+    expect([(await caseOf(w.sql, w.ann.id))?.status, await w.sql.first("SELECT mode, again FROM anticheat_pool")]).toEqual(["pool", { mode: "crowd", again: 1 }]);
+  });
+  it("(logged) a match from before the pooling, still waiting at the release", async () => {
+    const w = await world();
+    await w.add("BEFORE", T - MIN);
+    await w.pool();
+    await w.release(T + 10 * MIN);
+    console.log("before the pooling, read after the release:", await w.read("BEFORE", T + 20 * MIN));
+    const v = await world();
+    await v.add("BEFORE", T - MIN);
+    await v.pool();
+    console.log("before the pooling, read while pooled:", await v.read("BEFORE", T + 5 * MIN), (await caseOf(v.sql, v.ann.id))?.status, await v.sql.first("SELECT locked_at FROM anticheat_pool"));
+    await v.release(T + 10 * MIN);
+    console.log("... then released:", (await relevel(v.sql, v.ann.id, T + 20 * MIN)).verdict.level);
+  });
+  it("(logged) a match written between the list and the release, played just before it", async () => {
+    const w = await world();
+    await w.pool();
+    await w.release(T + 10 * MIN, () => w.add("LATE", T + 10 * MIN - 1));
+    console.log("written between, nothing else waiting:", await w.read("LATE", T + 20 * MIN));
+  });
+  it("a refused release leaves a line nothing reads", async () => {
+    const w = await world();
+    await w.pool();
+    await w.add("IN", T + MIN);
+    expect(await w.release(T + 10 * MIN, () => setCase(w.sql, w.ann.id, "watch", "admin:test", "a person", T + 9 * MIN))).toBe("changed");
+    expect(await w.sql.first("SELECT COUNT(*) AS n FROM anticheat_events WHERE kind = 'look'")).toEqual({ n: 1 });
+    expect(await w.read("IN", T + 20 * MIN)).toBe("none");
+  });
+  it("a person's decision after the release ends what the list still counts", async () => {
+    const w = await world();
+    await w.pool();
+    await w.add("IN", T + MIN);
+    await w.release(T + 10 * MIN);
+    await setCase(w.sql, w.ann.id, "closed", "admin:test", "a person", T + 15 * MIN);
+    expect(await w.read("IN", T + 20 * MIN)).toBe("none");
+  });
+});

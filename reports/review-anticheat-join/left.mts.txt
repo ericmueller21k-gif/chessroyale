@@ -1,0 +1,16 @@
+// poolLeft's and weighed's SQL on workerd's own D1.
+const root = process.argv[2]!;
+const { getPlatformProxy } = await import(`${root}/node_modules/wrangler/wrangler-dist/cli.js`).then((m: any) => m.getPlatformProxy ? m : m.default);
+const p = await getPlatformProxy({ configPath: process.argv[3]!, persist: false });
+const db: any = Object.values(p.env)[0];
+await db.batch([
+  db.prepare("CREATE TABLE fairplay_matches (id INTEGER PRIMARY KEY, user_id TEXT, played_at INTEGER, moves TEXT, deep_done INTEGER)"),
+  db.prepare("CREATE INDEX m_user ON fairplay_matches (user_id, played_at)"),
+  db.prepare("CREATE TABLE anticheat_events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, user_id TEXT NOT NULL, game TEXT, opp TEXT, points INTEGER, detail TEXT)"),
+  db.prepare("INSERT INTO fairplay_matches VALUES (1,'a',5,'[]',0),(2,'a',15,'[]',NULL),(3,'a',16,'[]',1),(4,'a',17,NULL,0),(5,'a',18,'[]',0),(6,'b',18,'[]',0)"),
+]);
+const src = (await import("node:fs")).readFileSync(`${root}/packages/server/src/fairplay.ts`, "utf8");
+const sql = src.slice(src.indexOf("export async function poolLeft")).match(/`([^`]+)`/)![1]!;
+for (const u of ["a", "nobody"]) console.log(u, (await db.prepare(sql).bind(20, u, 10).run()).meta.rows_read);
+console.log(await db.prepare("SELECT at, user_id, detail, json_extract(detail, '$.last') AS last, json_extract(detail, '$.left') AS left FROM anticheat_events").all().then((r: any) => r.results));
+await p.dispose();
