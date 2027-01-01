@@ -64,7 +64,7 @@ const levels = (pos: Pos) => Object.keys(pos.maia!).map(Number);
 export function person(pos: Pos, elo: number, likeliest = false): string {
   const ls = levels(pos);
   const step = ls[1]! - ls[0]!;
-  const at = Math.max(ls[0]!, Math.min(ls.at(-1)!, Math.round((elo + step * (rng() - 0.5)) / step) * step));
+  const at = Math.max(ls[0]!, Math.min(ls.at(-1)!, ls[0]! + Math.round((elo - ls[0]! + step * (rng() - 0.5)) / step) * step));
   const ms = pos.maia![at]!;
   if (likeliest) return ms[0]![0];
   let x = rng() * ms.reduce((t, m) => t + m[1], 0);
