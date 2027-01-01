@@ -125,10 +125,10 @@ const opened = (id: string, def: string, color: string, seed: number, etched = f
 };
 /**
  * Scene `bonus-opening` (Dec 23): a crate opening with a bonus item, playing from its start: the first card, "BONUS!", the bonus crate's
- * own opening and the end card with both items. The longest names, descriptions, an etching and a shine, so every key size shows the tallest card.
+ * own opening and the end card with both items. The longest names, descriptions, an etching, a shine and "Not tradeable" (a crate we gave, Jan 1), so every key size shows the tallest card.
  */
 export function BonusOpeningScene() {
-  const roll = { ...opened("bo1", "magician-staff", "red", 11), opened: { crate: "boss-tiger", ...opened("bo2", "magician-cape", "blue", 12, true) } };
+  const roll = { ...opened("bo1", "magician-staff", "red", 11), noTrade: true as const, opened: { crate: "boss-tiger", ...opened("bo2", "magician-cape", "blue", 12, true), noTrade: true as const } };
   return <CrateOpening crate={crateDef("beta-001")!} force={{}} opener={() => Promise.resolve(roll)} onClose={noop} />;
 }
 /** Scene `free-crate` (Dec 27): a finished tutorial's free crate from its start, the longest boss crate's name. */

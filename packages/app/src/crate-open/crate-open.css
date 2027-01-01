@@ -618,6 +618,24 @@
   gap: 4px;
   padding-block: 12px;
 }
+/* ("Shiny!" and "Not tradeable" share a row on it, and a wide screen keeps its three buttons in one in every language: Jan 1.) */
+.reveal-marks {
+  display: contents;
+}
+.paired .reveal-marks:not(:empty) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+@media (min-width: 700px) {
+  .reveal-pair + .reveal-actions {
+    gap: 6px;
+  }
+  .reveal-pair + .reveal-actions > .ff-button {
+    padding-inline: 5px;
+  }
+}
 /* (A short phone: the card with both tiles starts higher and its picture is smaller, with the item that rises into it, so its buttons
    stay on the screen.) */
 @media (max-width: 899px) and (max-height: 780px) {

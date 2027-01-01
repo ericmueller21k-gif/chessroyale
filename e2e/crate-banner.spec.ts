@@ -613,17 +613,19 @@ for (const motion of ["no-preference", "reduce"] as const)
     await expect(layer).toHaveCount(0);
   });
 
-/** The tallest end card (shiny, an etching, the longest description: scene `bonus-opening`) on an upright tablet, the tightest: its foot was cut. */
-test("crates: the end card with both items ends above the page's foot on an upright tablet", { tag: "@phone-only" }, async ({ page }) => {
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await page.goto("/?scene=bonus-opening");
-  const { card, pair } = bonusParts(page);
-  await expect(pair).toBeVisible({ timeout: 60_000 });
-  await expect(card.getByTestId("reveal-etching")).toBeVisible();
-  await expect(card.locator(".reveal-shiny")).toBeVisible();
-  // (Polled: the card's last scale-in frames.)
-  await expect.poll(async () => { const b = (await card.boundingBox())!; return 1024 - (b.y + b.height); }).toBeGreaterThanOrEqual(8);
-});
+/** The tallest end card (shiny, an etching, the longest description, "Not tradeable": scene `bonus-opening`) on an upright tablet, the tightest: its foot was cut. German has the longest buttons (Jan 1). */
+for (const lang of ["en", "de"])
+  test(`crates: the end card with both items ends above the page's foot on an upright tablet, in ${lang}`, { tag: "@phone-only" }, async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    await page.goto(`/?scene=bonus-opening&lang=${lang}`);
+    const { card, pair } = bonusParts(page);
+    await expect(pair).toBeVisible({ timeout: 60_000 });
+    await expect(card.getByTestId("reveal-etching")).toBeVisible();
+    await expect(card.locator(".reveal-shiny")).toBeVisible();
+    await expect(card.locator(".not-tradeable")).toBeVisible();
+    // (Polled: the card's last scale-in frames.)
+    await expect.poll(async () => { const b = (await card.boundingBox())!; return 1024 - (b.y + b.height); }).toBeGreaterThanOrEqual(8);
+  });
 
 /** Every etching's name whole in the reveal's cream box (Dec 24: "Knights taken …"), inside the card, the box as tall as ever so nothing under it moves. */
 test("crates: every etching's name is whole on the reveal card, at every key size", { tag: "@phone-only" }, async ({ page }) => {

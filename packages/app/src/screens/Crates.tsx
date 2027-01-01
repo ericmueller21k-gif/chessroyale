@@ -1922,8 +1922,10 @@ function RevealDetails({ item, etching, again, quiet, forge = false, toSmith, fr
         {finishLine(item)}
         {shiny && <Glyph id="sparkle" label={t("locker.shinyMark")} class="glyph-after" />}
       </span>
-      {shiny && <span class="reveal-shiny">{t("crates.shiny")}</span>}
-      {(hc || forge || noTrade) && <NotTradeable />}
+      <div class="reveal-marks">
+        {shiny && <span class="reveal-shiny">{t("crates.shiny")}</span>}
+        {(hc || forge || noTrade) && <NotTradeable />}
+      </div>
       {/* (Scoresheets, Dec 17: the item's own etching from its crate, on scoresheet paper, at 0.) */}
       {etching && (
         <div class="reveal-etch" data-testid="reveal-etching">
