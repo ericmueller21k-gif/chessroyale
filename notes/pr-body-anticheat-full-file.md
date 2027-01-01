@@ -19,7 +19,7 @@ Eric, Jan 1: "If someone gets reported twice, maybe they go through a deeper [ch
 
 New: `anticheat/full-file.test.ts`, `anticheat/plain-answers.test.ts`, `server/fairplay-file.test.ts`, one check in `fairplay-duel-detection.test.ts`. None guards a rule in `docs/rules/eric.md`.
 
-**Tests:** TESTS_LINE
+**Tests:** on ed5519f0e, the typecheck and every unit test of `packages/server` (4,144), `packages/app` (5,648, 4 skipped), `packages/core` and `packages/anticheat` (885 together) pass. The file's SQL ran on wrangler's local D1. The e2e suite hasn't run: `settings.ts` changes, so the PR runs all of it.
 
 **Lane:** full (`full-e2e`): a new table and fair play. Needs an independent review. Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`, `-plain-answers.md`.
 
