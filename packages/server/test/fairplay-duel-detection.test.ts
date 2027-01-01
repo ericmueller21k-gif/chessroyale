@@ -470,7 +470,7 @@ describe("a flag from the games, for a person", () => {
     expect(every(ann).evidence).toBeGreaterThan(10);
     expect(every(ann).said).toMatch(/^In their newest \d games of 1 v 1, \d+ moves measured against a person at \d+( to \d+)? are more than 1,000 times likelier from an engine user/);
     expect(every(bob).evidence).toBeLessThan(3);
-    expect(ann.missing).toContain("1 game of 1 v 1 still waiting for the first check.");
+    expect(ann.missing).toContain("1 game of 1 v 1 still waiting for some of its numbers.");
   });
 
   it("the case page's 1 v 1 level: one line open, the numbers folded without the case's reason again, and the games that were read before the ones that weren't", async () => {

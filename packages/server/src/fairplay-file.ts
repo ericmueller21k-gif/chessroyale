@@ -14,6 +14,7 @@ import { fullFile, type CrowdGame, type FairMove, type FairSummary, type FullFil
 import type { Sql } from "./accounts.ts";
 import { REPORT_COUNTS } from "./fairplay.ts";
 import { duelInputs } from "./fairplay-duel.ts";
+import { signedInSql } from "./signed-in.ts";
 
 const DAY = 86_400_000;
 const F = FAIRPLAY.file;
@@ -24,7 +25,9 @@ const OPEN = "('watch', 'review', 'pool')";
 export interface StoredFile {
   why: string;
   askedAt: number;
-  /** Null: waiting for the schedule to build it. */
+  /** The last try to build it. Null: waiting for the schedule. */
+  triedAt: number | null;
+  /** When `file` was built: later than that, a try failed. */
   builtAt: number | null;
   file: FullFile | null;
 }
@@ -40,14 +43,16 @@ const parse = <T>(s: string | null): T | null => {
 /** A player's file, or null for none. */
 export async function fileOf(sql: Sql, userId: string): Promise<StoredFile | null> {
   const r = await sql.first<{ why: string; asked_at: number; built_at: number | null; file: string | null }>("SELECT why, asked_at, built_at, file FROM fairplay_files WHERE user_id = ?", userId);
-  return r && { why: r.why, askedAt: r.asked_at, builtAt: r.built_at, file: parse<FullFile>(r.file) };
+  const file = r && parse<FullFile & { builtAt: number }>(r.file);
+  return r && { why: r.why, askedAt: r.asked_at, triedAt: r.built_at, builtAt: file?.builtAt ?? null, file };
 }
 
 const ASKED = "ON CONFLICT (user_id) DO UPDATE SET why = excluded.why, asked_at = excluded.asked_at";
 
-/** SQL over the reports row `k`: its reporter shares a device with another reporter of the same player, whose id comes first: one person, counted once. */
+/** SQL over the reports row `k`: its reporter shares a device with another signed-in reporter of the same player, whose id comes first: one person, counted once. */
 const SAME_PERSON = `EXISTS (SELECT 1 FROM fairplay_devices da JOIN fairplay_devices db ON db.device = da.device AND db.user_id < da.user_id
-      JOIN reports r2 ON r2.reporter = db.user_id AND r2.target = k.target AND r2.reason = 'Cheating' AND r2.at > ?2 WHERE da.user_id = k.reporter)`;
+      JOIN reports r2 ON r2.reporter = db.user_id AND r2.target = k.target AND r2.reason = 'Cheating' AND r2.at > ?2
+      JOIN users u ON u.id = db.user_id AND ${signedInSql("u.")} WHERE da.user_id = k.reporter)`;
 
 /**
  * Asks for the files that are due: a player sent to review or the pool since their last file was asked for; one whose 1 v 1 games are at
@@ -76,9 +81,9 @@ async function askFiles(sql: Sql, now: number): Promise<void> {
     `INSERT INTO fairplay_files (user_id, why, asked_at)
      SELECT k.target, 'reported for cheating by ' || COUNT(DISTINCT k.reporter) || ' people', ?1 FROM reports k JOIN users u ON u.id = k.target AND u.resident IS NOT 1 LEFT JOIN fairplay_files f ON f.user_id = k.target
      WHERE k.target IN (SELECT target FROM reports WHERE reason = 'Cheating' AND at > ?2 GROUP BY target HAVING COUNT(DISTINCT reporter) >= ?3)
-       AND k.at > MAX(?2, COALESCE(f.asked_at, 0)) AND COALESCE(f.asked_at, 0) <= ?4
+       AND k.at > ?2 AND k.at > COALESCE(f.asked_at, 0) AND COALESCE(f.asked_at, 0) <= ?4
        AND NOT EXISTS (SELECT 1 FROM fairplay_cases b WHERE b.user_id = k.target AND b.status = 'banned')
-       AND NOT ${SAME_PERSON} AND ${REPORT_COUNTS(now)}
+       AND NOT ${SAME_PERSON} AND ${REPORT_COUNTS}
      GROUP BY k.target HAVING COUNT(DISTINCT k.reporter) >= ?3 LIMIT 20 ${ASKED}`,
     now,
     now - F.reportDays * DAY,
@@ -110,13 +115,13 @@ export async function gamesOf(sql: Sql, userId: string, now: number): Promise<Pl
 /** Builds the file an account was asked for (fairplay_files has its row; an account gone meanwhile has none, and nothing is written). */
 async function buildFile(sql: Sql, userId: string, now: number): Promise<FullFile> {
   const file = fullFile(await gamesOf(sql, userId, now));
-  await sql.run("UPDATE fairplay_files SET built_at = ?, waiting = ?, file = ? WHERE user_id = ?", now, file.waiting, JSON.stringify(file), userId);
+  await sql.run("UPDATE fairplay_files SET built_at = ?, waiting = ?, file = ? WHERE user_id = ?", now, file.waiting, JSON.stringify({ ...file, builtAt: now }), userId);
   return file;
 }
 
-/** The case page's button: the file asked for and built now. Null for an account that isn't there. */
+/** The case page's button: the file asked for and built now. Null for an account that isn't there, and for a resident. */
 export async function fileNow(sql: Sql, userId: string, now: number): Promise<FullFile | null> {
-  const asked = await sql.first(`INSERT INTO fairplay_files (user_id, why, asked_at) SELECT id, 'an admin asked', ?2 FROM users WHERE id = ?1 ${ASKED} RETURNING user_id`, userId, now);
+  const asked = await sql.first(`INSERT INTO fairplay_files (user_id, why, asked_at) SELECT id, 'an admin asked', ?2 FROM users WHERE id = ?1 AND resident IS NOT 1 ${ASKED} RETURNING user_id`, userId, now);
   return asked ? buildFile(sql, userId, now) : null;
 }
 
@@ -141,7 +146,7 @@ export async function filesRun(sql: Sql, now: number, failed: (e: Error) => void
       built++;
     } catch (e) {
       failed(new Error(`fair play full file: ${user_id}'s failed: ${String(e)}`));
-      // (So one that always fails never holds up the others.)
+      // (So one that always fails never holds up the others. The file it had keeps its own `builtAt`.)
       await sql.run("UPDATE fairplay_files SET built_at = ?, waiting = 1 WHERE user_id = ?", now, user_id);
     }
   }

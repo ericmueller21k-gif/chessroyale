@@ -121,12 +121,25 @@ describe("the full file", () => {
     expect(f.readings).toEqual([]);
     expect(f.waiting).toBe(3);
     expect(f.missing).toEqual([
-      "Too few games for any check to say anything.",
-      "2 games of 1 v 1 still waiting for the first check.",
+      "Too little in their 1 v 1 games for any check to say anything.",
+      "Too little in their crowd matches for any check to say anything.",
+      "2 games of 1 v 1 still waiting for some of their numbers.",
       "1 game still waiting for the deep check.",
       "1 crowd match left out: fewer than 4 counted moves.",
     ]);
-    expect(fullFile(games({})).missing).toEqual(["No checked 1 v 1 games.", "No crowd matches.", "Too few games for any check to say anything."]);
+    expect(fullFile(games({})).missing).toEqual(["No checked 1 v 1 games.", "No crowd matches."]);
+  });
+
+  it("says it when one mode has too little to read and the other has a reading; a short match whose moves are deleted is counted once; the deep check's count is of the games whose moves are kept", () => {
+    const five = list(5, (k) => match(k, true));
+    const gone = (g: CrowdGame): CrowdGame => ({ ...g, moves: null, summary: { ...g.summary, deepChecked: 3 } });
+    const f = fullFile(games({ duel: [duel(0, 1, { deep: duel(0, 1).moves }), duel(1, 1)], crowd: [...five, gone(match(6, true)), gone(match(7, true, 2))] }));
+    expect(f.missing).toEqual([
+      "Too little in their 1 v 1 games for any check to say anything.",
+      "1 crowd match read from its summary: the moves are deleted.",
+      "1 crowd match left out: fewer than 4 counted moves.",
+    ]);
+    expect(f.games).toEqual({ duel: 2, crowd: 7, deep: 1 });
   });
 
   it("checks of the same games are averaged, different games added: a check said twice, or one over all the games, never adds the same games again", () => {

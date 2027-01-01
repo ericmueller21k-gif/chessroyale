@@ -830,7 +830,7 @@ export async function handleAdmin(
     } else if (action === "file") {
       // The full file (fairplay-file.ts): every check on every stored game, built now. It changes nothing else.
       const f = await fileNow(sql, m[1]!, now);
-      note = f ? `Full file built: ${f.readings.length} ${f.readings.length === 1 ? "reading" : "readings"}.` : "No account to read.";
+      note = f ? `Full file built: ${f.readings.length} ${f.readings.length === 1 ? "reading" : "readings"}.` : "No file: the account is gone, or it's a resident.";
     } else if (action === "deep") {
       // The deep re-check of this player's matches now, whatever the hour (within the day's budget), on the engine server.
       const d = deepSearch ? await deepCheckRun(sql, deepSearch, now, { all: true, userId: m[1]!, mail, perRun: 60 }) : null;
@@ -1362,17 +1362,17 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
   return said.join(" ");
 }
 
-/** The full file (fairplay-file.ts): what every check says of every stored game, for a person to weigh; nothing acts on it. */
+/** The full file (fairplay-file.ts): what every check says of the games stored, for a person to weigh; nothing acts on it. */
 export function fileCard(s: StoredFile | null): string {
   const button = `<form class="row" method="post"><button name="action" value="file">${s?.file ? "Build it again now" : "Build the full file now"}</button></form>`;
-  const intro = `<h2>The full file</h2><p class="muted">Every check, read over every stored game. It's for you to weigh: nothing acts on it. An honest player who prepares their openings can read high here, and how far the checks overlap isn't measured yet.</p>`;
+  const intro = `<h2>The full file</h2><p class="muted">Every check, read over the newest ${FAIRPLAY.file.games} games of 1 v 1 and the newest ${FAIRPLAY.file.games} crowd matches. It's for you to weigh: nothing acts on it. An honest player who prepares their openings can read high here, and how far the checks overlap isn't measured yet.</p>`;
   if (!s) return `${intro}<div class="card">No file. One is made when ${FAIRPLAY.file.reporters} different people report a player for cheating, when their case reaches review or the pool, or when their 1 v 1 games reach watch.${button}</div>`;
   const f = s.file;
-  if (!f) return `${intro}<div class="card">Asked for ${when(s.askedAt)}: ${esc(s.why)}. ${s.builtAt ? "The last try failed; it's tried again later." : "It's built within about 15 minutes."}${button}</div>`;
+  if (!f) return `${intro}<div class="card">Asked for ${when(s.askedAt)}: ${esc(s.why)}. ${s.triedAt ? "The last try failed." : `It waits its turn: every 15 minutes, up to ${FAIRPLAY.file.perRun} files are built.`}${button}</div>`;
   const n = (x: number, one: string, many: string) => `${x} ${x === 1 ? one : many}`;
   const rows = f.readings.map((r) => `<tr><td>${esc(r.name)}</td><td><b>${r.evidence}</b></td><td class="wrap">${esc(r.said)}</td><td>${when(r.from).slice(0, 10)} to ${when(r.to).slice(0, 10)}</td></tr>`).join("");
-  return `${intro}<div class="card"><b>All together: ${f.sum}</b>${f.readings.length ? ` (${esc(inWords(f.sum))})` : ""} · built ${when(s.builtAt)} · ${esc(s.why)}${s.askedAt > (s.builtAt ?? 0) ? " · asked for again since" : ""}
-<br>${n(f.games.duel, "game of 1 v 1", "games of 1 v 1")} and ${n(f.games.crowd, "crowd match", "crowd matches")} stored, ${f.games.deep} of them read by the deep check.
+  return `${intro}<div class="card"><b>All together: ${f.sum}</b>${f.readings.length ? ` (${esc(inWords(f.sum))})` : ""} · built ${when(s.builtAt)} · ${esc(s.why)}${s.askedAt > (s.builtAt ?? 0) ? " · asked for again since" : ""}${(s.triedAt ?? 0) > (s.builtAt ?? 0) ? ` · a try ${when(s.triedAt)} failed` : ""}
+<br>${n(f.games.duel, "game of 1 v 1", "games of 1 v 1")} and ${n(f.games.crowd, "crowd match", "crowd matches")} in it. Of those whose moves are still kept, the deep check has read ${f.games.deep}.
 ${rows ? `<div class="scroll"><table><tr><th>Check</th><th>Evidence</th><th>What it says</th><th>Games from</th></tr>${rows}</table></div>` : ""}
 ${f.missing.length ? `<p><b>Missing:</b> ${f.missing.map(esc).join(" ")}</p>` : ""}
 <p class="muted">Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added.</p>${button}</div>`;

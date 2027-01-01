@@ -117,7 +117,7 @@ const duelSlow: Reader = ({ duel }) => {
   const weights = xs.flatMap((x) => x.weights);
   const raw = shareEvidence(weights);
   const evidence = raw <= 0 ? raw : Math.max(0, round2(raw - FAIRPLAY.duel.slow.step * xs.length));
-  return { name: "1 v 1, older games", evidence, games: xs.length, moves: weights.length, ...span(xs.map((x) => x.g)), said: `In the ${duels(xs.length)} before those, ${count(weights.length, "move")} are ${inWords(evidence)}, after the allowance made for a long run of games.` };
+  return { name: "1 v 1, older games", evidence, games: xs.length, moves: weights.length, ...span(xs.map((x) => x.g)), said: `In ${duels(xs.length)} from longer ago, ${count(weights.length, "move")} are ${inWords(evidence)}, after the allowance made for a long run of games.` };
 };
 
 /** The same newest games against a player who takes the engine's 2nd or 3rd choice. */
@@ -207,7 +207,7 @@ export interface FullFile {
   sum: number;
   /** Readings of checks on trial: not in the sum, and shown to nobody yet. */
   trial: FiledReading[];
-  /** Games and matches stored, and how many of them the deep check has read. */
+  /** Games and matches read for it, and of those whose moves are still kept, how many the deep check has read. */
   games: { duel: number; crowd: number; deep: number };
   /** What's missing, in words. */
   missing: string[];
@@ -228,18 +228,19 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
   const past = duel.filter((g) => !inRange(g)).length;
   // (No weight for any of their moves: too short, none that counts, or an anchored game with no prices at the top of their rating.)
   const silent = duel.filter((g) => inRange(g) && !duelWeights(g).length).length;
-  const cleared = crowd.filter((g) => !g.moves).length;
-  const short = crowd.filter((g) => g.summary.counted < FAIRPLAY.levels.reviewCounted).length;
+  const isShort = (g: CrowdGame) => g.summary.counted < FAIRPLAY.levels.reviewCounted;
+  const cleared = crowd.filter((g) => !g.moves && !isShort(g)).length;
+  const short = crowd.filter(isShort).length;
+  const silentMode = (mode: ReadsOf["mode"]) => !readings.some((r) => r.of.mode === mode);
   const missing = [
-    ...(duel.length ? [] : ["No checked 1 v 1 games."]),
-    ...(crowd.length ? [] : ["No crowd matches."]),
-    ...(readings.length ? [] : ["Too few games for any check to say anything."]),
-    ...(duelWaiting ? [`${duels(duelWaiting)} still waiting for the first check.`] : []),
+    ...(!duel.length ? ["No checked 1 v 1 games."] : silentMode("1 v 1") ? ["Too little in their 1 v 1 games for any check to say anything."] : []),
+    ...(!crowd.length ? ["No crowd matches."] : silentMode("crowd") ? ["Too little in their crowd matches for any check to say anything."] : []),
+    ...(duelWaiting ? [`${duels(duelWaiting)} still waiting for some of ${duelWaiting === 1 ? "its" : "their"} numbers.`] : []),
     ...(deepWait ? [`${count(deepWait, "game")} still waiting for the deep check.`] : []),
     ...(past ? [`${duels(past)} left out: past ${FAIRPLAY.duel.human.levelMax} these checks read any strong player as an engine.`] : []),
     ...(silent ? [`${duels(silent)} left out: no counted move, or none priced yet at the level a review reads.`] : []),
     ...(cleared ? [`${count(cleared, "crowd match", "crowd matches")} read from ${cleared === 1 ? "its" : "their"} summary: the moves are deleted.`] : []),
     ...(short ? [`${count(short, "crowd match", "crowd matches")} left out: fewer than ${FAIRPLAY.levels.reviewCounted} counted moves.`] : []),
   ];
-  return { readings, sum: addUp(readings), trial: onTrial, games: { duel: duel.length, crowd: crowd.length, deep: duel.filter((g) => g.deep?.length).length + crowd.filter((g) => g.summary.deepChecked > 0).length }, missing, waiting: duelWaiting + deepWait };
+  return { readings, sum: addUp(readings), trial: onTrial, games: { duel: duel.length, crowd: crowd.length, deep: duel.filter((g) => g.deep?.length).length + crowd.filter((g) => g.moves && g.summary.deepChecked > 0).length }, missing, waiting: duelWaiting + deepWait };
 }

@@ -294,8 +294,8 @@ export default {
       // that ended on Dec 31 are read again (fairplay.ts).
       await step("fairplay-reports", (sql) => placeWaiting(sql, Date.now()));
       await step("fairplay-old-cases", (sql) => letGoOld(sql, Date.now()));
-      // Fair play's full files (fairplay-file.ts): every check on every stored game of a player two people reported, or who reached watch, for
-      // a person to look at. Bounded by its own limits; nothing acts on them.
+      // Fair play's full files (fairplay-file.ts): every check on the stored games of a player two people reported, sent to review or the pool, or
+      // at 1 v 1's watch, for a person to look at. Bounded by its own limits; nothing acts on them.
       await step("fairplay-files", async (sql) => {
         const r = await filesRun(sql, Date.now(), failed("fairplay-files"));
         if (r.built) console.log(`fair play full files: ${r.built} built`);

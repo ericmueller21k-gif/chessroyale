@@ -85,6 +85,35 @@ describe("who gets a full file", () => {
     expect(await filesRun(sql, T + 20 + 2 * FAIRPLAY.reports.placeDays * DAY)).toEqual({ built: 0 });
   });
 
+  it("a report past its reporter's limits never counts, not even once the week is over", async () => {
+    const { sql, ann, bo } = await world();
+    const n = FAIRPLAY.reports.placesPerReporter;
+    for (let i = 0; i < 3 * n; i++) {
+      const t = await player(sql, `T${i}`);
+      for (const p of [ann, bo]) {
+        await sharedGame(sql, p.id, t.id);
+        await reportPlayer(sql, p, t.id, "Cheating", null, T + i);
+      }
+    }
+    await filesRun(sql, T + DAY);
+    expect(await asked(sql)).toHaveLength(n);
+    await filesRun(sql, T + (FAIRPLAY.reports.placeDays + 1) * DAY);
+    expect(await asked(sql)).toHaveLength(n);
+  });
+
+  it("a guest's report, which never counts, hides no signed-in reporter on the same device", async () => {
+    const { sql, target, ann, bo } = await world();
+    const guest = (await createGuest(sql, 1000, "Guest")).user;
+    // (The guest's id first: the one the count would keep.)
+    await sql.run("UPDATE users SET id = '0-guest' WHERE id = ?", guest.id);
+    const first = { ...guest, id: "0-guest" };
+    await sharedGame(sql, first.id, target.id);
+    for (const p of [first, ann]) await sql.run("INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES ('one', ?, ?, ?)", p.id, T, T);
+    for (const p of [first, ann, bo]) await reportPlayer(sql, p, target.id, "Cheating", null, T);
+    await filesRun(sql, T + 1);
+    expect(await asked(sql)).toEqual([target.id]);
+  });
+
   it("a player sent to review gets one, and another when they're back there; never for a crowd watch, never a resident", async () => {
     const { sql, target, ann, bo } = await world();
     await raiseCase(sql, bo.id, "watch", "detection", "one match at 3", T);
@@ -93,6 +122,8 @@ describe("who gets a full file", () => {
     await setCase(sql, ann.id, "review", "admin:mod@example.com", "a look", T);
     expect(await filesRun(sql, T + 1)).toEqual({ built: 1 });
     expect(await asked(sql)).toEqual([target.id]);
+    expect(await fileNow(sql, ann.id, T + 1)).toBeNull();
+    expect(await fileOf(sql, ann.id)).toBeNull();
     await raiseCase(sql, target.id, "review", "detection", "another match", T + 2);
     expect(await filesRun(sql, T + 3)).toEqual({ built: 0 });
     await setCase(sql, target.id, "cleared", "admin:mod@example.com", "nothing there", T + 4);
@@ -167,7 +198,13 @@ describe("a full file", () => {
     expect(await filesRun(failing, T, (e) => errors.push(e.message))).toEqual({ built: 1 });
     expect(errors).toEqual([expect.stringContaining(target.id)]);
     expect((await fileOf(sql, ann.id))!.file).not.toBeNull();
-    expect(fileCard(await fileOf(sql, target.id))).toContain("The last try failed");
+    expect(fileCard(await fileOf(sql, target.id))).toContain("The last try failed.");
+    // A file already built keeps the day it was built, and the page says a try failed since.
+    await fileNow(sql, target.id, T + DAY);
+    await sql.run("UPDATE fairplay_files SET waiting = 1");
+    await filesRun(failing, T + 2 * DAY, () => undefined);
+    expect(await fileOf(sql, target.id)).toMatchObject({ builtAt: T + DAY, triedAt: T + 2 * DAY });
+    expect(fileCard(await fileOf(sql, target.id))).toMatch(/built 2027-01-02.* a try 2027-01-03.* failed/);
   });
 
   it("the case page's button builds it and the card shows each check's sentence, the sum and what's missing; the reviewer's file has none of it", async () => {
