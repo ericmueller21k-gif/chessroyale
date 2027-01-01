@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 11:50Z. #2022 merged** (a426b0271; 100 passed, 0/0): main's check is green again. The proof's Cup fix got SHIP at f5e16bd36 (one rare case left, one line, its helper has it).
+
 - **Jan 1, 11:45Z. #2023: the second reading** (claude/anticheat-duel 80578a038, full-e2e running beside its review; holds #2022's commit too). Merge after #2022 and the reviewer's SHIP. The director's public key is `notes/anticheat/exam-pub.pem`: helpers seal FILES to it, never their own keys.
 
 - **Jan 1, 11:33Z. MAIN'S CHECK IS RED since #2020** (28d776a41: one new unit test, 5.1 s against a 5 s limit; nothing wrong in the game). **#2022 (now f3483ed71) fixes it**: merge it first. The proof's Cup fix (c2433b732) got NOT YET from the reviewer: still held 72 h if the locked winner is freed or banned before their prize is checked, and games from before the lock count as read; its helper has the change. Until it's live: don't free or ban a locked Cup winner before the prize shows as checked.
