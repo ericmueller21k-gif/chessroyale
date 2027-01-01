@@ -747,23 +747,28 @@ for (const [moves, how, asked, told, unanswered] of [
     await expect(page).toHaveURL(/\/town/);
     expect(await page.evaluate(() => [...(window as any).__said])).toEqual([told]);
     if (how !== "kicked" || unanswered) return;
-    // (As many rows as without the life, in each language at each key size.)
-    const words = ["en", "es", "pt-BR", "fr", "de", "ru"].map((l) => JSON.parse(readFileSync(new URL(`../packages/app/src/i18n/notices/${l}.json`, import.meta.url), "utf8")));
+    // (As many rows as without the life, in each language at each key size: every line measured in one call a size. Jan 1: a call a line, 96 in
+    // all, took a slow runner past the test's time.)
+    const lines = ["en", "es", "pt-BR", "fr", "de", "ru"].map((l) => {
+      const w = JSON.parse(readFileSync(new URL(`../packages/app/src/i18n/notices/${l}.json`, import.meta.url), "utf8"));
+      return [w["notices.kickedFloorLife"], w["notices.leftKicked"]] as [string, string];
+    });
     for (const { width, height } of KEY_SIZES) {
       await page.setViewportSize({ width, height });
-      for (const w of words) {
-        const rows = (text: string) =>
-          page.locator(".hb-note-text").evaluate((e, text) => {
-            const was = e.firstChild!.nodeValue;
-            e.firstChild!.nodeValue = text;
-            const range = document.createRange();
-            range.selectNodeContents(e);
-            const n = new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
-            e.firstChild!.nodeValue = was;
-            return n;
-          }, text);
-        expect(await rows(w["notices.kickedFloorLife"]), `${width}: ${w["notices.kickedFloorLife"]}`).toBeLessThanOrEqual(await rows(w["notices.leftKicked"]));
-      }
+      const longer = await page.locator(".hb-note-text").evaluate((e, lines) => {
+        const words = e.firstChild!;
+        const was = words.nodeValue;
+        const rows = (text: string) => {
+          words.nodeValue = text;
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        };
+        const over = lines.map(([life, plain]) => ({ life, rows: rows(life), plain: rows(plain) })).filter((l) => !l.rows || l.rows > l.plain);
+        words.nodeValue = was;
+        return over;
+      }, lines);
+      expect(longer, `${width}: lines on more rows than without the life`).toEqual([]);
     }
     await page.getByRole("button", { name: "OK", exact: true }).click();
     await expect(page.locator(".hb-note")).toHaveCount(0);
