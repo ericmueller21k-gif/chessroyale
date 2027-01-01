@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 15:56Z. PR #2028: the 1 v 1 re-score** (claude/anticheat-judges 31d4bef10, full-e2e), reviewer session_01JuCWRsQQMKJo4kN1dLbQYc (review/duel-rescore), author session_01JuCWRtWVkafY8ikhuYHd1q. Merge needs its SHIP and its own green run.
+- The read's script fixed at claude/way-out 8dd90d5c9 (page b334593be: the old line failed by luck a third to half of the time; all cheater lines together 3.4%). The 1 v 1 helper rehearses with it, then reads the 246 without another word from me.
+
 - **Jan 1, 15:46Z.** Engine batches running again with the right Stockfish 16: the 246 as 53160307406, the rehearsal's 60 as 53160288119; done about 16:40 to 17:10Z. Reviewer of the way out: session_01JuCWRsh7BvgY77eTYxR9Nc (review/way-out). **The 1 v 1 helper opens the 246 only when I pass on the reviewer's answer on the read's script (point 7).**
 
 - **Jan 1, 15:41Z.** The way out: page and read script at claude/way-out 02e8d625f (the changed line fails by luck about 1 in 10,000, under 1 in 50 in a hard case); the live rule drafted at cd7421674, off (`FAIRPLAY.anticheat.release.odds.on`), same as the measured b4 in all 288 made-up stays. Its independent review starts now (`notes/briefs/review-way-out.md`), so a pass goes straight to the PR (full-e2e).
