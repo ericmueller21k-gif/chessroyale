@@ -5,6 +5,9 @@
  *
  *   npx tsx packages/sim/scripts/case-reader/compare.ts <players.jsonl[.gz]> <numbers.json | -> <answers…> [--set learn] [--games 30] [--rate 10]
  *
+ * Last, the first gate: Maia prices only the game's own level for everybody, and the two others only for players that first reading doesn't
+ * call clearly honest. For a few gates: how many honest players still need the others, and the engine users caught with all three who'd be lost.
+ *
  * Its tables go to the director by message.
  */
 import { readFileSync } from "node:fs";
@@ -31,16 +34,25 @@ const NAMES = ["plain sum", ...VERSIONS.map(([name]) => name)];
 interface Row extends CaseAnswer {
   p: string;
   evidence: number[];
+  /** Every story, from Maia at the game's own level alone. */
+  first: number;
   moves: number;
 }
 type Load = { players: CasePlayer[]; numbers: StoryNumbers };
 
-function read(p: CasePlayer, n: StoryNumbers): Pick<Row, "p" | "evidence" | "moves"> {
+/** The player as Maia's first call alone leaves them: the game's own level, no others. */
+const ownLevel = (p: CasePlayer): CasePlayer => ({
+  ...p,
+  games: p.games.map(({ top: _, ...g }) => ({ ...g, levels: [g.levels[g.own]!], own: 0, moves: g.moves.map((m) => (m.maia ? { ...m, maia: [m.maia[g.own]!] } : m)) })),
+});
+
+function read(p: CasePlayer, n: StoryNumbers): Pick<Row, "p" | "evidence" | "first" | "moves"> {
   const plain = plainReading(p, undefined, 0);
   const { tables, rd } = caseTables(p, n);
   const logs = storyLogs(tables, rd, n);
   const prior = (on: readonly CaseStory[]) => Object.fromEntries(Object.entries(n.prior).map(([s, x]) => [s, on.includes(s as CaseStory) ? x : 0])) as StoryNumbers["prior"];
-  return { p: p.id, moves: plain.moves, evidence: [plain.evidence, ...VERSIONS.map(([, on]) => storyEvidence(logs, { trust: n.trust, prior: prior(on) }))] };
+  const one = caseTables(ownLevel(p), n);
+  return { p: p.id, moves: plain.moves, first: storyEvidence(storyLogs(one.tables, one.rd, n), n), evidence: [plain.evidence, ...VERSIONS.map(([, on]) => storyEvidence(logs, { trust: n.trust, prior: prior(on) }))] };
 }
 
 if (!isMainThread) {
@@ -76,5 +88,13 @@ if (!isMainThread) {
       const e = rs.map((r) => r.evidence[k]!);
       console.log(`   ${v.padEnd(26)} past the bar ${String(e.filter((x) => x > bars[k]!).length).padStart(4)}   median ${q(e, 0.5).toFixed(1).padStart(7)}   95th ${q(e, 0.95).toFixed(1).padStart(7)}   highest ${q(e, 1).toFixed(1).padStart(7)}`);
     });
+  }
+  const last = NAMES.length - 1;
+  const caught = users.map(([name, rs]): [string, Row[]] => [name, rs.filter((r) => r.evidence[last]! > bars[last]!)]).filter(([, rs]) => rs.length);
+  console.log("\nthe first gate (Maia's other levels only for a first reading above it)");
+  for (const share of [0.5, 0.6, 0.7, 0.8, 0.9]) {
+    const gate = q(real.map((r) => r.first), share);
+    const over = real.filter((r) => r.first > gate).length;
+    console.log(`   gate ${gate.toFixed(1).padStart(6)}: ${over} of ${real.length} honest need the others; lost of those caught: ${caught.map(([name, rs]) => `${name} ${rs.filter((r) => r.first <= gate).length}/${rs.length}`).join(", ") || "nobody was caught"}`);
   }
 }
