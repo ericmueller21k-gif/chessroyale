@@ -2,10 +2,10 @@
  * The Control Room's player tools as its page and the server both read them (Dec 31; server control-players.ts): types only, so nothing of
  * it ships to players. Every time is in milliseconds. Every text is plain text: a player's own words are never HTML.
  *
- *   GET  /api/control/players?q=            ControlSearch
+ *   GET  /api/control/players?q=            ControlSearch     (nothing typed: who was here last)
  *   GET  /api/control/players/:id           ControlPlayer
  *   GET  /api/control/players/:id/story     ControlStory      (?before= its `more`, for the next page)
- *   GET  /api/control/things?q=             ControlThings
+ *   GET  /api/control/things?q=&kind=       ControlThings     (kind: a ControlGroup, or none for all; a group with nothing typed: all of it)
  *   POST /api/control/preview               ControlAsk        -> ControlPreview
  *   POST /api/control/do                    ControlDoIt       -> ControlDone | ControlHeld
  *   GET  /api/control/acts                  ControlActs       (?before= its `more`)
@@ -31,7 +31,7 @@ export interface ControlPlayerRow {
   standing: ControlStanding;
   email?: string | null;
 }
-/** Found by part of a name, or a whole email, account id or profile link. At most 20. */
+/** Found by part of a name, or a whole email or account id. At most 20. */
 export interface ControlSearch {
   players: ControlPlayerRow[];
 }
@@ -64,9 +64,7 @@ export interface ControlHolding {
 }
 export interface ControlPlayer {
   player: ControlPlayerRow;
-  /** When they were last here, and their profile as players see it (null: closed). */
-  lastSeen: number | null;
-  profile: string | null;
+  lastSeen: number;
   coins: { all: number; bought: number; earned: number };
   /** Crates, crate keys and boss tokens. */
   holds: ControlHolding[];
@@ -98,7 +96,7 @@ export interface ControlStoryRow {
   id: string;
   at: number;
   says: ControlPart[];
-  /** Who did it, when we did: "You", "Claude, for you", or "Another admin", and why. */
+  /** Who did it, when we did: "You", "Claude, for you" or "Another admin" (to Claude: "Claude" or "An admin"), and why. */
   by?: string;
   why?: string;
   button: ControlButton | null;
@@ -131,6 +129,8 @@ export interface ControlThing {
   /** It never trades, so "can be traded" stays greyed. */
   neverTrades?: true;
 }
+/** The filters over what can be given. crates: crates, keys and tokens. boards: boards, God King looks and chat packs. */
+export type ControlGroup = "items" | "coins" | "crates" | "champions" | "boards";
 export interface ControlThings {
   things: ControlThing[];
 }

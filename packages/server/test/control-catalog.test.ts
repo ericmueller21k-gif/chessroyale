@@ -47,11 +47,11 @@ describe("the item search", () => {
   ];
   it.each(PHRASES)("%s", (typed, id, color) => {
     const [first] = searchThings(typed);
-    expect([first?.id, first?.color], searchThings(typed, 5).map((f) => f.name).join(", ")).toEqual([id, color]);
+    expect([first?.id, first?.color], searchThings(typed, { max: 5 }).map((f) => f.name).join(", ")).toEqual([id, color]);
   });
 
   it("finds everything there is by its own name, first or beside a namesake", () => {
-    for (const { found } of catalog()) expect(searchThings(found.name, 6).map((f) => `${f.kind}:${f.id}`), found.name).toContain(`${found.kind}:${found.id}`);
+    for (const { found } of catalog()) expect(searchThings(found.name, { max: 6 }).map((f) => `${f.kind}:${f.id}`), found.name).toContain(`${found.kind}:${found.id}`);
     for (const d of ITEM_DEFS) expect(catalog().some((e) => e.found.kind === "item" && e.found.id === d.id), d.id).toBe(true);
     for (const i of SHOP_ITEMS) expect(catalog().some((e) => e.found.id === i.id), i.id).toBe(i.price > 0);
   });
@@ -61,6 +61,16 @@ describe("the item search", () => {
     expect(searchThings("  the ")).toEqual([]);
     expect(searchThings("santa xylophone")).toEqual([]);
     expect(searchThings("x".repeat(5_000))).toEqual([]);
+    expect(searchThings("", { group: "toString" })).toEqual([]);
+  });
+
+  it("keeps to a group, whole when nothing is typed, and every thing is in one", () => {
+    const groups = ["items", "coins", "crates", "champions", "boards"];
+    const all = groups.flatMap((group) => searchThings("", { group }));
+    expect(new Set(all).size).toBe(all.length);
+    expect(new Set(all)).toEqual(new Set(catalog().map((e) => e.found)));
+    expect(new Set(searchThings("santa", { group: "crates" }).map((f) => f.kind))).not.toContain("item");
+    expect(searchThings("santa hat", { group: "items" })[0]?.id).toBe("santa-hat");
   });
 
   it("has words for every boss with a crate or tokens, and every champion's own name", () => {

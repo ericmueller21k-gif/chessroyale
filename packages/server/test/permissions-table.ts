@@ -411,6 +411,16 @@ export const ROUTES: Row[] = [
 
   // ---------------- The admins' own ----------------
   { method: "POST", path: "/api/control/ask", who: "control", body: {} },
+  { method: "GET", path: "/api/control/acts", who: "control" },
+  { method: "POST", path: "/api/control/do", who: "control", body: {} },
+  { method: "GET", path: "/api/control/players", who: "control" },
+  { method: "GET", path: "/api/control/players/some-id", who: "control" },
+  { method: "GET", path: "/api/control/players/some-id/story", who: "control" },
+  { method: "POST", path: "/api/control/preview", who: "control", body: {} },
+  { method: "GET", path: "/api/control/things", who: "control" },
+  { method: "GET", path: "/api/control/waiting", who: "control" },
+  { method: "POST", path: "/api/control/waiting/no", who: "control", body: {} },
+  { method: "POST", path: "/api/control/waiting/yes", who: "control", body: {} },
   { method: "POST", path: "/api/control/devices/add", who: "control", body: {} },
   { method: "POST", path: "/api/control/devices/remove", who: "control", body: {} },
   { method: "POST", path: "/api/control/sign-in", who: "control", body: {} },

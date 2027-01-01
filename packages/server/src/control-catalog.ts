@@ -24,6 +24,7 @@ import {
   tierInfo,
   tokenBosses,
   tradeable,
+  type ControlGroup,
   type ControlThing,
   type ItemDef,
   type ItemSlot,
@@ -177,6 +178,8 @@ let made: Entry[] | null = null;
 export const catalog = (): readonly Entry[] => (made ??= entries());
 export const foundThing = (kind: Found["kind"], id: string): Found | undefined => catalog().find((e) => e.found.kind === kind && e.found.id === id)?.found;
 
+const GROUPS: Readonly<Record<ControlGroup, readonly Found["kind"][]>> = { items: ["item"], coins: ["coins"], crates: ["crate", "keys", "tokens"], champions: ["champion"], boards: ["board", "king", "chat"] };
+
 /** Whether two words are one slip apart: a letter missing, added, changed or swapped with the next. */
 function slip(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
@@ -188,14 +191,23 @@ function slip(a: string, b: string): boolean {
 
 /**
  * What the words typed find, best first: each word has to match one of its words (the start of one, or a slip away when nothing starts with
- * it), by name before what it is, before its colors, before its description. Nothing typed: nothing.
+ * it), by name before what it is, before its colors, before its description. `group`: only
+ * those (anything else: every kind). Nothing typed: the whole group, or nothing without one.
  */
-export function searchThings(typed: string, max = 40): Found[] {
+export function searchThings(typed: string, { max = 40, group }: { max?: number; group?: string } = {}): Found[] {
+  const kinds: readonly string[] | null = group !== undefined && Object.hasOwn(GROUPS, group) ? GROUPS[group as ControlGroup] : null;
+  const inGroup = (e: Entry) => !kinds || kinds.includes(e.found.kind);
   const asked = wordsOf(typed.slice(0, 80)).slice(0, 8);
-  if (!asked.length) return [];
+  if (!asked.length)
+    return kinds
+      ? catalog()
+          .filter(inGroup)
+          .map((e) => e.found)
+      : [];
   const run = (same: (word: string, w: string) => number) => {
     const hits: { found: Found; score: number; at: number }[] = [];
     catalog().forEach((e, at) => {
+      if (!inGroup(e)) return;
       let score = 0;
       let color: string | undefined;
       for (const w of asked) {

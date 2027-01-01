@@ -1,0 +1,402 @@
+{
+  "GET /api/control/players?q=": {
+    "players": [
+      {
+        "id": "player-annabel",
+        "name": "Annabel",
+        "icon": "♟",
+        "look": {},
+        "level": 1,
+        "joinedAt": 1796212800000,
+        "standing": "open",
+        "email": "annabel@example.com"
+      }
+    ]
+  },
+  "GET /api/control/players/:id": {
+    "player": {
+      "id": "player-annabel",
+      "name": "Annabel",
+      "icon": "♟",
+      "look": {},
+      "level": 1,
+      "joinedAt": 1796212800000,
+      "standing": "open",
+      "email": "annabel@example.com"
+    },
+    "lastSeen": 1796212800000,
+    "coins": {
+      "all": 540,
+      "bought": 0,
+      "earned": 540
+    },
+    "holds": [
+      {
+        "thing": {
+          "kind": "crate",
+          "id": "winter-1",
+          "n": 2
+        },
+        "name": "Winter Crate",
+        "n": 2,
+        "given": 0
+      },
+      {
+        "thing": {
+          "kind": "keys",
+          "n": 1
+        },
+        "name": "Crate key",
+        "n": 1,
+        "given": 0
+      }
+    ],
+    "copies": [
+      {
+        "id": "won",
+        "def": "santa-hat",
+        "color": "red",
+        "blemish": 7.5,
+        "seed": 7,
+        "name": "Red Santa Hat",
+        "words": "Red Santa Hat (92.5% purity)",
+        "at": 1798027200000,
+        "from": "Winter Crate",
+        "worn": false,
+        "etched": 0,
+        "locked": false
+      }
+    ],
+    "champions": [],
+    "shop": [],
+    "ranks": [],
+    "matches": [
+      {
+        "at": 1798718400000,
+        "mode": "50 v 50",
+        "says": "Won, and finished 3rd of 100."
+      }
+    ],
+    "purchases": [],
+    "links": {
+      "payments": "/admin/payments/account/player-annabel",
+      "case": null
+    },
+    "wrong": []
+  },
+  "GET /api/control/players/:id/story": {
+    "rows": [
+      {
+        "id": "control:account-annabel:request-1",
+        "at": 1798804800000,
+        "says": [
+          {
+            "text": "We gave them "
+          },
+          {
+            "text": "500 coins"
+          },
+          {
+            "text": "."
+          }
+        ],
+        "by": "You",
+        "why": "Lost a match to a crash",
+        "button": {
+          "label": "Undo",
+          "act": {
+            "do": "undo",
+            "id": "control:account-annabel:request-1"
+          }
+        }
+      },
+      {
+        "id": "delete:lost",
+        "at": 1798286400000,
+        "says": [
+          {
+            "text": "Deleted "
+          },
+          {
+            "text": "Cobalt Santa Hat (92.5% purity)",
+            "copy": {
+              "def": "santa-hat",
+              "color": "cobalt",
+              "blemish": 7.5,
+              "seed": 7
+            }
+          },
+          {
+            "text": "."
+          }
+        ],
+        "button": {
+          "label": "Put back",
+          "act": {
+            "do": "putBack",
+            "op": "delete:lost"
+          }
+        }
+      },
+      {
+        "id": "crate:2",
+        "at": 1798200000000,
+        "says": [
+          {
+            "text": "Opened a crate and got "
+          },
+          {
+            "text": "Cobalt Santa Hat (92.5% purity)",
+            "copy": {
+              "def": "santa-hat",
+              "color": "cobalt",
+              "blemish": 7.5,
+              "seed": 7
+            }
+          },
+          {
+            "text": "."
+          }
+        ],
+        "button": null
+      },
+      {
+        "id": "level:1",
+        "at": 1798113600000,
+        "says": [
+          {
+            "text": "Got "
+          },
+          {
+            "text": "2 Winter Crates"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "1 crate key"
+          },
+          {
+            "text": " and "
+          },
+          {
+            "text": "40 coins"
+          },
+          {
+            "text": " for a new level."
+          }
+        ],
+        "button": null
+      },
+      {
+        "id": "crate:1",
+        "at": 1798027200000,
+        "says": [
+          {
+            "text": "Opened a crate and got "
+          },
+          {
+            "text": "Red Santa Hat (92.5% purity)",
+            "copy": {
+              "def": "santa-hat",
+              "color": "red",
+              "blemish": 7.5,
+              "seed": 7
+            }
+          },
+          {
+            "text": "."
+          }
+        ],
+        "button": null
+      }
+    ],
+    "more": null,
+    "still": [
+      "Nothing has left this account since December 26, 2026."
+    ]
+  },
+  "GET /api/control/things?q=red santa hat": {
+    "things": [
+      {
+        "kind": "item",
+        "id": "santa-hat",
+        "name": "Santa Hat",
+        "about": "Rare · Head",
+        "crates": [
+          "Winter Crate"
+        ],
+        "colors": [
+          {
+            "id": "red",
+            "name": "Red",
+            "hex": "#d6342f"
+          },
+          {
+            "id": "yellow",
+            "name": "Yellow",
+            "hex": "#f2c14e"
+          },
+          {
+            "id": "sage",
+            "name": "Sage",
+            "hex": "#93a982"
+          },
+          {
+            "id": "opal",
+            "name": "Opal",
+            "hex": "#a7d8d0"
+          },
+          {
+            "id": "cobalt",
+            "name": "Cobalt",
+            "hex": "#2352c9"
+          },
+          {
+            "id": "midnight",
+            "name": "Midnight",
+            "hex": "#1e2748"
+          },
+          {
+            "id": "emerald",
+            "name": "Emerald",
+            "hex": "#0f9d58"
+          },
+          {
+            "id": "oceanic",
+            "name": "Oceanic",
+            "hex": "#0b7fa8"
+          },
+          {
+            "id": "pearl",
+            "name": "Pearl",
+            "hex": "#f5f2ec"
+          }
+        ],
+        "color": "red"
+      }
+    ]
+  },
+  "POST /api/control/preview": {
+    "says": [
+      "They get Red Santa Hat (100% purity).",
+      "It can't be traded."
+    ],
+    "look": "a316d8b8b1ab18a0",
+    "asks": "tap",
+    "today": {
+      "gifts": {
+        "done": 1,
+        "max": 50
+      },
+      "coins": {
+        "done": 500,
+        "max": 50000
+      },
+      "things": {
+        "done": 0,
+        "max": 25
+      },
+      "counts": {
+        "done": 0,
+        "max": 100
+      }
+    }
+  },
+  "POST /api/control/do": {
+    "id": "control:account-annabel:request-2",
+    "says": "Gave Red Santa Hat (100% purity)."
+  },
+  "POST /api/control/do, Claude's": {
+    "waiting": "request-claude",
+    "says": [
+      "They get 20 Winter Crates.",
+      "What comes out can't be traded.",
+      "Each needs a crate key to open, and keys aren't included."
+    ]
+  },
+  "GET /api/control/acts": {
+    "acts": [
+      {
+        "id": "control:account-annabel:request-2",
+        "at": 1798804800000,
+        "by": "You",
+        "says": "Gave Red Santa Hat (100% purity).",
+        "why": "A lost hat",
+        "player": {
+          "id": "player-annabel",
+          "name": "Annabel"
+        },
+        "over": false,
+        "button": {
+          "label": "Undo",
+          "act": {
+            "do": "undo",
+            "id": "control:account-annabel:request-2"
+          }
+        }
+      },
+      {
+        "id": "control:account-annabel:request-1",
+        "at": 1798804800000,
+        "by": "You",
+        "says": "Gave 500 coins.",
+        "why": "Lost a match to a crash",
+        "player": {
+          "id": "player-annabel",
+          "name": "Annabel"
+        },
+        "over": false,
+        "button": {
+          "label": "Undo",
+          "act": {
+            "do": "undo",
+            "id": "control:account-annabel:request-1"
+          }
+        }
+      }
+    ],
+    "more": null
+  },
+  "GET /api/control/waiting": {
+    "waiting": [
+      {
+        "id": "request-claude",
+        "at": 1798804800000,
+        "by": "Claude",
+        "player": {
+          "id": "player-bo",
+          "name": "Bo"
+        },
+        "why": "A long outage",
+        "preview": {
+          "says": [
+            "They get 20 Winter Crates.",
+            "What comes out can't be traded.",
+            "Each needs a crate key to open, and keys aren't included."
+          ],
+          "look": "4505b7c67ef092e7",
+          "asks": "tap",
+          "today": {
+            "gifts": {
+              "done": 2,
+              "max": 50
+            },
+            "coins": {
+              "done": 500,
+              "max": 50000
+            },
+            "things": {
+              "done": 1,
+              "max": 25
+            },
+            "counts": {
+              "done": 0,
+              "max": 100
+            }
+          }
+        }
+      }
+    ]
+  }
+}
