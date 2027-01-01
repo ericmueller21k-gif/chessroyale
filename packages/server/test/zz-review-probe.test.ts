@@ -79,8 +79,8 @@ async function broken(sql: Sql, erased = ""): Promise<string[]> {
     if (r.status === "paid" && r.coins !== r.paid_coins) bad.push("paid but short");
     if ((await ledgerMismatches(sql, r.user_id)).length) bad.push("ledger");
   }
-  const ops = await sql.all<any>("SELECT account, SUM(op_id NOT LIKE '%:up') f, SUM(op_id LIKE '%:up') u FROM ledger WHERE op_id LIKE 'event:%' AND leg = 0 GROUP BY account");
-  for (const o of ops) if (o.f > 1 || o.u > 1) bad.push("paid twice");
+  const ops = await sql.all<any>("SELECT account, SUM(op_id NOT LIKE '%:up:%') f, SUM(op_id LIKE '%:up:%') u, COUNT(DISTINCT op_id) d, COUNT(*) n FROM ledger WHERE op_id LIKE 'event:%' AND leg = 0 GROUP BY account");
+  for (const o of ops) if (o.f > 1 || o.d !== o.n) bad.push("paid twice");
   const ev = (await E.eventRow(sql, ID))!;
   const left = (await sql.first<any>("SELECT COUNT(*) n FROM event_payouts WHERE event_id = ? AND status IN ('held','checked')", ID)).n;
   if (ev.status === "done" && left) bad.push("done with prizes left");
@@ -102,19 +102,30 @@ describe("the last look: the difference", () => {
     await E.advancePayouts(base.sql, T + 3, read);
     console.log("P6 pending", await show(base.sql));
     const settled = snap(base.db);
+    // A second difference: 4th, paid twice already, is owed a third payment after 3rd is struck.
+    const two = await played();
+    const [q1, q2, q3, q4, q5] = two.ps.map((p) => p.id) as [string, string, string, string, string];
+    for (const [i, x] of [q1, q2].entries()) { await E.disqualify(two.sql, ID, x, "d", T + i); await E.advancePayouts(two.sql, T + i, read); await E.signOff(two.sql, ID, "s", T + i, await card(two.sql)); }
+    await E.disqualify(two.sql, ID, q3, "d", T + 2);
+    await E.advancePayouts(two.sql, T + 3, read);
+    const second = snap(two.db);
+    const START_AT = Number(process.env.PROBE_START ?? 0);
+    const ids = START_AT === 2 ? { a: q3, b: q4, c: q5 } : { a, b, c };
+    if (START_AT === 2) console.log("P6 second", await show(two.sql));
     const acts: Record<string, (sql: Sql, k: { card: string }) => Promise<unknown>> = {
       signOff: (sql, k) => E.signOff(sql, ID, "s", T + 5, k.card),
       cron: (sql) => E.advancePayouts(sql, T + 5, read),
-      strikeB: (sql) => E.disqualify(sql, ID, b, "d", T + 5),
-      strikeC: (sql) => E.disqualify(sql, ID, c, "d", T + 5),
-      undoA: (sql) => E.undoDisqualify(sql, ID, a, "d", T + 5),
-      openB: (sql) => setCase(sql, b, "review", "detection", "x", T + 5),
-      openC: (sql) => setCase(sql, c, "pool", "detection", "x", T + 5, null, "1v1"),
-      eraseB: async (sql) => deleteAccount(sql, (await getUser(sql, b))!, T + 5),
+      strikeB: (sql) => E.disqualify(sql, ID, ids.b, "d", T + 5),
+      strikeC: (sql) => E.disqualify(sql, ID, ids.c, "d", T + 5),
+      undoA: (sql) => E.undoDisqualify(sql, ID, ids.a, "d", T + 5),
+      openB: (sql) => setCase(sql, ids.b, "review", "detection", "x", T + 5),
+      openC: (sql) => setCase(sql, ids.c, "pool", "detection", "x", T + 5, null, "1v1"),
+      eraseB: async (sql) => deleteAccount(sql, (await getUser(sql, ids.b))!, T + 5),
     };
     const bad = new Set<string>();
     let runs = 0, ups = 0;
-    for (const file of [before, settled]) for (const A of ["signOff", "strikeC", "undoA", "strikeB", "cron"]) for (const B of Object.keys(acts)) for (let k = 0; k < 120; k++) {
+    const had = START_AT === 2 ? (await two.sql.first<any>("SELECT COUNT(*) n FROM ledger WHERE op_id LIKE '%:up:%' AND leg = 0")).n : 0;
+    for (const file of [[before, settled, second][START_AT]!]) for (const A of ["signOff", "strikeC", "undoA", "strikeB", "cron"]) for (const B of Object.keys(acts)) for (let k = 0; k < 120; k++) {
       const { db, sql } = copy(file);
       const seen = { card: await card(sql) };
       let n = 0, hit = false;
@@ -122,15 +133,15 @@ describe("the last look: the difference", () => {
       const w = Object.fromEntries((["run", "first", "all", "batch"] as const).map((m) => [m, async (...p: any) => (await gate(), (sql[m] as any)(...p))])) as unknown as Sql;
       await acts[A]!(w, seen).catch((e) => bad.add(`${A}/${B} A threw ${e}`));
       runs++;
-      const erased = B === "eraseB" ? b : "";
+      const erased = B === "eraseB" ? ids.b : "";
       for (const x of await broken(sql, erased)) bad.add(`${A}/${B} ${x}`);
-      if ((await sql.first<any>("SELECT COUNT(*) n FROM ledger WHERE op_id LIKE '%:up' AND leg = 0")).n) {
+      if ((await sql.first<any>("SELECT COUNT(*) n FROM ledger WHERE op_id LIKE '%:up:%' AND leg = 0")).n > had) {
         ups++;
         // (A difference paid to b with the place it had: never once struck or under review before it.)
         if (A === "signOff" && ["strikeB", "openB"].includes(B) && k < 3) bad.add(`${A}/${B}@${k} difference paid after B`);
       }
       // Whatever landed, a later look and sign-off settles it.
-      for (let i = 0; i < 3; i++) { await E.advancePayouts(sql, T + 10 + i, read); await setCase(sql, b, "cleared", "admin", "x", T + 10 + i).catch(() => 0); await setCase(sql, c, "cleared", "admin", "x", T + 10 + i).catch(() => 0); await setCase(sql, a, "cleared", "admin", "x", T + 10 + i).catch(() => 0); await E.signOff(sql, ID, "s", T + 10 + i, await card(sql)); }
+      for (let i = 0; i < 3; i++) { await E.advancePayouts(sql, T + 10 + i, read); await setCase(sql, ids.b, "cleared", "admin", "x", T + 10 + i).catch(() => 0); await setCase(sql, ids.c, "cleared", "admin", "x", T + 10 + i).catch(() => 0); await setCase(sql, ids.a, "cleared", "admin", "x", T + 10 + i).catch(() => 0); await E.signOff(sql, ID, "s", T + 10 + i, await card(sql)); }
       for (const x of await broken(sql, erased)) bad.add(`${A}/${B} later ${x}`);
       if ((await E.eventRow(sql, ID))!.status !== "done") bad.add(`${A}/${B} never done`);
       db.close();
@@ -139,4 +150,57 @@ describe("the last look: the difference", () => {
     console.log("P6 runs", runs, "with a difference paid", ups, "bad", [...bad]);
     expect([...bad]).toEqual([]);
   }, 600_000);
+
+  it("P7: after everything is paid, each player struck alone: what the event pays in all, and what the card says", async () => {
+    const { sql, db, ps } = await played();
+    await E.signOff(sql, ID, "s", T + 1, await card(sql));
+    const f = snap(db);
+    const table = (await rowsOf(sql)).reduce((x, r) => x + r.coins, 0);
+    for (const [i, p] of ps.entries()) {
+      const { sql: s2, db: d2 } = copy(f);
+      const was = (await rowsOf(s2)).find((r) => r.user_id === p.id);
+      await E.disqualify(s2, ID, p.id, "d", T + 2);
+      await E.advancePayouts(s2, T + 3, read);
+      const ff = await E.signOffFacts(s2, (await E.eventRow(s2, ID))!, T + 4);
+      const twice = ff.paidTwice, says = ff.coins.paid + ff.prizes.reduce((x, r) => x + E.dueOf(r.p), 0);
+      await E.signOff(s2, ID, "s", T + 4, await card(s2));
+      const tot = (await rowsOf(s2)).reduce((x, r) => x + r.paid_coins, 0);
+      expect([says, ff.coins.prizes]).toEqual([tot, table]);
+      console.log(`P7 strike P${i + 1} (${was ? `paid ${was.paid_coins}` : "no prize"}): table ${table}, paid in all ${tot}, chests ${(await s2.first<any>("SELECT COUNT(*) n FROM event_chests")).n}, card up ${JSON.stringify(twice.up.map((u) => [u.name, u.coins, u.chest]))}`);
+      if (tot !== table && !was) console.log("   ", await show(s2));
+      d2.close();
+    }
+  }, 120_000);
+
+  it("P8: what a player who moved up reads: the prize note, before and after the difference; a second move up", async () => {
+    const { sql } = await played();
+    const a = await first(sql, 1), b = await first(sql, 2);
+    const c = await first(sql, 3);
+    await setCase(sql, a.user_id, "review", "detection", "x", T);
+    await E.signOff(sql, ID, "s", T + 1, await card(sql));
+    const note = async (id: string) => (await E.eventsList(sql, (await getUser(sql, id))!, "US", T + 2, false)).prizes;
+    console.log("P8 paid", JSON.stringify(await note(b.user_id)));
+    await E.disqualify(sql, ID, a.user_id, "d", T + 2);
+    console.log("P8 pending", JSON.stringify(await note(b.user_id)), await show(sql));
+    await E.advancePayouts(sql, T + 3, read);
+    await E.signOff(sql, ID, "s", T + 4, await card(sql));
+    console.log("P8 after", JSON.stringify(await note(b.user_id)), await show(sql));
+    await E.disqualify(sql, ID, b.user_id, "d", T + 5);
+    await E.advancePayouts(sql, T + 6, read);
+    await E.signOff(sql, ID, "s", T + 7, await card(sql));
+    console.log("P8 second", await show(sql), (await E.eventRow(sql, ID))!.status, "3rd was", (await names(sql)).get(c.user_id));
+  });
+
+  it("P9: a player who moves up twice", async () => {
+    const { sql } = await played();
+    await E.signOff(sql, ID, "s", T + 1, await card(sql));
+    let t = T + 2;
+    for (const place1 of [0, 1, 2]) {
+      const top = (await facts(sql)).find((x) => x.p.place === 1)!;
+      await E.disqualify(sql, ID, top.p.user_id, "d", t++);
+      await E.advancePayouts(sql, t++, read);
+      await E.signOff(sql, ID, "s", t++, await card(sql));
+      console.log(`P9 after strike ${place1 + 1}`, await show(sql), (await E.eventRow(sql, ID))!.status);
+    }
+  });
 });
