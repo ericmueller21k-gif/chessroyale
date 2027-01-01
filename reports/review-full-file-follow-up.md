@@ -28,10 +28,10 @@ Probes: `reports/review-anticheat-join/followup.probe.test.ts.txt` (copy it to `
 
 ## The full file (patches 1 to 4)
 - Nothing outside the file and its page uses the changed functions. The three new checks are on trial: stored, out of the sum, off the page.
-- The fitted checks' formulas, shares, spread and hard bar match `claude/anticheat-ideas`'s `reading.ts`, apart from two stated changes (the
-  start at move 15, the newest 25 games) and two not stated: "which of the equal moves" is left out, and so is the cap by the later moves,
-  which has no use once the early ones aren't read. **I couldn't check the fitted numbers themselves** (`FAIRPLAY.file.fits`): I didn't
-  find them on that branch. I didn't repeat the 30-person measurement either.
+- The fitted checks' formulas, shares, spread and hard bar match `claude/anticheat-ideas`'s `reading.ts`, in the version without "which move",
+  which that lane also measured (`share.ts`). The differences are the start at move 15, the newest 25 games, and no cap by the later moves,
+  which has no use once the early ones aren't read. All 30 fitted numbers equal the ones in the director's notes
+  (`notes/anticheat/data/refit-numbers.json`). I didn't repeat the fit or the 30-person measurement.
 - Averaging how much likelier each reading says is sound: if each is right about honest players, so is the average.
 - Cost: about 9 ms a file of 100 games of 40 moves, against 6 without the three.
 
