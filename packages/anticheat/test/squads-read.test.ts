@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@chessroyale/core";
-import { SQUADS_READ, duelExpected, duelHonest, squadsEvidence, squadsReading, squadsTally, type FairMove } from "../src/index.ts";
+import { SQUADS_LATER, duelExpected, duelHonest, squadsEvidence, squadsReading, squadsTally, type FairMove } from "../src/index.ts";
 
 const pick = (over: Partial<FairMove>): FairMove => ({ ply: 20, fen: "", move: "e2e4", best: "e2e4", loss: 0, bestExp: 0.5, near: 1, gap: 3, crowd: 0, crowdFound: 0, thinkMs: 5000, away: 0, legal: 30, ...over });
 /** One match with the same pick `n` times. */
@@ -63,6 +63,6 @@ describe("Squads' reading", () => {
 
   it("keeps a match in 18 small numbers", () => {
     expect(JSON.stringify(match(1, 40, {}).tally).length).toBeLessThan(60);
-    expect(SQUADS_READ.later).toBe(28);
+    expect(SQUADS_LATER).toBe(28);
   });
 });

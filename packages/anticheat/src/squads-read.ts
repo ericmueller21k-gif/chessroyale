@@ -6,18 +6,10 @@
  * which read the same two things of a position: how far behind the second-best move is, and whether two moves are about as good.
  */
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelCheat, duelExpected, duelHonest, duelOutcome } from "./duel-fairplay.ts";
-import { skipReason, type FairMove } from "./fairplay.ts";
-
-/**
- * One match's counted picks: 9 counts for the moves before `SQUADS_READ.later` and 9 from it on. Within each: by position (one best move; two
- * about as good; a hard one, the next best `duel.hardGap` points or more behind), then by pick (near the best, good, a mistake).
- */
-export type SquadsTally = number[];
+import { duelCheat, duelExpected, duelHonest } from "./duel-fairplay.ts";
+import type { SquadsTally } from "./squads-tally.ts";
 
 export const SQUADS_READ = {
-  /** Plies played before the later picks: move 15 on, the crowd's cut for prepared openings. */
-  later: 28,
   /** The levels an honest person may have (1 v 1's rating scale): each as likely as the next. */
   levels: Array.from({ length: 18 }, (_, i) => 800 + 100 * i),
   /** The shares of moves an engine user may take from it: each as likely as the next. */
@@ -33,17 +25,6 @@ const SHAPES = [
   { gap: 0, near: 2 },
   { gap: FAIRPLAY.duel.hardGap, near: 1 },
 ] as const;
-const shapeOf = (gap: number) => (gap >= FAIRPLAY.duel.hardGap ? 2 : gap <= FAIRPLAY.deep.nearBestLoss ? 1 : 0);
-
-/** A match's picks, tallied (skipReason's rules: the book, a teammate's pick, a token's lines and the rest don't count). */
-export function squadsTally(moves: readonly FairMove[]): SquadsTally {
-  const t = new Array<number>(18).fill(0);
-  for (const m of moves) {
-    if (m.gap === null || skipReason(m) !== null) continue;
-    t[(m.ply >= SQUADS_READ.later ? 9 : 0) + 3 * shapeOf(m.gap) + duelOutcome({ rank: m.loss === 0 ? 1 : 2, loss: m.loss })]!++;
-  }
-  return t;
-}
 
 /** An honest person's and an engine user's chances of each pick in each kind of position, at every level. */
 const CHANCES = SQUADS_READ.levels.map((level) =>

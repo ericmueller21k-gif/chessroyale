@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { SQUADS_READ, duelMoveRatio, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
+import { SQUADS_LATER, duelMoveRatio, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
 import type { BankGame } from "../fairplay-bank.ts";
 import type { DuelMaiaEntry } from "../fairplay-duel-maia.ts";
 
@@ -113,7 +113,7 @@ function play(k: Kind, elo: number, top: number, ref: number | null): Match & { 
         else if (p.good.has(x)) sums[1]! += q;
       }
       const d: DuelMove = { ply: m.ply, move, best: m.best, loss: m.loss, rank: m.loss === 0 ? 1 : 2, bestExp: m.bestExp, gap: m.gap, near: p.nearBest, legal: m.legal, thinkMs: 0, human: [sums[0]! / all, sums[1]! / all] };
-      maiaRatios.push({ r: duelMoveRatio(d, top).ratio, later: m.ply >= SQUADS_READ.later });
+      maiaRatios.push({ r: duelMoveRatio(d, top).ratio, later: m.ply >= SQUADS_LATER });
     }
   }
   const s = matchSignals(moves, ref);

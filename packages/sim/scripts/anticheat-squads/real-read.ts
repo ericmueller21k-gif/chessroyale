@@ -6,7 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { SQUADS_READ, duelExpected, duelHonest, duelMoveRatio, duelOutcome, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
+import { SQUADS_LATER, duelExpected, duelHonest, duelMoveRatio, duelOutcome, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
 import type { RealMove } from "./real.ts";
 
 const rng = mulberry32(77);
@@ -85,7 +85,7 @@ function look(ms: readonly Read[], elo: number, matches: number): number[] {
     const all = t.slice(0, 9).map((n, i) => n + t[9 + i]!);
     const later = t.slice(9);
     const [a, k, r] = [squadsEvidence(all), squadsEvidence(all, elo + 120), shareEvidence(counted.slice(0, m * 20).map((x) => x.ratio))];
-    [shareEvidence(ev), a, Math.min(a, squadsEvidence(later)), k, Math.min(k, squadsEvidence(later, elo + 120)), r, Math.min(r, shareEvidence(counted.slice(0, m * 20).filter((x) => x.fair.ply >= SQUADS_READ.later).map((x) => x.ratio)))].forEach((v, i) => (best[i] = Math.max(best[i]!, v)));
+    [shareEvidence(ev), a, Math.min(a, squadsEvidence(later)), k, Math.min(k, squadsEvidence(later, elo + 120)), r, Math.min(r, shareEvidence(counted.slice(0, m * 20).filter((x) => x.fair.ply >= SQUADS_LATER).map((x) => x.ratio)))].forEach((v, i) => (best[i] = Math.max(best[i]!, v)));
   }
   return best;
 }
