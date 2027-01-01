@@ -100,6 +100,7 @@ const ASKS_THE_ACCOUNT: Record<string, [line: string, why: string, times?: numbe
     ["(!!ctx.asPlayer || !ctx.isAdmin(me))", "asks the device too"],
   ],
   "trades-api.ts": [["isAdmin: (u) => isAdmin(env, u), asPlayer: seenAsPlayer(request)", "handed `asPlayer` beside it"]],
+  "control.ts": [["return isAdmin(env, { email: caller.email })", "the Control Room: may this person do something"]],
   "events-api.ts": [["register(sql, me, id,", "staff's names in the Weekly Cup"]],
 };
 

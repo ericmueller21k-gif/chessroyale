@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import type { UciTransport } from "@chessroyale/chess";
+import { processEnd } from "@chessroyale/chess/node";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -31,5 +32,5 @@ export function maiaProcess(): UciTransport {
       for (const l of listeners) l(line);
     }
   });
-  return { send: (c) => child.stdin.write(c + "\n"), onLine: (l) => listeners.push(l), close: () => child.kill() };
+  return { send: (c) => child.stdin.write(c + "\n"), onLine: (l) => listeners.push(l), close: () => child.kill(), onEnd: processEnd(child, "Maia") };
 }

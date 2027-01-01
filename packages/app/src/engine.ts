@@ -1,4 +1,4 @@
-import { UciEngine, type EngineLike, type MoveScore, type UciTransport } from "@chessroyale/chess";
+import { EngineGone, UciEngine, silentMs, type EngineLike, type MoveScore, type UciTransport } from "@chessroyale/chess";
 import { DEFAULT_SETTINGS, DEVICE_ENGINES, JUDGES } from "@chessroyale/core";
 import { captureWorkerError } from "./problems.ts";
 import { limitedGuest } from "./account.ts";
@@ -15,7 +15,8 @@ function workerTransport(): UciTransport {
   const start = () => {
     const w = new Worker(`${ENGINE_JS}#${encodeURIComponent(ENGINE_WASM)}`);
     w.onmessage = (e: MessageEvent) => {
-      if (typeof e.data !== "string") return;
+      // (A worker already ended is never heard: its late lines would read as its successor's.)
+      if (w !== worker || typeof e.data !== "string") return;
       for (const line of e.data.split("\n")) for (const l of listeners) l(line.trim());
     };
     // An error in the worker (Stockfish ending its process: its exit is thrown as an "ExitStatus") stays in the worker:
@@ -28,7 +29,8 @@ function workerTransport(): UciTransport {
     };
     return w;
   };
-  let worker: Worker | null = start();
+  let worker: Worker | null = null;
+  worker = start();
   const end = () => {
     worker?.terminate();
     worker = null;
@@ -97,9 +99,18 @@ async function noEngine(on: () => boolean): Promise<void> {
  * Several engines in separate workers so boards are scored in parallel (the first is `warmEngine`'s): all of them, or, startLateMs after one
  * has started, those that have. One that never starts (a phone short of memory) is ended, its memory freed, and no match waits for it.
  * None at all (noEngine): refused, as every caller expects of a device with no engine (a battle's start says "Couldn't load the game"), and
- * the next ask starts them afresh.
+ * the next ask starts them afresh. One given up since (silent in the middle of a search, and again once started afresh: uci.ts `gone`)
+ * is left out; all of them, and they start afresh too.
  */
-export function enginePool(): Promise<UciEngine[]> {
+export async function enginePool(): Promise<UciEngine[]> {
+  const asked = startPool();
+  const here = (await asked).filter((e) => !e.gone);
+  if (here.length) return here;
+  if (pool === asked) first = pool = speedCheck = null;
+  return enginePool();
+}
+
+function startPool(): Promise<UciEngine[]> {
   pool ??= (async () => {
     const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
     const ends: (() => void)[] = [];
@@ -126,9 +137,70 @@ let own: Promise<UciEngine> | null = null;
  * An engine of its own, outside the pool (Squads' cheat lines, a test control): never queued behind the bot work the
  * pool does for a lobby. Made the first time it's asked for.
  */
-export function ownEngine(): Promise<UciEngine> {
-  own ??= makeEngine();
-  return own;
+export async function ownEngine(): Promise<UciEngine> {
+  const asked = (own ??= makeEngine());
+  const engine = await asked;
+  if (!engine.gone) return engine;
+  // (Given up, uci.ts `gone`: a new one.)
+  if (own === asked) own = null;
+  return ownEngine();
+}
+
+/** An engine's searches. */
+export const SEARCHES = new Set<PropertyKey>(["topMoves", "topMovesAt", "scoreMoves", "scoreMovesAt", "analyse", "playAtElo"]);
+
+/**
+ * Solo's engines, each handing a search it refuses (it's gone, uci.ts) to the next one here. None left, or none of them finishing a
+ * search for the longest handed search's own first wait and DEVICE_ENGINES.sparesMs more (a slow phone's healthy engine; one started
+ * afresh meanwhile): `none` is told, once, and the search waits forever, so whatever awaits it ends there.
+ */
+export function withSpares<E extends object>(engines: readonly E[], none: (e: EngineGone) => void): E[] {
+  let told = false;
+  /** Seconds this page was awake with a search handed on and none finished (as uci.ts counts), and how many are handed on. */
+  let quiet = 0;
+  let handed = 0;
+  let limit = 0;
+  let tick: ReturnType<typeof setInterval> | undefined;
+  const over = (e: EngineGone) => {
+    clearInterval(tick);
+    if (!told) none(e);
+    told = true;
+  };
+  const handOn = (e: EngineGone, waitMs: number) => {
+    limit = Math.max(handed++ ? limit : 0, waitMs + DEVICE_ENGINES.sparesMs);
+    if (handed > 1 || told) return;
+    quiet = 0;
+    tick = setInterval(() => (quiet += 1000) >= limit && over(e), 1000);
+  };
+  return engines.map(
+    (engine, i) =>
+      new Proxy(engine, {
+        get(t, k, r) {
+          const v: unknown = Reflect.get(t, k, r);
+          if (typeof v !== "function" || !SEARCHES.has(k)) return v;
+          return async (...a: unknown[]) => {
+            let gone: EngineGone | null = null;
+            try {
+              for (const e of [engine, ...engines.slice(i + 1), ...engines.slice(0, i)])
+                try {
+                  const answer = await (Reflect.get(e, k) as (...a: unknown[]) => unknown).apply(e, a);
+                  quiet = 0;
+                  return answer;
+                } catch (err) {
+                  if (!(err instanceof EngineGone)) throw err;
+                  // (The searches with a budget of their own have it third, and their longest time fourth.)
+                  if (!gone) handOn(err, silentMs(typeof a[2] === "number" ? a[2] : 0, typeof a[3] === "number" ? a[3] : undefined));
+                  gone = err;
+                }
+            } finally {
+              if (gone && !--handed) clearInterval(tick);
+            }
+            over(gone!);
+            return new Promise(() => undefined);
+          };
+        },
+      }),
+  );
 }
 
 /**
@@ -139,7 +211,7 @@ export function ownEngine(): Promise<UciEngine> {
  * (Wrangler's scout's) is waited for startLateMs at most.
  */
 export async function pauseEngines(until: Promise<unknown>, revive?: () => void, reviveMs?: number): Promise<void> {
-  const engines = [...(pool ? await pool : first ? [await first] : []), ...(own ? [await startedSoon(own)] : [])].filter((e): e is UciEngine => !!e);
+  const engines = [...(pool ? await pool : first ? [await first] : []), ...(own ? [await startedSoon(own)] : [])].filter((e): e is UciEngine => !!e && !e.gone);
   let revived = false;
   const once = () => {
     if (revived) return;
@@ -156,8 +228,20 @@ let speedCheck: Promise<number> | null = null;
  * judges, Squads' bot work), so the lobby gives faster devices more of the work.
  */
 export function engineSpeed(): Promise<number> {
-  speedCheck ??= enginePool().then(([engine]) => engine!.speed(JUDGES.benchNodes));
-  return speedCheck;
+  if (speedCheck) return speedCheck;
+  const asked = (speedCheck = (async () => {
+    // (One given up, uci.ts `gone`: the next one's speed.)
+    for (const engine of await enginePool())
+      try {
+        return await engine.speed(JUDGES.benchNodes);
+      } catch (e) {
+        if (!(e instanceof EngineGone)) throw e;
+      }
+    throw new EngineGone("no engine left");
+  })());
+  // (Refused: the next lobby asks afresh.)
+  asked.catch(() => speedCheck === asked && (speedCheck = null));
+  return asked;
 }
 
 /**

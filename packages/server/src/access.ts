@@ -1,5 +1,5 @@
 /**
- * Cloudflare Access, for the health view's scripts (`npm run ops:report`): a request that came through Access carries
+ * Cloudflare Access, for the health view's scripts (`npm run ops:report`; the Control Room reads people too, `accessCaller`, below): a request that came through Access carries
  * Access's own signed token (`Cf-Access-Jwt-Assertion`). It's checked here against the team's public keys (RS256), its
  * audience (the Access application's AUD tag), issuer, expiry and not-before, and it must be a service token's (a
  * person's login doesn't open the view, whoever the application lets in), so the view stays closed even where Access
@@ -84,31 +84,59 @@ export const forgetAccessKeys = () => {
 };
 
 /**
- * Whether the request came through Access for this application with a service token: a token signed by the team, for
- * this application, unexpired and already valid (`nbf`, with 30 s for clocks), whose `common_name` is a service token's
- * client ID (a person's login carries an email instead), and the pinned one if `OPS_ACCESS_CLIENT_ID` is set.
+ * What Access's token on the request says, once it's proven: signed by the team (RS256), for the application `aud`, from the team, unexpired
+ * and already valid (`nbf`, with 30 s for clocks). null for anything else, a missing setting included. `wanted`: asked of the claims before
+ * the signature is checked, so a token nobody would take never makes the Worker ask for the team's keys.
  */
-export async function viaAccess(request: Request, env: AccessEnv, now = Date.now(), fetcher: typeof fetch = fetch): Promise<boolean> {
-  const team = env.ACCESS_TEAM_DOMAIN;
+async function accessClaims(request: Request, team: string | undefined, audience: string | undefined, now: number, fetcher: typeof fetch, wanted: (claims: Record<string, unknown>) => boolean): Promise<Record<string, unknown> | null> {
   const jwt = request.headers.get("cf-access-jwt-assertion");
-  if (!team || !env.ACCESS_AUD || !jwt) return false;
+  if (!team || !audience || !jwt) return null;
   const parts = jwt.split(".");
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3) return null;
   const [head, body, sig] = parts as [string, string, string];
-  if (!head || !body || !sig) return false;
+  if (!head || !body || !sig) return null;
   const header = b64urlJson(head);
   const claims = b64urlJson(body);
-  if (header?.alg !== "RS256" || typeof header.kid !== "string" || !claims) return false;
+  if (header?.alg !== "RS256" || typeof header.kid !== "string" || !claims) return null;
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-  if (!aud.includes(env.ACCESS_AUD) || claims.iss !== `https://${team}` || typeof claims.exp !== "number" || claims.exp * 1000 <= now) return false;
-  if (claims.nbf !== undefined && (typeof claims.nbf !== "number" || claims.nbf * 1000 > now + 30_000)) return false;
-  const client = claims.common_name;
-  if (typeof client !== "string" || client === "" || (env.OPS_ACCESS_CLIENT_ID && client !== env.OPS_ACCESS_CLIENT_ID)) return false;
+  if (!aud.includes(audience) || claims.iss !== `https://${team}` || typeof claims.exp !== "number" || claims.exp * 1000 <= now) return null;
+  if (claims.nbf !== undefined && (typeof claims.nbf !== "number" || claims.nbf * 1000 > now + 30_000)) return null;
+  if (!wanted(claims)) return null;
   const key = await signingKey(team, header.kid, now, fetcher);
-  if (!key) return false;
+  if (!key) return null;
   try {
-    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlBytes(sig), new TextEncoder().encode(`${head}.${body}`));
+    return (await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64urlBytes(sig), new TextEncoder().encode(`${head}.${body}`))) ? claims : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** A service token's client ID, from its claims (a person's login carries an email instead). */
+const clientOf = (claims: Record<string, unknown>) => (typeof claims.common_name === "string" && claims.common_name !== "" ? claims.common_name : null);
+
+/**
+ * Whether the request came through Access for this application with a service token (`accessClaims`), whose `common_name` is a service
+ * token's client ID, and the pinned one if `OPS_ACCESS_CLIENT_ID` is set.
+ */
+export async function viaAccess(request: Request, env: AccessEnv, now = Date.now(), fetcher: typeof fetch = fetch): Promise<boolean> {
+  const wanted = (claims: Record<string, unknown>) => {
+    const client = clientOf(claims);
+    return client !== null && (!env.OPS_ACCESS_CLIENT_ID || client === env.OPS_ACCESS_CLIENT_ID);
+  };
+  return (await accessClaims(request, env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD, now, fetcher, wanted)) !== null;
+}
+
+/**
+ * Who came through the Access application `audience` (the Control Room's, control.ts): a person, by the email Access signed them in with
+ * (lower case), or a program, by its service token's client ID. null for anyone else, and for a token that says both or neither.
+ */
+export async function accessCaller(request: Request, team: string | undefined, audience: string | undefined, now: number, fetcher: typeof fetch = fetch): Promise<{ email: string } | { client: string } | null> {
+  const read = (claims: Record<string, unknown>) => {
+    const client = clientOf(claims);
+    const email = typeof claims.email === "string" && claims.email.includes("@") ? claims.email.trim().toLowerCase() : null;
+    if (claims.type !== "app" || (client === null) === (email === null)) return null;
+    return client !== null ? { client } : { email: email! };
+  };
+  const claims = await accessClaims(request, team, audience, now, fetcher, (c) => read(c) !== null);
+  return claims && read(claims);
 }
