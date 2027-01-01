@@ -1,10 +1,10 @@
 # Hard finds (J3, `claude/anticheat-hard-finds`)
 
-**Handoff (Jan 1, 02:08Z).**
+**Handoff (Jan 1, 02:30Z, finished).**
 1. Eric's question: does a steady 20% of engine moves show over many games? **Yes, in this test:** about 7 in 10 such users are over the 20-to-1 bar within 50 games, and 3 of 217 honest people are. Simulated users on real people's games.
 2. **The frozen rule passed on people it never saw.** After 25 games 0 of 160 unmarked people are over, and **38 of 160 real accounts that Lichess has marked since** are.
-3. **Over 100 games (115 people so far): 95% of simulated 20% users are found, and 2 of 115 honest people are ever over.** The other 102 people at about 02:20Z.
-4. The code is one pure, tested function: `goodMovesEvidence` in `packages/anticheat/src/hard-finds.ts`. Nothing reads it.
+3. **Over 100 games: 94% of simulated 20% users are found, and 5 of 217 honest people are ever over** (1 of them at 100 to 1). Looked at only once, at the end, none of the 217 is over.
+4. The code is one pure, tested function, `goodMovesEvidence`, kept with the scripts that measured it (`packages/sim/scripts/anticheat-hard-finds/good-moves.ts`). No live code has it.
 5. On games our own judge has read it finds much less at 25 games (12% of 20% users), and little the ideas lane's Readers don't. So it isn't built; its start at move 15 is.
 
 ## Written before any result on the fresh people (01:22Z)
@@ -41,7 +41,8 @@ Its chances were right there too: said 2.9 / 7.4 / 12.4 / 19.9%, seen 2.2 / 6.2 
 | 4.6 | 17% | 44% | 0.2% |
 | 3.0 | 14% | 29% | 0.5% |
 
-If that's the cause, what finds a steady 20% is **more moves read a game, or more games**, more than a better formula. To be confirmed: how many our own judge's games have.
+**The ideas helper's count fits that (02:20Z):** their games have 2.9 such moves a game (4.7 before my own skips). My people cut to 3.0 give 14% and 29%, theirs gave 12% and 28%. So what finds a steady 20% is **more late moves judged a game, or more games**, more than a better formula.
+**Worth asking after the pause:** why does our check judge so few late moves: its cap on moves judged, the decided positions, or its other skips?
 
 ## Do honest people stay near their level?
 217 real people of every rating. Hard: a person finds a good move there at most 1 time in 5. About 3.4 such positions a game at every rating.
@@ -51,26 +52,26 @@ If that's the cause, what finds a steady 20% is **more moves read a game, or mor
 | 10 | 34 | 3.2 | 0 / 0.96 / 2.17 / 3.58 | 0.25 | 0.56 |
 | 25 | 82 | 7.9 | 0.38 / 0.95 / 1.74 / 2.28 | 0.21 | 0.35 |
 | 50 | 165 | 15.7 | 0.61 / 1.03 / 1.63 / 1.88 | 0.17 | 0.24 |
-| 100 (115 people) | 337 | 32.1 | 0.74 / 1.04 / 1.43 / 1.82 | 0.13 | 0.17 |
+| 100 | 336 | 32.3 | 0.74 / 1.05 / 1.42 / 1.89 | 0.14 | 0.17 |
 
-They do. A 20% user's middle is about 2.1 times at any length, so by 50 games most users are past the highest honest person.
+They do. A 20% user's middle is about 2.1 times at any length, so by 50 games most users are past the highest honest person. At 100 games nine in ten 20% users are at 1.84 or more.
 
 ## How fast does a user leave that range?
 **J3's own judge (a small search), simulated engine users.** Read after every game from the 10th, over the bar at any time. All judged moves from move 15 on, not only the hard ones: that finds more.
 
-| Engine on | 25 games | 50 games | Middle user found at | 50 games, bar 100 to 1 |
-|---|---|---|---|---|
-| 15% of moves | 24% | 46% | not within 50 | 28% |
-| 20% | 42% | 72% | 32 games | 54% |
-| 25% | 62% | 88% | 19 | 77% |
-| 30% | 79% | 96% | 14 | 90% |
-| 40% | 94% | 100% | 10 | 99% |
-| 20%, where the gap to the 2nd move is largest | 26% | 48% | not within 50 | 30% |
-| **Honest, ever over** | **0 of 217** | **3 of 217** | | **1 of 217** |
+| Engine on | 25 games | 50 games | 100 games | Middle user found at | 100 games, bar 100 to 1 |
+|---|---|---|---|---|---|
+| 15% of moves | 24% | 46% | 78% | 53 games | 62% |
+| 20% | 42% | 72% | 94% | 30 | 88% |
+| 25% | 62% | 88% | 98% | 19 | 97% |
+| 30% | 79% | 96% | 100% | 13 | 99% |
+| 40% | 94% | 100% | 100% | 10 | 100% |
+| 20%, where the gap to the 2nd move is largest | 26% | 48% | 72% | 56 | 55% |
+| **Honest, ever over** | **0 of 217** | **3 of 217** | **5 of 217** (95% range 0.8 to 5.3%) | | **1 of 217** |
 
-- An engine that agrees with ours a fifth less often: the 20% user at 50 games falls from 72% to 55%, the 25% user from 88% to 75%.
-- A rating already 300 points too high because of the help: little lost (25 games, one look: 33% to 28% and 59% to 47%). People at every level find hard moves about equally often, once "hard" is set for their level.
-- It works at every rating: 20% users at 25 games 26 to 37% from under 1200 to 2400, 55% past 2400 (17 people).
+- An engine that agrees with ours a fifth less often: the 20% user falls from 72% to 55% at 50 games and from 94% to 87% at 100.
+- A rating already 300 points too high because of the help: little lost (20% and 25% users at 25 games, one look: 33% to 28% and 59% to 47%; not tried at 100 games). People at every level find hard moves about equally often, once "hard" is set for their level.
+- It works at every rating: with 100 games from move 11, looked at once, 92 to 100% of 20% users in each of six rating groups, and no honest person over.
 - A user who asks only in the very hardest positions is found almost at once, but the test picks them by the reader's own chances: a best case.
 
 ## Prepared players: start at move 15
@@ -83,8 +84,10 @@ Memorized engine moves planted past move 10 in every game, 25 games, honest peop
 | move 15 | 2 | 12 | 33% | 59% |
 | move 17 | 1 | 3 | 26% | 48% |
 
+Over 100 games it builds up even from move 15: honest people ever over are 7 of 217 with 2 prepared moves a game and **70 of 217 with 4**. Any reading over many games needs a check for prepared moves of its own.
+
 ## What to doubt
-- **The 217 aren't a clean honest count.** The 1-point definition, the spread and the start at move 15 were settled after seeing them. The fresh people are the count to quote.
+- **The 217 aren't a clean honest count.** The 1-point definition, the spread and the start at move 15 were settled after seeing them. The correction formula was always fitted on the other half of the people. The fresh people are the count to quote.
 - They have 100 or more evaluated games in a month: people who study their games. Not typical.
 - An unmarked person isn't proven honest.
 - The users are simulated. Each engine move is a chance of agreeing with our judge, measured on 1,400 positions with another network (44 to 87% by how hard the position is).

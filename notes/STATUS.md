@@ -17,6 +17,14 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:34Z. ERIC (284, picture IMG_1232):** the 1 v 1 tutorial's end page fills the rank and XP bars while it's grayed out behind "Checkmate! You won.": make it clear that you're watching them fill (wait for the message, or something better). A helper does it now.
+- **Jan 1, 02:33Z.** Quick moves: SHIP; the PR's sha is e4ee58044 (claude/anticheat-beyond-moves), after the full file. Exam handoff: the full one is notification c2405c9c-2fdf-58c8-b152-99645e87ca55 (never on a page: it names what's kept back); case-exam at ed29259f; case-people merges first; still to do there: crowd part, decision note, area lines, PR body, review. J8's page is checked.md.
+  - **Small, later:** the privacy page's Fair play part says moves are kept 3 days (30 if reported); 1 v 1 games keep them 30 days, as its ranked part says. One sentence to fix.
+- **Jan 1, 02:42Z.** J2 final (sum.md): no sum of the readings beats the best single one (the refit from the 5th judged move on) by a gain clear of chance. The full file's averaging stays for now; going over to the single reading is a later, simpler step. June passes the ideas' simpler version; July left.
+  - O3's opening check done at 26dbb5434; PR after #2005.
+- **Jan 1, 02:38Z.** B's quick moves: all eight findings fixed at 5f4e3768769e5678a44f394b2fbcf775235be749, last look by session_01JuCWRvGLkwCWrhHQY4Wwmi; body notes/pr-body-quick-prices.md; its PR goes after the full file (they clash in code), then the residents' program on the host.
+  - **Keys saved** (sealed to mine, in my scratchpad): people, Cup, exam helper, reader A, J4, J5. All six open.
+  - **Why so few moves count from move 15:** of 21 moves a game, 14.6 are in positions the check calls decided (past 97% for one side). Next question for a fresh helper: are those really decided (200 of them, evaluation in pawns)? If not, a looser rule may win back what move 15 costs. A live setting (`signals.decided`): nothing changes without me.
 - **Jan 1, 02:32Z.** The exam helper (session_01JuCWRsb82UXtJx5iJxaQgE) is back with a new key (7636b895ef66; confirmed to the people helper for part 1, learn and choose, never the exam). Sealed copies here of the people, Cup and exam helpers' keys: all three open. They sit in my scratchpad only.
   - **Squads: flat positions count as good finds** (11 of 207 honest matches at watch, 1 of 161 without them): its own PR by the Squads lane after #2007, crowd modes only, reviewed.
   - Ideas: the joint count is 143 honest people, nobody over 20 to 1 on either Reader.

@@ -22,20 +22,31 @@ Two at a time from here on, what ships soonest first. Bring one back with a mess
 5. **When #2003 merges:** I bring the branch up to main, apply "opponents who stayed", run all the tests again, push once, and send you the sha for its reviewer. The pairs come after that merges, then shared device.
 6. **If this container is lost:** your three patches rebuild everything, apart from the lines in 2 and that test conflict.
 
-## B, quick moves: session_01JuCWRskuu3ciAzxikPrFUv (now doing its review's eight fixes)
-1. Branch and commit as above, pushed, nothing uncommitted. No PR opened.
-2. Nothing of mine is running.
-3. Next for the change: the review, then the PR, then updating the residents' program on the host, or nothing is logged.
-4. J1 has the one line that adds the reading to the full file, with `trial: true`.
-5. J6's bench records the times for copying by hand. Nobody has played it yet, so 3 seconds is still an assumption.
-6. Then read our own honest players in the log before it counts for anything.
-7. The page `beyond-moves.md` you placed is current, except that the pricing is now built and its cost measured: about 1 s a side.
-8. The measurement caches are only in this container. Each script's top comment says how to rebuild them.
-9. Dead: steering, and points lost in a hurry. Not now: the look at the top.
-10. I'm free for the review's findings.
+## B, quick moves: session_01JuCWRskuu3ciAzxikPrFUv
+Done at 5f4e37687, nothing running. Waits for its reviewer (session_01JuCWRvGLkwCWrhHQY4Wwmi), then for the full file to be in main: merge main once, suites, push, PR (notes/pr-body-quick-prices.md, full-e2e). Then the residents' program on the host.
 
 ## Weekly Cup: session_01JuCWRvVwKi8PHCK3Q5ZajN
 Approved at 0ef11a7e3. When #2006 and #2004 are in main: merge main once, suites, push, then the PR (notes/pr-body-anticheat-modes.md, full-e2e).
+
+## J7 Squads: session_01JuCWRvtTuRd7fBUxBhuFAt
+1. Branch claude/anticheat-squads at 14c20f029. Page: notes/anticheat/squads.md. PR body: notes/pr-body-anticheat-squads.md. No PR opened.
+2. Tests on that code: typecheck clean; anticheat and core 875 pass; server and app 9,760 pass, 4 skipped. No check changed, 8 new.
+3. Correction to my 01:26Z message: its large gains for the tally were simulated. On 52 unseen real people over 3 matches, it finds about as many engine users as today's match scores (30% of picks: 27% against 21%, too few people to call a difference). Past 3 matches it isn't measured on real people.
+4. What it does gain: honest people with 4 prepared moves in every game are flagged 15% of the time, against 71% by the match scores.
+5. Maia's prices, with the same guard, find more: 42% on 30% of picks, 62% on 40% (the tally 46%). On these few people they also flag more prepared players, 37%. They need two small counts stored a pick, a rating, and our host to price Squads picks.
+6. To store: 18 small counts in each Squads match's summary, since unflagged picks are deleted after 3 days. The patch is notes/tools/squads-wiring.patch, tried on claude/anticheat-full-file: 233 tests pass there.
+7. I have your go for the flat-position change. #2007 wasn't in main at 02:24Z, so it isn't started. I'll limit it to the crowd modes, show 50 v 50 beside Squads, and tell you first if it would touch what the crowd helper's sealed test reads.
+8. What it costs, same real people: the live score puts 32% of matches with the engine on 50% of picks at watch today, 24% without flat positions; on 30%, 15% and 7%; on every pick, 95% and 93%.
+9. The reviews lane has the finding too. I told them you decide who builds it; your answer came after, so they may need to hear that it's me.
+
+## J5 many engines: session_01JuCWRtrSYhBVZgYpChUd9Z
+Branch claude/anticheat-many-engines at 225675df4 (merged with the ideas lane; sim only). Left: read run 53066926609 when its 8 runners finish, with both versions (a few minutes; the page says how). Idea for the duel or ideas lane: a second, more error-prone picture of an engine user, at an equal honest rate, since older engines make 13 to 21% mistakes by our judge's count. For lanes that plant moves with read.ts: a move outside our judge's best 8 was silently replaced by the person's own; fixed there for `ENGINES=1` only. Which engine is which letter: in the director's messages only.
+
+## J2 adding up: session_01JuCWRsfGp4bcEAHKCLCw5s
+Done (notes/anticheat/sum.md). Waits only for the duel helper's July rerun. Case reader B's next reader needs the baseline: the refit from the 5th judged move on.
+
+## O3 opening check: session_01JuCWRtc7qDU2HwmiyXSkFC
+Done at 26dbb5434 (claude/opening-check-play, on top of claude/opt-in-checks). When #2005 is in main: merge origin/main once, push, PR (notes/pr-body-opening-check.md, title "The openings: a third extra check to try on the bench"). Eric's three choices: who gets it, the name first or after, what it's called (https://claude.ai/artifact/Pd9TTTq2h4JJzkRTL2Cka1).
 
 ## Ideas: session_01JuCWRsQqeitAY9iJ8E9GAB
 1. Read July (duel helper, `STORED=1 SEAT=flat`, once) and June at 12 games against the rule in the handoff above. If either fails, drop it. If both pass, build it logged only after the duel helper's PR, by the design already sent.
