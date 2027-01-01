@@ -4,7 +4,7 @@ import { Recorder, isTakeback, longer, quantile, readFile, summarize, type MoveT
 
 const T = 1_000_000;
 const at = (ply: number, ms: number, more: Partial<MoveTime> = {}): MoveTime => ({ ply, ms, clock: 300_000, touch: ms - 400, touches: 1, pre: false, away: 0, aways: 0, drag: false, line: null, ...more });
-const run = (mine: MoveTime[], moves: string[] = [], sans: string[] = []): Run => ({ kind: "own", you: "w", control: "blitz-rapid", bot: 1500, moves, sans, times: [], mine, events: [] });
+const run = (mine: MoveTime[], moves: string[] = [], sans: string[] = []): Run => ({ kind: "own", you: "w", control: "blitz-rapid", bot: 1500, moves, sans, times: [], mine });
 
 describe("the bench's recorder", () => {
   it("keeps the first touch of the turn, and counts only this turn's", () => {
@@ -124,13 +124,11 @@ describe("the bench's game", () => {
     expect(d.run().mine, "a move that can't be played isn't one").toEqual([]);
     d.move("e2e4");
     d.move("d2d4");
-    d.note("check", { right: true });
     const r = d.run();
     expect(r.moves).toEqual(["e2e4"]);
     expect(r.mine).toHaveLength(1);
     expect(r.mine[0]!.ms).toBe(r.times[0]);
     expect(r.mine[0]!.ms).toBeGreaterThanOrEqual(2_000);
-    expect(r.events).toMatchObject([{ kind: "check", ply: 1, data: { right: true } }]);
     expect(r).toMatchObject({ kind: "copy", you: "w", bot: 1500 });
     expect(r.mine[0]!.line, "the server didn't answer").toBeNull();
     d.dispose();
