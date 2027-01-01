@@ -7,13 +7,13 @@ Measured on real players' public games with planted engine moves, and in the poo
 - **The way out.** A pooled player leaves once their pool games say a person, by 7 to 1, over at least 4 games and 30 moves; or, as before, after ten
   long games that look clean together. In six simulated draws, honest players were out within 20 pool games 35 times of 86 (the old rule: 3 of 68)
   and within 40, 65 of 72 (old: 45 of 53). Engine users still using one: freed 1 in 39 (old: 0 of 38).
-- **Neither after 20 pool games:** a person looks. Nothing changes for the player.
+- **Neither after 20 pool games:** a person looks.
 
 Not met yet: "out in 3 to 4 games". 22 of 97 honest players were out within 10, and these odds need five games at least.
 
 Lighter use than the simulation's 30% isn't measured yet.
 
-The lock's bars stay; the guard holds there too. A new one waits for the deep check's numbers.
+The lock's bars stay. A new one waits for the deep check's numbers.
 
 The director approved each rule; new players have to confirm them. No honest real player was flagged with the guard or without it (0 of 576).
 
