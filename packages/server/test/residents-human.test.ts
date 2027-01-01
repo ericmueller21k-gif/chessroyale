@@ -4,6 +4,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelPositions } from "@chessroyale/chess/duel";
 import { priceSide, type HumanAsk, type QuickPrices } from "../../../scripts/residents/human-price.ts";
+import { judgeLoop } from "../../../scripts/residents/judge.ts";
 import { EngineStart, humanPass, humanStats, humanWork, quickSide } from "../../../scripts/residents/human.ts";
 import { maiaProcess } from "../../sim/src/maia-process.ts";
 
@@ -149,6 +150,23 @@ describe("the quick moves at the lower level (logged only)", () => {
       work.reset("all");
     }
   }, 120_000);
+});
+
+describe("the judge's loop (scripts/residents/judge.ts, judgeLoop)", () => {
+  it("other plies of a game it just scored are new work, scored at once; the same plies, refused, aren't asked again", async () => {
+    const moves = ["e2e4", "e7e5", "g1f3", "b8c6"];
+    const posts: string[][] = [];
+    let reads = 0;
+    const api = {
+      async request(method: string, _path: string, opts: { body?: { reports: object } } = {}) {
+        if (method === "POST") return posts.push(Object.keys(opts.body!.reports)), { status: 200, body: { ok: true, settled: false } };
+        reads++;
+        return { status: 200, body: { games: [{ game: "G1", moves, plies: posts.length ? [1, 3] : [2] }] } };
+      },
+    };
+    await judgeLoop(api as unknown as Parameters<typeof judgeLoop>[0], { stopping: () => reads >= 5, error: () => {}, log: () => {}, paused: () => {} }, 0, 1, 1);
+    expect(posts).toEqual([["2"], ["1", "3"]]);
+  }, 60_000);
 });
 
 describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () => {

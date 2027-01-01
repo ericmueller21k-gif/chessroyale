@@ -114,8 +114,8 @@ export const RANKED_COLUMNS: { table: string; column: string; type: string; then
     ],
   },
   // The human-move check (v2): a side waits for our residents' program to price its moves (`human_wait`: 0 not waiting; 1 a side's own
-  // prices, 3 only what the program failed on: read in that order, the oldest first in each; the v2 review's S3, S4. 2, the look-back's,
-  // is no longer used: Dec 1, simplified).
+  // prices, 2 only plies priced before and corrected since (Jan 1), 3 only what the program failed on: read in that order, the oldest first
+  // in each; the v2 review's S3, S4).
   {
     table: "ranked_1v1_games",
     column: "human_wait",

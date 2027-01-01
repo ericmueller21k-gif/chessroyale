@@ -79,9 +79,11 @@ export async function judgeLoop(api: Pick<Api, "request">, world: JudgeWorld, sl
       for (const [id, at] of tried) if (now - at > RETRY_MS) tried.delete(id);
       for (const g of games) {
         if (world.stopping()) break;
-        // (Scored already and still listed: the server refused part of it. Not again before RETRY_MS.)
-        if (tried.has(g.game)) continue;
-        tried.set(g.game, now);
+        // (Scored already and still listed for the same plies: the server refused them. Not again before RETRY_MS. Other plies of the game
+        // are new work: one of those drawn differed, fairplay-duel.ts spotWanted.)
+        const key = `${g.game}:${g.plies.join()}`;
+        if (tried.has(key)) continue;
+        tried.set(key, now);
         engine ??= await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
         worked = (await scoreGame(api, world, engine, g)) || worked;
       }

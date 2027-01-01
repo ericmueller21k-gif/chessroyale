@@ -422,13 +422,13 @@ function drawSpot(plies: readonly number[], n: number): number[] {
 }
 
 /**
- * What our program has yet to score of a settled game's draw (`s`): the drawn plies, then, where a device's number for one differs from ours
- * on the same build (two honest answers there are identical), every other ply.
+ * What our program has yet to score of a settled game's draw (`s`): the drawn plies, then, where a device's number for one differs from
+ * ours, every other ply. Whatever build the device names: the name is the device's own word (only what's charged to it asks for ours, `x`).
  */
 function spotWanted(j: Judged, plies: readonly number[]): number[] {
   const drawn = j.s ?? [];
   const left = drawn.filter((p) => !j.r?.[p]);
-  const differs = (p: number) => (["w", "b"] as const).some((c) => j.v?.[c] === j.v?.r && lied(j[c]?.[p], j.r![p]!));
+  const differs = (p: number) => (["w", "b"] as const).some((c) => lied(j[c]?.[p], j.r![p]!));
   return left.length || !drawn.some(differs) ? left : plies.filter((p) => !j.r?.[p]);
 }
 
@@ -582,7 +582,9 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
     }
   }
   if (games.length < want) {
-    // (Last, so they hold nothing up: the plies drawn in settled games, spotNumbers.)
+    // (Last, so they hold nothing up: the plies drawn in settled games, spotNumbers. The rest of a game that differed comes after every
+    // draw, one game at a time: a whole game takes about half a minute, and the list is read again after it.)
+    let rest: (typeof games)[number] | undefined;
     const spot = await sql.all<GameRow & { judged: string }>(
       `SELECT ${GAME_COLS}, judged FROM ranked_1v1_games INDEXED BY ranked_1v1_games_spot WHERE fair_at IS NOT NULL AND judged IS NOT NULL ORDER BY ended_at LIMIT ?`,
       RESIDENT_SCAN,
@@ -593,11 +595,13 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
       const moves = splitMoves(r);
       const j = parseJson<Judged>(r.judged);
       const plies = j ? spotWanted(j, duelJudgePlies(moves)) : [];
-      if (plies.length) games.push({ game: r.id, moves, plies });
+      if (plies.some((p) => !j!.s!.includes(p))) rest ??= { game: r.id, moves, plies };
+      else if (plies.length) games.push({ game: r.id, moves, plies });
       // (Everything scored, not yet taken in; or a game with nothing drawn, whose numbers nobody needs.)
-      else if (j?.s) await spotNumbers(sql, r, {}, null);
+      else if (j?.s) await spotNumbers(sql, r, {}, null, now);
       else await sql.run("UPDATE ranked_1v1_games SET judged = NULL WHERE id = ? AND fair_at IS NOT NULL", r.id);
     }
+    if (rest && games.length < want) games.push(rest);
   }
   return { games };
 }
@@ -662,12 +666,15 @@ async function lateNumbers(sql: Sql, row: GameRow, reports: Record<string, unkno
  * its player's level is worked out again, as after any check (residentHuman): it acts from then on and undoes nothing by itself. Answers
  * whether it still takes more.
  */
-async function spotNumbers(sql: Sql, row: GameRow, reports: Record<string, unknown>, engine: string | null): Promise<boolean> {
+async function spotNumbers(sql: Sql, row: GameRow & { judged: string | null }, reports: Record<string, unknown>, engine: string | null, now: number): Promise<boolean> {
   const patch = packedOf(row, reports);
+  // (Updated between two of its scorings: no one build stands for them all, so a difference is charged to nobody.)
+  const was = parseJson<Judged>(row.judged)?.v?.r;
+  const build = was !== undefined && was !== engine ? "two builds" : engine;
   if (Object.keys(patch).length)
     await sql.run(
       "UPDATE ranked_1v1_games SET judged = json_patch(judged, ?) WHERE id = ? AND fair_at IS NOT NULL AND json_extract(judged, '$.s') IS NOT NULL",
-      JSON.stringify({ r: patch, v: { r: engine ?? "?" } } satisfies Judged),
+      JSON.stringify({ r: patch, v: { r: build ?? "?" } } satisfies Judged),
       row.id,
     );
   const fresh = await sql.first<{ judged: string | null; checked: string | null; human_wait: number }>("SELECT judged, checked, human_wait FROM ranked_1v1_games WHERE id = ?", row.id);
@@ -676,7 +683,7 @@ async function spotNumbers(sql: Sql, row: GameRow, reports: Record<string, unkno
   if (!fresh || !j?.s || !checks) return false;
   const plies = duelJudgePlies(splitMoves(row));
   if (spotWanted(j, plies).length) return true;
-  let changed = false;
+  const changed: [Color, number][] = [];
   for (const c of ["w", "b"] as const) {
     const s = checks[c];
     if (s?.src !== "devices") continue;
@@ -686,7 +693,7 @@ async function spotNumbers(sql: Sql, row: GameRow, reports: Record<string, unkno
     const drawn = j.s.filter((p) => sideOf(p) === c);
     const next: Stored = { ...s, m, n: { ...n, spot: [drawn.length, drawn.length] }, ...(x ? { x } : {}) };
     if (moved.length) {
-      changed = true;
+      changed.push([c, moved.length]);
       // (Maia's chances were for the moves near the best by the old numbers: asked again for these plies.)
       for (const k of ["h", "ht", "q"] as const) if (next[k]) next[k] = { ...next[k]!, v: Object.fromEntries(Object.entries(next[k]!.v).filter(([p]) => !moved.includes(p))) } as never;
       delete next.hf;
@@ -694,16 +701,21 @@ async function spotNumbers(sql: Sql, row: GameRow, reports: Record<string, unkno
     checks[c] = next;
   }
   // (A side being priced right now is read by nobody yet: taken in once it is, at the list's next read.)
-  if (changed && fresh.human_wait === 1) return false;
+  if (changed.length && (fresh.human_wait === 1 || fresh.human_wait === 2)) return false;
   // (Only onto the row as read: a price, a deep read or a clearing that came between, and the list's next read takes it in.)
-  await sql.run(
-    "UPDATE ranked_1v1_games SET checked = ?, judged = NULL, human_wait = ? WHERE id = ? AND checked = ? AND judged = ?",
+  const done = await sql.first(
+    "UPDATE ranked_1v1_games SET checked = ?, judged = NULL, human_wait = ? WHERE id = ? AND checked = ? AND judged = ? RETURNING id",
     JSON.stringify(checks),
     humanWaitOf(checks),
     row.id,
     fresh.checked,
     fresh.judged,
   );
+  // (A moved player stays moved (the release is their pool games'), so whoever looks at them is told what they were read on has changed.)
+  for (const [c, n] of done ? changed : []) {
+    const uid = c === "w" ? row.white_id : row.black_id;
+    if ((await caseOf(sql, uid))?.status === "pool") await logCase(sql, uid, "note", "detection", `1 v 1: our own program's scores changed ${n} of their moves in game ${row.id.slice(0, 5)}; their games are read on those now`, now);
+  }
   return false;
 }
 
@@ -721,7 +733,7 @@ export async function residentJudging(sql: Sql, body: unknown, now: number): Pro
   );
   const reports = b.reports as Record<string, unknown>;
   const engine = versionOf(b.version?.engine, 80);
-  if (row?.fair_at && row.judged) return { ok: true, settled: !(await spotNumbers(sql, row, reports, engine)) };
+  if (row?.fair_at && row.judged) return { ok: true, settled: !(await spotNumbers(sql, row, reports, engine, now)) };
   // (Never a game between two residents: nobody is checked there.)
   if (!row || (row.rw === 1 && row.rb === 1)) return { ok: false, status: 404, message: "Not found" };
   if (row.fair_at !== null) return { ok: true, settled: !(await lateNumbers(sql, row, reports, now)) };
@@ -767,12 +779,26 @@ function unpriced(s: Stored | undefined, top = false): HumanAsk["plies"] {
 }
 
 /**
- * A game's place in the pricing list (the v2 review's S4): 1 a side's prices are wanted, 3 only sides the program failed on (last, so one it
- * can't price never holds up the rest); 0 when nothing is left to price.
+ * A side's place in the pricing list at one of its levels (the v2 review's S4): 1 its first prices are wanted, 2 only plies priced before
+ * (corrected since, spotNumbers: behind every game not read yet), 3 the program failed on it (last, so one it can't price never holds up the
+ * rest); 0 when nothing is left to price.
  */
+const placeOf = (s: Stored | undefined, top: boolean): number => (!unpriced(s, top).length ? 0 : s!.hf !== undefined ? 3 : (top ? s!.ht : s!.h) ? 2 : 1);
+
+/** A game's place in the pricing list: the first of its sides' (0: nothing left to price). */
 function humanWaitOf(checks: Checks): number {
-  const ks = (["w", "b"] as const).filter((c) => unpriced(checks[c]).length || unpriced(checks[c], true).length).map((c) => (checks[c]!.hf !== undefined ? 3 : 1));
+  const ks = (["w", "b"] as const).flatMap((c) => [placeOf(checks[c], false), placeOf(checks[c], true)]).filter((k) => k > 0);
   return ks.length ? Math.min(...ks) : 0;
+}
+
+/**
+ * Writes a game's place in the pricing list (`human_wait`) as its sides were read, and only while they still are: a correction's place
+ * (spotNumbers) never goes back to what came before it. One left behind is put right at the list's next read. Returns the place.
+ */
+async function keepWait(sql: Sql, r: Pick<GameRow, "id" | "checked"> | null): Promise<number> {
+  const wait = humanWaitOf(parseJson<Checks>(r?.checked ?? null) ?? {});
+  if (r) await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ? AND checked = ?", wait, r.id, r.checked);
+  return wait;
 }
 
 /**
@@ -792,12 +818,12 @@ export async function residentsHumanList(sql: Sql, limit = 3, slot: { k: number;
     const checks = parseJson<Checks>(r.checked) ?? {};
     // (Its place kept true: nothing left, or a place that moved.)
     const w = humanWaitOf(checks);
-    if (w !== r.human_wait) await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ?", w, r.id);
+    if (w !== r.human_wait) await keepWait(sql, r);
     for (const c of ["w", "b"] as const) {
       // (Its level's prices, then an anchored side's at its review level: Fable's point 5.)
       for (const top of [false, true]) {
         const plies = unpriced(checks[c], top);
-        if (plies.length) sides.push({ game: r.id, side: c, moves: splitMoves(r), level: top ? checks[c]!.T! : checks[c]!.L!, ...(top ? { plies } : withQuick(r, c, checks[c]!, plies)), order: checks[c]!.hf !== undefined ? 3 : 1 });
+        if (plies.length) sides.push({ game: r.id, side: c, moves: splitMoves(r), level: top ? checks[c]!.T! : checks[c]!.L!, ...(top ? { plies } : withQuick(r, c, checks[c]!, plies)), order: placeOf(checks[c], top) });
       }
     }
   }
@@ -859,8 +885,7 @@ export async function residentHuman(sql: Sql, body: unknown, now: number): Promi
   const uid = c === "w" ? row.white_id : row.black_id;
   if (failed) {
     await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.hf', ?) WHERE id = ?`, now, row.id);
-    const fresh = parseJson<Checks>((await sql.first<{ checked: string | null }>("SELECT checked FROM ranked_1v1_games WHERE id = ?", row.id))?.checked ?? null) ?? {};
-    await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ?", humanWaitOf(fresh), row.id);
+    await keepWait(sql, await sql.first<Pick<GameRow, "id" | "checked">>("SELECT id, checked FROM ranked_1v1_games WHERE id = ?", row.id));
     // (The level worked out again, which a side it can't price no longer holds: the delta review's N3.)
     await duelRelevel(sql, uid, now);
     return { ok: true, done: false };
@@ -874,9 +899,7 @@ export async function residentHuman(sql: Sql, body: unknown, now: number): Promi
   const lows = low === null || b.low !== low ? {} : quickOf(b.quick, want, s.q?.L === b.level && s.q.low === low ? s.q.v : {});
   const q = Object.keys(lows).length ? { L: b.level, low, v: lows } : null;
   await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(json_set(checked, '$.${c}.${top ? "ht" : "h"}', json(?)${q ? `, '$.${c}.q', json(?)` : ""}), '$.${c}.hf') WHERE id = ?`, JSON.stringify({ L: b.level, v }), ...(q ? [JSON.stringify(q)] : []), row.id);
-  const fresh = await sql.first<{ checked: string | null }>("SELECT checked FROM ranked_1v1_games WHERE id = ?", row.id);
-  const wait = humanWaitOf(parseJson<Checks>(fresh?.checked ?? null) ?? {});
-  await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ?", wait, row.id);
+  const wait = await keepWait(sql, await sql.first<Pick<GameRow, "id" | "checked">>("SELECT id, checked FROM ranked_1v1_games WHERE id = ?", row.id));
   await duelRelevel(sql, uid, now);
   return { ok: true, done: wait === 0 };
 }
