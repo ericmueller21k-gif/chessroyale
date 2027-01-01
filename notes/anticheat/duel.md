@@ -4,6 +4,54 @@
 
 Branch `claude/anticheat-duel` (2b0fc98d8), scripts in `packages/sim/scripts/anticheat-real/`. Newest first. No live rule is changed.
 
+
+## An engine on every move, game by game (Jan 1, 04:11Z; today's rules with the guard, the devices' numbers only)
+
+Eric's target: noticed after game 1, acted on in game 2. Today: pooled by game 1 in 12%, by game 2 in 31%, by game 4 in 59%. **The cause is how few moves count** (8 a game in the middle): 57% of a player's moves after the book are dropped as already won or lost. The 12-move minimum costs only 3%. Being fixed: those dropped moves, the deep check on every move, and two bars (noticed, acted on).
+
+Who: 200 held-out real players in Maia's range, 609 fresh starts (every fifth game), each with every counted move replaced by another engine's first choice. Two rows are weaker: past the range (86 players) and new accounts (55) mostly have no second engine's read, so there the engine's move is our judge's 1st, 2nd or 3rd choice, drawn 76 / 15 / 9.
+
+| Rating | Counted moves a game (median) | Pooled by the end of game 1 / 2 / 3 / 4 / 5 | At watch or pooled by then |
+|---|---|---|---|
+| all in range | 8 | 12 / 31 / 46 / 59 / 72% | 13 / 32 / 49 / 65 / 76% |
+| under 1200 | 5 | 7 / 22 / 31 / 40 / 52 | 8 / 24 / 31 / 42 / 53 |
+| 1200s | 7 | 9 / 24 / 40 / 56 / 72 | 10 / 25 / 41 / 58 / 72 |
+| 1500s | 9 | 11 / 39 / 59 / 69 / 79 | 11 / 39 / 60 / 72 / 82 |
+| 1800s | 10 | 21 / 36 / 50 / 69 / 84 | 21 / 36 / 55 / 75 / 88 |
+| 2100 to 2380 | 12 | 15 / 34 / 51 / 62 / 76 | 15 / 34 / 57 / 80 / 89 |
+| past the range | 13 | 0 / 3 / 12 / 25 / 37 | 3 / 12 / 27 / 47 / 62 |
+| new accounts, first 5 games | 6 | 4 / 11 / 42 / 49 / 51 | 4 / 13 / 44 / 51 / 53 |
+
+The same people's own games: 0 pooled and 0 at watch, in every row.
+
+Why game 1 isn't enough (3,096 games in range):
+- 13% are caught in it.
+- 62% have under 12 counted moves and evidence under 8. 19% have 12 or more moves and still under 8. 3% have no counted move at all.
+- 3% pass 8 but have under 12 moves: that is all the 12-move minimum costs by itself. The later-moves guard costs under 1%. Nobody here is anchored: these players have no rating from 50 games before in the data, so I can't measure the anchor on them.
+
+So the minimum isn't the main cause. The main cause is how few moves count. Of a player's moves after the book, 33% count; 57% come in a position already won or lost (97% either way), 7% are only moves and 3% recaptures. Our older "70% flagged after game 1" came from simulated games with about 24 counted moves a side. Real games have a median of 8.
+
+In the tutorial's run, game 1 adds 0 when it has under 12 counted moves: the one-game rule doesn't read it, and the run over games needs three games.
+
+The odds (natural log; 8 is about 3,000 to 1, 4 is about 55 to 1):
+
+| | One game | Two in a row |
+|---|---|---|
+| Every-move user, median (10th to 90th) | 3.9 (0.6 to 9.5) | 8.1 (2.8 to 16.2) |
+| Highest honest in range (6,485 games, 412 people) | 5.8 | 8.0 |
+| 1 honest game (or pair) in 1,000 | 4.5 | 4.5 |
+| Our bar | 8 | 11 |
+| A person's own chance of the user's moves, median | 1 in 100 | 1 in 8,000 |
+| The least likely honest one | 1 in 2,000 | 1 in 40,000 |
+
+Eric is right that it multiplies, and two games are where it separates: the two-game bar of 11 sits well above every honest pair but one (8.0, at 2100 to 2380; no honest pair under 2100 passed 5.3). One typical game can't carry it: a person of that rating already plays near the best on 44% of counted moves, so each engine move adds only about 2 to 1.
+
+Near-best moves that aren't our judge's first choice: they do count. Another engine's first choice is our judge's first 64% of the time, within a point of its best 82%, "good" 12% and "a mistake" 6%. A near-best move adds 0.76 when it's our first choice and 0.47 when it isn't. But each "mistake" takes off 1.57, so a shallow judge calling a better engine's move a mistake costs about two good ones. The deep check (your b) should win that back, and I'm measuring it.
+
+Rating: each counted move does weigh more at low ratings (about 0.6 under 1200, 0.33 at 2100 and up), but those games are decided sooner, so they hold fewer moves. What throws low ratings' due away: everyone is read 120 points above their rating, and a new account's first game is read as a 2200's.
+
+What could mislead: the engine's moves are planted in positions the person reached, so real engine games may run differently. Accounts Lichess has marked have even fewer counted moves (median 6 to 7).
+
 ## How moves are counted (every lane, please count alike)
 - **Judged move** (the code says "counted"): a player's move that the check scores. The book, known theory, forced and decided positions and the like are left out. A real 1 v 1 game has about 10 a side.
 - **Own move past the book:** every move the player makes after the book, judged or not. About 78% of the first 4 are judged, 67% of the next 4 and 49% after that (the cost helper's 30-game bank). So 12 own moves are about 8 judged ones, and 12 judged moves are about 20 own ones.
