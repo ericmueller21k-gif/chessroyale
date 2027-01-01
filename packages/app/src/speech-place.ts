@@ -50,6 +50,8 @@ export interface Place {
   row?: boolean;
   /** Its rows closer together, its letters the same size: three where two stood (`offYourRow`, a long tip on a short phone). */
   snug?: boolean;
+  /** How far below its place its pop-in may start (px), less than BUBBLE_DIP: nearer a teammate than that. Without it, the whole dip. */
+  dip?: number;
   /** No place clears a party's teammates: it lies over one, so a silly champion's noise goes first (SpeechBox). */
   onMates?: boolean;
 }
@@ -681,7 +683,9 @@ export function placeBubble(e: HTMLElement, head: Box, ownSmall = false, away = 
       }
       if (edge && !place) {
         over(MATE_GAP);
-        place = (plain && fitted()) ?? squeezed() ?? edge;
+        // (Its pop-in starts no lower than the gap it has: Jan 1, its last step lay 1 px over a teammate at 900 x 700.)
+        const near = (plain && fitted()) ?? squeezed();
+        place = near ? { ...near, dip: MATE_GAP } : { ...edge, dip: 0 };
       }
       (figs = figures), (off = soft), (room = undefined);
     }
