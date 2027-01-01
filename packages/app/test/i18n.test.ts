@@ -125,7 +125,7 @@ describe("i18n", () => {
     expect(num(1234)).toBe("1.234");
     // (The tutorials' lines are the same words.)
     await loadFolders(["../tutorial/duel/words"]);
-    expect(say("tutorial.duel.stop")).toBe(read("tutorial/duel/words/en.json")["tutorial.duel.stop"]);
+    expect(say("tutorial.duel.wait")).toBe(read("tutorial/duel/words/en.json")["tutorial.duel.wait"]);
     // (What a function says in English, and the language shown as it was after it, also when it fails.)
     expect(asEnglish(() => [t("menu.settings"), num(1234)])).toEqual(["Settings", "1,234"]);
     expect(() => asEnglish(() => { throw new Error("no"); })).toThrow("no");
