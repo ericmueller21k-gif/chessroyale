@@ -3,7 +3,7 @@
 **Handoff (Jan 1, 01:25Z, being updated)**
 1. `refit+move`: the gain is real but about half of what the page said. Quote the "engine unknown" row below.
 2. The guard at 4: its "4 prepared" row isn't unseen, and 31% of its planted games use our own judge's best move.
-3. Recaptures' seconds: no honest person flagged on 92 new people of another month. Its catch rests on a guess of 4 s by hand.
+3. Recaptures' seconds: on 478 new people of another month, honest people are flagged at 1.4 per 1,000 after 30 games (the lane said 2). Its catch rests on a guess of 4 s by hand.
 4. Running on this box: 48 new people from June 2026, with two other engines' moves planted (one modern, one old; which ones goes to the director by message). They test 1, 2 and the crowd's late-game gap.
 5. Asked, waiting for totals: the crowd lane (four questions), hard finds (five), the 1 v 1 lane (the guard's catch without our judge's moves).
 
@@ -60,17 +60,16 @@ The same people and games, with Maia asked again at another level:
 `duel.md` sets the worst case every lane must test at 12 own moves prepared in every game, which is about 8 judged moves. With the guard at 4, **930 of 1,000** such honest people are still reviewed (no guard: 939). A cut of 8 leaves 107. The lane found that real players hardly prepare past known theory, so this may be rare, but a cup with a prize is where it would show.
 
 ## Recaptures' seconds, run again
-The lane's shipped numbers, unchanged, on 92 new people from June 2026 (outside every earlier sample). Flagged at 20 to 1:
-| Games | Honest, per 1,000 | By hand on every move, if it takes 1.5 / 2.5 / 4 s |
-|---|---|---|
-| 20 | 0.3 (nobody in most of their draws) | 1 / 11 / 34% |
-| 30 | 0 | 4 / 20 / 62% |
-| 50 | 0 | 9 / 37 / 91% |
+The lane's shipped numbers, unchanged, on 478 new people from June 2026 (outside every earlier sample). Flagged at a score of 3 (20 to 1):
+| Games | Honest, per 1,000 (people over in most draws) | By hand on every move, if it takes 1.5 / 2.5 / 4 s | On half the moves |
+|---|---|---|---|
+| 10 | 0 (0 of 462) | 0 / 1 / 4% | 0 / 0 / 0% |
+| 20 | 0.3 (0 of 478) | 2 / 16 / 39% | 1 / 2 / 6% |
+| 30 | 1.4 (1 of 478) | 7 / 28 / 68% | 2 / 7 / 17% |
+| 50 | 3.3 (1 of 478) | 17 / 44 / 92% | 6 / 20 / 39% |
 
-- 0 of 92 still allows about 40 per 1,000.
-- At 6 s, every move is found about as often as at 4 s, but a user on half the moves falls from 39% to 2%.
-- On a quarter of the moves it finds 2% or less whatever the seconds.
-- So the bench decides this one: with 2.5 s by hand the reading loses more than half its catch.
+- **The honest side holds:** the lane said 2 per 1,000 at 30 games, I get 1.4. One real person sits over the bar (1 of 478 allows 0.1 to 11.6 per 1,000), so this can prompt a look and must never decide anything alone. A first run on 92 of them found nobody, which shows how little 92 people can tell.
+- **The catch is a guess:** nobody has measured how long a move takes by hand. At 2.5 s it finds less than half of what it finds at 4 s (30 games). On a quarter of the moves it finds 3% or less.
 
 ## In nearly every lane
 - **The planted engine is always one network:** the full Stockfish, at different depths. Any reading fitted on its habits looks better than it will be.
