@@ -37,12 +37,16 @@ export const BOARDS = Math.max(...Object.values(RUNS).map((r) => r.games.length)
 /** A hop, and the moment on a board before the next (ms); shorter on the way through many games. */
 const PACE = { hop: 420, rest: 230 };
 const QUICK = { hop: 280, rest: 90 };
+/** A player stepping off or on (ms; climb.css, `.tcl-pawn`). */
+const STEP_MS = 220;
 
 export class ClimbDemo {
   run: ClimbRun = RUNS.open;
   /** The board he's on, and the newest whose game is over (its mark is up). */
   at = 0;
   over = -1;
+  /** He's off the boards: one player has stepped off, the next hasn't stepped on. */
+  off = false;
   /** The light is on him: the system has acted. */
   acted = false;
   /** The deeper check goes over his games, up to this one (-1: not yet); each game after it is checked as it ends. */
@@ -52,14 +56,20 @@ export class ClimbDemo {
 
   constructor(readonly ctx: TutorialContext) {}
 
-  private set(to: Partial<Pick<ClimbDemo, "run" | "at" | "over" | "acted" | "deep">>) {
+  private set(to: Partial<Pick<ClimbDemo, "run" | "at" | "over" | "off" | "acted" | "deep">>) {
     Object.assign(this, to);
     this.ctx.redraw();
   }
 
-  /** A player on the bottom board, and their first game. */
+  /** A player on the bottom board, and their first game. Only the picture changes: the last boards go dark as the last player steps off. */
   async start(run: ClimbRun) {
+    if (this.over >= 0) {
+      this.set({ over: -1, off: true, acted: false, deep: -1 });
+      await this.ctx.wait(STEP_MS);
+    }
     this.set({ run, at: 0, over: -1, acted: false, deep: -1 });
+    await this.ctx.wait(50);
+    this.set({ off: false });
     await this.ctx.wait(600);
     this.set({ over: 0 });
   }
@@ -94,7 +104,7 @@ type ClimbStep = Step<ClimbDemo>;
 const STEPS: readonly ClimbStep[] = [
   { id: "climb-every", say: say("every"), before: (d) => d.start(RUNS.open) },
   { id: "climb-acted", say: say("acted", "result"), vars: () => ({ games: RUNS.open.games.length }), before: (d) => d.act() },
-  { id: "climb-some", say: say("some"), skipAhead: true, before: (d) => d.start(RUNS.careful) },
+  { id: "climb-some", say: say("some"), before: (d) => d.start(RUNS.careful) },
   { id: "climb-quiet", say: say("quiet"), vars: () => ({ games: QUIET }), when: () => QUIET > 1, before: (d) => d.climb(QUIET - 1) },
   { id: "climb-deeper", say: say("deeper"), when: () => RUNS.careful.standsOut !== null, before: async (d) => (await d.climb(RUNS.careful.standsOut ?? 0), d.check()) },
   { id: "climb-enough", say: say("enough"), vars: () => ({ games: RUNS.careful.games.length }), before: (d) => d.act() },

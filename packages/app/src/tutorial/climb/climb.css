@@ -99,6 +99,14 @@
   height: var(--pawn);
   aspect-ratio: 29 / 35;
   margin-left: calc(var(--pawn) * -29 / 70);
+  transition:
+    translate 220ms ease-out,
+    opacity 220ms ease-out;
+}
+/* (Stepping off, or about to step on.) */
+.tcl.off .tcl-pawn {
+  translate: calc(var(--board) * -0.5) 0;
+  opacity: 0;
 }
 .tcl-pawn svg {
   display: block;
@@ -122,6 +130,7 @@
   height: calc(var(--step) * 1.5);
   translate: -50% 0;
   opacity: 0;
+  transition: opacity 200ms ease-out;
 }
 .tcl-beam::before,
 .tcl-beam::after {

@@ -61,7 +61,7 @@ function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
   const found = over < 0 ? 0 : run.games[over]!.found;
   return (
     <div class="tcl-page" style={{ "--boards": BOARDS }}>
-      <div class={`tcl ${run.id}${d.acted ? " acted" : ""}${d.deep >= 0 ? " deep" : ""}`} data-tut="climb" aria-hidden="true">
+      <div class={`tcl ${run.id}${d.off ? " off" : ""}${d.acted ? " acted" : ""}${d.deep >= 0 ? " deep" : ""}`} data-tut="climb" aria-hidden="true">
         {Array.from({ length: BOARDS }, (_, i) => {
           const game = i <= over ? run.games[i] : undefined;
           return (
