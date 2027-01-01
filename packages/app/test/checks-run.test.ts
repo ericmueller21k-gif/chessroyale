@@ -181,7 +181,7 @@ describe("an extra check in the bot game", () => {
       [2, 1, false, false, false], [2, 2, true, true, false], [2, 3, true, true, false],
       [3, 1, true, true, false], [3, 2, false, false, true], [3, 3, false, false, true],
     ]);
-    expect(open[1]!.ms).toBe(400);
+    expect(open.slice(0, 2).map((d) => d.ms), "the first from when the position appears").toEqual([E.stillMs + 400, 400]);
     expect(open.map((d) => d.plain), "the take-backs test nothing").toEqual([false, false, false, false, true, false, false, false, true]);
     expect(open.every((d) => d.own === false)).toBe(true);
     expect(g.snapshot().moves).toEqual(before.moves);

@@ -5176,10 +5176,11 @@ export const EXTRA_CHECKS = {
   /** The playback: this many moves (each side's counts as one), in this many seconds a move and this many more. */
   back: 4, backSecondsEach: 3, backSecondsMore: 2,
   /**
-   * The openings: this many, the next `openMoves` moves of each (each side's counts as one), this many seconds for each opening. The player's
+   * The openings: this many, the next `openMoves` moves of each (each side's counts as one), this many seconds for each opening (20: real
+   * 2200s take 4 to 11 at most for a move they know, but nobody has measured one shown cold). The player's
    * own openings first: a position they've made the same move in at least `openSeen` times, between these plies.
    */
-  openings: 3, openMoves: 3, openSeconds: 12, openSeen: 3, openFrom: 5, openTo: 20,
+  openings: 3, openMoves: 3, openSeconds: 20, openSeen: 3, openFrom: 5, openTo: 20,
   /** Then this many fast moves each, this long for each, and how fast the bot answers. Out of time: a share of the starting time, once. */
   fast: 2, fastSeconds: 3, botFastMs: [700, 1_800], costShare: 0.05, costFloorMs: 10_000,
   /** On the bench it comes by itself from a random one of these moves of yours (a real game's would be 15 to 22), and again this many later. */

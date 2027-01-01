@@ -87,9 +87,9 @@ function keep(key: string, list: readonly unknown[]): void {
 
 const WORD = ["", "one", "two", "three", "four", "five"];
 const two = (a: string, b: string) => [["a", a], ["b", b]] as const;
-/** The table's rows; an opening's by where it came from. */
-const STEP: Record<string, string> = { spot: "Earlier position", back: "Played back", own: "Opening from your games", popular: "Popular opening", fast: "Fast move" };
-const rowOf = (l: Line) => (l.kind === "open" ? (l.own ? "own" : "popular") : l.kind);
+/** The table's rows; an opening's by where it came from, its first move (with the looking in it) apart. */
+const STEP: Record<string, string> = { spot: "Earlier position", back: "Played back", own1: "Your own opening, first move", own: "Your own opening, next moves", popular1: "Popular opening, first move", popular: "Popular opening, next moves", fast: "Fast move" };
+const rowOf = (l: Line) => (l.kind === "open" ? `${l.own ? "own" : "popular"}${l.step === 1 ? "1" : ""}` : l.kind);
 const nameOf = (l: Line) => (l.kind === "open" ? `${l.name} (${l.own ? `you played it ${l.seen} times` : "a popular opening"})` : STEP[l.kind]);
 const answer = (l: Line) => (l.out ? "Out of time" : l.kind === "open" ? (l.plain ? "An obvious move, not counted" : l.same ? (l.own ? "Your usual move" : "The most common move") : l.known ? "Another known move" : "Not a known move") : l.kind === "fast" ? "Played" : l.same ? "The same move" : l.good ? "Another good move" : "A different move");
 const secs = (x: number) => `${(x / 1000).toFixed(1)} s`;

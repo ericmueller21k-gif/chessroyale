@@ -287,10 +287,11 @@ export class DuelChecks {
     this.lineFen = fenOf(this.line);
     this.result = [];
     this.spotAt = "still";
+    // (The first move's time counts from when the position appears: it has the looking in it.)
+    this.moveAt = Date.now();
     this.go("open");
     this.next(E.stillMs, () => {
       this.spotAt = "asked";
-      this.moveAt = Date.now();
       this.go("open");
       this.within(this.set.openSeconds, () => this.openingOut());
     });
