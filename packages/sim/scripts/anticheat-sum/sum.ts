@@ -17,6 +17,8 @@
  * The sums, all of the five 5+ readings:
  *   added      each reading's own evidence (a fit on that reading alone), added up
  *   averaged   the average of their odds: five stories about the same moves, each as likely beforehand (nothing fitted)
+ *   two keys   (third version, below) `refit`, which reads the opening too, counted only where `refit 5+` is over what 9 in 10 honest people
+ *              read: an opening alone can't put anybody over
  *   weighted   one weight a reading, never below 0, fitted on all five together on the faint kinds (`faint`), so what they share counts once
  *
  * Engine users: the second engine's moves in place of the player's own. `by hand`: the moves asked about take about 4 s (ASSUMED, spread
@@ -34,12 +36,18 @@
  *  - August chose (01:03 UTC): `added`, 56% of the faint kinds at 10 games (averaged 54, weighted 51, the best single, refit 5+, 52). Its weights:
  *    august.json. 6 and 8 prepared moves were added to the table after that (the ideas lane: 2 and 4 can't fail); they have no pass mark.
  *
+ * VERDICT ON `added` (01:23 UTC, July's held-out half, 267 honest people at 10 games, read frozen): FAILED. 5 points over refit 5+ (-17 to 10).
+ * WRITTEN BEFORE ITS RESULT WAS SEEN (Jan 1, 01:28 UTC), one more try: `two keys`. In both months `refit` found at least as much as the sums but
+ *    takes an opening for an engine. August sets its key and bar; the verdict is on October's players (and the edge lane's, if they can be
+ *    read), frozen. It passes if it finds more of the faint kinds than refit 5+ with the range above 0 at 10 or at 20 games, and with 2 and
+ *    with 4 prepared moves no more than three times as many honest people are over as with none. Nothing else is tried on these people.
+ *
  *   npx tsx packages/sim/scripts/anticheat-sum/sum.ts <rows file> [more files]     (N=5,10,20 DRAWS=2 OVER=0.01 FREEZE=<file> FROZEN=<file,file>)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { mixtureFit } from "@chessroyale/anticheat";
-import { mean, median, sd, spearman } from "../anticheat-real/stats.ts";
+import { mean, median, quantile, sd, spearman } from "../anticheat-real/stats.ts";
 import type { Plain } from "./plain.ts";
 
 const D = FAIRPLAY.duel;
@@ -192,7 +200,7 @@ const phi = (x: number) => { const a = 1 / (1 + 0.2316419 * Math.abs(x)); const 
 const cdf = (t: number) => phi(Math.log(t / 5) / 0.5);
 const RELAY = Array.from({ length: EDGE.length + 1 }, (_, i) => Math.max(0.002, (i < EDGE.length ? cdf(EDGE[i]!) : 1) - (i ? cdf(EDGE[i - 1]!) : 0)));
 const clockOf = (p: P) => (p.tc === "rapid" ? 2 : p.tc === "blitz" ? 1 : 0);
-interface Frozen { times: number[][][]; fits: Record<string, { single: Fit[]; joint: Fit; best: number; bars: number[] }> }
+interface Frozen { times: number[][][]; fits: Record<string, { single: Fit[]; joint: Fit; best: number; bars: number[]; key?: number }> }
 const frozen = process.env.FROZEN ? process.env.FROZEN.split(",").map((f) => JSON.parse(readFileSync(f, "utf8")) as Frozen).reduce((a, b) => ({ times: a.times, fits: { ...a.fits, ...b.fits } })) : null;
 const timesOf = (from: (p: P) => boolean) => [0, 1, 2].map((tc) => [0, 1].map((w) => {
   const n = RELAY.map(() => 0.5);
@@ -221,6 +229,9 @@ const READS: { name: string; f: (p: P, c: Career) => number }[] = [
 ];
 /** The readings the sums add: the 5+ ones. */
 const FIVE = [3, 4, 5, 6, 7];
+/** `two keys`: `refit`'s evidence, counted only where `refit 5+` is over what 9 in 10 honest people read. */
+const LATER = 3;
+const KEY = 0.9;
 
 // ---------------- Fits ----------------
 
@@ -256,7 +267,7 @@ const score = (f: Fit, x: number[]) => f.c + x.reduce((t, v, j) => t + f.w[j]! *
 
 const r2 = (x: number) => x.toFixed(2);
 const pc = (x: number) => String(Math.round(100 * x));
-const SUMS = [...READS.map((r) => r.name), "added", "averaged", "weighted"];
+const SUMS = [...READS.map((r) => r.name), "added", "averaged", "weighted", "two keys"];
 const games = people.reduce((t, p) => t + p.games.length, 0);
 const perGame = (f: (g: P["games"][number]) => number) => (people.reduce((t, p) => t + p.games.reduce((a, g) => a + f(g), 0), 0) / games).toFixed(1);
 console.log(`${people.length} honest people (${people.filter((p) => p.set === "I").length} improving), ${games} games, ${perGame((g) => g.m.length)} counted and ${perGame((g) => g.plain.length)} plain moments a game; ${NS.map((n) => `${n}+ games ${people.filter((p) => p.games.length >= n).length}`).join(", ")}${frozen ? "; read FROZEN, nothing fitted here" : ""}`);
@@ -277,15 +288,15 @@ for (const n of NS) {
   const half = (h: 0 | 1 | null) => who.flatMap((p, i) => (h === null || p.half === h ? [i] : []));
   const train = (h: 0 | 1 | null, cols: number[], from: number[]) => fitW(half(h).map((i) => cols.map((j) => honest[i]![j]!)), from.flatMap((u) => half(h).flatMap((i) => users[u]!.v[i]!.map((x) => cols.map((j) => x[j]!)))));
   const every = users.map((_, i) => i);
-  const fitOn = (h: 0 | 1 | null) => ({ single: READS.map((_, j) => train(h, [j], every)), joint: train(h, FIVE, faint) });
+  const fitOn = (h: 0 | 1 | null) => ({ single: READS.map((_, j) => train(h, [j], every)), joint: train(h, FIVE, faint), key: quantile(half(h).map((i) => honest[i]![LATER]!), KEY) });
   const was = frozen?.fits[n];
   if (frozen && !was) { console.log("no frozen weights"); continue; }
   const fits = was ? [was, was] : [fitOn(1), fitOn(0)];
   if (!was) console.log(`Weights, per honest spread (each half's): ${FIVE.map((j, k) => `${READS[j]!.name} ${fits.map((f) => r2(f.joint.w[k]!)).join("/")}`).join(", ")}`);
-  const scores = (f: { single: Fit[]; joint: Fit }, x: number[]): number[] => {
+  const scores = (f: { single: Fit[]; joint: Fit; key?: number }, x: number[]): number[] => {
     const e = x.map((v, j) => score(f.single[j]!, [v]));
     const five = FIVE.map((j) => x[j]!);
-    return [...e, FIVE.reduce((t, j) => t + e[j]!, 0), logMean(five), score(f.joint, five)];
+    return [...e, FIVE.reduce((t, j) => t + e[j]!, 0), logMean(five), score(f.joint, five), x[LATER]! >= (f.key ?? Infinity) ? e[1]! : e[1]! - 1000];
   };
   const H = who.map((p, i) => scores(fits[p.half]!, honest[i]!));
   const PR = prep.map((v) => who.map((p, i) => scores(fits[p.half]!, v[i]!)));
