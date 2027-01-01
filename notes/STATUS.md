@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 09:08Z. #2018, THE TWO-GAME RULE** with J1's follow-ups (df84bcdba, full-e2e) open; the reviewer's quick look at the fixes runs beside it. The frozen table didn't move. After merging: our program on the host restarts itself on the deploy (follow-deploys): look that it did. 3-minute follow-up approved (40 to 80 minutes of one core a day per 1,000 players), after the stamp.
+
 - **Jan 1, 09:00Z.** #2017 not engines MERGED (main 33a883381; 2,626 passed, 0/0), live, looked at. Version 1 has two left: the two-game rule (1 v 1 helper: review fixes + joins) and the proof on the real server (session_01JuCWRuU8tbdwAr9hVjSthq, claude/anticheat-v1-proof). Nothing else merges before the two-game rule's PR.
 
 - **Jan 1, 08:55Z. ERIC: FREEZE A VERSION 1** of the anti-cheat, all wired together and stamped: `notes/anticheat/VERSION-1.md` is the whole list. Nothing is added to it. Weak old engines: dropped. He asks how the rule does on cheaters who pick among the top 3, or 2nd and 3rd choices: the 1 v 1 helper measures it with the frozen numbers (no rule change).
