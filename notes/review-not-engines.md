@@ -58,3 +58,20 @@ Branch `claude/anticheat-not-engines` at `80e43f42c`. Probes: `packages/server/t
 9. **Changed checks.** All five match the PR text, and none says less than before. `resign.test.ts`, which guards the AFK rule in `eric.md`, only gained a test.
 
 **Ran on `80e43f42c`:** the 9 test files the branch touches (189 passed) and the whole typecheck (clean). Not run: the full unit suites, e2e, the simulation.
+
+## Second look: the fixes at `5d69dcd06` (Jan 1, 2027)
+
+**Verdict: SHIP**, once the PR's own full e2e run is green. Only that commit was read; `134766813` is exactly what a plain merge of main gives.
+
+- **F1 is fixed.** Each person gets their own `ranked`, from the same entrants their result is written with, in the lobby's message and on a rejoin. A seat's
+  record tells only those whose answer it changes. Someone with no record is no longer told the match counts, which is right: nothing is written for them.
+- **F2 is fixed.** The result keeps who was left out, and a ban reads that. A failed device read, or seats taken before the deploy, now leave the list empty, so the
+  points are paid back. Later visits to a device change nothing.
+- **Left out of the download:** agreed. It names other people's accounts, and fair play's device records are treated the same way.
+- **Deletion:** what's owed is listed before the id is taken out of other players' results, and the update finds its rows by index.
+- **N5 (trivial, no change needed).** By reading: someone who deletes their account while a match they're in is still going can leave their old id in a result written after
+  that. It names no account by then.
+- **Checks:** the two rewritten tests (`rank-protection`, `mode-ranks`) say as much as before. No guard in `eric.md` changed.
+
+**Ran on `5d69dcd06`:** the 9 test files around the change and the probes (207 passed), and the typecheck of core, chess and server (clean). The F2 control probe now passes the
+left-out accounts in, as `writeResult` does; the probes as first written expect `80e43f42c`. Not run: the full unit suites, app typecheck, e2e.
