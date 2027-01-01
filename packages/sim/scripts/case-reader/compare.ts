@@ -15,7 +15,7 @@ import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
-import { CASE_ENGINE_STORIES, type CasePlayer, type CaseStory } from "../../../anticheat/src/case-reader/format.ts";
+import type { CasePlayer, CaseStory } from "../../../anticheat/src/case-reader/format.ts";
 import { plainReading } from "../../../anticheat/src/case-reader/plain.ts";
 import { caseTables, STORY_START, storyEvidence, storyLogs, type StoryNumbers } from "../../../anticheat/src/case-reader/stories.ts";
 import { answersIn, playersIn, type CaseAnswer } from "./lines.ts";
@@ -80,7 +80,10 @@ if (!isMainThread) {
   const groups: [string, Row[]][] = [["real honest", real]];
   for (const tag of [...new Set(real.flatMap((r) => r.tags))].sort()) groups.push([`  tagged ${tag}`, real.filter((r) => r.tags.includes(tag))]);
   groups.push(["marked", rows.filter((r) => r.truth === "out")]);
-  const users = CASE_ENGINE_STORIES.map((s): [string, Row[]] => [s, rows.filter((r) => r.truth === s)]);
+  groups.push(["real honest, read by the second engine as the simulated are", real.filter((r) => r.alt)]);
+  const cheats = rows.filter((r) => r.truth !== "real" && r.truth !== "out");
+  const kindOf = (r: Row) => `${r.truth}: ${r.kind ?? "all"}`;
+  const users = [...new Set(cheats.map(kindOf))].sort().map((k): [string, Row[]] => [k, cheats.filter((r) => kindOf(r) === k)]);
   for (const [name, rs] of [...groups, ...users]) {
     if (!rs.length) continue;
     console.log(`${name} (${rs.length})`);

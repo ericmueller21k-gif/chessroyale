@@ -113,17 +113,20 @@ export interface CaseAnswer {
   /** "real": honest as far as the site had said when asked. "out": marked, closed or gone, so nobody knows. Else a simulated player's story. */
   truth: "real" | "out" | CaseStory;
   tags: string[];
+  /** A simulated player's kind, finer than the story; and whether a second engine read their games, as it did every simulated player's. */
+  kind?: string;
+  alt?: boolean;
 }
 export function answersIn(files: readonly string[]): Map<string, CaseAnswer> {
   const out = new Map<string, CaseAnswer>();
-  type Row = { p: string | number; set: CaseAnswer["set"]; story?: CaseStory; mark?: string; tags?: string[] };
+  type Row = { p: string | number; set: CaseAnswer["set"]; story?: CaseStory; mark?: string; tags?: string[]; kind?: string; alt?: boolean };
   for (const file of files) {
     const text = readFileSync(file, "utf8").trim();
     const rows = text.startsWith("[") ? (JSON.parse(text) as Row[]) : text.split("\n").filter(Boolean).map((l) => JSON.parse(l) as Row);
     for (const x of rows) {
       const p = String(x.p);
       if (out.has(p)) throw new Error(`player ${p} has two answers`);
-      out.set(p, { set: x.set, truth: x.story ?? (x.mark === "clean" ? "real" : "out"), tags: x.tags ?? [] });
+      out.set(p, { set: x.set, truth: x.story ?? (x.mark === "clean" ? "real" : "out"), tags: x.tags ?? [], ...(x.kind ? { kind: x.kind } : {}), ...(x.alt ? { alt: true } : {}) });
     }
   }
   return out;
