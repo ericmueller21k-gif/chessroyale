@@ -15,16 +15,27 @@ export interface HumanAsk {
   side: "w" | "b";
   moves: string[];
   level: number;
-  plies: { ply: number; near: string[]; good: string[]; best?: number }[];
+  /** (`quick`: the move was made fast, so Maia's chance of it is asked at the lower level `low` too. Logged only.) */
+  plies: { ply: number; near: string[]; good: string[]; best?: number; quick?: 1 }[];
+  low?: number;
 }
+
+/**
+ * Logged only (no live check reads it; docs/decisions/2027-01-01-quick-move-prices.md): Maia's chance of each quick move at the ask's lower
+ * level, by ply.
+ */
+export type QuickPrices = Record<string, number>;
 
 /** The judge's engine (the build the devices run, at the game's budget): it scores the moves Maia would play that the judge didn't. */
 export type JudgeScorer = { scoreMoves(fen: string, moves: readonly string[]): Promise<MoveScore[]> };
 
 const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
 
-/** Maia's chances for a side's plies: [near the engine's best, good, the move played], each summed over Maia's 20 likeliest moves. */
-export async function priceSide(maia: Pick<HumanUciEngine, "candidates">, ask: HumanAsk, judge: JudgeScorer | null = null): Promise<Record<string, [number, number, number]>> {
+/**
+ * Maia's chances for a side's plies: [near the engine's best, good, the move played], each summed over Maia's 20 likeliest moves. `quick`
+ * is filled with the quick moves' chances at the lower level; a failure there leaves them out and never the prices.
+ */
+export async function priceSide(maia: Pick<HumanUciEngine, "candidates">, ask: HumanAsk, judge: JudgeScorer | null = null, quick: QuickPrices | null = null): Promise<Record<string, [number, number, number]>> {
   const fens = duelPositions(ask.moves);
   const out: Record<string, [number, number, number]> = {};
   const h = FAIRPLAY.duel.human;
@@ -55,5 +66,16 @@ export async function priceSide(maia: Pick<HumanUciEngine, "candidates">, ask: H
     }
     out[String(p.ply)] = [r4(Math.min(1, n)), r4(Math.min(1 - Math.min(1, n), g)), r4(pl)];
   }
+  // (The quick moves at the lower level, once every price is in.)
+  if (quick && ask.low !== undefined)
+    try {
+      for (const p of ask.plies) {
+        if (!p.quick || !out[String(p.ply)]) continue;
+        const a = await maia.candidates(fens[p.ply]!, ask.low, null, { temperature: 0, topP: 1, multipv: 20 });
+        if (a?.moves.length) quick[String(p.ply)] = r4(a.moves.find((c) => c.move === ask.moves[p.ply])?.p ?? 0);
+      }
+    } catch {
+      // (Logged only: the side is priced without them.)
+    }
   return out;
 }

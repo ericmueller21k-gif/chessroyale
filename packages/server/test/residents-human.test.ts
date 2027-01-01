@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelPositions } from "@chessroyale/chess/duel";
-import { priceSide, type HumanAsk } from "../../../scripts/residents/human-price.ts";
+import { priceSide, type HumanAsk, type QuickPrices } from "../../../scripts/residents/human-price.ts";
 import { EngineStart, humanPass, humanWork } from "../../../scripts/residents/human.ts";
 import { maiaProcess } from "../../sim/src/maia-process.ts";
 
@@ -59,6 +59,34 @@ describe("pricing a side", () => {
     expect(await priceSide(fake, { game: "g", side: "w", moves, level: 1500, plies: [{ ...plies[0]!, best: 0.56 }] }, judge)).toEqual({ "8": [0.7, 0.2, 0.4] });
     // (Only Maia's moves of `human.scoreChance` or more, never the move played: "xx" at 1% isn't asked.)
     expect(asked).toEqual([["zz", "yy"]]);
+  });
+
+  it("logged only: a quick move's chance at the lower level too, asked once every price is in; the prices are the same with and without", async () => {
+    const moves = line(1, 12);
+    const asked: [string, number][] = [];
+    const fens = duelPositions(moves);
+    const maia = (lowFails = false) =>
+      ({
+        candidates: async (fen: string, level: number) => {
+          asked.push([fen, level]);
+          if (level === 1000 && lowFails) throw new Error("Maia died");
+          const played = moves[fens.indexOf(fen)]!;
+          return { best: "a", moves: [{ move: "zz", p: 0.1 }, { move: played, p: level === 1000 ? 0.71239 : 0.3 }], ms: 1 };
+        },
+      }) as unknown as HumanUciEngine;
+    const ask: HumanAsk = { game: "g", side: "w", moves, level: 1800, low: 1000, plies: [{ ply: 6, near: ["zz"], good: [], quick: 1 }, { ply: 8, near: ["zz"], good: [] }, { ply: 10, near: ["zz"], good: [], quick: 1 }] };
+    const plain = await priceSide(maia(), ask);
+    expect(asked.map((x) => x[1])).toEqual([1800, 1800, 1800]);
+    asked.length = 0;
+    const quick: QuickPrices = {};
+    expect(await priceSide(maia(), ask, null, quick)).toEqual(plain);
+    expect(quick).toEqual({ "6": 0.7124, "10": 0.7124 });
+    expect(asked).toEqual([[fens[6], 1800], [fens[8], 1800], [fens[10], 1800], [fens[6], 1000], [fens[10], 1000]]);
+    // (Maia failing there costs its own numbers alone; a side with no lower level is asked nothing more.)
+    const none: QuickPrices = {};
+    expect(await priceSide(maia(true), ask, null, none)).toEqual(plain);
+    expect(await priceSide(maia(true), { ...ask, low: undefined }, null, none)).toEqual(plain);
+    expect(none).toEqual({});
   });
 
   it("the same build and input price the same, to the last digit, in two separate Maia processes (the cross-check)", async () => {
@@ -125,6 +153,17 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
     const ok = server([side], [deepSide]);
     await humanPass(ok.api, world, work(false), new Map());
     expect(ok.calls.some((c) => c.path.startsWith("/api/admin/residents/deep"))).toBe(false);
+  });
+
+  it("posts the quick moves' chances beside the prices, and no key when there are none", async () => {
+    const { api, calls } = server([side], []);
+    const filled = { ...work(false), price: async (_ask: HumanAsk, quick?: QuickPrices) => (Object.assign(quick!, { "8": 0.2 }), { "8": [0.5, 0.3, 0.5] as [number, number, number] }) };
+    await humanPass(api, world, filled, new Map());
+    const body = (c: typeof calls) => c.find((x) => x.method === "POST" && x.path === "/api/admin/residents/human")!.body;
+    expect(body(calls)).toEqual({ game: "G1", side: "w", level: 1800, prices: { "8": [0.5, 0.3, 0.5] }, quick: { "8": 0.2 } });
+    const bare = server([side], []);
+    await humanPass(bare.api, world, work(false), new Map());
+    expect(body(bare.calls)).not.toHaveProperty("quick");
   });
 
   it("M1: a deep post the server refuses as malformed (400) is posted again as failed, so it's listed after the rest", async () => {

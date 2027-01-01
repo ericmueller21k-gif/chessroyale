@@ -59,6 +59,8 @@ export interface DuelMove {
   away?: number;
   /** The mover's clock before the move (ms; missing: not known): timing reads moves played with time to think (`timing.calm`). */
   clockMs?: number;
+  /** Logged only, read by no live check (Jan 1, 2027): Maia's chance of the move played at the game's `low` level, for a quick move (FAIRPLAY.duel.quick). */
+  humanLow?: number;
 }
 
 /**
@@ -118,6 +120,8 @@ export interface DuelGameInput {
    */
   top?: number | null;
   topAbove?: boolean;
+  /** The lower level its quick moves' `humanLow` were priced at (missing: none were). */
+  low?: number;
   /**
    * The 1 v 1 record the game's level was set from, when it isn't the game's own rating: a pooled player's record when pooled (their pool
    * games are read as who they were then, so the anchor's test, the review level and the drift past the range read it too, as the pool sim

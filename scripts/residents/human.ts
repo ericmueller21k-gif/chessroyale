@@ -24,7 +24,7 @@ import { STOCKFISH_BUILD, STOCKFISH_FULL_BUILD, nodeTransport } from "@chessroya
 import { maiaProcess } from "../../packages/sim/src/maia-process.ts";
 import { isPausedAnswer, type Api } from "./client.ts";
 import { deepSide, type DeepAsk } from "./deep-check.ts";
-import { priceSide, type HumanAsk } from "./human-price.ts";
+import { priceSide, type HumanAsk, type QuickPrices } from "./human-price.ts";
 import type { JudgeWorld } from "./judge.ts";
 
 /** Sides asked for at once, and the wait between asks when nothing is waiting (ms). */
@@ -62,7 +62,8 @@ export const deepStats = { sides: 0, plies: 0, ms: 0 };
  */
 export interface HumanWork {
   start(kind: "price" | "deep"): Promise<void>;
-  price(ask: HumanAsk): Promise<Record<string, [number, number, number]>>;
+  /** (`quick`: filled with the quick moves' chances at the lower level, posted beside the prices. Logged only.) */
+  price(ask: HumanAsk, quick?: QuickPrices): Promise<Record<string, [number, number, number]>>;
   /** (`between`: the sides waiting priced between two of its positions. `topPrices`: an anchored side's group priced at its review level too, posted with the rest: the server refuses the read without them.) */
   deep(ask: DeepAsk, between: () => Promise<void>): Promise<{ scores: Record<string, [string, number][]>; prices: Record<string, [number, number, number]>; topPrices?: Record<string, [number, number, number]> }>;
   /** "maia": what the pricing uses (Maia and the judge); "deep": the full network. */
@@ -168,8 +169,9 @@ async function pricePass(api: Pick<Api, "request">, world: JudgeWorld, work: Hum
     await started(work, "price", tried, key);
     const t = Date.now();
     let prices: Record<string, [number, number, number]>;
+    const quick: QuickPrices = {};
     try {
-      prices = await work.price(ask);
+      prices = await work.price(ask, quick);
     } catch (e) {
       if (e instanceof EngineStart) {
         tried.delete(key);
@@ -183,7 +185,7 @@ async function pricePass(api: Pick<Api, "request">, world: JudgeWorld, work: Hum
       work.reset("maia");
       continue;
     }
-    const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, prices } });
+    const p = await api.request("POST", "/api/admin/residents/human", { admin: true, body: { game: ask.game, side: ask.side, level: ask.level, prices, ...(Object.keys(quick).length ? { quick } : {}) } });
     if (isPausedAnswer(p)) world.paused("POST /api/admin/residents/human");
     if (p.status !== 200) world.error(`human-${p.status}`);
     humanStats.sides++;
@@ -254,8 +256,8 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
       await maiaReady();
       await (kind === "price" ? judgeReady() : deepReady());
     },
-    async price(side) {
-      return priceSide(maia, side, scorer("judge", "the judge", judgeReady));
+    async price(side, quick) {
+      return priceSide(maia, side, scorer("judge", "the judge", judgeReady), quick);
     },
     async deep(side, between) {
       return deepSide(maia, scorer("deep", "the full network", deepReady), side, between);
