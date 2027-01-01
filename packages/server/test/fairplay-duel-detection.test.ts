@@ -1774,23 +1774,29 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
   });
 
   // (The review of the four pieces joined, F1.)
-  for (const when of ["still waiting for the deep check", "already read"] as const)
-    it(`a crowd match from the pool, ${when} when 1 v 1 releases them, ${when === "already read" ? "never counts again" : "counts once it's read"}`, { timeout: 60_000 }, async () => {
+  for (const [what, minutes, readFirst, level] of [
+    ["from the pool, still waiting for the deep check", 5, false, "watch"],
+    ["from before the pooling, still waiting for the deep check", -5, false, "watch"],
+    ["from before a person's last decision, still waiting for the deep check", -15, false, "none"],
+    ["from the pool, already read", 5, true, "none"],
+  ] as const)
+    it(`a crowd match ${what} when 1 v 1 releases them, ${level === "watch" ? "counts once it's read" : "never counts after it"}`, { timeout: 60_000 }, async () => {
       const s = await pooled(T0);
-      const add = (lobby: string, score: number) =>
-        s.sql.run("INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, perf, score, level, summary, moves, deep_queued) VALUES (?, ?, 'crowd', ?, 14, 1500, ?, 'none', ?, '[]', 1)", s.ann.id, lobby, T0 + 5 * MIN, score, JSON.stringify({ evidence: score, score }));
+      await s.sql.run("UPDATE fairplay_cases SET decided_at = ?, decided_by = 'admin:test' WHERE user_id = ?", T0 - 10 * MIN, s.ann.id);
+      const add = (lobby: string, score: number, at = T0 + 5 * MIN) =>
+        s.sql.run("INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, perf, score, level, summary, moves, deep_queued) VALUES (?, ?, 'crowd', ?, 14, 1500, ?, 'none', ?, '[]', 1)", s.ann.id, lobby, at, score, JSON.stringify({ evidence: score, score }));
       const read = async (lobby: string, at: number) => {
         await s.sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0 WHERE lobby = ?", lobby);
         return (await relevel(s.sql, s.ann.id, at))!.verdict.level;
       };
-      await add("POOLA", FAIRPLAY.levels.watch);
-      if (when === "already read") await read("POOLA", T0 + 6 * MIN);
+      await add("POOLA", FAIRPLAY.levels.watch, T0 + minutes * MIN);
+      if (readFirst) await read("POOLA", T0 + 6 * MIN);
       // (One more that waits either way: with none, nothing is written down.)
       await add("POOLB", 0);
       for (let g = 1; (await caseOf(s.sql, s.ann.id))?.status === "pool" && g < 12; g++) await poolGame(s, 40 + g, T0 + g * 10 * MIN, "human");
       expect(await caseOf(s.sql, s.ann.id)).toMatchObject({ status: "watch", decided_by: "anticheat" });
       expect(await read("POOLB", T0 + 300 * MIN)).toBe("none");
-      expect(await read("POOLA", T0 + 301 * MIN)).toBe(when === "already read" ? "none" : "watch");
+      expect(await read("POOLA", T0 + 301 * MIN)).toBe(level);
     });
 
   it("only 1 v 1's own pooling is released by its pool games: one the crowd's ban level made, or a person's, stays for its own rule or a person (the #1139 review's M1)", async () => {

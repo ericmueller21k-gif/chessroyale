@@ -1153,7 +1153,7 @@ interface HistoryRow {
  * Up to when the case's last decision weighed their matches: the decision, or, for the crowd's one look (crowdPoolAct), the last match it
  * read (`look`). Those played between the two may still wait for the deep re-check as it frees them (the look's are read first), so each
  * counts once it's read: never on the devices' numbers alone, which would put a player just freed in review. `left`: 1 v 1's release, which
- * weighs no crowd match: the ids of those that waited then (poolLeft). The pool's lock read the others, so they never count again.
+ * weighs no crowd match: the ids of those that waited then (poolLeft). The others were read by then, and never count again.
  */
 async function weighed(sql: Sql, userId: string, c: Case | null): Promise<Weighed> {
   const at = c?.decided_at ?? 0;
@@ -1163,7 +1163,7 @@ async function weighed(sql: Sql, userId: string, c: Case | null): Promise<Weighe
 }
 type Weighed = { at: number; look: number; left?: ReadonlySet<number> };
 
-/** Written as 1 v 1 releases a pooled player (fairplay-duel.ts poolAct): which of their crowd matches from the pool (`since`) still wait for the deep check (weighed). */
+/** Written as 1 v 1 releases a pooled player (fairplay-duel.ts poolAct): which of their crowd matches since the last decision before it (`since`; the pooling is none) still wait for the deep check (weighed). */
 export async function poolLeft(sql: Sql, userId: string, since: number, now: number): Promise<void> {
   await sql.run(
     `INSERT INTO anticheat_events (at, kind, user_id, detail) SELECT ?1, 'look', ?2, json_object('last', ?3, 'left', json_group_array(id)) FROM fairplay_matches

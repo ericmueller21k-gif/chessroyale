@@ -1361,7 +1361,7 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
     return "lock";
   }
   if (read.action === "release") {
-    await poolLeft(sql, userId, pool.since, now);
+    await poolLeft(sql, userId, c.decided_at ?? 0, now);
     return (await setCase(sql, userId, "watch", "anticheat", read.why, now, null, null, c)) === "set" ? "release" : "none";
   }
   // (Only 1 v 1's own first pooling: the crowd's has its own rule, and a second one is a person's from the start.)
