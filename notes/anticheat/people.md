@@ -4,7 +4,9 @@ Newest first. Counts only: never a name, a game link or which random number belo
 
 ## Handoff, Jan 1, 02:40Z (paused)
 1. **Done:** part 1, run 53063231357 (100 learn players). Files: artifacts `shard-0` to `shard-7`. **Download by Jan 4, 01:35Z.** Every reader but builder B has been told.
-2. **Next: choose's main part, on hold for the game's own test runs. The director starts it.** From a checkout of `claude/case-people-plans`: `bash packages/sim/data/anticheat-real-batch/people-go.sh c1 8 learn` (plan sha 9234bfd94).
+2. **Choose's main part is running, in two runs.** 53090161755 (plan `c1`, runners 0 and 1 only: shards 0 to 7) and 53098661825 (plan `c1b`, 6 runners: the other 24 shards). Read both: many people have games in each. In the first run, ignore shards 8 to 31; they crashed before scoring anything.
+   - **Cause:** each kept game held on to the 35 MB of text its player's name was cut from, and choose keeps five times as many games per process as part 1. Fixed in the reader (9a4626a26), with a test. Shard 20's reading went from over 4 GB (crash) to 12 MB held; a whole process peaks at 1.4 GB.
+   - Each side is written as soon as it's scored. A runner that is shut down still loses its own files, since GitHub uploads them at the end.
 3. **Then, in order** (same script: plan, runners, readers): `k1 8 kept`, `c2 4 mixed`, `l2 8 learn`, `l3 8 learn`, `l4 4 mixed`. The director gives the go for each.
 4. **`k1` is the 50 v 50 test's people.** Start it only once the crowd helper says their key still exists or sends a new one.
 5. **The exam:** the director alone, with their own key. Plans `people-plan-e1` to `e3` (first exam) and `f1` to `f3` (last, 1,000 people), `-to1.sealed` on that branch. Open one, save it gzipped as `people-e1.json.gz` in the same folder, commit and push, then `people-go.sh e1 8 director`.
