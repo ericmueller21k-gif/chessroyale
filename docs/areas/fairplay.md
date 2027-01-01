@@ -406,14 +406,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     above. An unpriced move isn't read; while a game
     in the window waits for its prices the level never falls (S1), unless the program failed on it or the level is from before the
     case's last decision (N3).
-  - **Quick moves, logged only** (Jan 1, 2027; [why](../decisions/2027-01-01-quick-move-prices.md)): with a side's prices the program also
-    asks Maia's chance of each move made within `duel.quick.maxMs` with over `leftMs` on the clock, at a level `below` under the side's (none
-    when that's under `human.levelMin`). The list marks them (`quick`, `low`), but not for a side read more than `over` above their rating
-    (`quickKnown`: new accounts). The program takes `limitMs` at most for a side's and posts what it has with the prices; the heartbeat's
-    `quickLost` counts the sides Maia got stuck on. The side keeps them as `q`, read back as a move's `humanLow` and the game's `low`. Nothing
-    waits for them, and no level, case or result reads them: only `duelQuick` (`quick-moves.ts`) does, a reading for the full file, and not
-    for bullet. Measured on public games (Lichess, August 2026, blitz and rapid, 24 quick moves each): none of 120 real 2200s read 20 to 1
-    or more as a much weaker player, and 44 of 120 real 1400s read as 2200s did; 1800s and 2200s are too close for it alone.
+  - **Quick moves, logged only** (`q`; `duel.quick`; [why](../decisions/2027-01-01-quick-move-prices.md)): the program also prices fast moves
+    at a level `below` the side's, except for new accounts (`quickKnown`). Only `duelQuick` reads them, and no level, case or result. On public
+    blitz and rapid games (24 quick moves each), none of 120 real 2200s read 20 to 1 as a much weaker player; 44 of 120 1400s read as 2200s did.
   - **The deep check** (Dec 1, simplified; Fable's point 4, the #1126 review's S4, S5): the full network at `deep.nodes` on the
     residents' host (`scripts/residents/deep-check.ts`, run by the pricing loop when nothing waits to be priced), one search a position over
     `duel.deep.group` moves: the move played, the judge's best, the moves Maia gives a person at the level `deep.realChance` or more, then
