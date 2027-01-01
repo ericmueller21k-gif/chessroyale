@@ -7,6 +7,9 @@ import { KEY_SIZES, type KeySize } from "./key-sizes.ts";
 import { frameSize } from "./frame-size.ts";
 import "./sizes.css";
 
+// ("Change a page", the Control Room's: draw on a screen, type on it, send it. The same address with ?change. Eric, Dec 31.)
+const openChange = (app: HTMLElement) => void import("../change/ChangePage.tsx").then(({ ChangePage }) => render(<ChangePage />, app));
+
 /**
  * The sizes page (Eric, Dec 13: "an intermediary step that allows us to see every different screen size that we're offering for each
  * different possible thing on a moment's notice ... on an admin URL"; docs/decisions/2026-12-13-sizes-page.md): /sizes, admins only. Pick
@@ -113,6 +116,9 @@ function SizesPage() {
         <button type="button" class="sz-btn" onClick={() => setRound((n) => n + 1)}>
           Reload all
         </button>
+        <a class="sz-btn sz-link" href={`/sizes?change${scene ? `&scene=${scene}` : ""}&theme=${theme}`}>
+          Change this page
+        </a>
       </header>
       <div class="sz-grid">
         {KEY_SIZES.map((s) => (
@@ -131,7 +137,8 @@ export function openSizesPage(app: HTMLElement) {
     if (shown || !adminTools()) return;
     shown = true;
     off();
-    render(<SizesPage />, app);
+    if (new URLSearchParams(location.search).has("change")) openChange(app);
+    else render(<SizesPage />, app);
   };
   const off = onAccountChange(show);
   void loadAccount()

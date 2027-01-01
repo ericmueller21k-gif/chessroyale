@@ -383,6 +383,10 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     window answers every pointer and hover query as a touch screen, `packages/app/src/sizes/device.ts`) and `screen=WxH` (the device's
     screen, for the sideways tablet). **The sizes page** is `/sizes`, admins only (Settings → Testing, "Screen sizes"): a scene or any
     address, light or dark, at every key size side by side in live frames.
+  - **Change a page** (Dec 31, a try-out; [2026-12-31-change-a-page.md](../decisions/2026-12-31-change-a-page.md)): `/sizes?change`, admins
+    only, linked from the sizes page (`packages/app/src/change/`, loaded from the sizes page's chunk, so never by a player). Draw on a live
+    screen, pin a note, type new words, move or resize a thing. Nothing is sent: it's kept on the device, and Send shows what a helper would
+    get. An element is written down by its class names, test id, words and what it sits in, and found again by score (`find-element.ts`).
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
 - **The admin pages** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-admin-hardening.md)): each page has a
   Content-Security-Policy (`admin.ts` `adminPage`: its own style and script by a nonce, nothing loaded, never framed); an admin's session

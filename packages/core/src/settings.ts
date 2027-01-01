@@ -5448,6 +5448,14 @@ export const MODE_RANKS = {
 };
 
 /**
+ * Small 50 v 50s' daily limit on rank points (Eric, Dec 31: "that's fine"; docs/decisions/2026-12-31-small-50v50-limit.md; core
+ * smallCrowdCapped, server mode-ranks.ts smallCrowdNet): every match stays ranked, but a player nets at most `pointsPerDay` rank points in
+ * `windowHours` from all their 50 v 50s with fewer than `opponents` real opponents together. Losses count in full, and the hidden rating
+ * moves as ever. 1 v 1's twin: RANKED_1V1.newAccounts.pointsPerDay.
+ */
+export const SMALL_CROWD = { opponents: 10, pointsPerDay: 40, windowHours: 24 };
+
+/**
  * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
  * non-ranked modes available right now. Everything's just ranked by default"; docs/decisions/2026-12-05-mode-ranks-live.md, which says
  * what 50 v 50's rank rests on in the judges' scores). Off, a test server (TEST_SWITCHES "1": the e2e suite, local runs) still records
