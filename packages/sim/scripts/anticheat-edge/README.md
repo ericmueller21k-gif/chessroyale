@@ -12,7 +12,7 @@ drew from, the sixteenth the case reader's exams draw from, and the half of name
 | back | no rated game in any speed for 365 days or more before their first game of the month, and games before that |
 | new and strong | account made in the month or the 30 days before, first game at 1500, reached 1950; read from game 1 |
 | theory | top 1% by how many plies their games stay in our theory set |
-| one opening | top 1% by the share of games that repeat an earlier first 16 plies of theirs |
+| one opening | top 1% by the share of games that start with the same four moves of their own, each color apart (changed before any reading: hardly anybody repeats 16 plies) |
 | tactics | puzzle rating furthest above their game rating: top 2% of those with 300 puzzles or more |
 | very slow | top 1% by least clock left at move 20 |
 | very fast | top 1% by the shortest middle think time for the clock |
