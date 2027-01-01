@@ -1,11 +1,66 @@
 # Hard finds (J3, `claude/anticheat-hard-finds`)
 
-**Handoff (Jan 1, 01:26Z): first numbers; more coming.**
-Does a steady 20% of engine moves show over many games, as Eric thinks? **Yes, in this test: about half of them after 25 games with none of 217 honest people over the same bar.** Simulated users on real people's games, their rating not yet risen.
+**Handoff (Jan 1, 01:46Z).**
+1. Eric's question: does a steady 20% of engine moves show over many games? **Yes, so far:** about 7 in 10 such users are over the 20-to-1 bar within 50 games, and 3 of 217 honest people are. Simulated users on real people's games.
+2. The honest count that matters is still coming (about 01:55Z): 160 people the rule never saw, and 160 that Lichess has marked since.
+3. 100 games a person, for about half the people, at about 02:10Z.
+4. The code is one pure, tested function: `goodMovesEvidence` in `packages/anticheat/src/hard-finds.ts`. Nothing reads it.
+5. Not done: its numbers fitted on our own judge's games. Without that, don't add it to the full file.
 
-## Written before any result on the fresh people (01:26Z)
+## Written before any result on the fresh people (01:22Z)
 The rule was chosen on the first 217 people at 25 games. It's now frozen and read once on people it never saw: about 160 unmarked and 160 that Lichess has marked since (any reason, not only engines), 25 games each.
 - A find: a move within 1 point of the judge's best, from move 11 on; positions where anything goes, or a person plays one move 80% of the time, are left out.
 - A person's chance: Maia's, corrected by a small formula fitted on the first 217 people and 2,000 single games.
 - The reading: an engine on a share of all these moves against a person whose strength may differ from their level by 0.22 in log odds.
 - The bar: evidence 3.0 (20 to 1). It fails if more than 4 of 160 unmarked people are over.
+
+## Do honest people stay near their level?
+217 real people of every rating. Hard: a person finds a good move there at most 1 time in 5. About 3.4 such positions a game at every rating.
+
+| Games | Hard positions | Expected finds | Found, against expected: lowest 5% / middle / highest 5% / highest | Lasting difference | Luck |
+|---|---|---|---|---|---|
+| 10 | 34 | 3.2 | 0 / 0.96 / 2.17 / 3.58 | 0.25 | 0.56 |
+| 25 | 82 | 7.9 | 0.38 / 0.95 / 1.74 / 2.28 | 0.21 | 0.35 |
+| 50 | 165 | 15.7 | 0.61 / 1.03 / 1.63 / 1.88 | 0.17 | 0.24 |
+
+They do. A 20% user's middle is about 2.1 times at any length, so by 50 games most users are past the highest honest person.
+
+## How fast does a user leave that range?
+Read after every game from the 10th, over the bar at any time. All judged moves from move 15 on, not only the hard ones: that finds more.
+
+| Engine on | 25 games | 50 games | Middle user found at | 50 games, bar 100 to 1 |
+|---|---|---|---|---|
+| 15% of moves | 24% | 46% | not within 50 | 28% |
+| 20% | 42% | 72% | 32 games | 54% |
+| 25% | 62% | 88% | 19 | 77% |
+| 30% | 79% | 96% | 14 | 90% |
+| 40% | 94% | 100% | 10 | 99% |
+| 20%, where the gap to the 2nd move is largest | 26% | 48% | not within 50 | 30% |
+| **Honest, ever over** | **0 of 217** | **3 of 217** | | **1 of 217** |
+
+- An engine that agrees with ours a fifth less often: the 20% user at 50 games falls from 72% to 55%, the 25% user from 88% to 75%.
+- A rating already 300 points too high because of the help: little lost (25 games, one look: 33% to 28% and 59% to 47%). People at every level find hard moves about equally often, once "hard" is set for their level.
+- It works at every rating: 20% users at 25 games 26 to 37% from under 1200 to 2400, 55% past 2400 (17 people).
+- A user who asks only in the very hardest positions is found almost at once, but the test picks them by the reader's own chances: a best case.
+
+## Prepared players: start at move 15
+Memorized engine moves planted past move 10 in every game, 25 games, honest people over the bar:
+
+| Read from | 2 a game | 4 a game | 20% users found | 25% users found |
+|---|---|---|---|---|
+| move 11 | 59 of 217 | 173 | 41% | 68% |
+| move 13 | 4 | 90 | 39% | 63% |
+| move 15 | 2 | 12 | 33% | 59% |
+| move 17 | 1 | 3 | 26% | 48% |
+
+## What to doubt
+- **The 217 aren't a clean honest count.** The 1-point definition, the spread and the start at move 15 were settled after seeing them. The fresh people decide.
+- They have 100 or more evaluated games in a month: people who study their games. Not typical.
+- An unmarked person isn't proven honest.
+- The users are simulated. Each engine move is a chance of agreeing with our judge, measured on 1,400 positions with another network (44 to 87% by how hard the position is).
+- The judge here is small (20,000 nodes), ours isn't. The formula must be fitted again on games our own judge has read.
+
+## How it was done
+Lichess's open database, September 2025 (CC0), only games with Lichess's evaluations, names outside every earlier run and the ideas lane's list. Maia's chances alone are nearly right: where she says 2 to 5%, people find it 5% of the time; where she says 10 to 15%, 15%.
+What our live check already stores of a move does almost as well as everything we tried (33% to 35%, 1 honest person over in place of 0): no new data needed.
+Allowing for a lasting difference between honest people costs catch (20% users at 25 games, 54% to 33%) and is what keeps honest people from drifting over the bar in long careers.
