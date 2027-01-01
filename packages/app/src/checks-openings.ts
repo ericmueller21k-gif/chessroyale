@@ -1,5 +1,5 @@
 import { EXTRA_CHECKS as E } from "@chessroyale/core";
-import { START_FEN, applyMove, inCheck, legalMoves, openingNameFor, type Opening } from "@chessroyale/chess";
+import { START_FEN, applyMove, inCheck, legalMoves, openingNameFor, sanLineToUci, type Opening } from "@chessroyale/chess";
 import { isTheory, type Color } from "@chessroyale/chess/duel";
 import popular from "@chessroyale/chess/data/opening-check.json";
 
@@ -13,6 +13,8 @@ export interface OpeningSpot {
   /** From the player's own games, and how often they've made their usual move there (0: a popular one). */
   own: boolean;
   seen: number;
+  /** A made-up line, standing in for the player's own on the bench (the screen says so). */
+  made?: boolean;
   /** The moves from the start to the position shown. */
   moves: readonly string[];
   /** The moves that count as known in a position after it, the usual one first (none: nothing is known from there on). */
@@ -38,16 +40,19 @@ export function plain(line: readonly string[], fen: string, usual: string): bool
 let made: readonly OpeningSpot[] | null = null;
 export const popularSpots = (): readonly OpeningSpot[] => (made ??= popular.openings.map(({ name, moves }) => ({ name, own: false, seen: 0, moves: moves.split(" "), next: popularNext })));
 
-/** Whether the usual moves go on for a whole question from this position, and the first isn't plain to anybody. */
-function asks(spot: OpeningSpot, moves: number): boolean {
-  let fen = fenOf(spot.moves);
-  if (plain(spot.moves, fen, spot.next(fen)[0] ?? "")) return false;
-  for (let i = 0; i < moves; i++) {
+/** Whether the usual moves go on for this many plies from a position. */
+export function goesOn(spot: OpeningSpot, fen: string, plies: number): boolean {
+  for (let i = 0; i < plies; i++) {
     const [usual] = spot.next(fen);
     if (!usual) return false;
     fen = applyMove(fen, usual);
   }
   return true;
+}
+/** A question of `moves` moves of the side to move (the other side's between them) can be asked here, and its first isn't plain to anybody. */
+function asks(spot: OpeningSpot, moves: number): boolean {
+  const fen = fenOf(spot.moves);
+  return goesOn(spot, fen, 2 * moves - 1) && !plain(spot.moves, fen, spot.next(fen)[0]!);
 }
 
 /**
@@ -59,7 +64,7 @@ export function ownSpots(games: readonly PastGame[], library: readonly Opening[]
   const mine = new Map<string, { line: readonly string[]; counts: Map<string, number> }>();
   for (const g of games) {
     let fen = START_FEN;
-    for (const [ply, move] of g.moves.slice(0, E.openTo + moves).entries()) {
+    for (const [ply, move] of g.moves.slice(0, E.openTo + 2 * moves).entries()) {
       const key = keyOf(fen);
       const all = played.get(key) ?? played.set(key, new Map()).get(key)!;
       all.set(move, (all.get(move) ?? 0) + 1);
@@ -84,7 +89,7 @@ export function ownSpots(games: readonly PastGame[], library: readonly Opening[]
   return found;
 }
 
-/** `n` openings to ask: the player's own first, those they see from today's side before the others, then popular ones, no two of one family. Never a position of this game. */
+/** `n` openings to ask: the player's own first (then the made-up ones), then popular ones, no two of one family; today's color before the other. Never a position of this game. */
 export function pickSpots(n: number, moves: number, own: readonly OpeningSpot[], game: PastGame, used: ReadonlySet<string> = new Set()): OpeningSpot[] {
   const here = new Set([START_FEN]);
   game.moves.reduce((fen, m) => (here.add(keyOf(applyMove(fen, m))), applyMove(fen, m)), START_FEN);
@@ -92,9 +97,23 @@ export function pickSpots(n: number, moves: number, own: readonly OpeningSpot[],
   const side = (s: OpeningSpot) => Number((s.moves.length % 2 ? "b" : "w") !== game.you);
   const family = (s: OpeningSpot) => s.name.split(/[:,]/)[0];
   const picked: OpeningSpot[] = [];
-  for (const s of [...mix(own).sort((a, b) => side(a) - side(b)), ...mix(popularSpots())]) {
+  for (const s of [...mix(own).sort((a, b) => Number(!!a.made) - Number(!!b.made) || side(a) - side(b)), ...mix(popularSpots()).sort((a, b) => side(a) - side(b))]) {
     if (picked.length === n) break;
     if (!used.has(s.name) && !picked.some((p) => p.name === s.name || (!s.own && family(p) === family(s))) && !here.has(keyOf(fenOf(s.moves))) && asks(s, moves)) picked.push(s);
   }
   return picked;
 }
+
+/** Lines for the bench, where nobody has a history yet: as if the tester had played each six times. */
+const MADE_UP: readonly (readonly [string, Color, string])[] = [
+  ["London System", "w", "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O Bd3"],
+  ["Queen's Gambit Declined", "w", "d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3"],
+  ["Italian Game", "w", "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O"],
+  ["Sicilian Defense, Najdorf", "w", "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3"],
+  ["King's Indian Defense", "b", "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7"],
+  ["Ruy Lopez, Closed", "b", "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O"],
+  ["Caro-Kann, Advance", "b", "e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5"],
+  ["Scandinavian Defense", "b", "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6"],
+];
+export const madeUpSpots = (moves: number = E.openMoves): OpeningSpot[] =>
+  MADE_UP.flatMap(([name, you, san]) => ownSpots(Array.from({ length: 6 }, () => ({ you, moves: sanLineToUci(san.split(" ")) })), [], moves).slice(0, 1).map((s) => ({ ...s, name, made: true })));

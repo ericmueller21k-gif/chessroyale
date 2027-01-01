@@ -67,22 +67,27 @@ test("play it back: both sides' moves, a different one put right, then two fast 
   await fastMoves(page, ["c1e3", "d1d2"]);
 });
 
-test("openings: three of them by name, the next moves for both sides, a wrong one put right; the board never moves", async ({ page }) => {
+test("openings: your next move in three of them, each by name, one put right; the board never moves", async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto("/?scene=duel-check-openings");
   await expect(line(page)).toHaveText("Your move", { timeout: 30_000 });
   const before = [await box(page, "[data-board]"), await box(page, "[data-tut=duel-status]")];
-  for (const [i, [name, moves]] of ([["London System", "c7c5 c2c3 b8c6"], ["Sicilian Defense, Najdorf", "c1g5 e7e6 f2f4"], ["Queen's Gambit Declined", "c4d5 e6d5 c1g5"]] as const).entries()) {
+  const asks = [
+    ["London System", "Let's pretend you've played this 6 times.", "f1d3", "done"],
+    ["Queen's Gambit Declined", "Let's pretend you've played this 6 times.", "a2a3", "missed"],
+    ["Sicilian Defense, Najdorf", "This is a popular opening.", "c1g5", "done"],
+  ] as const;
+  for (const [i, [name, words, move, how]] of asks.entries()) {
     await expect(card(page)).toContainText(name, { timeout: 15_000 });
-    await expect(card(page)).toContainText(`Opening ${i + 1} of 3.`);
+    await expect(card(page)).toContainText(words);
     await expect(card(page)).toContainText("Your real game is waiting.");
     await expect(page.locator(".ck-earlier")).toHaveCount(1);
+    await expect(seconds(page)).toBeVisible();
+    await expect(line(page)).toHaveText("White's move");
     expect([await box(page, "[data-board]"), await box(page, "[data-tut=duel-status]")]).toEqual(before);
-    for (const [k, move] of moves.split(" ").entries()) {
-      await expect(seconds(page)).toBeVisible();
-      await tap(page, move);
-      await expect(card(page).locator(".ck-steps .done")).toHaveCount(k + 1);
-    }
+    await tap(page, move);
+    if (how === "missed") await expect(line(page)).toHaveText("Not that one");
+    await expect(card(page).locator(".ck-steps i").nth(i)).toHaveClass(how);
   }
   await fastMoves(page, ["d3d4", "a4c2"]);
 });

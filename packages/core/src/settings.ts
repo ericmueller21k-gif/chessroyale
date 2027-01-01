@@ -5165,7 +5165,7 @@ export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 6
 /**
  * A 1 v 1's extra checks (Eric, Jan 1, 2027; an experiment for admins on the bench, in no other game): the board jumps to a few earlier
  * positions and you play your own move again, or it goes back a few moves and you play them all again, or it shows a few openings and you
- * play their next moves; then a few fast moves each. First
+ * play your next move in each; then a few fast moves each. First
  * picks, to change once people have tried it. Nothing is ever judged on one check.
  */
 export const EXTRA_CHECKS = {
@@ -5176,11 +5176,11 @@ export const EXTRA_CHECKS = {
   /** The playback: this many moves (each side's counts as one), in this many seconds a move and this many more. */
   back: 4, backSecondsEach: 3, backSecondsMore: 2,
   /**
-   * The openings: this many, the next `openMoves` moves of each (each side's counts as one), this many seconds for each opening (20: real
-   * 2200s take 4 to 11 at most for a move they know, but nobody has measured one shown cold). The player's
-   * own openings first: a position they've made the same move in at least `openSeen` times, between these plies.
+   * The openings: this many, `openMoves` moves of yours in each (the other side's are played for you), this many seconds a move: cold is slower
+   * than in a game (there 95 in 100 of a real 2200's own moves come within 3 s), and nobody has measured it. The player's own openings first: a
+   * position they've made the same move in at least `openSeen` times, between these plies (from move 4 on).
    */
-  openings: 3, openMoves: 3, openSeconds: 20, openSeen: 3, openFrom: 5, openTo: 20,
+  openings: 3, openMoves: 1, openSeconds: 10, openSeen: 3, openFrom: 6, openTo: 20,
   /** Then this many fast moves each, this long for each, and how fast the bot answers. Out of time: a share of the starting time, once. */
   fast: 2, fastSeconds: 3, botFastMs: [700, 1_800], costShare: 0.05, costFloorMs: 10_000,
   /** On the bench it comes by itself from a random one of these moves of yours (a real game's would be 15 to 22), and again this many later. */

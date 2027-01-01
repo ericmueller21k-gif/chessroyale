@@ -62,7 +62,7 @@ export const SCENES: readonly Scene[] = [
   { id: "duel-search-checks", name: "1 v 1: searching, the extra checks' switch (experimental, a drawing)", view: "duelSearchChecks" },
   { id: "duel-search-checks-about", name: "1 v 1: what the extra checks are (experimental, a drawing)", view: "duelSearchChecksAbout" },
   { id: "duel-versus-checks", name: "1 v 1: the versus moment with extra checks (&off: nobody else had them on)", view: "duelVersusChecks" },
-  { id: "duel-check-openings", name: "1 v 1: an extra check, live (three openings to play on, then fast moves)", view: "duelCheckOpenings" },
+  { id: "duel-check-openings", name: "1 v 1: an extra check, live (three openings, your move in each, then fast moves)", view: "duelCheckOpenings" },
   { id: "duel-check-jump", name: "1 v 1: an extra check, live (the board jumps to earlier positions, then fast moves)", view: "duelCheckJump" },
   { id: "duel-check", name: "1 v 1: an extra check, live (the board goes back 4 moves, then fast moves)", view: "duelCheck" },
   { id: "duel-voting", name: "1 v 1: the vote open, both picks in (&focus: in Focus mode)", view: "duelVoting" },
