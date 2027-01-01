@@ -4,7 +4,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelPositions } from "@chessroyale/chess/duel";
 import { priceSide, type HumanAsk, type QuickPrices } from "../../../scripts/residents/human-price.ts";
-import { EngineStart, humanPass, humanWork, quickSide } from "../../../scripts/residents/human.ts";
+import { EngineStart, humanPass, humanStats, humanWork, quickSide } from "../../../scripts/residents/human.ts";
 import { maiaProcess } from "../../sim/src/maia-process.ts";
 
 /**
@@ -106,9 +106,9 @@ describe("the quick moves at the lower level (logged only)", () => {
     expect(idle.asked).toEqual([]);
   });
 
-  it("never takes longer than its limit: slow answers give none of them, and a question never answered throws", async () => {
+  it("never takes longer than its limit: slow answers keep those that came in time, and a question never answered throws", async () => {
     const t = Date.now();
-    expect(await quickSide(maia((n) => new Promise((r) => setTimeout(() => r(at(n === 1 ? 6 : 10)), 90))), ask, 100)).toEqual({});
+    expect(await quickSide(maia((n) => new Promise((r) => setTimeout(() => r(at(n === 1 ? 6 : 10)), 90))), ask, 100)).toEqual({ "6": 0.7124 });
     await expect(quickSide(maia(() => new Promise(() => {})), ask, 100)).rejects.toThrow(/didn't answer/);
     await expect(quickSide(maia(async () => null), ask, 100)).rejects.toThrow(/didn't answer/);
     expect(Date.now() - t).toBeLessThan(2000);
@@ -127,11 +127,13 @@ describe("the quick moves at the lower level (logged only)", () => {
       const real = stuck.candidates.bind(stuck);
       stuck.candidates = ((...q: Parameters<typeof real>) => (q[1] === 1000 ? new Promise(() => {}) : real(...q))) as typeof real;
       const none: QuickPrices = {};
+      const lost = humanStats.quickLost;
       const t = Date.now();
       expect(await work.price(ask, none)).toEqual(prices);
       expect(Date.now() - t).toBeLessThan(FAIRPLAY.duel.quick.limitMs + 5000);
       expect(none).toEqual({});
       expect(eng.maia).toBeNull();
+      expect(humanStats.quickLost).toBe(lost + 1);
       const again: QuickPrices = {};
       expect(await work.price(ask, again)).toEqual(prices);
       expect(again).toEqual(quick);
@@ -183,11 +185,11 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
   });
 
   it("posts the quick moves' chances beside the prices, and no key when there are none", async () => {
-    const { api, calls } = server([side], []);
+    const { api, calls } = server([{ ...side, low: 1000 }], []);
     const filled = { ...work(false), price: async (_ask: HumanAsk, quick?: QuickPrices) => (Object.assign(quick!, { "8": 0.2 }), { "8": [0.5, 0.3, 0.5] as [number, number, number] }) };
     await humanPass(api, world, filled, new Map());
     const body = (c: typeof calls) => c.find((x) => x.method === "POST" && x.path === "/api/admin/residents/human")!.body;
-    expect(body(calls)).toEqual({ game: "G1", side: "w", level: 1800, prices: { "8": [0.5, 0.3, 0.5] }, quick: { "8": 0.2 } });
+    expect(body(calls)).toEqual({ game: "G1", side: "w", level: 1800, prices: { "8": [0.5, 0.3, 0.5] }, quick: { "8": 0.2 }, low: 1000 });
     const bare = server([side], []);
     await humanPass(bare.api, world, work(false), new Map());
     expect(body(bare.calls)).not.toHaveProperty("quick");
