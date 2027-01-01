@@ -225,11 +225,13 @@ describe("alerts to Discord", () => {
     await sql.run("UPDATE event_payouts SET status = 'checked'");
     expect(await check(NOW + 45 * MIN)).toEqual(["signoff:wc-2026-11-07"]);
     expect(posts[1]!.allowed_mentions).toEqual({ parse: [] });
-    expect(posts[1]!.content).toContain("**The Weekly Cup wc-2026-11-07 is waiting for sign-off:** 2 prizes, 36,000 coins. Nothing is paid until a person signs it off.");
+    expect(posts[1]!.content).toContain("**The Weekly Cup wc-2026-11-07 is waiting for sign-off:** 2 prizes, 36,000 coins. No prize is paid until a person signs it off.");
     expect(await check(NOW + 60 * MIN)).toEqual([]);
     const morning = Date.UTC(2026, 10, 10, 14, 5);
+    await sql.run("INSERT INTO fairplay_cases (user_id, status, opened_at, updated_at) VALUES ('u2', 'review', ?, ?)", NOW, NOW);
     expect(await check(morning)).toEqual(["digest"]);
     expect(posts[2]!.content).toContain("**Weekly Cup:** waiting for sign-off: wc-2026-11-07");
+    expect(posts[2]!.content).toContain("Central; 2 prizes left, 1 held by fair play). No prize is paid until a person signs it off.");
     // Signed off: nothing more.
     await sql.run("UPDATE events SET status = 'done'");
     expect(await check(morning + DAY)).toEqual(["digest"]);
