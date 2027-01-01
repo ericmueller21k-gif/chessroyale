@@ -29,7 +29,7 @@ import {
   type ShopItem,
 } from "@chessroyale/core";
 
-/** Something that can be given: what the page shows, and what control.ts's `give` takes. */
+/** Something that can be given: what the page shows, and what control-acts.ts's `give` takes. */
 export interface Found {
   kind: "item" | "board" | "king" | "chat" | "crate" | "champion" | "tokens" | "keys" | "coins";
   id: string;

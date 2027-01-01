@@ -411,7 +411,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u, { now }) => eraseMoves(u.id, now, DELETED_ID),
   },
   {
-    // The Control Room (Dec 31; control.ts): why we gave or took something, and what waits for an admin's yes. The gifts themselves are in
+    // The Control Room (Dec 31; control-acts.ts): why we gave or took something, and what waits for an admin's yes. The gifts themselves are in
     // the ledger's part; the reasons are ours, as a payment's are, so the download only counts them. Deleting: both go, after the ledger's
     // part, as a reason can't be deleted while its account has a ledger id.
     name: "support",

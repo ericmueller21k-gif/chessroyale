@@ -7,12 +7,12 @@
  * ticks it; so does what comes out of a given crate (ledger.ts giftAsset). Coins go in as earned ones (leg.coins), with no purchase, so a
  * refund or a sale never counts them, and coins a player bought are never taken here.
  *
- * Who acts: an admin, or Claude. Claude gives and puts back inside its own day's limits (settings.ts CONTROL) and undoes its own gifts;
+ * Who acts: an admin, or Claude. Claude gives and puts back inside its own day's limits (settings.ts CONTROL_GIFTS) and undoes its own gifts;
  * everything else it asks for waits in `control_waiting` for an admin's yes (decideWaiting). Nothing here checks who's calling: the routes'
  * guard does, and says who (`Actor`).
  */
 import {
-  CONTROL,
+  CONTROL_GIFTS,
   ITEM_COLORS,
   bossCrateDef,
   championAsset,
@@ -84,7 +84,7 @@ export const CONTROL_LINES = {
   noUndo: "That was an undo. Give or take it again instead.",
   notLost: "That can't be put back from here. Use Give.",
   noCopy: "We don't have that item's details anymore. Use Give and pick it by hand.",
-  waitingFull: `${CONTROL.waitingMax} things are waiting already. They need an answer first.`,
+  waitingFull: `${CONTROL_GIFTS.waitingMax} things are waiting already. They need an answer first.`,
   decided: "That was answered already.",
 } as const;
 
@@ -93,7 +93,7 @@ export const CONTROL_LINES = {
 const str = (x: unknown): string | null => (typeof x === "string" && x.length > 0 && x.length <= 200 ? x : null);
 const whole = (x: unknown, max = 1_000_000): number | null => (typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= max ? x : null);
 /** The most of a counted thing in one act (an admin's own day: more is more than one act). */
-const COUNT_MAX = CONTROL.you.counts;
+const COUNT_MAX = CONTROL_GIFTS.you.counts;
 
 /** An act as the app sent it, with only what's known in it, or null. */
 export function readAct(x: unknown): Act | null {
@@ -633,7 +633,7 @@ async function planAct(sql: Sql, me: LedgerAccount, act: Act, op: string, now: n
 const dayStart = (now: number) => now - (now % 86_400_000);
 const AXES = ["gifts", "coins", "things", "counts"] as const;
 type Axis = (typeof AXES)[number] | "coinsEach";
-const limitsOf = (a: Actor) => (isClaude(a) ? CONTROL.claude : CONTROL.you);
+const limitsOf = (a: Actor) => (isClaude(a) ? CONTROL_GIFTS.claude : CONTROL_GIFTS.you);
 /** What's been given since the UTC day began, by `by`, and the coins of it to this account. */
 const DAY_SUMS = `SELECT COALESCE(SUM(gifts), 0) AS gifts, COALESCE(SUM(coins), 0) AS coins, COALESCE(SUM(things), 0) AS things, COALESCE(SUM(counts), 0) AS counts,
   COALESCE(SUM(CASE WHEN account = ? THEN coins END), 0) AS coinsEach FROM control_log WHERE by = ? AND at >= ?`;
@@ -785,7 +785,7 @@ async function prepare(sql: Sql, me: LedgerAccount, request: string, act: Act, w
     json,
     why,
     me.user,
-    CONTROL.waitingMax,
+    CONTROL_GIFTS.waitingMax,
   );
   const row = await sql.first<{ user_id: string; act: string; at: number }>("SELECT user_id, act, at FROM control_waiting WHERE id = ?", request);
   if (!row) return { ok: false, message: CONTROL_LINES.waitingFull };
@@ -806,7 +806,7 @@ export interface Waiting {
 export async function waitingForYou(sql: Sql, actor: Actor, now: number): Promise<Waiting[]> {
   const rows = await sql.all<{ id: string; at: number; user_id: string; name: string; act: string; why: string }>(
     "SELECT w.id, w.at, w.user_id, u.name, w.act, w.why FROM control_waiting w JOIN users u ON u.id = w.user_id WHERE w.status = 'waiting' ORDER BY w.at, w.id LIMIT ?",
-    CONTROL.waitingMax,
+    CONTROL_GIFTS.waitingMax,
   );
   return Promise.all(rows.map(async (r) => ({ id: r.id, at: r.at, by: "Claude" as const, player: { id: r.user_id, name: r.name }, why: r.why, preview: await previewAct(sql, actor, r.user_id, JSON.parse(r.act), now) })));
 }

@@ -88,7 +88,7 @@ import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-sche
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
 import { TESTERS_SCHEMA } from "./testers.ts";
-import { CONTROL_SCHEMA, CONTROL_TRIGGERS } from "./control-schema.ts";
+import { CONTROL_LOG_SCHEMA, CONTROL_LOG_TRIGGERS } from "./control-log-schema.ts";
 import { CAPSULE_SCHEMA, grantCapsule } from "./champion-capsule.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView, TutorialPartId } from "@chessroyale/core";
@@ -339,11 +339,11 @@ const SCHEMA = [
   ...CAPSULE_SCHEMA,
   // Beta testers an admin added by email, and whose starting coins were given (Dec 23; testers.ts).
   ...TESTERS_SCHEMA,
-  // The Control Room's log, its reasons, and what waits for an admin's yes (Dec 31; control.ts).
-  ...CONTROL_SCHEMA,
+  // The Control Room's log, its reasons, and what waits for an admin's yes (Dec 31; control-acts.ts).
+  ...CONTROL_LOG_SCHEMA,
 ];
 /** The tables' append-only triggers: the ledger's, and the Control Room's log (Dec 31). */
-const TRIGGERS = [...LEDGER_TRIGGERS, ...CONTROL_TRIGGERS];
+const TRIGGERS = [...LEDGER_TRIGGERS, ...CONTROL_LOG_TRIGGERS];
 
 /**
  * Columns added after a table first shipped: [table, column, type]. Each is added once (the table's columns are

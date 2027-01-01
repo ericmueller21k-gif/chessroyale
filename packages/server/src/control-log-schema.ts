@@ -1,9 +1,9 @@
 /**
- * The Control Room's own tables (Dec 31; control.ts, control-read.ts), apart so the schema's list (accounts.ts) needn't load its code.
+ * The Control Room's own tables (Dec 31; control-acts.ts, control-read.ts), apart so the schema's list (accounts.ts) needn't load its code.
  *
  * `control_log`: one row per act (a gift, a take, something put back, an undo), written in the same batch as its ledger op and keyed by
  * that op's id, and never changed or deleted (the triggers). `account`: the player's random ledger id, never their account id or name, so a
- * deleted account's rows name nobody. `gifts`, `coins`, `things` and `counts` are what a day's limits add up (settings.ts CONTROL); `past`: 1
+ * deleted account's rows name nobody. `gifts`, `coins`, `things` and `counts` are what a day's limits add up (settings.ts CONTROL_GIFTS); `past`: 1
  * when an admin's passkey let it past one. `undoes`: the act it undoes, or the ledger leg ("<op>#<leg>") it puts back. `asked`: who prepared
  * it, when an admin said yes to what Claude had waiting.
  *
@@ -12,7 +12,7 @@
  *
  * `control_waiting`: what Claude prepared and an admin has to say yes to. `status`: waiting, yes or no.
  */
-export const CONTROL_SCHEMA = [
+export const CONTROL_LOG_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS control_log (
     id TEXT PRIMARY KEY,
     at INTEGER NOT NULL,
@@ -55,7 +55,7 @@ export const CONTROL_SCHEMA = [
 
 const refuse = (name: string, on: string, table: string, when = "") =>
   `CREATE TRIGGER IF NOT EXISTS ${name} BEFORE ${on} ON ${table} ${when}BEGIN SELECT RAISE(ABORT, 'the Control Room''s log is append-only'); END`;
-export const CONTROL_TRIGGERS = [
+export const CONTROL_LOG_TRIGGERS = [
   refuse("control_log_no_update", "UPDATE", "control_log"),
   refuse("control_log_no_delete", "DELETE", "control_log"),
   refuse("control_why_no_update", "UPDATE", "control_why"),

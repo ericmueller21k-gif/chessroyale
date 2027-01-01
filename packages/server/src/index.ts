@@ -230,7 +230,7 @@ export default {
       await step("conduct", (sql) => purgeConduct(sql, Date.now()));
       // Boss token drops past keeping (boss-tokens.ts: DROPS_KEEP_DAYS; the window needs one day).
       await step("tokens", (sql) => purgeTokenDrops(sql, Date.now()));
-      // Items that left a locker too long ago to be given back (ledger.ts: CONTROL.goneDays).
+      // Items that left a locker too long ago to be given back (ledger.ts: CONTROL_GIFTS.goneDays).
       await step("items gone", (sql) => purgeItemsGone(sql, Date.now()));
       // Closed accounts past their days (closings.ts), erased as Delete account erases them (account-data.ts eraseClosed), the
       // live hub forgetting each as Delete account's route has it do.

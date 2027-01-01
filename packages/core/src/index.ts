@@ -49,3 +49,4 @@ export * from "./quests.ts";
 export * from "./mode-ranks.ts";
 export * from "./weekly-cup.ts";
 export * from "./challenges.ts";
+export * from "./control-types.ts";

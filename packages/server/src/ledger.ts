@@ -1,4 +1,4 @@
-import { CONTROL, OPS, championAsset, crateDef, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan, type TutorialPartId } from "@chessroyale/core";
+import { CONTROL_GIFTS, OPS, championAsset, crateDef, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan, type TutorialPartId } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 
 /** The shop's `equipped` slots for the board you play on as White and as Black (Dec 30; accounts.ts setBoard); White's was the one board's before. */
@@ -63,8 +63,8 @@ export const LEDGER_SCHEMA = [
     PRIMARY KEY (user_id, crate)
   )`,
   // A copy that left the game for good (Dec 31: the player deleted it, or the Control Room took it), as it was, so support can say what it
-  // was and give it back (control.ts): the ledger keeps only its id and crate. `etchings`: JSON, its etchings with their counts. `back_as`:
-  // the copy it was given back as (once). Goes with the account, and CONTROL.goneDays after it left.
+  // was and give it back (control-acts.ts): the ledger keeps only its id and crate. `etchings`: JSON, its etchings with their counts. `back_as`:
+  // the copy it was given back as (once). Goes with the account, and CONTROL_GIFTS.goneDays after it left.
   `CREATE TABLE IF NOT EXISTS items_gone (
     id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,
@@ -87,7 +87,7 @@ export const LEDGER_SCHEMA = [
   `CREATE INDEX IF NOT EXISTS items_gone_at ON items_gone (gone_at)`,
 ];
 /** The Worker's schedule forgets the copies that left too long ago to be given back (index.ts). */
-export const purgeItemsGone = (sql: Sql, now: number): Promise<void> => sql.run("DELETE FROM items_gone WHERE gone_at < ?", now - CONTROL.goneDays * 86_400_000);
+export const purgeItemsGone = (sql: Sql, now: number): Promise<void> => sql.run("DELETE FROM items_gone WHERE gone_at < ?", now - CONTROL_GIFTS.goneDays * 86_400_000);
 
 /** Append-only in the database too: an UPDATE or a DELETE on the ledger is refused (a second lock beside the code's). */
 export const LEDGER_TRIGGERS = [
@@ -359,7 +359,7 @@ export const leg = {
       ),
     ],
   }),
-  /** A copy taken off its owner for good (Dec 31, the Control Room; control.ts): as the locker's delete, its look kept in `items_gone`. */
+  /** A copy taken off its owner for good (Dec 31, the Control Room; control-acts.ts): as the locker's delete, its look kept in `items_gone`. */
   itemOut: (user: string, id: string, crate: string, now: number): Leg => ({
     kind: "item",
     asset: id,
@@ -488,7 +488,7 @@ export const leg = {
     source: null,
     writes: (o) => [stmt(`INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) SELECT ?, ?, ?, ?, ? WHERE ${o.sql}`, user, c.champion, c.chroma, now, c.noTrade ? 1 : 0, ...o.params)],
   }),
-  /** A champion taken back (Dec 31, the Control Room; control.ts), and off if he was worn in what's no longer owned. */
+  /** A champion taken back (Dec 31, the Control Room; control-acts.ts), and off if he was worn in what's no longer owned. */
   championOut: (user: string, c: ChampionCopy): Leg => ({
     kind: "champion",
     asset: championAsset(c),
@@ -558,7 +558,7 @@ export const BONUS_PREFIX = "bonus:";
 /** A bonus crate's stored id: "bonus:winter-1". */
 export const bonusAsset = (crate: string) => `${BONUS_PREFIX}${crate}`;
 /**
- * A crate we gave that stays with its player (Dec 31, the Control Room; control.ts): held as a bonus crate is, under this prefix, and what
+ * A crate we gave that stays with its player (Dec 31, the Control Room; control-acts.ts): held as a bonus crate is, under this prefix, and what
  * comes out of it is never tradeable (its items' no_trade). It rolls a bonus as any crate does, locked too, and opens after the ordinary
  * ones of its kind.
  */

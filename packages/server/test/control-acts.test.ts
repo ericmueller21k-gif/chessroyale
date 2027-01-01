@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { CONTROL, TRADES, bossCrateOf, copyHold, mulberry32, smileyExpression } from "@chessroyale/core";
+import { CONTROL_GIFTS, TRADES, bossCrateOf, copyHold, mulberry32, smileyExpression } from "@chessroyale/core";
 import { createGuest, ensureSchema, getUser, signInWithIdentity, stmt, type Sql, type Stmt } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { openBossCrate } from "../src/boss-tokens.ts";
-import { CONTROL_LINES, decideWaiting, doAct, previewAct, previewUndo, readAct, undoAct, waitingForYou, type Act, type Actor, type Done } from "../src/control.ts";
+import { CONTROL_LINES, decideWaiting, doAct, previewAct, previewUndo, readAct, undoAct, waitingForYou, type Act, type Actor, type Done } from "../src/control-acts.ts";
 import { applyOp, leg, ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
 import { deleteLockerItems, lockerState, openCrate } from "../src/locker.ts";
 import { applySpend, coinSplit } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
- * The Control Room's gifts and takes (control.ts): each happens once however often it's tapped, is marked as given, is in a log nothing can
+ * The Control Room's gifts and takes (control-acts.ts): each happens once however often it's tapped, is marked as given, is in a log nothing can
  * change, can be undone whatever the player did with it since, and stops at a day's limits. The ledger agrees with every balance after each test.
  */
 const T0 = Date.UTC(2027, 0, 1, 12);
@@ -241,7 +241,7 @@ describe("a deleted account", () => {
 describe("a day's limits", () => {
   it("an admin past one needs their passkey, which the log keeps; the next day starts fresh", async () => {
     const { sql, ann } = await world();
-    expect(await act(sql, you, ann, coins(CONTROL.you.coins))).toMatchObject({ ok: true });
+    expect(await act(sql, you, ann, coins(CONTROL_GIFTS.you.coins))).toMatchObject({ ok: true });
     expect(await act(sql, you, ann, coins(1))).toEqual({ ok: false, message: "That goes past today's limit of 50,000 coins. Confirm with your passkey to go past it.", passkey: true });
     expect(await act(sql, { ...you, past: true } as Actor, ann, coins(1))).toMatchObject({ ok: true, tell: expect.stringContaining("past the day's limit") });
     expect(await sql.all("SELECT coins, past FROM control_log ORDER BY rowid")).toEqual([{ coins: 50_000, past: 0 }, { coins: 1, past: 1 }]);
@@ -260,11 +260,11 @@ describe("a day's limits", () => {
 
   it("Claude gives up to its own, an undone gift still counts, and past it or for anything bigger it waits for a yes", async () => {
     const { sql, ann, bob } = await world();
-    const first = idOf(await act(sql, claude, ann, coins(CONTROL.claude.coinsEach)));
+    const first = idOf(await act(sql, claude, ann, coins(CONTROL_GIFTS.claude.coinsEach)));
     expect(await act(sql, claude, ann, coins(1))).toMatchObject({ ok: true, waiting: expect.any(String) });
     expect(await undo(sql, claude, first)).toMatchObject({ ok: true });
     expect(await act(sql, claude, ann, coins(1))).toMatchObject({ waiting: expect.any(String) });
-    expect(await act(sql, claude, bob, coins(CONTROL.claude.coinsEach))).toMatchObject({ id: expect.any(String) });
+    expect(await act(sql, claude, bob, coins(CONTROL_GIFTS.claude.coinsEach))).toMatchObject({ id: expect.any(String) });
     for (const a of [{ ...hat, tradeable: true } as Act, { do: "take", thing: { kind: "coins", n: 1 } } as Act]) expect(await act(sql, claude, bob, a)).toMatchObject({ waiting: expect.any(String) });
     const yours = idOf(await act(sql, you, bob, hat));
     expect(await undo(sql, claude, yours)).toMatchObject({ waiting: expect.any(String) });
@@ -276,7 +276,7 @@ describe("a day's limits", () => {
 
   it("only so much waits at once", async () => {
     const { sql, ann } = await world();
-    for (let i = 0; i < CONTROL.waitingMax; i++) expect(await act(sql, claude, ann, coins(5_000))).toMatchObject({ ok: true });
+    for (let i = 0; i < CONTROL_GIFTS.waitingMax; i++) expect(await act(sql, claude, ann, coins(5_000))).toMatchObject({ ok: true });
     expect(await act(sql, claude, ann, coins(5_000))).toEqual({ ok: false, message: CONTROL_LINES.waitingFull });
   });
 });

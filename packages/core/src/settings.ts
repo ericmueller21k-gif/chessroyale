@@ -6055,12 +6055,12 @@ export const PAYMENTS = {
 } as const;
 
 /**
- * The Control Room's gifts (Dec 31; server control.ts, docs/areas/accounts.md): the most one admin (`you`) and Claude (`claude`) may give in a
+ * The Control Room's gifts (Dec 31; server control-acts.ts, docs/areas/accounts.md): the most one admin (`you`) and Claude (`claude`) may give in a
  * UTC day. `gifts`: how many acts; `coins`; `things`: items, champions and coin-shop items; `counts`: crates, keys and boss tokens together;
  * `coinsEach`: coins to one player. An undone gift still counts. Past a limit an admin confirms with their passkey; Claude's gift waits for
  * an admin's yes. `goneDays`: how long a copy that left the game can be given back. `waitingMax`: what Claude may have waiting at once.
  */
-export const CONTROL = {
+export const CONTROL_GIFTS = {
   you: { gifts: 50, coins: 50_000, things: 25, counts: 100, coinsEach: 50_000 },
   claude: { gifts: 10, coins: 1_000, things: 5, counts: 10, coinsEach: 500 },
   goneDays: 365,
