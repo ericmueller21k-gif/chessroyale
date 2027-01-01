@@ -803,6 +803,8 @@ describe("every admin page and admin API refuses an admin's session older than A
     ["POST", "/api/admin/payments/refund", "json"],
     ["GET", "/admin/events", "page"],
     ["POST", "/admin/events/wc-2026-12-05/cancel", "json"],
+    ["GET", "/admin/needs", "page"],
+    ["POST", "/admin/needs/message/1", "json"],
     ["GET", "/admin/testers", "page"],
     ["POST", "/admin/testers/add", "json"],
     ["POST", "/admin/testers/remove", "json"],

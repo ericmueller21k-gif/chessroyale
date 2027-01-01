@@ -391,7 +391,7 @@ describe("the page: admins only, its actions from the page only", () => {
     }
     await w.sql.run("UPDATE refunds SET comment = '<b>too pricey</b>' WHERE session_id = ?", `cs_test_zed_${String(rows).padStart(2, "0")}`);
     const html = await (await w.call("/admin/payments", { cookie: w.ericCookie }))!.text();
-    expect(html).toContain('<nav class="tabs"><a href="/admin/fairplay">Fair play</a><b>Payments</b><a href="/admin/events">Events</a><a href="/admin/testers">Testers</a></nav>');
+    expect(html).toContain('<nav class="tabs"><a href="/admin/needs">Needs you</a><a href="/admin/fairplay">Fair play</a><b>Payments</b><a href="/admin/events">Events</a><a href="/admin/testers">Testers</a></nav>');
     // Newest first: the last refund's order first, its comment escaped; one page of rows, then Older.
     const newest = await orderNumber(`cs_test_zed_${String(rows).padStart(2, "0")}`);
     const oldest = await orderNumber("cs_test_zed_00");
@@ -412,7 +412,7 @@ describe("the page: admins only, its actions from the page only", () => {
     expect(row).toContain(`<a href="/admin/payments/account/${zed.id}#trades">All their trades</a>`);
     // The fair play page has the same bar.
     const fair = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay", { headers: { cookie: w.ericCookie } }), w.env))!.text();
-    expect(fair).toContain('<nav class="tabs"><b>Fair play</b><a href="/admin/payments">Payments</a><a href="/admin/events">Events</a><a href="/admin/testers">Testers</a></nav>');
+    expect(fair).toContain('<nav class="tabs"><a href="/admin/needs">Needs you</a><b>Fair play</b><a href="/admin/payments">Payments</a><a href="/admin/events">Events</a><a href="/admin/testers">Testers</a></nav>');
   });
 
   it("chargebacks say which they were (1st, 2nd, not counted) and the account's state; holds and closures are listed", async () => {

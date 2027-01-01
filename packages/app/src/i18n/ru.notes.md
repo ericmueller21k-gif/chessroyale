@@ -162,3 +162,5 @@ The front door's font, Archivo, has no Cyrillic letters; the game ships a Cyrill
 `archivo-cyrillic.woff2`), so Russian lines are as tall as the English.
 
 Dec 30, your own public profile: the tab "Viewing public profile" is "Публичный профиль", the link "View private profile" is "Личный профиль". "Viewing" is left out: the tab has two short lines on a phone. The friend button on a public profile, for its 149 px on a small phone: "Tap again to remove" is "Нажми ещё раз".
+
+Dec 31, the contact form (`handbook.topic…`, `handbook.ask…`): ты, in forms that don't show gender; "Мои данные" for "My privacy".
