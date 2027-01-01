@@ -148,6 +148,26 @@ describe("an extra check in the bot game", () => {
     g.dispose();
   });
 
+  it("somebody who always moves within a second still gets one", async () => {
+    const { g, check } = await game("w", 12, "back");
+    expect(check.start()).toBe(true);
+    let turns = 0;
+    for (let i = 0; i < 400 && !check.view(Date.now()); i++) {
+      const s = g.snapshot();
+      if (s.moves.length % 2 === 0) {
+        await ms(600);
+        if (check.view(Date.now())) break;
+        turns++;
+        g.move(script(s.fen));
+      }
+      await ms(100);
+    }
+    expect(check.view(Date.now())).toBeDefined();
+    expect(turns).toBeLessThanOrEqual(3);
+    check.dispose();
+    g.dispose();
+  });
+
   it("resigned in the middle of a check: the game is over and the check is gone", async () => {
     const { g, check } = await game("w", 20, "back");
     check.start();

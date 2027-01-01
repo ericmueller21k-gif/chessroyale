@@ -53,6 +53,8 @@ export class DuelChecks {
   /** Asked for (or its random move has come): it begins on your turn. `armed`: the turn whose start is counted in. */
   private due = false;
   private armed = -1;
+  /** Your turns that ended before it could begin: each makes the next wait a third, so somebody who always moves at once gets one too. */
+  private missed = 0;
   private from = Infinity;
   private done = 0;
   /** Spots already asked in this game. */
@@ -165,7 +167,7 @@ export class DuelChecks {
     if (ply / 2 + 1 >= this.from && this.ready()) [this.due, this.from] = [true, Infinity];
     if (!this.due || this.armed === ply) return;
     this.armed = ply;
-    setTimeout(() => this.armed === ply && this.begin(ply), rnd(this.set.startMs));
+    setTimeout(() => this.armed === ply && this.begin(ply), rnd(this.set.startMs) / 3 ** this.missed++);
   }
 
   private begin(ply: number) {
@@ -173,6 +175,7 @@ export class DuelChecks {
     // (Moved already, or a draw offer stands: on a later turn.)
     if (s.end || s.moves.length !== ply || s.drawOffer || !this.due) return;
     this.due = false;
+    this.missed = 0;
     clearTimeout(this.beat);
     [this.result, this.fastDone, this.wrong, this.answered] = [[], 0, false, null];
     this.at = this.spots ? [...this.spots] : this.choices().sort(() => Math.random() - 0.5).slice(0, this.set.spots);

@@ -5,8 +5,8 @@ import { account } from "../account.ts";
 import { DuelScreen } from "../components/DuelScreen.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { FrontFrame, GameFrame, type FrontNav } from "../components/FrontMenu.tsx";
-import { BenchDuel, draw } from "./bench-duel.ts";
 import { useCheckTry } from "./CheckTry.tsx";
+import { BenchDuel, draw, gameMoves } from "./bench-duel.ts";
 import { summarize, type BenchFile, type Run, type RunKind, type Summary } from "./record.ts";
 import "./bench.css";
 
@@ -95,7 +95,7 @@ export function BenchScreen({ onBack, nav, frame }: { onBack: () => void; nav: F
     const run = d.run();
     d.dispose();
     setGame(null);
-    if (run.mine.length < BENCH.atLeast) return setSaid(`That game was too short to read. Play at least ${BENCH.atLeast} moves.`);
+    if (run.mine.length < Math.min(BENCH.atLeast, gameMoves())) return setSaid(`That game was too short to read. Play at least ${BENCH.atLeast} moves.`);
     setSaid("");
     change({ ...kept, runs: { ...kept.runs, [run.kind]: [...kept.runs[run.kind], run] } });
   };

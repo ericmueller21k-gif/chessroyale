@@ -185,7 +185,7 @@ export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => 
             <button type="button" class="fd-btn" disabled={!tries.length} onClick={() => void copy()}>
               Copy these times
             </button>
-            <p class="bn-said" role="status">
+            <p class="bn-intro" role="status">
               {said}
             </p>
           </div>

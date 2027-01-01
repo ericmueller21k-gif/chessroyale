@@ -67,3 +67,6 @@
   line-height: 1.4;
   color: var(--fd-sub);
 }
+.bn-pick button:disabled {
+  opacity: 0.45;
+}

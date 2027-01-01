@@ -406,6 +406,8 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   const seen = looking ? { fen: view.fen!, lastMove: view.lastMove } : { fen: snap.fen, lastMove: snap.lastMove, interactive: myTurn && !snap.pending, marks: waitMarks, arrows, premove };
   if (check) Object.assign(seen, { fen: check.fen, lastMove: check.lastMove, interactive: check.yours, marks: undefined, arrows: undefined, premove: undefined });
   if (check) chat = <CheckCard check={check} />;
+  // (A game with no chat keeps the card's place all along: nothing moves as it comes.)
+  else if (snap.checksOn && !chat && !over) chat = <div class="lchat dv-chat" />;
   const board = (
     <Board live {...seen} orientation={orientation} onMove={(m) => session.move(m)}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
