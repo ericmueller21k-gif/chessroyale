@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 06:28Z.** MERGED, live and looked at: #2000 Battle Tower (1e8a728d1), #2013 with #2001 Auto chess, Snowman, puzzles, tutorials (main 3f4bb521c). Open: #2006 contact form (3 shards left), #2014 judges, #2015 the anti-cheat join. J1's six follow-up patches are all reviewed (SHIP). Main's whole run goes on 3f4bb521c.
+
 - **Jan 1, 06:17Z. Two-game rule: bar B picked** (notes/anticheat/duel.md, end); the 1 v 1 helper builds it on #2015's head, then units, frozen numbers, J4's unseen half (run 53098601130), review, PR. Final table to Eric before it goes live.
 
 - **Jan 1, 06:10Z.** Main's whole run on 0e25e3803: 2,606 passed, 0 failed, 1 retry (languages guard, Chess Town: a known cause, fixed on claude/test-retries-guards). **Asked Eric at 06:08Z for his OK on those five test fixes** (question 7/c). Spare runs canceled (duel, main 636c8a001): the next merge starts main's run again.
