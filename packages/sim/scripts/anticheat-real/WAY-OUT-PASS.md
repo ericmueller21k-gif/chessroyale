@@ -55,11 +55,12 @@ out when all of these hold:
 ## The one line changed (Jan 1, 2027, by the director, before anybody had opened the 246)
 - **3 clean games, then the best move always, out and still out 20 ordinary games later.** It was "nobody". It is "at most 0.25 points over
   today's, on the same draws", which is about 4 stays of 1,600.
-- **Why:** in 9,120 such stays on people already used, today's rule left 4 out and b4 left 5, on two people. The old line would have failed
-  about half the time by luck, for today's rule too. 0.25 is the smallest change that removes the coin flip.
+- **Why:** in 9,120 such stays on people already used, today's rule left 4 out and b4 left 5, on two people. The old line would have
+  failed a third to half of the time by luck, for today's rule too. 0.25 is the smallest change that removes the coin flip.
 - **Checked first** on resamples of whole used people: luck alone fails the new line less than 1 time in 5,000 as
   seen, and 1 in 50 when the rare stays are made four to five times commoner and all put on one person. The read also says whether the old line
   would have passed, for both rules.
+- All the cheater lines together fail by luck in 3.4% of reads, by the 1 v 1 helper's count (10,000 reads drawn from the 114 used people).
 - No other number moves, and none will: after this, a failed line is a failed line.
 
 ## What the answer means
