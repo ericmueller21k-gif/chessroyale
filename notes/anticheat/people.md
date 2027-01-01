@@ -3,8 +3,11 @@
 Newest first. Counts only: never a name, a game link or which random number belongs to whom. Code: `packages/sim/scripts/anticheat-people/` (`find.ts` finds, `plan.ts` chooses, `score.ts` judges).
 
 ## Handoff, Jan 1, 02:40Z (paused)
-1. **Done:** part 1, run 53063231357 (100 learn players). Files: artifacts `shard-0` to `shard-7`. **Download by Jan 4, 01:35Z.** Every reader but builder B has been told.
-2. **Choose's main part is running, in two runs.** 53090161755 (plan `c1`, runners 0 and 1 only: shards 0 to 7) and 53098661825 (plan `c1b`, 6 runners: the other 24 shards). Read both: many people have games in each. In the first run, ignore shards 8 to 31; they crashed before scoring anything.
+1. **Done:** part 1, run 53063231357 (100 learn players). Files: artifacts `shard-0` to `shard-7`. **Download the run's `report` artifact by Jan 15, 03:07Z** (the `shard-` ones go on Jan 4, 01:35Z). Every reader but builder B has been told.
+2. **Choose's main part is done and checked** (Jan 1, 09:55Z), in two runs. Read both, as 318 people have games in each: 53090161755 (`people-c1-0` to `-7`; its shards 8 to 31 crashed and hold nothing) and 53098661825 (`people-c1b-0` to `-23`).
+   - **Download the `report` artifact of each by Jan 15** (the separate `shard-` ones go on Jan 4). Part 1's is there until Jan 15, 03:07Z too.
+   - All 16,380 planned sides, once each, 546 people: 16,084 good, 296 that couldn't be read (1.8%). 385 people have all 30 games, the fewest is 21. 592 good sides have no counted move.
+   - About 20 runner-hours, against 24 planned.
    - **Cause:** each kept game held on to the 35 MB of text its player's name was cut from, and choose keeps five times as many games per process as part 1. Fixed in the reader (9a4626a26), with a test. Shard 20's reading went from over 4 GB (crash) to 12 MB held; a whole process peaks at 1.4 GB.
    - Each side is written as soon as it's scored. A runner that is shut down still loses its own files, since GitHub uploads them at the end.
 3. **Then, in order** (same script: plan, runners, readers): `k1 8 kept`, `c2 4 mixed`, `l2 8 learn`, `l3 8 learn`, `l4 4 mixed`. The director gives the go for each.
