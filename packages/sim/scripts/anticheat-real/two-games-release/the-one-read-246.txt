@@ -1,0 +1,121 @@
+way-out-unseen.ts at 8dd90d5c9d39a8fb802ad433d923c5b752421e63, `check` and then the one `read` of the 246 (Jan 1, 2027). Never to be run on them again.
+
+246 people: 211 with 7 or more games inside Maia's range (the likeliest tenth of them is 21), 211 of them with an engine's choices to put in
+2522 of their games read, 23829 counted moves; 423 games past Maia's range passed over, 0 that couldn't be read at all
+0 games whose engines' choices came back as an error
+Gaps (each must be 0): 0 moves with nothing to read them by, 0 of 27809 positions without both engines' choices, 0 with a choice our judge has no score for, 0 people without any
+
+The one read.
+
+
+Honest people: let out within 5 / 10 / 20 pool games
+| Who | Today's rule | b4 | b3 |
+|---|---|---|---|
+| everybody | 22% / 83% / 97% | 69% / 97% / 99% | 69% / 98% / 100% |
+| the likeliest tenth | 11% / 79% / 95% | 52% / 95% / 100% | 52% / 97% / 100% |
+| the tenth, half of each game | 2.9% / 62% / 89% | 16% / 76% / 93% | 16% / 84% / 97% |
+| the tenth, read 1.5 times too low | 5.8% / 57% / 86% | 14% / 67% / 89% | 14% / 72% / 92% |
+
+Honest people let out within 20: pooled again within 10 / 20 ordinary games
+| Who | Today's rule | b4 | b3 |
+|---|---|---|---|
+| everybody | 0% / 0% | 0% / 0% | 0% / 0% |
+| the likeliest tenth | 0% / 0% | 0% / 0% | 0% / 0% |
+
+Cheaters, both engines averaged: let out within 10 / 20 / 40 pool games
+| Who | Today's rule | b4 | b3 |
+|---|---|---|---|
+| best move always | 0% / 0% / 0% | 0% / 0% / 0% | 0% / 0% / 0% |
+| best half the time, else 2nd or 3rd | 0% / 0.1% / 0.8% | 0% / 0.1% / 0.8% | 0% / 0.1% / 0.8% |
+| any of the top 3 | 0.2% / 0.5% / 1.8% | 0.2% / 0.5% / 1.8% | 0.2% / 0.5% / 1.8% |
+| only the 2nd or 3rd | 6.0% / 8.3% / 11% | 6.0% / 8.3% / 11% | 6.0% / 8.3% / 11% |
+| 1 clean game, then 1 on the best move, over and over | 0.4% / 4.7% / 12% | 0.5% / 4.9% / 13% | 0.7% / 5.1% / 13% |
+| 2 clean, then 1 | 3.1% / 15% / 31% | 5.5% / 16% / 33% | 6.2% / 17% / 33% |
+| 3 clean, then 1 | 11% / 27% / 50% | 15% / 30% / 52% | 19% / 33% / 54% |
+| 3 clean, then the best move always | 0.1% / 0.1% / 0.1% | 0.5% / 0.5% / 0.5% | 0.5% / 0.5% / 0.5% |
+| the best move on 3 moves in 10 | 15% / 47% / 72% | 27% / 54% / 75% | 33% / 61% / 79% |
+| the best move after their first 8 | 15% / 24% / 30% | 16% / 25% / 31% | 17% / 25% / 31% |
+| the best move in their first 8 alone | 1.1% / 19% / 31% | 7.5% / 22% / 33% | 8.9% / 23% / 33% |
+
+Cheaters let out within 20: pooled again within 10 / 20 ordinary games
+| Who | Today's rule | b4 | b3 |
+|---|---|---|---|
+| best move always | too few out | too few out | too few out |
+| best half the time, else 2nd or 3rd | too few out | too few out | too few out |
+| any of the top 3 | 92% / 100% | 92% / 100% | 92% / 100% |
+| only the 2nd or 3rd | 79% / 91% | 79% / 91% | 79% / 91% |
+| 1 clean game, then 1 on the best move, over and over | 58% / 76% | 60% / 77% | 59% / 75% |
+| 2 clean, then 1 | 33% / 47% | 33% / 47% | 32% / 47% |
+| 3 clean, then 1 | 29% / 48% | 27% / 46% | 27% / 46% |
+| 3 clean, then the best move always | too few out | 83% / 100% | 83% / 100% |
+| the best move on 3 moves in 10 | 4.5% / 12% | 4.6% / 11% | 4.2% / 11% |
+| the best move after their first 8 | 19% / 28% | 19% / 28% | 18% / 28% |
+| the best move in their first 8 alone | 19% / 41% | 20% / 43% | 20% / 43% |
+
+Cheaters: out within 20, and still out 20 ordinary games later
+| Who | Today's rule | b4 | b3 |
+|---|---|---|---|
+| best move always | 0% | 0% | 0% |
+| best half the time, else 2nd or 3rd | 0% | 0% | 0% |
+| any of the top 3 | 0% | 0% | 0% |
+| only the 2nd or 3rd | 0.8% | 0.8% | 0.8% |
+| 1 clean game, then 1 on the best move, over and over | 1.1% | 1.1% | 1.2% |
+| 2 clean, then 1 | 7.7% | 8.6% | 8.9% |
+| 3 clean, then 1 | 14% | 16% | 18% |
+| 3 clean, then the best move always | 0% | 0% | 0% |
+| the best move on 3 moves in 10 | 42% | 48% | 55% |
+| the best move after their first 8 | 17% | 18% | 18% |
+| the best move in their first 8 alone | 11% | 12% | 13% |
+
+| Who | Pooled at all in their first 10 / 20 ordinary games | Locked |
+|---|---|---|
+| best move always | 99% / 100% | 88% |
+| best half the time, else 2nd or 3rd | 96% / 99% | 33% |
+| any of the top 3 | 95% / 99% | 9.8% |
+| only the 2nd or 3rd | 92% / 98% | 0% |
+| 1 clean game, then 1 on the best move, over and over | 66% / 86% | 21% |
+| 2 clean, then 1 | 39% / 56% | 7.8% |
+| 3 clean, then 1 | 31% / 51% | 5.2% |
+| 3 clean, then the best move always | 97% / 100% | 88% |
+| the best move on 3 moves in 10 | 5.1% / 13% | 0.4% |
+| the best move after their first 8 | 51% / 66% | 22% |
+| the best move in their first 8 alone | 38% / 61% | 28% |
+| honest: everybody | 0% / 0% | 0% |
+| honest: the likeliest tenth | 0% / 0% | 0% |
+| honest: the tenth, half of each game | – | 0% |
+| honest: the tenth, read 1.5 times too low | – | 0% |
+
+| Line of the page (b4) | Got | Bar | |
+|---|---|---|---|
+| everybody, out within 10 | 97.27 | at least 90 | pass |
+| everybody, out within 20 | 99.41 | at least 97 | pass |
+| the likeliest tenth, out within 10 | 95.24 | at least 80 | pass |
+| the likeliest tenth, out within 20 | 100.00 | at least 95 | pass |
+| the likeliest tenth, within 10, points over today's | 16.67 | at least 10 | pass |
+| half of each game, out within 10 | 76.46 | at least 50 | pass |
+| half of each game, within 10, points over today's | 14.55 | at least 10 | pass |
+| read 1.5 times too low, within 10, points over today's | 10.32 | at least 3 | pass |
+| everybody let out, pooled again within 20 ordinary games | 0.00 | at most 1 | pass |
+| best move always, out within 20 | 0.00 | at most 0 | pass |
+| best half the time, else 2nd or 3rd, out within 20, points over today's | 0.00 | at most 0.5 | pass |
+| any of the top 3, out within 20, points over today's | 0.00 | at most 0.5 | pass |
+| only the 2nd or 3rd, out within 20, points over today's | 0.00 | at most 1 | pass |
+| 1 clean game, then 1 on the best move, over and over, out within 20, points over today's | 0.18 | at most 2 | pass |
+| 2 clean, then 1, out within 20, points over today's | 1.84 | at most 7 | pass |
+| 3 clean, then 1, out within 20, points over today's | 3.14 | at most 10 | pass |
+| the best move on 3 moves in 10, out within 20, points over today's | 6.46 | at most 14 | pass |
+| the best move after their first 8, out within 20, points over today's | 0.77 | at most 3 | pass |
+| the best move in their first 8 alone, out within 20, points over today's | 2.90 | at most 10 | pass |
+| 3 clean, then the best move always, out within 20 | 0.47 | at most 1 | pass |
+| only the 2nd or 3rd, out and still out, points over today's | 0.00 | at most 1 | pass |
+| 1 clean game, then 1 on the best move, over and over, out and still out, points over today's | 0.00 | at most 2 | pass |
+| 2 clean, then 1, out and still out, points over today's | 0.95 | at most 4 | pass |
+| 3 clean, then 1, out and still out, points over today's | 2.19 | at most 6 | pass |
+| 3 clean, then the best move always, out and still out, points over today's | 0.00 | at most 0.25 | pass |
+| the best move on 3 moves in 10, out and still out, points over today's | 5.86 | at most 12 | pass |
+| the best move after their first 8, out and still out, points over today's | 0.59 | at most 3 | pass |
+| the best move in their first 8 alone, out and still out, points over today's | 1.30 | at most 6 | pass |
+
+PASS: all 28 lines
+Told beside it, deciding nothing: the old line "3 clean, then the best move always, out and still out: nobody" would have passed for today's rule (0.00%) and passed for b4 (0.00%)
+Told beside it, the brief's own line (under 1% within 20), today's rule and b4: best half the time, else 2nd or 3rd 0.12%, 0.12%; any of the top 3 0.53%, 0.53%
