@@ -1911,9 +1911,25 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     await s.sql.run("UPDATE ranked_1v1_games SET fair_at = ? WHERE id = ?", T0 + 12 * MIN, id);
     expect(await side(s.sql, id, "w")).toEqual({});
     expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
-    // (Anyone else's missing side is still on its way.)
-    await s.sql.run("UPDATE anticheat_pool SET locked_at = NULL WHERE user_id = ?", s.ann.id);
-    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    // (Freed or banned before the prize is checked, which takes the pool's row away: still nobody's to score.)
+    await setCase(s.sql, s.ann.id, "none", "admin:test", "freed", T0 + 20 * MIN);
+    expect(await poolRow(s.sql, s.ann.id)).toBeNull();
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+    await setCase(s.sql, s.ann.id, "banned", "admin:test", "banned", T0 + 21 * MIN);
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+  });
+
+  it("the Weekly Cup's prize hold: a locked winner's game from before the lock, scored but never deep-checked, is unread and never counts as read (the review of Jan 1, 2027)", async () => {
+    const s = await pooled(T0);
+    const id = await agreed(s, line(2101), T0 + 10 * MIN);
+    expect(await side(s.sql, id, "w")).toMatchObject({ done: true });
+    expect((await side(s.sql, id, "w")).dm).toBeUndefined();
+    await s.sql.run("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ?", T0 + 20 * MIN, s.ann.id);
+    for (let k = 0; k < 2; k++) {
+      expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+      // (The deep check's list lets a locked player's side go unread.)
+      expect((await residentsDeepList(s.sql, 20, T0 + (30 + k) * MIN)).sides.filter((x) => x.game === id && x.side === "w")).toEqual([]);
+    }
   });
 
   it("pooled while anchored by a climb: her pool games' review level is the top of the pooled record, priced there, and the lock reads them (the #1157 review's S2)", async () => {

@@ -1638,9 +1638,10 @@ export async function duelEvidence(sql: Sql, userId: string, now: number): Promi
  * A prize winner's event games, for the payout (events.ts advancePayouts): each of their sides asked of the deep check at tier 0 once
  * it has settled ("a Weekly Cup prize"), and read once the deep check has read it, or dropped it with nothing to read (a short game: its
  * request gone after it was asked for this, `cup`, so a game that settled after an earlier run is still asked for). "waiting" while any
- * side isn't recorded, settled or read yet; `unread` (how many) when the deep check gave up on some (`deep.failTries`) or a settled game's
- * side was never scored because its player is locked in the pool (nobody scores those, so nothing is coming: waiting for them held every
- * other winner's prize for the whole `holdHours`): read so far as it could, and the prize goes to a person.
+ * side isn't recorded, settled or read yet; `unread` (how many), and the prize goes to a person, when nothing more is coming: the deep check
+ * gave up (`deep.failTries`), or the player was locked in the pool (the deep check drops a locked player's sides), or is or was when the
+ * game settled, so it has no record of theirs (a game settles with its sides, in one write). Waiting for those held every other winner's
+ * prize for the whole `holdHours`.
  */
 export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string): Promise<"waiting" | "read" | { unread: number }> {
   if (!gameIds.length) return "read";
@@ -1653,12 +1654,15 @@ export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userI
     const c: Color = row.white_id === userId ? "w" : "b";
     if (row.white_id !== userId && row.black_id !== userId) continue;
     const s = (parseJson<Checks>(row.checked) ?? {})[c];
-    if (row.fair_at === null || !s?.done) {
-      if (row.fair_at !== null && locked) unread++;
-      else waiting++;
+    if (row.fair_at === null) {
+      waiting++;
       continue;
     }
-    if (s.dm) continue;
+    if (s?.dm) continue;
+    if (!s?.done || locked) {
+      unread++;
+      continue;
+    }
     // (The deep check gave up on it: not read, so a person looks before the prize goes out.)
     if ((s.f ?? 0) >= FAIRPLAY.duel.deep.failTries) {
       unread++;

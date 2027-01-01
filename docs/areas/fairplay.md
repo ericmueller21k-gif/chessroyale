@@ -257,7 +257,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **The Weekly Cup's prize hold** (Dec 3; [events.md](events.md)): its games are `ranked_1v1_games` rows (`event` set, never rated), so
   1 v 1's checks read them. The deep check (tier 0) reads each winner's games (`eventDeepCheck`, from the cron's `advancePayouts`), and
   then nothing is paid until a person signs the event off on `/admin/events` (the audit's look, then pay, Dec 3). A winner in review,
-  pooled, locked or with unread games (a locked player's are never scored, so they count as unread at once) waits there while the others are paid; `cupReading` reads each winner's Cup games alone. Its card shows
+  pooled, locked or with unread games (a locked player's are never scored, so they count as unread at once, freed or banned since too) waits there while the others are paid; `cupReading` reads each winner's Cup games alone. Its card shows
   each prize player's case or link, reports on their event games, games the deep check gave up on or didn't finish in 72 hours, and
   devices shared with other entrants. Fair play never refuses a sign-up (a line only held accounts got would be a tell: the Weekly Cup
   review's M5); only an account sharing a device with an entrant (30 days) is refused. **A ban disqualifies** from any event running or
