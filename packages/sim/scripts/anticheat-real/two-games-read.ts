@@ -17,8 +17,9 @@ export function julyGames(): Honest[] {
   return load().filter((p) => p.group === "clean").flatMap((p, pi) => p.games.flatMap((g, n): Honest[] => {
     const w = won.get(`${p.key}:${g.side.g}`);
     if (!w || g.side.above) return [];
-    const own: Move[] = w.map((x) => read(x.ply, x.why, x.scores, x.maia, x.played));
-    const best: Move[] = w.map((x) => read(x.ply, x.why, x.scores, x.maia, null));
+    const held = w.filter((x) => x.why !== "lost");
+    const own: Move[] = held.map((x) => read(x.ply, x.why, x.scores, x.maia, x.played));
+    const best: Move[] = held.map((x) => read(x.ply, x.why, x.scores, x.maia, null));
     for (const j of g.judged) {
       const real = duelMove(g.side, j);
       const skip = real ? duelSkip(real) : "decided";

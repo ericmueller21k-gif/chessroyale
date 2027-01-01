@@ -8373,6 +8373,40 @@ export const FAIRPLAY = {
      */
     guard: { after: 4, evidence: 4 },
     /**
+     * Two games in a row (Eric, Jan 1, 2027; anticheat duel-odds.ts; the numbers and their limits: docs/areas/fairplay.md, "1 v 1"). A
+     * move's odds: an engine's chance of a move at its place among the judge's (`fit`: a row for the best move's lead over the next, past
+     * none, one, two or all of `leads` points, then the same four for won positions; a column for the 1st, 2nd, 3rd, 4th or 5th, and
+     * later places) over Maia's chance of that very move, at least `floor`; `slip`: an engine user still plays this share of moves alone.
+     *   - `bars`: what 2, 3, 4, 5 and 6 games in a row must reach together for the pool, when the moves past each game's first
+     *     `late.after` come to `late.least` by themselves (an opening learned at home). At most 1 honest pair in 50,000 for two games
+     *     (the director's bar B), and as many again for the four longer runs together: an honest player's odds fall with every game.
+     *   - `results`: the bar goes up by `step` a point won past what their rating expects in the `games` before those games, past `free`,
+     *     at most `most`: a strong blitz player whose one rating is still too low. The games being read never count toward it.
+     *   - `notice`: one of their newest `games` at `bar` or more (1 honest game in 200): our program reads their next games first, and a
+     *     search right after one waits up to `holdMs` for its answer. Nothing else happens to them.
+     */
+    odds: {
+      fit: [
+        [0.4555, 0.2281, 0.1103, 0.0529, 0.0167],
+        [0.5931, 0.1737, 0.083, 0.0376, 0.0125],
+        [0.6862, 0.1445, 0.0655, 0.0255, 0.0088],
+        [0.8546, 0.0675, 0.0278, 0.013, 0.004],
+        [0.6143, 0.1606, 0.0714, 0.0321, 0.0149],
+        [0.682, 0.1048, 0.0566, 0.0414, 0.0123],
+        [0.7569, 0.1204, 0.0435, 0.0243, 0.0051],
+        [0.95, 0.0148, 0.0101, 0.0031, 0.0031],
+      ] as readonly (readonly number[])[],
+      leads: [1, 3, 8],
+      places: [1, 2, 3, 5],
+      floor: 0.05,
+      slip: 0.05,
+      minMoves: 4,
+      bars: [9.6, 13.5, 13, 10, 8] as readonly number[],
+      late: { after: 8, least: 1.5 },
+      results: { games: 10, free: 1, step: 2, most: 5 },
+      notice: { bar: 0.5, games: 2, holdMs: 30_000 },
+    },
+    /**
      * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
      * at flagging for cheaters if we can't actually do it, and it needs to be quick"): a game there is measured against a weaker person
      * than they are, so honest players' evidence grows with their games, and these games are read only by their own bars: every run of

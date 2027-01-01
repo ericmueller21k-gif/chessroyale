@@ -99,6 +99,8 @@ export function duelMoveFromScores(fen: string, move: string, ply: number, last:
     gap: sorted.length > 1 ? Math.round(pts(sorted[1]!) * 100) / 100 : null,
     near: scores.filter((s) => pts(s.expected) <= FAIRPLAY.deep.nearBestLoss).length,
     legal: legalOf(fen).length,
+    place: scores.indexOf(own),
+    ties: scores.filter((s) => Math.abs(s.expected - own.expected) < 1e-9).length,
     ...(last && best.move.slice(2, 4) === last.slice(2, 4) ? { recapture: true } : {}),
     classes: duelScoredClasses(scores),
   };
@@ -117,12 +119,14 @@ export function duelMoveFromReport(fen: string, move: string, ply: number, last:
 
 /**
  * A recorded pick, compact (the game's row has the move and its time): [ply, best, loss, rank, bestExp, gap, near, legal, recapture, and
- * the scored moves the human-move check prices: "<near the best, space-separated>|<good>"] (the last missing on a pick from before it).
+ * the scored moves the human-move check prices: "<near the best, space-separated>|<good>", its place in the judge's order, and the moves
+ * tied with it] (the last ones missing on a pick from before each).
  */
-export type DuelPacked = [number, string, number, number, number, number | null, number, number, 0 | 1, string?];
+export type DuelPacked = [number, string, number, number, number, number | null, number, number, 0 | 1, string?, number?, number?];
 export const packDuelMove = (m: Omit<DuelMove, "thinkMs" | "move"> & { classes?: { near: readonly string[]; good: readonly string[] } }): DuelPacked => {
   const p: DuelPacked = [m.ply, m.best, m.loss, m.rank, m.bestExp, m.gap, m.near, m.legal, m.recapture ? 1 : 0];
   if (m.classes) p.push(`${m.classes.near.join(" ")}|${m.classes.good.join(" ")}`);
+  if (m.classes && m.place !== undefined && m.ties !== undefined) p.push(m.place, m.ties);
   return p;
 };
 /** A packed pick's scored moves near the best and good (null: a pick from before the human-move check). */
@@ -155,6 +159,7 @@ export function unpackDuelMove(p: unknown, moves: readonly string[], times: read
     ...(recapture ? { recapture: true } : {}),
     thinkMs: times[ply] ?? 0,
     ...(c ? { sound: c.near.length + c.good.length } : {}),
+    ...(typeof p[10] === "number" && typeof p[11] === "number" ? { place: p[10], ties: p[11] } : {}),
     ...(away[ply] ? { away: away[ply] } : {}),
   };
 }

@@ -151,7 +151,8 @@ export function edgeGames(dir: string, other = false): Honest[] {
     for (const x of g.plies) {
       const y = more.get(x.ply) ?? x;
       if (!y.m || !y.scores || !y.maia || y.m.legal <= 1) continue;
-      const why: Why = y.m.bestExp >= 0.97 ? "won" : y.m.bestExp <= 0.03 ? "lost" : more.has(x.ply) ? (y.m.gap >= 20 ? "only" : "recapture") : "counted";
+      if (y.m.bestExp <= 0.03) continue;
+      const why: Why = y.m.bestExp >= 0.97 ? "won" : more.has(x.ply) ? (y.m.gap >= 20 ? "only" : "recapture") : "counted";
       own.push(read(x.ply, why, y.scores, y.maia[at] ?? y.maia[0]!, y.m.move));
       best.push(read(x.ply, why, y.scores, y.maia[at] ?? y.maia[0]!, null));
     }

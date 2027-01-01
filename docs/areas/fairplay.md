@@ -475,6 +475,30 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       (4) counted ones say an engine by themselves too, critical moments given their own share as above, by `guard.evidence` (4, 55 to 1) over
       some run of the newest games; without that it's a watch. A person can know a line's first moves by heart; nobody knows the rest. On every
       path, past Maia's range too.
+    - **The two-game rule** (Jan 2027; `odds`, anticheat `duel-odds.ts`; [decision](../decisions/2027-01-01-two-game-rule.md)): every move past
+      theory but lost and forced ones, won positions too, is priced: an engine's chance of a move at that place in the judge's list over a
+      person's chance of that move (Maia's). Two games in a row past `odds.bars[0]`, or 3 to 6 past theirs, are a review, so the silent pool,
+      if the moves past each game's first 8 agree (`late`: an opening learned at home). Winning more than their rating expects in the ten games
+      before the run raises the bar, at most by 5 (`results`), so nobody's own cheated wins count for them. One game past `notice.bar`: **noticed**
+      (`fairplay_duel_noticed`): our program reads their next games first, as each ends, and their next search meets nobody for up to
+      30 s while it does (`noticedHold`, the ticket's `holdUntil`), with nothing shown. Table: games where every move is the engine's, on 114
+      people's real positions. The fit has met these engines; fitted without it, each was caught about as often (Stockfish 19: 69%).
+
+      | Played by | Noticed after 1 | Pooled by game 2 | By game 4 | By game 6 |
+      |---|---|---|---|---|
+      | Our judge's engine | 95% | 89% | 98% | 99% |
+      | Stockfish 19 | 86% | 68% | 90% | 96% |
+      | Stockfish 16, a phone | 85% | 68% | 91% | 98% |
+      | Stockfish 10 | 73% | 28% | 62% | 80% |
+      | Ethereal 12 | 52% | 18% | 43% | 61% |
+      | Stockfish 16, weak | 50% | 18% | 44% | 58% |
+      | Toga II 3 | 39% | 13% | 29% | 46% |
+      | Glaurung 2.2 | 34% | 5% | 21% | 27% |
+
+      Honest people: none of 835 pooled (the highest pair 3.1 against 9.6). Carried on to 100 games each, about 1.8 per 1,000 pooled wrongly by two
+      games and 1.6 by longer runs. **Limits:** those rates are a curve past what was seen, not a count, and 8 to 16 people stand for each hard
+      kind (opening experts, strong new accounts and improvers about 6 per 1,000 by two games). Only an engine on every move is measured.
+      Games past Maia's range aren't read here, nor ones under 4 readable moves (1 player in 11 has one in their first two).
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.
     - **Past Maia's range** (`above`): every run of their games there in a row (a short game between two others passed over), their

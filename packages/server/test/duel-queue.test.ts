@@ -38,6 +38,15 @@ describe("pairing in the queue (PAIR_BY_RATING)", () => {
     expect(q.waiting).toBe(0);
   });
 
+  it("a search held while fair play reads their last game meets nobody until then, and its wait counts on", () => {
+    const q = new QueueCore(cfg({ ticketTtlMs: 60_000 }), T0, nextId);
+    q.enqueue(null, T0, { ...info("a", 1500), holdUntil: T0 + 30_000 });
+    q.enqueue(null, T0, info("b", 1750));
+    expect(q.admit(T0 + 29_000, 0, PAIR_BY_RATING)).toEqual([]);
+    // (250 apart: in range after 15 s, which passed while it was held.)
+    expect(q.admit(T0 + 30_000, 0, PAIR_BY_RATING)).toHaveLength(1);
+  });
+
   it("uncertain ratings (each ticket's rd) meet sooner: 300 apart with deviations near 300 pair at once", () => {
     const q = new QueueCore(cfg(), T0, nextId);
     q.enqueue(null, T0, info("a", 1500, 290));

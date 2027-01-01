@@ -214,6 +214,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   fairplay_cases: "user_id status reason opened_at updated_at decided_at decided_by",
   fairplay_devices: "device user_id first_seen last_seen",
   fairplay_duel: "user_id level score verdict at",
+  fairplay_duel_noticed: "user_id at",
   fairplay_duel_trail: "user_id trail",
   fairplay_files: "user_id why asked_at built_at waiting file",
   fairplay_identities: "kind hash user_id at",

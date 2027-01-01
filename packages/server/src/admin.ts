@@ -1322,6 +1322,7 @@ const LONG_REASON = 160;
 const DUEL_SEEN: Record<DuelReason, [string, (s: DuelVerdict["signals"]) => number]> = {
   games: ["moves an engine plays and people rarely do", (s) => s.slow?.games ?? s.runGames],
   "one game": ["moves an engine plays and people rarely do", () => 1],
+  "games in a row": ["moves an engine plays and people rarely do", (s) => s.odds.run?.games ?? 2],
   "two games": ["moves an engine plays and people rarely do", () => 2],
   "past Maia's range": ["moves an engine plays and even top players rarely do", (s) => s.aboveRun?.games ?? s.above],
   "2nd/3rd choice": ["moves that are often an engine's second or third choice", (s) => s.games],

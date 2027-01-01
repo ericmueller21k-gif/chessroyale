@@ -106,6 +106,12 @@ export const FAIRPLAY_SCHEMA = [
     user_id TEXT PRIMARY KEY,
     trail TEXT NOT NULL
   )`,
+  // The two-game rule (Jan 1, 2027; duelRelevel): players whose next 1 v 1 games our program reads first, as soon as they end. Nobody is
+  // told and nothing else reads it. Gone once their newest games no longer stand out, and with the account.
+  `CREATE TABLE IF NOT EXISTS fairplay_duel_noticed (
+    user_id TEXT PRIMARY KEY,
+    at INTEGER NOT NULL
+  )`,
   // The full file (Jan 1, 2027; fairplay-file.ts): one row a player, asked for (`why`, `asked_at`) and built (`built_at`, `file`: anticheat's
   // FullFile as JSON; null until the schedule builds it). For a person's eyes only; no level or case reads it. Gone with the account.
   `CREATE TABLE IF NOT EXISTS fairplay_files (

@@ -30,7 +30,7 @@ import type { JudgeWorld } from "./judge.ts";
 
 /** Sides asked for at once, and the wait between asks when nothing is waiting (ms). */
 const ASK = 3;
-const IDLE_MS = 30_000;
+const IDLE_MS = 10_000;
 const RETRY_MS = 10 * 60_000;
 /**
  * An engine that hasn't answered one search in this long is stuck: it's closed and a fresh one started (ms). One whose process ended
