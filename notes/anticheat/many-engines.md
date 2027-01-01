@@ -1,19 +1,59 @@
 # Engine users on many engines (J5, claude/anticheat-many-engines)
 
-**Hand-off (Jan 1, 05:10Z). The full tables: `reports/anticheat-many-engines.md` on the branch.**
-1. **After one game, today's reading catches few every-move users of any engine:** 17% on Stockfish 19, 3% on Stockfish 10 and Ethereal, 1% on Toga and Glaurung. After two games: 37%, 8 to 10% and 3%.
-2. **The reading leans on the engine being a modern one.** A move from Stockfish 10 gives under a third of Stockfish 19's evidence, Ethereal and a very weak Stockfish 16 about none, and Toga and Glaurung speak for the player.
-3. **The ideas lane's `refit+move after` with the guard gets part of it back:** after two games 53% on Stockfish 19, 21% on Stockfish 10, 5% on Glaurung. Within about 12 games Glaurung goes from 241 to 526 per 1,000.
-4. Search depth hardly matters for a modern Stockfish: phone speed, 60,000 nodes and a deep search read the same.
-5. **What must be fixed:** the reading expects an engine user to make almost no mistakes by our judge's count. The older engines make 12 to 21%. Not tried here: a second picture of an engine user who errs more, at an equal honest rate.
-6. **Being measured now:** the same after one and two games with the won and lost positions counted too (the 1 v 1 helper's reading). `won.ts` scores them for every engine.
-7. **To read it again:** unzip the artifacts of run 53066926609 (or take `reports/anticheat-ideas/`), then `data.ts open <dir>`, `data.ts labels`, and `read.ts` with `ENGINES=1` and the ideas lane's frozen fit, in an `IDEAS_SET` holding `key.pem` (the director has a copy).
+**Hand-off (Jan 1, 07:00Z), job done. Full tables: `reports/anticheat-many-engines.md` on the branch.**
+1. **Bar B (the 1 v 1 helper's odds over games in a row, 1 honest run in 50,000) catches 9 in 10 users of a modern Stockfish by game 4.** Half of them by game 2.
+2. **Older and very weak engines take longer:** half by game 3 (Stockfish 10), 4 (Ethereal), 5 (Toga, a very weak Stockfish 16), and 46% by game 6 on Glaurung. None of these reaches 9 in 10 by game 6.
+3. **Counting engine moves was tried and dropped** (first choice, within 20 centipawns, Eric's trigger then share): at honest bars they catch 1 to 33% after two games, where the odds catch 33 to 89%.
+4. **Today's live reading, for comparison:** after two games 37% on Stockfish 19, 3% on Glaurung.
+5. **Open:** people read well below their real strength lean the same way every game, so the longer runs need testing on them (the 1 v 1 helper has those people). The bars carry a fitted curve past what was seen.
+6. **Files for other lanes:** `reports/anticheat-many-engines/` has the games by random number, with every engine's moves in games 1 to 6 (`games`, `won`, `won-3-6`) and the honest later games (`own-7-on`).
+7. **To read it again:** `share.ts` or those files unzipped into one folder (`won` and `won-3-6` joined as `won.jsonl`, `own-7-on` as `own.jsonl`), then `games-to-catch.ts` with `DATA`, `EDGE` and `FLOOR=0`. J4's file is sealed; the director has the key.
+
+## How many games it takes to catch an every-move user (bar B)
+
+The 1 v 1 helper's rule: the odds over the last 2, 3, 4, 5 or 6 games in a row pass a bar that one honest run in 50,000 passes, and the moves past each game's first 8 point to an engine too (1.5 or more). Won positions, only moves and recaptures count, lost ones don't. No bar goes below 0. Each run length has its own bar. Each engine is read by a fit that never met it. 114 people with every engine's moves put into their first 6 games; the bars stand on 142 honest people's 2,772 games.
+
+| Engine on every move | Game 2 | Game 3 | Game 4 | Game 5 | Game 6 | Half caught by | 9 in 10 caught by |
+|---|---|---|---|---|---|---|---|
+| our judge's own | 96% | 98% | 99% | 99% | 99% | game 2 | game 2 |
+| Stockfish 19, full network | 72% | 87% | 94% | 98% | 98% | game 2 | game 4 |
+| Stockfish 16, phone | 76% | 89% | 97% | 98% | 99% | game 2 | game 4 |
+| Stockfish 10 | 41% | 61% | 79% | 86% | 89% | game 3 | past game 6 |
+| Ethereal 12 | 25% | 46% | 62% | 76% | 81% | game 4 | past game 6 |
+| Stockfish 16, weak | 18% | 38% | 49% | 57% | 69% | game 5 | past game 6 |
+| Toga II 3 | 18% | 32% | 44% | 57% | 63% | game 5 | past game 6 |
+| Glaurung 2.2 | 10% | 23% | 30% | 39% | 46% | past game 6 | past game 6 |
+
+- **Honest people:** none of 2,057 to 2,625 runs of each length passed. The bars (8.6, 7.1, 7.3, 0, 0 for 2 to 6 games) come from a curve carried past what was seen.
+- **Five run lengths are five chances.** At 1 in 50,000 for all five together: Stockfish 19 62% by game 2 and 92% by game 4; Stockfish 10 half by game 4; Ethereal by game 5; weak Stockfish 16 and Toga by game 6; Glaurung 36% by game 6.
+- **Reading the last 2 games alone** (no longer runs) gets 31% of Glaurung's and 46% of Toga's by game 6.
+- **Learned openings:** with 8 moves past the book learned in every game, 0.2% of honest runs of 2 pass and 0 of longer ones; with 12, 16% of runs of 2 and 7% of runs of 6.
+- **Ranges:** about 9 points either way (114 people). A second way to set the bars (any games of one person, 200 draws each) moves the rows by 7 points at most.
+- **Not covered:** people read well below their real strength (new, back after a break, strong at one speed). Their later games lean the same way each time, so longer runs are the risk for them.
+
+`packages/sim/scripts/anticheat-engines/games-to-catch.ts`, `FLOOR=0` (`SPLIT=1` for the five together, `DRAWN=1` for the second way).
+
+## Four rules side by side after two games
+
+Bars that catch none of 2,138 honest pairs of games (132 people) and none of the 10 theory players' 247 pairs; 20 moves or more; every move, won positions included.
+
+| Rule | Bar | Stockfish 19 | Stockfish 16, phone | Stockfish 10 | Ethereal 12 | Stockfish 16, weak | Toga II 3 | Glaurung 2.2 | Honest pairs over it with 4 / 8 learned moves |
+|---|---|---|---|---|---|---|---|---|---|
+| First choice, share | 76% | 25% | 19% | 8% | 5% | 3% | 4% | 4% | 0.3% / 8.0% |
+| Within 20 centipawns, share | 86% | 33% | 31% | 9% | 4% | 6% | 4% | 4% | 0.2% / 3.1% |
+| A run of 8 in 10, then the share | 76% | 14% | 14% | 4% | 1% | 3% | 3% | 1% | 0.1% / 4.5% |
+| The odds | 0.4 | 87% | 89% | 75% | 57% | 55% | 47% | 33% | 2.1% / 23% |
+
+- **The odds were kept, the other three dropped** (director, Jan 1). Bar B sits higher than this table's, so it catches fewer after two games.
+- **Honest people who came closest by the odds:** -4.2 (read at 2319), -5.3 (1293), -6.4 (2026), -6.5 (1222), -7.1 (1000), -7.5 (1472). Their own middle pairs are between -22 and -38.
+
+`four-rules.ts` beside it.
 
 ## How it was measured
 - **People:** 116 real players from Lichess's September 2026 database (109 at random, 7 improvers), 1,750 games, 17,339 counted moves. Only names the frozen fit never saw; nobody marked or closed.
 - **Engine users, all simulated:** each counted position was put to seven engines or settings, and the engine's move takes the person's place on a share of the moves. Every engine gets the same people, positions and habits, so a difference comes from the engine.
 - **Bars:** today's (one game 8, two games 11, a run 14), the same for every row.
-- **A trap for other lanes:** a planted move outside our judge's best 8 used to be dropped without a word, and the person's own move stayed. That's about 1% of a modern Stockfish's moves and up to 7% of an older engine's. Here the judge scores it, as it does a real pick.
+- **A trap for other lanes:** a planted move outside our judge's best 8 used to be dropped without a word, and the person's own move stayed. That's about 1% of a modern Stockfish's moves and up to 7% of an older engine's. Here the judge scores it, as it does a real pick. The one exception is Stockfish 19's full network: its moves outside the best 8 have no score in the shared files (14 in everyone's first two games) and count as misses.
 
 ## Caught after one, two, three and five games
 The bars are today's (8 for one game, 11 for two in a row, 14 for a longer run), with the guard: the moves past each game's first four must say so on their own. The honest players were never flagged at these bars.
