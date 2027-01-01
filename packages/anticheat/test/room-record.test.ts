@@ -82,7 +82,7 @@ describe("the room's answers, kept with each pick", () => {
 
   it("one's own pick is read out of it: the same reading as a room without them", () => {
     const people = new Set(["ann", "bo", "cy", "di"]);
-    const [mine] = crowdPicks([board([ann, bo, cy, di])], people, new Set(), {}, ratings).get("ann")!;
+    const mine: FairMove = { ...crowdPicks([board([ann, bo, cy, di])], people, new Set(), {}, ratings).get("ann")![0]!, crowd: R.others };
     const { rated: _own, ...others } = { ...mine!, room: { f1b5: [1, FAIRPLAY.signals.crowdRating, 0], d2d4: [2, 3101, 2] } } as FairMove;
     expect(roomPicks([mine!])).toEqual(roomPicks([others]));
     expect(roomPicks([{ ...mine!, rated: undefined }])).not.toEqual(roomPicks([others]));

@@ -26,7 +26,7 @@ import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
-import { LINKED_SQL, PLACED, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
+import { ROOM_ONLY, LINKED_SQL, PLACED, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
 import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
 import { counted } from "./query-count.ts";
@@ -916,7 +916,7 @@ async function lookup(sql: Sql, rows: readonly GameRow[], now: number): Promise<
   const marks = (n: number) => Array.from({ length: n }, () => "?").join(", ");
   const none = !ids.length;
   const users = none ? [] : await sql.all<{ id: string; resident: number | null }>(`SELECT id, ${unchecked("users")} AS resident FROM users WHERE id IN (${marks(ids.length)})`, ...ids);
-  const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, c.status, ${LINKED_SQL("c", now)} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
+  const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, CASE WHEN ${ROOM_ONLY("c")} THEN 'room' ELSE c.status END AS status, ${LINKED_SQL("c", now)} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
   const ratings = none ? [] : await sql.all<{ user_id: string; rating: number }>(`SELECT user_id, rating FROM ranked_1v1 WHERE user_id IN (${marks(ids.length)})`, ...ids);
   // (A cheating report's place in the queue: fairplay.ts askDeep. By player: one place covers what they play while it lasts.)
   const placed = none ? [] : await sql.all<{ id: string }>(`SELECT u.id FROM users u WHERE u.id IN (${marks(ids.length)}) AND ${PLACED("u.id", now)}`, ...ids);

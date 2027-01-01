@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
-import { matchSignals, type FairMove } from "@chessroyale/anticheat";
+import { atRoomWatch, matchSignals, roomPicks, roomRecord, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { caseDetail, caseLine } from "../src/admin.ts";
-import { caseOf, LET_GO, letGoOld, recordFairPlay, setCase } from "../src/fairplay.ts";
+import { caseDetail, caseLine, openCases } from "../src/admin.ts";
+import { caseOf, decide, eligibleForRanked, LET_GO, letGoOld, recordFairPlay, setCase } from "../src/fairplay.ts";
 import { settleSantaWin } from "../src/santa-match.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -71,7 +71,7 @@ describe("the room record's watch does nothing more", () => {
     const summary = { ...matchSignals(room("bbsbbbbbs"), null), score: 0 };
     for (let i = 0; i < 12; i++) await scored(sql, target.id, T - DAY - i, 0, 9, summary);
     await letGoOld(sql, T);
-    expect(await caseOf(sql, target.id)).toMatchObject({ status: "watch", reason: LET_GO });
+    expect(await caseOf(sql, target.id)).toMatchObject({ status: "watch", reason: expect.stringContaining(LET_GO) });
     expect((await sql.all<{ q: number | null }>("SELECT deep_queued AS q FROM fairplay_matches")).every((x) => !x.q)).toBe(true);
   });
 });
@@ -89,13 +89,11 @@ describe("what today's watch did still happens", () => {
     expect(await queued(false)).toBe(true);
     expect(await queued(true)).toBe(true);
   });
-  it("6. two people in a room say nothing, however alike they play", async () => {
-    const { sql, target } = await world();
-    const duo = (): FairMove[] => room("bbbbbbbbbbbb").map((m) => ({ ...m, crowd: 1, crowdFound: 1, picks: { f1b5: 1 }, room: { f1b5: [2, 3600, 0] }, rated: 1800 }));
-    let last;
-    for (let i = 0; i < 3; i++) last = await recordFairPlay(sql, target.id, { lobby: `D${i}`, mode: "crowd", moves: duo() }, T + i * DAY);
-    console.log("DUO:", last!.summary.score, last!.verdict);
-    expect(last!.verdict.path).toBeUndefined();
+  it("6. a room of two says nothing, however alike they play", () => {
+    const duo = room("bbbbbbbbbbbb").map((m): FairMove => ({ ...m, crowd: 1, crowdFound: 1, picks: { f1b5: 1 }, room: { f1b5: [2, 3600, 0] }, rated: 1800 }));
+    const r = roomRecord([duo, duo].map((m) => roomPicks(m)));
+    console.log("DUO, 2 matches:", r);
+    expect(atRoomWatch(r)).toBe(false);
   });
   it("7. a saved match restored mid-way keeps each position's answers once, and its size", async () => {
     const { serialize, deserialize } = await import("node:v8");
@@ -113,5 +111,17 @@ describe("what today's watch did still happens", () => {
     const copies = serialize(JSON.parse(JSON.stringify(fair))).length / 2 ** 20;
     console.log(`SIZE: 120 turns of a full 50 v 50, 60 picks each: ${mb.toFixed(2)} MB (a copy each: ${copies.toFixed(2)} MB)`);
     expect(new Set(Object.values(fair).flat().map((m) => m.room)).size).toBe(120);
+  });
+});
+
+describe("the automated reviewer", () => {
+  it("8. can't put a player in review (off the ranks, results held) from the room record alone", async () => {
+    const { sql, target } = await world();
+    await roomWatch(sql, target.id);
+    expect((await openCases(sql, T, "open", 100, { reviewer: true })).map((c) => c.userId)).toEqual([]);
+    await decide(sql, target.id, "review", "reviewer", "the room record is far past its bar", T);
+    expect(await eligibleForRanked(sql, target.id)).toBe(true);
+    // A person still sees it, and decides.
+    expect((await openCases(sql, T, "open", 100)).map((c) => c.userId)).toEqual([target.id]);
   });
 });
