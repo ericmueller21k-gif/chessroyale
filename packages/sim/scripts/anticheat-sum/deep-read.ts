@@ -25,5 +25,5 @@ const both = (g: Row[]) => `sides ${spearman(g.map(READ.devices!), g.map(READ.de
 console.log(`Devices and deep check together (rank correlation), honest people: ${both(people)}`);
 for (const kind of ["part engine", "engine"] as const) {
   const g = rows.filter((r) => r.kind === kind);
-  console.log(`${kind} (${g.length}): a side with it reads above an honest one in ${Object.entries(READ).map(([n, f]) => `${n} ${(100 * auc(people.map(f), g.map(f))).toFixed(0)}%`).join(", ")}`);
+  console.log(`${kind} (${g.length}): a side with it reads above an honest one in ${Object.entries(READ).map(([n, f]) => `${n} ${(100 * auc([...people, ...g].map(f), [...people, ...g].map((r) => r.kind === kind)).auc).toFixed(0)}%`).join(", ")}`);
 }
