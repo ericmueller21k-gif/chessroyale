@@ -24,30 +24,13 @@ import {
   tierInfo,
   tokenBosses,
   tradeable,
+  type ControlThing,
   type ItemDef,
   type ItemSlot,
   type ShopItem,
 } from "@chessroyale/core";
 
-/** Something that can be given: what the page shows, and what control-acts.ts's `give` takes. */
-export interface Found {
-  kind: "item" | "board" | "king" | "chat" | "crate" | "champion" | "tokens" | "keys" | "coins";
-  id: string;
-  name: string;
-  /** What it is, in a few words ("Rare · Head"). */
-  about: string;
-  /** The crates it comes from, by name. */
-  crates?: string[];
-  /** The colors it can come in, and a second one for an item with two. */
-  colors?: { id: string; name: string; hex: string }[];
-  colors2?: { id: string; name: string; hex: string }[];
-  /** The Smiley Face's expressions. */
-  faces?: { id: string; name: string }[];
-  /** The color the words typed picked. */
-  color?: string;
-  /** It never trades, so the "can be traded" tick stays off. */
-  neverTrades?: true;
-}
+export type Found = ControlThing;
 
 /** What people call each place on the pawn, beside its name. */
 const SLOT_WORDS: Record<ItemSlot, string> = {

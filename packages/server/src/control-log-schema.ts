@@ -4,7 +4,7 @@
  * `control_log`: one row per act (a gift, a take, something put back, an undo), written in the same batch as its ledger op and keyed by
  * that op's id, and never changed or deleted (the triggers). `account`: the player's random ledger id, never their account id or name, so a
  * deleted account's rows name nobody. `gifts`, `coins`, `things` and `counts` are what a day's limits add up (settings.ts CONTROL_GIFTS); `past`: 1
- * when an admin's passkey let it past one. `undoes`: the act it undoes, or the ledger leg ("<op>#<leg>") it puts back. `asked`: who prepared
+ * when an admin said to go past one. `undoes`: the act it undoes, or the ledger op whose loss it puts back. `asked`: who prepared
  * it, when an admin said yes to what Claude had waiting.
  *
  * `control_why`: the reason typed for each act. It may name someone, so it's apart from the log and goes with the account; until then no one

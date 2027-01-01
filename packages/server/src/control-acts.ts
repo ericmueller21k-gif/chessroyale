@@ -25,6 +25,14 @@ import {
   smileyExpression,
   SMILEY_EXPRESSIONS,
   type ChampionCopy,
+  type ControlAct as Act,
+  type ControlCounted,
+  type ControlDone,
+  type ControlGiven,
+  type ControlHeld,
+  type ControlPreview,
+  type ControlTaken as Taken,
+  type ControlWaiting,
 } from "@chessroyale/core";
 import { DELETED_ID, stmt, type Sql, type Stmt } from "./accounts.ts";
 import { canTrade, giftChampions, itemColors } from "./control-catalog.ts";
@@ -51,23 +59,12 @@ import { coinSplit, spendGuard } from "./purchases.ts";
 import { reversalReason } from "./trade-reversal.ts";
 import { takeOutOfOpenTrades } from "./trades.ts";
 
-/** Who acts: an admin ("admin:<email>"; `past`: their passkey was asked just now, so a day's limit doesn't stop it), or Claude. */
-export type Actor = { by: `admin:${string}`; past?: boolean } | { by: "claude"; past?: undefined };
+/** Who acts: an admin ("admin:<email>"; `past`: they said to go past a day's limit), or Claude. */
+export type Actor = { by: string; past?: boolean } ;
 const isClaude = (a: Actor) => a.by === "claude";
 
 /** The crate an item we gave is from, as `items.crate` keeps it. */
 export const GIFT_CRATE = "gift";
-
-export type Given =
-  | { kind: "item"; id: string; color?: string; color2?: string; purity?: number; face?: string }
-  | { kind: "shop"; id: string }
-  | { kind: "champion"; id: string; chroma: string }
-  | { kind: "crate"; id: string; n: number }
-  | { kind: "tokens"; id: string; n: number }
-  | { kind: "keys" | "coins"; n: number };
-/** What's taken: a copy by its own id, a champion in one color, or an amount. */
-export type Taken = { kind: "item"; id: string } | { kind: "champion"; id: string; chroma: string } | { kind: "crate" | "tokens"; id: string; n: number } | { kind: "keys" | "coins"; n: number };
-export type Act = { do: "give"; thing: Given; tradeable?: true } | { do: "take"; thing: Taken } | { do: "putBack"; op: string; leg: number } | { do: "undo"; id: string };
 
 export const CONTROL_LINES = {
   gone: "That account was deleted.",
@@ -80,7 +77,6 @@ export const CONTROL_LINES = {
   noLog: "There's no such act.",
   undoneAlready: "That was undone already.",
   backAlready: "That was put back already.",
-  partBack: "Part of that was put back already. Put the rest back from the player's story.",
   noUndo: "That was an undo. Give or take it again instead.",
   notLost: "That can't be put back from here. Use Give.",
   noCopy: "We don't have that item's details anymore. Use Give and pick it by hand.",
@@ -97,14 +93,14 @@ const COUNT_MAX = CONTROL_GIFTS.you.counts;
 
 /** An act as the app sent it, with only what's known in it, or null. */
 export function readAct(x: unknown): Act | null {
-  const a = x as { do?: unknown; thing?: Record<string, unknown>; tradeable?: unknown; op?: unknown; leg?: unknown; id?: unknown } | null;
+  const a = x as { do?: unknown; thing?: Record<string, unknown>; tradeable?: unknown; op?: unknown; id?: unknown } | null;
   if (!a || typeof a !== "object") return null;
   if (a.do === "undo") return str(a.id) ? { do: "undo", id: str(a.id)! } : null;
-  if (a.do === "putBack") return str(a.op) && (a.leg === 0 || whole(a.leg)) ? { do: "putBack", op: str(a.op)!, leg: a.leg as number } : null;
+  if (a.do === "putBack") return str(a.op) ? { do: "putBack", op: str(a.op)! } : null;
   const t = a.thing;
   if ((a.do !== "give" && a.do !== "take") || !t || typeof t !== "object") return null;
   const id = str(t.id);
-  const counted = (): Taken | null => {
+  const counted = (): ControlCounted | null => {
     if (t.kind === "coins" || t.kind === "keys") {
       const n = whole(t.n, t.kind === "keys" ? COUNT_MAX : undefined);
       return n ? { kind: t.kind, n } : null;
@@ -126,7 +122,7 @@ export function readAct(x: unknown): Act | null {
   if (t.kind === "shop") return id && (shopItem(id)?.price ?? 0) > 0 ? { do: "give", thing: { kind: "shop", id } } : null;
   if (t.kind !== "item") {
     const thing = counted();
-    return thing && { do: "give", thing: thing as Given, ...(thing.kind === "crate" ? tradeable : {}) };
+    return thing && { do: "give", thing, ...(thing.kind === "crate" ? tradeable : {}) };
   }
   const def = id ? itemDef(id) : undefined;
   if (!def) return null;
@@ -537,13 +533,8 @@ export interface LogRow {
 export const LOG_COLS = "id, at, by, account, act, says, past, undoes, asked";
 export const logRow = (sql: Sql, id: string) => sql.first<LogRow>(`SELECT ${LOG_COLS} FROM control_log WHERE id = ?`, id);
 
-/** A row of an act as `undoes` names it. */
-export const legKey = (op: string, legN: number) => `${op}#${legN}`;
-/** Nothing of this act was undone or put back: the act as a whole, or any row of it. */
-const UNDONE = "SELECT undoes FROM control_log WHERE undoes = ? OR (undoes > ? AND undoes < ?)";
-const undoneParams = (op: string) => [op, `${op}#`, `${op}$`] as const;
-/** Nor this one row of it. */
-const LEG_UNDONE = "SELECT undoes FROM control_log WHERE undoes IN (?, ?)";
+/** An act, or a loss, that was undone or put back already. */
+const UNDONE = "SELECT 1 FROM control_log WHERE undoes = ?";
 
 const joined = (parts: readonly Part[]) => parts.map((p) => p.words).join(", ");
 /** An act's plan from its parts. */
@@ -559,30 +550,42 @@ const fromParts = (parts: readonly Part[], p: Pick<Plan, "reason" | "says" | "di
   },
 });
 
+/** Everything an op took from a player for nothing, given back as it was. */
+async function planBack(sql: Sql, me: LedgerAccount, lostOp: string, op: string, now: number): Promise<Planned> {
+  const rows = (await opRows(sql, me, lostOp)).filter(wasLost);
+  if (!rows.length) return no(CONTROL_LINES.notLost);
+  if (await sql.first(UNDONE, lostOp)) return no(CONTROL_LINES.backAlready);
+  // (Boss crates are a row each: those of a kind as one amount.)
+  const lost: LedgerRow[] = [];
+  for (const r of rows) {
+    const same = r.asset_kind === "boss_crate" && lost.find((l) => l.asset_kind === r.asset_kind && l.asset_id === r.asset_id);
+    if (same) same.delta += r.delta;
+    else lost.push({ ...r });
+  }
+  const parts: Part[] = [];
+  for (const r of lost) {
+    const part = await backPart(sql, me, r, op, now);
+    if (typeof part === "string") return no(part);
+    parts.push(part);
+  }
+  return fromParts(parts, {
+    reason: "put-back",
+    says: [`They get back ${joined(parts)}.`],
+    did: `Put back ${joined(parts)}.`,
+    // (What the player deleted. What an admin took, or an undo took, is theirs to give back.)
+    small: rows.every((r) => r.reason === "delete"),
+    undoes: lostOp,
+    when: [open(me.user), hasNo(UNDONE, lostOp)],
+  });
+}
+
 async function planUndo(sql: Sql, me: LedgerAccount, id: string, op: string, now: number): Promise<Planned> {
   const log = await logRow(sql, id);
   if (!log || log.account !== me.account) return no(CONTROL_LINES.noLog);
   if (log.act === "undo") return no(CONTROL_LINES.noUndo);
-  const undone = await sql.first<{ undoes: string }>(UNDONE, ...undoneParams(id));
-  if (undone) return no(undone.undoes === id ? CONTROL_LINES.undoneAlready : CONTROL_LINES.partBack);
+  if (await sql.first(UNDONE, id)) return no(CONTROL_LINES.undoneAlready);
+  if (log.act === "take") return planBack(sql, me, id, op, now);
   const rows = await opRows(sql, me, id);
-  const when = [hasNo(UNDONE, ...undoneParams(id))];
-  if (log.act === "take") {
-    const parts: Part[] = [];
-    // (Boss crates are a row each: those of a kind as one amount.)
-    const lost: LedgerRow[] = [];
-    for (const r of rows.filter((r) => r.asset_kind !== "purchase")) {
-      const same = r.asset_kind === "boss_crate" && lost.find((l) => l.asset_kind === r.asset_kind && l.asset_id === r.asset_id);
-      if (same) same.delta += r.delta;
-      else lost.push({ ...r });
-    }
-    for (const r of lost) {
-      const part = await backPart(sql, me, r, op, now);
-      if (typeof part === "string") return no(part);
-      parts.push(part);
-    }
-    return fromParts(parts, { reason: "put-back", says: [`They get back ${joined(parts)}.`], did: `Undid a take: ${joined(parts)} went back.`, small: false, undoes: id, when: [...when, open(me.user)] });
-  }
   const parts: Part[] = [];
   const stays: string[] = [];
   const boss = rows.filter((r) => r.asset_kind === "boss_crate");
@@ -598,7 +601,7 @@ async function planUndo(sql: Sql, me: LedgerAccount, id: string, op: string, now
     did: `Undid a gift: ${joined(parts)} came back out.`,
     small: log.by === "claude",
     undoes: id,
-    when,
+    when: [hasNo(UNDONE, id)],
   });
 }
 
@@ -619,13 +622,7 @@ async function planAct(sql: Sql, me: LedgerAccount, act: Act, op: string, now: n
     const part = await givePart(sql, me, act, op, now);
     return typeof part === "string" ? no(part) : fromParts([part], { reason: "gift", says: [`They get ${part.words}.`], did: `Gave ${part.words}${act.tradeable ? ", which can be traded" : ""}.`, small: !act.tradeable, when: [open(me.user)] });
   }
-  const row = (await opRows(sql, me, act.op)).find((r) => r.leg === act.leg);
-  if (!row || !wasLost(row)) return no(CONTROL_LINES.notLost);
-  const keys = [act.op, legKey(act.op, act.leg)] as const;
-  if (await sql.first(LEG_UNDONE, ...keys)) return no(CONTROL_LINES.backAlready);
-  const part = await backPart(sql, me, row, op, now);
-  if (typeof part === "string") return no(part);
-  return fromParts([part], { reason: "put-back", says: [`They get back ${part.words}.`], did: `Put back ${part.words}.`, small: true, undoes: keys[1], when: [open(me.user), hasNo(LEG_UNDONE, ...keys)] });
+  return planBack(sql, me, act.op, op, now);
 }
 
 // ---------------- A day's limits ----------------
@@ -640,19 +637,15 @@ const DAY_SUMS = `SELECT COALESCE(SUM(gifts), 0) AS gifts, COALESCE(SUM(coins), 
 const need = (used: Used, axis: Axis) => (axis === "coinsEach" ? used.coins : used[axis]);
 const AXES_ALL: readonly Axis[] = [...AXES, "coinsEach"];
 
-/** What's left of a day's limits before this act. */
-export async function dayLeft(sql: Sql, actor: Actor, account: string, now: number): Promise<Record<Axis, number>> {
-  const given = (await sql.first<Record<Axis, number>>(DAY_SUMS, account, actor.by, dayStart(now)))!;
-  const limits = limitsOf(actor);
-  return Object.fromEntries(AXES_ALL.map((x) => [x, Math.max(0, limits[x] - given[x])])) as Record<Axis, number>;
-}
+/** What was given today, before this act. */
+const dayGiven = async (sql: Sql, actor: Actor, account: string, now: number) => (await sql.first<Record<Axis, number>>(DAY_SUMS, account, actor.by, dayStart(now)))!;
 /** The limit an act goes past, in words, or null. */
-function pastLimit(actor: Actor, left: Record<Axis, number>, used: Used): string | null {
-  const over = AXES_ALL.find((x) => need(used, x) > left[x]);
+function pastLimit(actor: Actor, given: Record<Axis, number>, used: Used): string | null {
+  const over = AXES_ALL.find((x) => need(used, x) > 0 && given[x] + need(used, x) > limitsOf(actor)[x]);
   if (!over) return null;
   const max = limitsOf(actor)[over];
   const what = { gifts: plural(max, "gift"), coins: plural(max, "coin"), things: plural(max, "item"), counts: `${num(max)} crates, keys and tokens`, coinsEach: `${plural(max, "coin")} to one player` }[over];
-  return `That goes past today's limit of ${what}.`;
+  return `That's more than ${what} today.`;
 }
 /** The limits as the op's guard, so two gifts at once can't both fit under one. */
 const limitGuard = (actor: Actor, account: string, used: Used, now: number): Cond => {
@@ -663,21 +656,20 @@ const limitGuard = (actor: Actor, account: string, used: Used, now: number): Con
 
 // ---------------- Looking, then doing ----------------
 
-/** What an act would do, before anyone confirms it. `asks`: what it takes: a tap, a passkey (past a day's limit), or an admin's yes (Claude's). */
-export type Preview = { ok: true; says: string[]; look: string; asks: "tap" | "passkey" | "yes"; limit?: string } | { ok: false; message: string };
+/** What an act would do, before anyone confirms it. */
+export type Preview = ({ ok: true } & ControlPreview) | { ok: false; message: string };
 /** What came of it. `tell`: the line for Discord, which names no one. */
-export type Done =
-  | { ok: true; id: string; says: string; again?: true; tell?: string }
-  | { ok: true; waiting: string; says: string[]; tell?: string }
-  | { ok: false; message: string; now?: Preview; passkey?: true };
+export type Done = ({ ok: true; tell?: string } & (ControlDone | ControlHeld)) | { ok: false; message: string; now?: ControlPreview; over?: true };
 
 const lookOf = async (says: readonly string[]) => (await sha256(JSON.stringify(says))).slice(0, 16);
 const opIdOf = (me: LedgerAccount, request: string) => `control:${me.account}:${request}`;
 
-async function previewOf(sql: Sql, actor: Actor, me: LedgerAccount, plan: Plan, now: number): Promise<Extract<Preview, { ok: true }>> {
-  const limit = pastLimit(actor, await dayLeft(sql, actor, me.account, now), plan.used);
-  const asks = isClaude(actor) ? (plan.small && !limit ? "tap" : "yes") : limit ? "passkey" : "tap";
-  return { ok: true, says: plan.says, look: await lookOf(plan.says), asks, ...(limit ? { limit } : {}) };
+async function previewOf(sql: Sql, actor: Actor, me: LedgerAccount, plan: Plan, now: number): Promise<ControlPreview> {
+  const given = await dayGiven(sql, actor, me.account, now);
+  const limit = pastLimit(actor, given, plan.used);
+  const asks = isClaude(actor) ? (plan.small && !limit ? "tap" : "yes") : limit ? "over" : "tap";
+  const today = Object.fromEntries(AXES.map((x) => [x, { done: given[x], max: limitsOf(actor)[x] }])) as unknown as ControlPreview["today"];
+  return { says: plan.says, look: await lookOf(plan.says), asks, ...(limit ? { limit } : {}), today };
 }
 
 /** What an act would do to this player now. Changes nothing. */
@@ -687,7 +679,7 @@ export async function previewAct(sql: Sql, actor: Actor, userId: string, asked: 
   const me = userId === DELETED_ID ? null : await ledgerAccount(sql, userId);
   if (!me) return { ok: false, message: CONTROL_LINES.gone };
   const planned = await planAct(sql, me, act, "preview", now);
-  return planned.ok ? previewOf(sql, actor, me, planned.plan, now) : planned;
+  return planned.ok ? { ok: true, ...(await previewOf(sql, actor, me, planned.plan, now)) } : planned;
 }
 
 /**
@@ -716,8 +708,8 @@ export async function doAct(sql: Sql, actor: Actor, userId: string, form: { requ
   const seen = await previewOf(sql, actor, me, plan, now);
   if (form.look !== seen.look) return { ok: false, message: CONTROL_LINES.changed, now: seen };
   if (seen.asks === "yes") return prepare(sql, me, request, act, why, plan, now);
-  if (seen.asks === "passkey" && !actor.past) return { ok: false, message: `${seen.limit!} Confirm with your passkey to go past it.`, passkey: true };
-  const past = seen.asks === "passkey" ? 1 : 0;
+  if (seen.asks === "over" && !actor.past) return { ok: false, message: `${seen.limit!} Give it anyway?`, over: true };
+  const past = seen.asks === "over" ? 1 : 0;
   const isWaiting = cond("EXISTS (SELECT 1 FROM control_waiting WHERE id = ? AND status = 'waiting')", waiting);
   const conds = [...plan.when, limitGuard(actor, me.account, plan.used, now), ...(waiting ? [isWaiting] : [])];
   const outcome = await applyOp(sql, me, {
@@ -793,22 +785,19 @@ async function prepare(sql: Sql, me: LedgerAccount, request: string, act: Act, w
   return { ok: true, waiting: request, says: plan.says, ...(row.at === now ? { tell: "🎛️ Control Room: Claude prepared something for a player that needs your yes." } : {}) };
 }
 
-/** One thing waiting for an admin's yes, with what it would do now. */
-export interface Waiting {
-  id: string;
-  at: number;
-  by: "Claude";
-  player: { id: string; name: string };
-  why: string;
-  preview: Preview;
-}
 /** Everything that waits, oldest first: part of "Needs you", which gathers from several places. */
-export async function waitingForYou(sql: Sql, actor: Actor, now: number): Promise<Waiting[]> {
+export async function waitingForYou(sql: Sql, actor: Actor, now: number): Promise<ControlWaiting[]> {
   const rows = await sql.all<{ id: string; at: number; user_id: string; name: string; act: string; why: string }>(
     "SELECT w.id, w.at, w.user_id, u.name, w.act, w.why FROM control_waiting w JOIN users u ON u.id = w.user_id WHERE w.status = 'waiting' ORDER BY w.at, w.id LIMIT ?",
     CONTROL_GIFTS.waitingMax,
   );
-  return Promise.all(rows.map(async (r) => ({ id: r.id, at: r.at, by: "Claude" as const, player: { id: r.user_id, name: r.name }, why: r.why, preview: await previewAct(sql, actor, r.user_id, JSON.parse(r.act), now) })));
+  return Promise.all(
+    rows.map(async (r) => {
+      const p = await previewAct(sql, actor, r.user_id, JSON.parse(r.act), now);
+      const { ok: _, ...preview } = p.ok ? p : { ok: false, no: p.message };
+      return { id: r.id, at: r.at, by: "Claude" as const, player: { id: r.user_id, name: r.name }, why: r.why, preview: preview as ControlWaiting["preview"] };
+    }),
+  );
 }
 /** An admin's answer: yes does it as theirs (their limits, their name in the log), no leaves everything as it is. */
 export async function decideWaiting(sql: Sql, actor: Actor, id: string, form: { yes: unknown; look: unknown }, now: number): Promise<Done | { ok: true; no: true }> {

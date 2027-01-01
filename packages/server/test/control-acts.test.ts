@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CONTROL_GIFTS, TRADES, bossCrateOf, copyHold, mulberry32, smileyExpression } from "@chessroyale/core";
+import { type ControlAct as Act, CONTROL_GIFTS, TRADES, bossCrateOf, copyHold, mulberry32, smileyExpression } from "@chessroyale/core";
 import { createGuest, ensureSchema, getUser, signInWithIdentity, stmt, type Sql, type Stmt } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { openBossCrate } from "../src/boss-tokens.ts";
-import { CONTROL_LINES, decideWaiting, doAct, previewAct, previewUndo, readAct, undoAct, waitingForYou, type Act, type Actor, type Done } from "../src/control-acts.ts";
+import { CONTROL_LINES, decideWaiting, doAct, previewAct, previewUndo, readAct, undoAct, waitingForYou, type Actor, type Done } from "../src/control-acts.ts";
 import { applyOp, leg, ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
 import { deleteLockerItems, lockerState, openCrate } from "../src/locker.ts";
 import { applySpend, coinSplit } from "../src/purchases.ts";
@@ -92,7 +92,7 @@ describe("twice at once", () => {
     await sql.run("INSERT INTO etching_games (etching_id, game, user_id, at, count, moves, checks) VALUES ('e1', 'g1', ?, 6, 3, 1, 1)", ann);
     await deleteLockerItems(sql, ann, [was.id], false, T0 + 10);
     expect(await items(sql, ann)).toEqual([]);
-    const back: Act = { do: "putBack", op: `delete:${String(was.id)}`, leg: 0 };
+    const back: Act = { do: "putBack", op: `delete:${String(was.id)}` };
     const look = await previewAct(sql, you, ann, back, T0 + 20);
     if (!look.ok) throw new Error(look.message);
     expect(look.says).toEqual(["They get back Cobalt and Pearl Present (92.5% purity).", "Its etching comes back with it."]);
@@ -106,7 +106,7 @@ describe("twice at once", () => {
     expect(await sql.all("SELECT item_id, count, moves, checks FROM etchings")).toEqual([{ item_id: now.id, count: 10, moves: 3, checks: 2 }]);
     await deleteLockerItems(sql, ann, [now.id], false, T0 + 30);
     expect(await items(sql, ann)).toEqual([]);
-    expect(await act(sql, you, ann, { do: "putBack", op: `delete:${String(now.id)}`, leg: 0 }, T0 + 40)).toMatchObject({ ok: true });
+    expect(await act(sql, you, ann, { do: "putBack", op: `delete:${String(now.id)}` }, T0 + 40)).toMatchObject({ ok: true });
     expect(await undo(sql, you, gift, T0 + 50)).toEqual({ ok: false, message: "They deleted it already, so there's nothing to take back." });
     await agrees(sql, ann);
   });
@@ -123,7 +123,7 @@ describe("undoing a gift the player used", () => {
     const undone = idOf(await undo(sql, you, id));
     expect([await count(sql, "items"), await count(sql, "equipped_items")]).toEqual([0, 0]);
     expect(await undo(sql, you, undone)).toEqual({ ok: false, message: CONTROL_LINES.noUndo });
-    expect(await act(sql, you, ann, { do: "putBack", op: undone, leg: 0 })).toMatchObject({ ok: true, says: "Put back Red Santa Hat (100% purity)." });
+    expect(await act(sql, you, ann, { do: "putBack", op: undone })).toMatchObject({ ok: true, says: "Put back Red Santa Hat (100% purity)." });
     await agrees(sql, ann);
   });
 
@@ -239,10 +239,10 @@ describe("a deleted account", () => {
 });
 
 describe("a day's limits", () => {
-  it("an admin past one needs their passkey, which the log keeps; the next day starts fresh", async () => {
+  it("an admin past one is asked once more, which the log keeps; the next day starts fresh", async () => {
     const { sql, ann } = await world();
     expect(await act(sql, you, ann, coins(CONTROL_GIFTS.you.coins))).toMatchObject({ ok: true });
-    expect(await act(sql, you, ann, coins(1))).toEqual({ ok: false, message: "That goes past today's limit of 50,000 coins. Confirm with your passkey to go past it.", passkey: true });
+    expect(await act(sql, you, ann, coins(1))).toEqual({ ok: false, message: "That's more than 50,000 coins today. Give it anyway?", over: true });
     expect(await act(sql, { ...you, past: true } as Actor, ann, coins(1))).toMatchObject({ ok: true, tell: expect.stringContaining("past the day's limit") });
     expect(await sql.all("SELECT coins, past FROM control_log ORDER BY rowid")).toEqual([{ coins: 50_000, past: 0 }, { coins: 1, past: 1 }]);
     expect(await act(sql, you, ann, coins(1), T0 + DAY)).toMatchObject({ ok: true });
@@ -287,7 +287,7 @@ describe("what waits for a yes", () => {
     await act(sql, claude, ann, coins(2_000));
     await act(sql, claude, ann, coins(3_000));
     const [a, b] = await waitingForYou(sql, you, T0);
-    expect(a).toMatchObject({ by: "Claude", player: { id: ann }, why: "a test of it", preview: { ok: true, asks: "tap", says: expect.arrayContaining(["They get 2,000 coins."]) } });
+    expect(a).toMatchObject({ by: "Claude", player: { id: ann }, why: "a test of it", preview: { asks: "tap", says: expect.arrayContaining(["They get 2,000 coins."]) } });
     const look = (w: typeof a) => (w!.preview as { look: string }).look;
     expect(await decideWaiting(sql, claude, a!.id, { yes: true, look: look(a) }, T0)).toMatchObject({ ok: false });
     const yes = () => decideWaiting(sql, you, a!.id, { yes: true, look: look(a) }, T0 + 1);
@@ -351,7 +351,7 @@ describe("what's given is marked", () => {
     for (const t of ["items", "inventory", "champions", "champion_on", "boss_crates"]) expect(await count(sql, t), t).toBe(0);
     expect(await sql.all("SELECT slot, item_id FROM equipped")).toEqual([{ slot: "board_b", item_id: "none" }]);
     // (And each undo put back again, and a take undone as a whole.)
-    for (const r of await sql.all<{ op_id: string; leg: number }>("SELECT op_id, leg FROM ledger WHERE reason = 'gift-undone'")) expect(await act(sql, you, ann, { do: "putBack", op: r.op_id, leg: r.leg })).toMatchObject({ ok: true });
+    for (const r of await sql.all<{ op_id: string }>("SELECT DISTINCT op_id FROM ledger WHERE reason = 'gift-undone'")) expect(await act(sql, you, ann, { do: "putBack", op: r.op_id })).toMatchObject({ ok: true });
     const takes: Act[] = [
       { do: "take", thing: { kind: "crate", id: "boss-bramble", n: 2 } },
       { do: "take", thing: { kind: "crate", id: "winter-1", n: 2 } },
@@ -383,7 +383,7 @@ describe("the log and what's let in", () => {
     const take: Act = { do: "take", thing: { kind: "crate", id: "winter-1", n: 1 } };
     expect(await act(sql, you, ann, take)).toEqual({ ok: false, message: "They have none, so 1 Winter Crate can't be taken." });
     const wrong = await doAct(sql, you, ann, { request: tap(), act: coins(100), why: "a test of it", look: "0000" }, T0);
-    expect(wrong).toMatchObject({ ok: false, message: CONTROL_LINES.changed, now: { ok: true, says: expect.arrayContaining(["They get 100 coins."]) } });
+    expect(wrong).toMatchObject({ ok: false, message: CONTROL_LINES.changed, now: { says: expect.arrayContaining(["They get 100 coins."]) } });
     expect(await doAct(sql, you, ann, { request: tap(), act: coins(100), why: " a ", look: "" }, T0)).toEqual({ ok: false, message: CONTROL_LINES.why });
     expect(await doAct(sql, you, ann, { request: "no", act: coins(100), why: "a test of it", look: "" }, T0)).toEqual({ ok: false, message: CONTROL_LINES.stale });
     expect((await coinSplit(sql, ann)).coins).toBe(100);
@@ -395,7 +395,7 @@ describe("the log and what's let in", () => {
       null,
       "give",
       { do: "ban" },
-      { do: "putBack", op: "x", leg: -1 },
+      { do: "putBack", op: 5 },
       { do: "take", thing: { kind: "shop", id: "king-storm" } },
       { do: "undo", id: "" },
     ])
