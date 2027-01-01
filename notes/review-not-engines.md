@@ -127,3 +127,21 @@ left-out accounts in, as `writeResult` does; the probes as first written expect 
 - It merges into main with no conflict.
 - Not run: the full unit suites, the app's typecheck, e2e. The timings are from the test database, not D1.
 - My timing script keeps everyone's rating fixed, so its count of honest accounts listed is too high and isn't a finding.
+
+# Fourth look: the fixes for F3, F4 and N6 (Jan 1, 2027)
+
+`pairs-many-and-looked.patch` as of `27ae1b828` on `claude/director-notes`, on `5d69dcd06`. The fixes-only patch on top of the version read before gives the same files.
+
+**Verdict: SHIP.** As the full lane asks, its PR still needs its own green full e2e run. F3, F4 and N6 are fixed. No new findings that need a change.
+
+- **F3, fixed.** Each list has its own cap, and the page says when a list had more. In the same month (300,000 games, 1,000 people) there are 57 pairs, and the fed account
+  shows all 5. One case still misses it: 300 people playing those 300,000 games (about 67 a day each), where more than 5,000 pairs fit. The page says some may be missing.
+- **F4, fixed, and better than what I suggested.** The look keeps which accounts the row named, so an account it didn't name keeps all of its games.
+- **N6, fixed.** A look adds only its own pair, and only when the games after it lean one way.
+- **The query's narrowing loses nothing in the lists:** on 6 random months of 14 people, with looks at about half of what was shown and some pairs turning around after
+  the look, both lists were the same as a plain count of every pair, before the looks and after them.
+- **Permission, deletion, cases and levels:** as before. Odd presses store nothing: an unknown list, no others, the account itself, or a pair with two others.
+- **Time, in the test database:** 1.3 s with 1,000 people, 0.7 s with 3,000, 1.5 s with 300 and 200 looks, and 4.8 s with 300 and 4,000 looks. I agree with leaving the last one: it
+  takes about 130 looked-at accounts a day for a month, and only an admin opening the tab waits.
+- **Checks run:** the same 5 test files, 459 passed; my 12 probes passed (updated in `notes/probes/`); typecheck of core and server clean; it merges into main with no conflict.
+  Not run: the full unit suites (the author reports the server's passed), the app's typecheck, e2e, and nothing was timed on D1.

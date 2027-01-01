@@ -34,13 +34,10 @@ it("bench", async () => {
     add(`g${k}`, a, b, rnd() < 1 / (1 + 10 ** ((t[b]! - t[a]!) / 400)), r[a]!, r[b]!, NOW - DAY * day - 1000 * i % DAY - 1);
   }
   for (let a = 0; a < ALTS; a++) for (let i = 0; i < 7; i++) add(`f${a}-${i}`, P, P + 1 + a, true, 1500, 1500, NOW - DAY * (i + 1));
-  for (let i = 0; i < LOOKS; i++) db.prepare("INSERT OR IGNORE INTO fairplay_looked VALUES (?, '', ?, 'x')").run(id(Math.floor(rnd() * P)), NOW - 20 * DAY);
+  for (let i = 0; i < LOOKS; i++) { const a = Math.floor(rnd() * (P - 1)); db.prepare("INSERT OR IGNORE INTO fairplay_looked VALUES ('many', ?, ?, ?, 'x')").run(id(a), id(Math.min(P - 1, a + 1 + Math.floor(rnd() * NEAR / 2))), NOW - 20 * DAY); }
   db.exec("COMMIT");
   const fed = (z: any) => z.many.find((m: any) => m.winner.id === id(P))?.from.length ?? 0;
   const S = FAIRPLAY.duel.pairs as any;
-  const run = async (name: string, set: any) => { const t0 = performance.now(); const x = await oneSidedPairs(sql, NOW, set); console.log(`RESULT ${process.env.TAG} ${P}/${NEAR}/${GAMES} ${name}: ${(performance.now() - t0).toFixed(0)} ms, pairs ${x.pairs.length}, many ${x.many.length}, fed ${fed(x)} of 5`); };
+  const run = async (name: string, set: any) => { const t0 = performance.now(); const x = await oneSidedPairs(sql, NOW, set); console.log(`RESULT ${process.env.TAG} ${P}/${NEAR}/${GAMES} ${name}: ${(performance.now() - t0).toFixed(0)} ms, pairs ${x.pairs.length}, many ${x.many.length}, fed ${fed(x)} of 5, cut ${JSON.stringify(x.cut)}`); };
   await run("as sent", S);
-  await run("pairs list alone (as at 5d69dcd06)", { ...S, many: { ...S.many, minGames: 15, accounts: 1e9 } });
-  await run("read 3000", { ...S, read: 3000 });
-  await run("read 5000", { ...S, read: 5000 });
 }, 200_000);
