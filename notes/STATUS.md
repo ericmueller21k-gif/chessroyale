@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 17:42Z. #2028 merged: main f26269fd30ee88a99b7c48e87f065478475a6a7f** (our program checks two drawn moves of each player in every ranked 1 v 1 game; 2,630 passed, 0/0). Live look and main's run to come. #2029 still merges cleanly.
+
 - **Jan 1, 17:38Z. PR #2029: the faster way out, setting on** (claude/way-out f199a4594, full-e2e; only the setting, words, docs and tests moved since the review's SHIP; the live rule equals the measured one in 12,732 stays; merges cleanly with #2028). Its author plays the long way-out test on the real server meanwhile. #2028's run: 16 of 20 parts in, 2,076 passed, 0 failed.
 - The follow-up by the re-score's author after both merge: D3, D4, F5, F7, and no release while a drawn ply of a pool game still waits.
 
