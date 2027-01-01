@@ -6,6 +6,12 @@ import { setCase } from "../src/fairplay.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import { memoryDb } from "./memory-db.ts";
+import { createRequire } from "node:module";
+import { copyFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
+
 
 // Review probes (never merged).
 const DAY = 86_400_000;
@@ -47,67 +53,90 @@ const facts = async (sql: Sql) => (await E.signOffFacts(sql, (await E.eventRow(s
 const card = async (sql: Sql) => E.cardOf((await facts(sql)).map((x) => x.p));
 const first = async (sql: Sql, place: number) => (await facts(sql)).find((x) => x.p.place === place)!.p;
 
-describe("probes", () => {
-  it("P5: every pair of actions, the second landing before each database call of the first: paid once, never struck, ledger agrees", async () => {
-    type Ctx = { sql: Sql; a: string; b: string; card: string; wait: string };
-    const acts: Record<string, (c: Ctx, sql: Sql) => Promise<unknown>> = {
-      signOff: (c, sql) => E.signOff(sql, ID, "s", T + 5, c.card),
-      payAnyway: (c, sql) => E.payWaiting(sql, ID, c.a, "p", T + 5, c.wait),
-      cron: (_c, sql) => E.advancePayouts(sql, T + 5, read),
-      strike: (c, sql) => E.disqualify(sql, ID, c.a, "d", T + 5),
-      strikeB: (c, sql) => E.disqualify(sql, ID, c.b, "d", T + 5),
-      undoA: async (c, sql) => { await E.disqualify(sql, ID, c.a, "d", T + 5); return E.undoDisqualify(sql, ID, c.a, "d", T + 6); },
-      clear: (c, sql) => setCase(sql, c.a, "cleared", "admin", "x", T + 5),
-      openB: (c, sql) => setCase(sql, c.b, "review", "detection", "x", T + 5),
-      erase: async (c, sql) => deleteAccount(sql, (await getUser(sql, c.a))!, T + 5),
-    };
+
+function open(file: string) {
+  const db = new DatabaseSync(file);
+  const fix = (p: unknown[]) => p.map((v) => (v === undefined ? null : v)) as never[];
+  const sql: Sql = {
+    run: async (q: string, ...p: unknown[]) => void db.prepare(q).run(...fix(p)),
+    first: async (q: string, ...p: unknown[]) => (db.prepare(q).get(...fix(p)) ?? null) as never,
+    all: async (q: string, ...p: unknown[]) => db.prepare(q).all(...fix(p)) as never,
+    batch: async (s: any[]) => { db.exec("BEGIN"); try { for (const x of s) db.prepare(x.sql).run(...fix(x.params)); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; } },
+  } as Sql;
+  return { db, sql };
+}
+let files = 0;
+const snap = (db: any) => { const f = join(tmpdir(), `probe-${process.pid}-${files++}.db`); rmSync(f, { force: true }); db.exec(`VACUUM INTO '${f}'`); return f; };
+const copy = (f: string) => { copyFileSync(f, `${f}.run`); return open(`${f}.run`); };
+/** What must hold at any moment: balances as the rows say, at most one first payment and one difference an account, done only with nothing left. */
+async function broken(sql: Sql, erased = ""): Promise<string[]> {
+  const bad: string[] = [];
+  for (const r of await rowsOf(sql)) {
+    if (erased && r.user_id.startsWith("deleted-")) continue;
+    const got = await coinsOf(sql, r.user_id);
+    if (got !== r.paid_coins) bad.push(`wallet ${got} row ${r.paid_coins} ${r.status}`);
+    if (r.paid_coins > r.coins) bad.push("paid over its prize");
+    if (r.status === "paid" && r.coins !== r.paid_coins) bad.push("paid but short");
+    if ((await ledgerMismatches(sql, r.user_id)).length) bad.push("ledger");
+  }
+  const ops = await sql.all<any>("SELECT account, SUM(op_id NOT LIKE '%:up') f, SUM(op_id LIKE '%:up') u FROM ledger WHERE op_id LIKE 'event:%' AND leg = 0 GROUP BY account");
+  for (const o of ops) if (o.f > 1 || o.u > 1) bad.push("paid twice");
+  const ev = (await E.eventRow(sql, ID))!;
+  const left = (await sql.first<any>("SELECT COUNT(*) n FROM event_payouts WHERE event_id = ? AND status IN ('held','checked')", ID)).n;
+  if (ev.status === "done" && left) bad.push("done with prizes left");
+  if ((await sql.first<any>("SELECT COUNT(*) n FROM event_chests")).n > (await sql.first<any>("SELECT COUNT(*) n FROM event_payouts WHERE paid_chest = 1")).n) bad.push("a chest no row paid");
+  return bad;
+}
+const names = async (sql: Sql) => new Map((await E.entriesOf(sql, ID)).map((e) => [e.user_id, e.name]));
+const show = async (sql: Sql) => { const n = await names(sql); return (await rowsOf(sql)).map((r) => `${n.get(r.user_id)} #${r.place} ${r.status} prize ${r.coins}${r.chest ? "+chest" : ""} paid ${r.paid_coins}`); };
+
+describe("the last look: the difference", () => {
+  it("P6: with a difference pending, every pair of actions, the second landing before each database call of the first", async () => {
+    // 1st waits, the others are paid, 1st is struck: 2nd (b) is owed the difference and 1st's chest.
     const base = await played();
-    let runs = 0;
-    const bad: string[] = [];
-    const fs = await import("node:fs"); const os = await import("node:os"); const path = await import("node:path");
-    const a0 = (await first(base.sql, 1)).user_id, b0 = (await first(base.sql, 2)).user_id;
-    await setCase(base.sql, a0, "review", "detection", "x", T);
-    const file = path.join(os.tmpdir(), `probe-${process.pid}.db`);
-    fs.rmSync(file, { force: true });
-    base.db.exec(`VACUUM INTO '${file}'`);
-    const { createRequire } = await import("node:module");
-    const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
-    for (const A of ["signOff", "payAnyway", "cron", "strike"]) for (const B of Object.keys(acts)) {
-      for (let k = 0; k < 80; k++) {
-        const copy = `${file}.run`;
-        fs.copyFileSync(file, copy);
-        const db = new DatabaseSync(copy);
-        const fix = (p: unknown[]) => p.map((v) => (v === undefined ? null : v)) as never[];
-        const sql: Sql = {
-          run: async (q: string, ...p: unknown[]) => void db.prepare(q).run(...fix(p)),
-          first: async (q: string, ...p: unknown[]) => (db.prepare(q).get(...fix(p)) ?? null) as never,
-          all: async (q: string, ...p: unknown[]) => db.prepare(q).all(...fix(p)) as never,
-          batch: async (s: any[]) => { db.exec("BEGIN"); try { for (const x of s) db.prepare(x.sql).run(...fix(x.params)); db.exec("COMMIT"); } catch (e) { db.exec("ROLLBACK"); throw e; } },
-        } as Sql;
-        const c: Ctx = { sql, a: a0, b: b0, card: await card(sql), wait: E.waitingCardOf(await first(sql, 1)) };
-        let n = 0, hit = false;
-        const gate = async () => { if (n++ === k) { hit = true; await acts[B]!(c, sql).catch((e) => bad.push(`${A}/${B}@${k} B threw ${e}`)); } };
-        const w: Sql = { run: async (...p: any) => (await gate(), (sql.run as any)(...p)), first: async (...p: any) => (await gate(), (sql.first as any)(...p)), all: async (...p: any) => (await gate(), (sql.all as any)(...p)), batch: async (...p: any) => (await gate(), (sql.batch as any)(...p)) } as Sql;
-        await acts[A]!(c, w).catch((e) => bad.push(`${A}/${B}@${k} A threw ${e}`));
-        runs++;
-        for (const r of B === "erase" ? [] : await rowsOf(sql)) {
-          const got = await coinsOf(sql, r.user_id);
-          if (got !== r.paid_coins) bad.push(`${A}/${B}@${k} ${r.user_id} wallet ${got} row ${r.paid_coins} ${r.status}`);
-          if ((await ledgerMismatches(sql, r.user_id)).length) bad.push(`${A}/${B}@${k} ledger`);
-        }
-        const ev = await E.eventRow(sql, ID);
-        const left = await sql.first<any>("SELECT COUNT(*) n FROM event_payouts WHERE event_id = ? AND status IN ('held','checked')", ID);
-        if (ev!.status === "done" && left.n) bad.push(`${A}/${B}@${k} done with ${left.n} left`);
-        if (B === "erase" && !(await getUser(sql, a0)) && (await sql.first<any>("SELECT COUNT(*) n FROM wallets WHERE user_id = ?", a0))!.n) bad.push(`${A}/${B}@${k} coins for a deleted account`);
-        const dup = await sql.first<any>("SELECT COUNT(*) n FROM (SELECT account FROM ledger WHERE op_id LIKE 'event:%' AND leg = 0 GROUP BY account HAVING COUNT(*) > 1)");
-        if (dup.n) bad.push(`${A}/${B}@${k} dup`);
-        // (The held winner is paid only by payAnyway or once cleared.)
-        if (A !== "payAnyway" && B !== "payAnyway" && B !== "clear" && (await coinsOf(sql, a0)) > 0) bad.push(`${A}/${B}@${k} held one paid`);
-        db.close();
-        if (!hit) break;
+    const a = (await first(base.sql, 1)).user_id, b = (await first(base.sql, 2)).user_id, c = (await first(base.sql, 3)).user_id;
+    await setCase(base.sql, a, "review", "detection", "x", T);
+    await E.signOff(base.sql, ID, "s", T + 1, await card(base.sql));
+    await E.disqualify(base.sql, ID, a, "d", T + 2);
+    const before = snap(base.db);
+    await E.advancePayouts(base.sql, T + 3, read);
+    console.log("P6 pending", await show(base.sql));
+    const settled = snap(base.db);
+    const acts: Record<string, (sql: Sql, k: { card: string }) => Promise<unknown>> = {
+      signOff: (sql, k) => E.signOff(sql, ID, "s", T + 5, k.card),
+      cron: (sql) => E.advancePayouts(sql, T + 5, read),
+      strikeB: (sql) => E.disqualify(sql, ID, b, "d", T + 5),
+      strikeC: (sql) => E.disqualify(sql, ID, c, "d", T + 5),
+      undoA: (sql) => E.undoDisqualify(sql, ID, a, "d", T + 5),
+      openB: (sql) => setCase(sql, b, "review", "detection", "x", T + 5),
+      openC: (sql) => setCase(sql, c, "pool", "detection", "x", T + 5, null, "1v1"),
+      eraseB: async (sql) => deleteAccount(sql, (await getUser(sql, b))!, T + 5),
+    };
+    const bad = new Set<string>();
+    let runs = 0, ups = 0;
+    for (const file of [before, settled]) for (const A of ["signOff", "strikeC", "undoA", "strikeB", "cron"]) for (const B of Object.keys(acts)) for (let k = 0; k < 120; k++) {
+      const { db, sql } = copy(file);
+      const seen = { card: await card(sql) };
+      let n = 0, hit = false;
+      const gate = async () => { if (n++ === k) { hit = true; await acts[B]!(sql, seen).catch((e) => bad.add(`${A}/${B} B threw ${e}`)); } };
+      const w = Object.fromEntries((["run", "first", "all", "batch"] as const).map((m) => [m, async (...p: any) => (await gate(), (sql[m] as any)(...p))])) as unknown as Sql;
+      await acts[A]!(w, seen).catch((e) => bad.add(`${A}/${B} A threw ${e}`));
+      runs++;
+      const erased = B === "eraseB" ? b : "";
+      for (const x of await broken(sql, erased)) bad.add(`${A}/${B} ${x}`);
+      if ((await sql.first<any>("SELECT COUNT(*) n FROM ledger WHERE op_id LIKE '%:up' AND leg = 0")).n) {
+        ups++;
+        // (A difference paid to b with the place it had: never once struck or under review before it.)
+        if (A === "signOff" && ["strikeB", "openB"].includes(B) && k < 3) bad.add(`${A}/${B}@${k} difference paid after B`);
       }
+      // Whatever landed, a later look and sign-off settles it.
+      for (let i = 0; i < 3; i++) { await E.advancePayouts(sql, T + 10 + i, read); await setCase(sql, b, "cleared", "admin", "x", T + 10 + i).catch(() => 0); await setCase(sql, c, "cleared", "admin", "x", T + 10 + i).catch(() => 0); await setCase(sql, a, "cleared", "admin", "x", T + 10 + i).catch(() => 0); await E.signOff(sql, ID, "s", T + 10 + i, await card(sql)); }
+      for (const x of await broken(sql, erased)) bad.add(`${A}/${B} later ${x}`);
+      if ((await E.eventRow(sql, ID))!.status !== "done") bad.add(`${A}/${B} never done`);
+      db.close();
+      if (!hit) break;
     }
-    expect(bad).toEqual([]);
-    console.log("P5 runs", runs, "bad", bad.length, [...new Set(bad.map((x) => x.replace(/@\d+/, "")))].slice(0, 20));
+    console.log("P6 runs", runs, "with a difference paid", ups, "bad", [...bad]);
+    expect([...bad]).toEqual([]);
   }, 600_000);
 });
