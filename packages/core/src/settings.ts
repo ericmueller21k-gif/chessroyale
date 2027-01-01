@@ -5162,6 +5162,28 @@ export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries
  * twice, for this long (then it is, in case the engine hangs).
  */
 export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 60, sameWorkMs: 5_000 };
+/**
+ * A 1 v 1's extra checks (Eric, Jan 1, 2027; an experiment for admins on the bench, in no other game): the board jumps to a few earlier
+ * positions and you play your own move again, or it goes back a few moves and you play them all again; then a few fast moves each. First
+ * picks, to change once people have tried it. Nothing is ever judged on one check.
+ */
+export const EXTRA_CHECKS = {
+  /** The jump: this many spots, this long for each; never an opening move (before your `spotFrom`th) nor your last `spotAgo`. */
+  spots: 3, spotSeconds: 5, spotFrom: 6, spotAgo: 2,
+  /** A spot has a real choice: at least `choices` moves (else 2) within `within` of the best's expected score, by a quick look. */
+  choices: 3, within: 0.04, looks: 5, nodes: 40_000,
+  /** The playback: this many moves (each side's counts as one), in this many seconds a move and this many more. */
+  back: 4, backSecondsEach: 3, backSecondsMore: 2,
+  /** Then this many fast moves each, this long for each, and how fast the bot answers. Out of time: a share of the starting time, once. */
+  fast: 2, fastSeconds: 3, botFastMs: [700, 1_800], costShare: 0.05, costFloorMs: 10_000,
+  /** By itself: once, from a random one of these moves of yours, this far into your turn, with at least this left on both clocks. */
+  jumpMoves: [15, 22], backMoves: [8, 22], startMs: [2_000, 4_000], minClockMs: 60_000,
+  /** Over what's shown: a move this late still counts. */
+  slackMs: 500,
+  /** The steps' own beats. */
+  noticeMs: 3_000, otherMs: 1_500, fastNoticeMs: 2_000, stillMs: 700, landMs: 700, wrongMs: 900, outMs: 300, doneMs: 3_000,
+} as const;
+
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
  * `lateMs`: a party's first connection still not made says "Connecting…" from then on. `answerMs`: a party's Find match with no answer by
  * then is given up (Dec 30: greyed for good, the party having nothing to say to someone it no longer has). */

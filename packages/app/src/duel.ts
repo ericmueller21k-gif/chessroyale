@@ -10,6 +10,7 @@ import {
   botStandIn,
   botTakesDraw,
   canOfferDraw,
+  clockLeft,
   clocksRun,
   declineDraw,
   duelStartsAt,
@@ -796,6 +797,8 @@ export class BotDuel implements DuelSession {
   /** When this page last looked at the game, and when it last came back from a sleep (`wake`). */
   private seenAt = Date.now();
   private awakeSince = 0;
+  /** An extra check holds the game (checks-run.ts): since when the clocks stand, and how long the bot thinks meanwhile (null: it waits). */
+  private held: { at: number; think: readonly [number, number] | null } | null = null;
   /** A town bot's game: Maia's loading step (Boss alone's: this device's Stockfish paused, Maia loaded alone). */
   private gate: MaiaGate | null = null;
   private readonly town: TownBotGame | null;
@@ -910,6 +913,8 @@ export class BotDuel implements DuelSession {
     const now = Date.now();
     const from = this.seenAt;
     this.seenAt = now;
+    // (Held: no time passes in the game.)
+    if (this.held) return this.held.at;
     if (now - from <= RANKED_1V1.bot.sleptMs || this.state.end) return now;
     this.awakeSince = now;
     // (Slept through the start: each step at its own time, so the bot's first move is still to come.)
@@ -918,6 +923,25 @@ export class BotDuel implements DuelSession {
     if (s.phase === "play" && sideOf(s.moves) === this.botColor) s = { ...s, turnAt: s.turnAt + now - Math.max(s.turnAt, from) };
     this.set(s);
     return now;
+  }
+
+  /** Both clocks stand from now (an extra check, on your turn): `think`, the bot may answer moves, this fast; null, it waits. */
+  hold(think: readonly [number, number] | null = null) {
+    this.held = { at: this.held?.at ?? this.wake(), think };
+    this.emit();
+  }
+
+  /** The clocks go on as they stood. `cost`: this much off yours (ms), never below `floor`, and nothing if you have less already. */
+  release(cost = 0, floor = 0) {
+    const held = this.held;
+    if (!held) return;
+    this.held = null;
+    const now = (this.seenAt = Date.now());
+    const s = this.state;
+    if (s.end) return;
+    const left = clockLeft(s, this.you, held.at);
+    const clocks = { ...s.clocks, [this.you]: s.clocks[this.you] - Math.max(0, Math.min(cost, left - floor)) };
+    this.set({ ...s, clocks, turnAt: s.turnAt + now - held.at });
   }
 
   /** One thing done in the game, by either side: the time first, as a sleep moves the turn on, then on the game as that leaves it. */
@@ -943,7 +967,7 @@ export class BotDuel implements DuelSession {
     if (this.state.phase === "overlay") this.greet();
     this.answerOffer(now);
     if (this.state.end) return this.stopTicker();
-    if (this.state.phase === "play" && sideOf(this.state.moves) === this.botColor && this.thinking !== this.state.moves.length) void this.think(this.state.moves.length);
+    if (this.state.phase === "play" && sideOf(this.state.moves) === this.botColor && this.thinking !== this.state.moves.length && (!this.held || this.held.think)) void this.think(this.state.moves.length);
   }
 
   private stopTicker() {
@@ -960,7 +984,7 @@ export class BotDuel implements DuelSession {
     this.thinking = ply;
     const s = this.state;
     const started = Date.now();
-    const [lo, hi] = RANKED_1V1.bot.thinkMs;
+    const [lo, hi] = this.held?.think ?? RANKED_1V1.bot.thinkMs;
     const left = clocksRun(s) ? s.clocks[this.botColor] : RANKED_1V1.firstMoveSeconds * 1000;
     const think = Math.max(200, Math.min(rnd(lo, hi), left * RANKED_1V1.bot.clockShare));
     // An engine that errs or hangs (a paused or broken worker) never leaves the bot sitting: past `stallMs` it plays a legal move at
@@ -1027,9 +1051,9 @@ export class BotDuel implements DuelSession {
       sans: s.sans,
       times: s.times,
       lastMove: s.moves.at(-1) ?? null,
-      clocks: s.clocks,
-      turnAt: s.turnAt,
-      running: clocksRun(s),
+      clocks: this.held ? { w: clockLeft(s, "w", this.held.at), b: clockLeft(s, "b", this.held.at) } : s.clocks,
+      turnAt: this.held ? now : s.turnAt,
+      running: clocksRun(s) && !this.held,
       firstMoveBy: firstMoveBy(s),
       drawOffer: s.drawOffer,
       canOffer: { w: canOfferDraw(s, "w"), b: canOfferDraw(s, "b") },

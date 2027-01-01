@@ -1248,6 +1248,7 @@
         "packages/app/src/duel-cues.ts",
         "packages/app/src/duel-back.ts",
         "packages/app/src/checks.ts",
+        "packages/app/src/checks-run.ts",
         "packages/app/src/checks-scene.tsx",
         "packages/app/src/components/CheckCard.tsx",
         "packages/app/src/components/check-card.css",
