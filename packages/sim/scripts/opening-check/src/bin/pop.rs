@@ -1,6 +1,6 @@
 // pop <earlier month dir> <test dir> <lines40>: the 40 popular positions. Counts only.
 use ob::*;use shakmaty::*;use std::collections::{HashMap,BTreeMap,HashSet};
-#[derive(Clone,Copy)]struct D{id:u64,op:u8,j:u8,rank:u8,plain:bool,s:i16,rapid:bool,band:u8,visit:u32} // rank 0 = not known
+#[derive(Clone,Copy)]struct D{soft:bool,id:u64,op:u8,j:u8,rank:u8,plain:bool,s:i16,rapid:bool,band:u8,visit:u32} // rank 0 = not known
 fn pc(a:u32,b:u32)->f64{100.0*a as f64/b.max(1)as f64}
 fn band(r:u16)->u8{if r>=2200{22}else if r>=2000{20}else{0}}
 fn main(){let a:Vec<String>=std::env::args().collect();let tb=table(&a[1],24);let fs=files(&a[2]);
@@ -18,7 +18,7 @@ fn main(){let a:Vec<String>=std::env::args().collect();let tb=table(&a[1],24);le
     if let Some((o,s))=at{let j=i-s;if live&&j<6{match tb.get(&k){None=>{live=false;}Some(r)=>{
       let top=dec(&p,r.known[0]);let plain=p.is_check()||r.top>=0.9||(cap.is_some()&&top.map(|t|t.is_capture()&&Some(t.to())==cap).unwrap_or(false));
       let rk=r.known.iter().position(|x|x==m).map(|x|x+1).unwrap_or(0)as u8;let(id,b)=if i%2==0{(g.w,wb)}else{(g.b,bb)};
-      if b>0{ds.push(D{id,op:o,j:j as u8,rank:rk,plain,s:secs(&g,i).unwrap_or(-1).min(9999)as i16,rapid:g.rapid==1,band:b,visit:(i%2)as u32})}
+      if b>0{ds.push(D{soft:r.soft.contains(m),id,op:o,j:j as u8,rank:rk,plain,s:secs(&g,i).unwrap_or(-1).min(9999)as i16,rapid:g.rapid==1,band:b,visit:(i%2)as u32})}
       if wb==bb&&wb>0{let z=runs.entry((wb,0)).or_default();if run==j{z[j]+=1;if rk>0{run+=1;z[7+j]+=1}}}
       if rk==0{live=false}}}}}
     cap=if y.is_capture(){Some(y.to())}else{None};p.play_unchecked(y);}}}(ds,gp,runs,vis)});
@@ -26,11 +26,16 @@ fn main(){let a:Vec<String>=std::env::args().collect();let tb=table(&a[1],24);le
  for(a,b,c,d)in parts{ds.extend(a);for(k,v)in b{*gp.entry(k).or_default()+=v}for(k,v)in c{let z=runs.entry(k).or_default();for i in 0..14{z[i]+=v[i]}}for(k,v)in d{*vis.entry(k).or_default()+=v}}
  println!("decisions {} players {}",ds.len(),gp.keys().map(|k|k.0).collect::<HashSet<_>>().len());
  let fam=|d:&D|->&'static str{let n=gp[&(d.id,d.visit as u8)];let v=vis.get(&(d.id,d.visit as u8,d.op)).copied().unwrap_or(1);if n<30{return "z under 30 games"}let f=(v-1)as f64/(n-1)as f64;if v==1{"a only time"}else if f<0.02{"b under 2%"}else if f<0.05{"c 2-5%"}else if f<0.1{"d 5-10%"}else{"e 10%+"}};
- let mut t:BTreeMap<String,([u32;5],Vec<i32>,HashSet<u64>)>=BTreeMap::new();
- for d in &ds{if d.plain{continue}let sp=if d.rapid{"rapid"}else{"blitz"};let b=d.band;
-  for k in[format!("{b} A all"),format!("{b} B {sp}"),format!("{b} C half-move {}",d.j+1),format!("{b} D {}",fam(d)),format!("{b} D {} {sp}",fam(d)),format!("{b} E {} {}",if d.visit==0{"white"}else{"black"},""),format!("{b} F {}",names[d.op as usize])]{let z=t.entry(k).or_default();z.0[0]+=1;if d.rank>0{z.0[d.rank.min(4)as usize]+=1;if d.s>=0{z.1.push(d.s as i32)}}z.2.insert(d.id);}}
+ let mut t:BTreeMap<String,([u32;6],Vec<i32>,HashSet<u64>)>=BTreeMap::new();
+ for d in &ds{if d.plain{continue}let sp=if d.rapid{"rapid"}else{"blitz"};let b=d.band;let nm=&names[d.op as usize];
+  let white=["Alapin","Morra","Rossolimo","Advance","Exchange","Tarrasch","London","Trompowsky","Catalan","Réti","English","Italian","Scotch","Four Knights","Vienna","Ng5","Ruy Lopez, Closed"].iter().any(|x|nm.contains(x));
+  let put_to=white!=(d.visit==0);let cg=gp[&(d.id,d.visit as u8)];let vs=vis.get(&(d.id,d.visit as u8,d.op)).copied().unwrap_or(1);let ov=vis.get(&(d.id,1-d.visit as u8,d.op)).copied().unwrap_or(0);
+  let mut ex=vec![];if cg>=50&&vs==1&&ov==0{ex.push(format!("{b} G met once in 50+ games of that color, never from the other side"));if put_to{ex.push(format!("{b} G the same, the opponent chose the opening"));}
+   if d.rapid{ex.push(format!("{b} G the same, rapid"));}ex.push(format!("{b} G the same, half-move {}",d.j+1));}
+  if cg>=50&&vs>=5{ex.push(format!("{b} G met 5+ times in 50+ games"));}ex.push(format!("{b} H {} half-move {}",sp,d.j+1));
+  for k in[format!("{b} A all"),format!("{b} B {sp}"),format!("{b} C half-move {}",d.j+1),format!("{b} D {}",fam(d)),format!("{b} D {} {sp}",fam(d)),format!("{b} E {} {}",if d.visit==0{"white"}else{"black"},""),format!("{b} F {}",names[d.op as usize])].into_iter().chain(ex){let z=t.entry(k).or_default();z.0[0]+=1;z.0[5]+=d.soft as u32;if d.rank>0{z.0[d.rank.min(4)as usize]+=1;if d.s>=0{z.1.push(d.s as i32)}}z.2.insert(d.id);}}
  println!("cut | moves people | top, top 2, top 3, any known % | secs of known moves p50 p75 p90 p95 p99");
- for(k,(c,mut s,w))in t{println!("{:52}| {:7} {:6} | {:5.1} {:5.1} {:5.1} {:5.1} | {} {} {} {} {}",k,c[0],w.len(),pc(c[1],c[0]),pc(c[1]+c[2],c[0]),pc(c[1]+c[2]+c[3],c[0]),pc(c[1]+c[2]+c[3]+c[4],c[0]),q(&mut s,0.5),q(&mut s,0.75),q(&mut s,0.9),q(&mut s,0.95),q(&mut s,0.99));}
+ for(k,(c,mut s,w))in t{println!("{:72}| {:7} {:6} | {:5.1} {:5.1} {:5.1} {:5.1} | {} {} {} {} {} | over 8 s {:.1} 15 s {:.1} | with 5% moves {:.1}",k,c[0],w.len(),pc(c[1],c[0]),pc(c[1]+c[2],c[0]),pc(c[1]+c[2]+c[3],c[0]),pc(c[1]+c[2]+c[3]+c[4],c[0]),q(&mut s,0.5),q(&mut s,0.75),q(&mut s,0.9),q(&mut s,0.95),q(&mut s,0.99),pc(s.iter().filter(|x|**x>8).count()as u32,s.len()as u32),pc(s.iter().filter(|x|**x>15).count()as u32,s.len()as u32),pc(c[5],c[0]));}
  println!("\nboth sides' moves in a row known, both players in the band, plain moves included");for(k,v)in &runs{let mut c=1.0;print!("{} | starts {} |",k.0,v[0]);for j in 0..6{c*=v[7+j]as f64/v[j].max(1)as f64;print!(" {}:{:.1}",j+1,100.0*c)}println!()}
  // how many of the 40 come up, by games played
  println!("\nof the 40, met as either color: band, games | people | median met 1+, 3+");

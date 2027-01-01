@@ -7,7 +7,8 @@ fn num(s:&[u8])->u32{s.iter().filter(|c|c.is_ascii_digit()).fold(0,|a,c|a*10+(*c
 pub fn enc(m:&Move)->u16{let f=m.from().map(|s|s as u16).unwrap_or(0);let t=m.to() as u16;let p=match m.promotion(){Some(Role::Queen)=>4,Some(Role::Rook)=>3,Some(Role::Bishop)=>2,Some(Role::Knight)=>1,_=>0};f|t<<6|p<<12}
 fn main(){let a:Vec<String>=std::env::args().collect();let data=std::fs::read(&a[1]).unwrap();let salt=std::fs::read(&a[3]).unwrap();
  let(min,max,nth):(u16,u16,u64)=(a[4].parse().unwrap(),a[5].parse().unwrap(),a[6].parse().unwrap());
- let m=[0x28u8,0xb5,0x2f,0xfd];let p=data.windows(4).position(|w|w==m).unwrap();
+ let m=[0x28u8,0xb5,0x2f,0xfd];// a real frame has a 12-byte skippable header in front; the four bytes alone also turn up inside compressed data
+ let p=data.windows(16).position(|w|w[..8]==[0x50,0x2a,0x4d,0x18,4,0,0,0]&&w[12..16]==m).unwrap()+12;
  let mut r=BufReader::with_capacity(1<<20,zstd::stream::read::Decoder::new(&data[p..]).unwrap());
  let mut o=BufWriter::new(std::fs::File::create(&a[2]).unwrap());
  let mut l=vec![];let(mut w,mut b,mut we,mut be,mut tc,mut ev,mut day,mut bot)=(0u64,0u64,0u16,0u16,(0u32,0u32),false,0u32,false);let mut started=false;

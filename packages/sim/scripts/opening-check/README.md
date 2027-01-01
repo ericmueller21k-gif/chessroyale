@@ -13,3 +13,6 @@ side in a rating range. Names become salted hashes in memory. The salt and the e
 `cargo run --release --bin posset -- lines.txt <folder of .bin> positions.json 99`
 `cargo run --release --bin own -- <October folder> <November folder>`: a player's own openings, seen again. Prints counts only.
 `cargo run --release --bin pop -- <October folder> <November folder> lines.txt`: the 40 popular positions. Prints counts only.
+`cargo run --release --bin sides -- <October folder> <November folder> sides.tsv`, then `python3 sides.py`, `weigh.py` and `weigh-cold.py` beside that file
+(numpy): the other side's moves, the spread between people, and both sides weighed together. `sides.tsv` has made-up person numbers; keep it out of the repo.
+The results: `reports/opening-check-honest.md`.
