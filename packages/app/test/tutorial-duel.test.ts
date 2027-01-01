@@ -1,11 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { applyMove } from "@chessroyale/chess";
 import { move } from "@chessroyale/chess/duel";
 import { RANKED_1V1 } from "@chessroyale/core";
 import en from "../src/tutorial/duel/words/en.json" with { type: "json" };
 import { fill } from "../src/i18n/index.ts";
-import { CHEAT_PATH, DuelDemo, LINES, MOVES, POINTS, duelVars, forced, moments } from "../src/tutorial/duel/demo.ts";
+import { DuelDemo, LINES, MOVES, POINTS, duelVars, moments } from "../src/tutorial/duel/demo.ts";
 import { CASE_GAMES } from "../src/tutorial/duel/case-games.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { DUEL_OPENING, DUEL_STEPS } from "../src/tutorial/duel/steps.ts";
@@ -28,24 +27,14 @@ describe("the 1 v 1 tutorial's match", () => {
     expect(left("bc4") - left("e5")).toBe(Number(duelVars().added) * 1000);
   });
 
-  it("the impossible move is one the rules refuse: a rook, on a diagonal, through three pieces, taking your queen", () => {
-    const { state, now } = at.cheat;
-    expect(move(state, "b", MOVES.cheat, now)).toMatchObject({ ok: false, reason: "illegal" });
-    const piece = (fen: string, sq: string) => fen.split(" ")[0]!.split("/")[8 - Number(sq[1])]!.replace(/\d/g, (d) => ".".repeat(Number(d)))[sq.charCodeAt(0) - 97];
-    expect(CHEAT_PATH.map((sq) => piece(state.fen, sq)).join("")).toBe("rpn.PQ");
-    const after = forced(state.fen, MOVES.cheat);
-    expect(CHEAT_PATH.map((sq) => piece(after, sq)).join("")).toBe(".pn.Pr");
-    // (Nothing else on the board changed.)
-    expect(forced(applyMove(at.play.state.fen, "e2e4"), "e4e2").split(" ")[0]).toBe(at.play.state.fen.split(" ")[0]);
-  });
-
-  it("the engine's three choices are moves they could make, and they play the third", () => {
+  it("the engine's three choices are moves they could make: they play the first, then the third", () => {
     const { state, now } = at.qf3;
     for (const uci of LINES) expect(move(state, "b", uci, now + 1), uci).toMatchObject({ ok: true });
     expect(new Set(LINES).size).toBe(3);
+    expect(at.best.state.moves.at(-1)).toBe(LINES[0]);
     expect(at.third.state.moves.at(-1)).toBe(LINES[2]);
     // (The game itself goes on from before it.)
-    expect(at.bc5.state.moves).not.toContain(LINES[2]);
+    for (const uci of LINES) expect(at.bc5.state.moves).not.toContain(uci);
   });
 
   it("every moment is one the screens can draw, its clock standing still, and nothing is paid", () => {
@@ -78,6 +67,12 @@ describe("the 1 v 1 tutorial's steps", () => {
     const page = [...new Set([...read("tutorial/duel/Case.tsx").matchAll(/\bw\("(\w+)"/g)].map((m) => m[1]!).concat(CASE_GAMES.map((g) => g.result)))].map((k) => `tutorial.duel.case.${k}`);
     const check = [...read("tutorial/duel/Check.tsx").matchAll(/"(tutorial\.duel\.check\.\w+)"/g)].map((m) => m[1]!);
     expect(Object.keys(en).sort()).toEqual([...said, ...page, ...check].sort());
+  });
+
+  it("their strong moves come first, then the report, then how we look for a cheater, then your own rank and the game again", () => {
+    const ids = DUEL_STEPS.map((s) => s.id);
+    const order = ["qf3-to", "strong", "report", "sheet", "deeper", "engine", "third", "scored", "wrong", "case", "lit", "one", "flagged", "acts", "protect", "back", "ranks", "take"];
+    expect(ids.slice(ids.indexOf("qf3-to"), ids.indexOf("take") + 1)).toEqual(order);
   });
 
   it("everything lit or tapped is named on a real screen", () => {
