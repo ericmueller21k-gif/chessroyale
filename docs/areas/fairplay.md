@@ -536,6 +536,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   review cleared go to the player's sign-in address through Resend, from fairplay@; an answer to one goes to support@ (`reply_to`, Dec 31). An
   appeal turned down says to email support; neither email says solo stays open.
 
+- **The bench** (`/bench`, admins only; Jan 1, 2027; [guide](../fairplay-bench.md), [why](../decisions/2027-01-01-the-bench.md)): a volunteer plays the practice bot
+  on their own and through a second board, 25 moves a game (`BENCH`), and copies each move's time to us. On their device only: nothing is stored by us, and
+  nothing that judges people reads it. Code `packages/app/src/bench/`, reader `scripts/bench-read.ts`, tests app `bench.test.ts`, `e2e/bench.spec.ts`.
+
 ## Open items
 
 - **The one look reaches few crowd poolings:** a case in review pools with no mode (D5), so the one look applies only to crowd poolings

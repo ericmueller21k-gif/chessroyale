@@ -1013,6 +1013,10 @@
       "paths": ["packages/app/src/colosseum/**"],
       "specs": ["e2e/colosseum.spec.ts"]
     },
+    "fair play's bench, for admins (/bench)": {
+      "paths": ["packages/app/src/bench/**", "scripts/bench-read.ts", "docs/fairplay-bench.md"],
+      "specs": ["e2e/bench.spec.ts"]
+    },
     "Rush, a prototype for admins (/rush)": {
       "paths": ["packages/app/src/rush/**", "packages/chess/src/rush/**", "docs/areas/rush.md", "scripts/bake-rush.ts", "scripts/rush-sounds.ts"],
       "specs": ["e2e/front-door.spec.ts", "e2e/rush.spec.ts", "e2e/rush-hands.spec.ts", "e2e/rush-cards.spec.ts"]
@@ -1249,6 +1253,10 @@
         "e2e/squads-watch.spec.ts",
         "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts"
       ]
+    },
+    "a 1 v 1's extra checks (Jan 1, an experiment: the scenes and the bench's try-out)": {
+      "paths": ["packages/app/src/checks.ts", "packages/app/src/checks-run.ts", "packages/app/src/checks-scene.tsx", "packages/app/src/components/CheckCard.tsx", "packages/app/src/components/check-card.css", "packages/app/src/components/CheckSwitch.tsx", "packages/app/src/bench/CheckTry.tsx", "packages/app/src/duel.ts", "packages/app/src/screens/duel-game.tsx"],
+      "specs": ["e2e/extra-checks.spec.ts"]
     },
     "Ranked 1 v 1": {
       "paths": [

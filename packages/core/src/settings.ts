@@ -5162,6 +5162,30 @@ export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries
  * twice, for this long (then it is, in case the engine hangs).
  */
 export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 60, sameWorkMs: 5_000 };
+/**
+ * A 1 v 1's extra checks (Eric, Jan 1, 2027; an experiment for admins on the bench, in no other game): the board jumps to a few earlier
+ * positions and you play your own move again, or it goes back a few moves and you play them all again; then a few fast moves each. First
+ * picks, to change once people have tried it. Nothing is ever judged on one check.
+ */
+export const EXTRA_CHECKS = {
+  /** The jump: this many spots, this long for each; never an opening move (before your `spotFrom`th) nor your last `spotAgo`. */
+  spots: 3, spotSeconds: 5, spotFrom: 6, spotAgo: 2,
+  /** A spot has a real choice: at least `choices` moves (else 2) within `within` of the best's expected score, by a quick look. */
+  choices: 3, within: 0.04, looks: 5, nodes: 40_000,
+  /** The playback: this many moves (each side's counts as one), in this many seconds a move and this many more. */
+  back: 4, backSecondsEach: 3, backSecondsMore: 2,
+  /** Then this many fast moves each, this long for each, and how fast the bot answers. Out of time: a share of the starting time, once. */
+  fast: 2, fastSeconds: 3, botFastMs: [700, 1_800], costShare: 0.05, costFloorMs: 10_000,
+  /** On the bench it comes by itself from a random one of these moves of yours (a real game's would be 15 to 22), and again this many later. */
+  tryMoves: [12, 15], tryAgain: 5,
+  /** It begins this far into your turn, with at least this left on both clocks. */
+  startMs: [2_000, 4_000], minClockMs: 60_000,
+  /** Over what's shown: a move this late still counts. */
+  slackMs: 500,
+  /** The steps' own beats. */
+  noticeMs: 3_000, otherMs: 1_500, fastNoticeMs: 2_000, stillMs: 700, landMs: 700, wrongMs: 900, outMs: 300, doneMs: 3_000,
+} as const;
+
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
  * `lateMs`: a party's first connection still not made says "Connecting…" from then on. `answerMs`: a party's Find match with no answer by
  * then is given up (Dec 30: greyed for good, the party having nothing to say to someone it no longer has). */
@@ -6498,6 +6522,25 @@ export const FRIENDS = {
   searchDebounceMs: 250,
   /** …and shows at most this many players (names starting with what was typed, any case). */
   searchMax: 6,
+} as const;
+
+/**
+ * The bench (/bench, admins only; docs/areas/fairplay.md): a volunteer plays the practice bot twice, once on their own and once passing every
+ * move through a second board by hand, and the seconds of each move are kept on their device.
+ */
+export const BENCH = {
+  /** Both games' time control (RANKED_1V1.controls), with no vote: long enough that copying by hand never runs the clock out. */
+  control: "blitz-rapid",
+  /** A game stops once they've made this many moves, so that both fit in about ten minutes. */
+  moves: 25,
+  /** A game left with fewer moves than this isn't kept. */
+  atLeast: 15,
+  /** The numbers are read from this ply on: before it, people play the openings they know. */
+  fromPly: 12,
+  /** A move with no touch of the board in its turn, made within this (ms), was a premove. */
+  premoveMs: 300,
+  /** The last move stays on the board this long before the page comes back (ms). */
+  holdMs: 1_200,
 } as const;
 
 /**
