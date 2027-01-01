@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 14:22Z. #2026 green** (2,629 passed, 0/0), held a few minutes to merge with **#2025** (89f53e24b: 16 of 20 shards, 2,079 passed, 1 retry: bigboy.spec:173, 1,999 ms against 2,100: in SMALL). Both in together, then one main run, then the stamp.
+
 - **Jan 1, 13:43Z. Correction to 13:14Z:** honest players are noticed when few of their moves can be read (4 to 8; lost positions don't count), also in games played to the end: 2 of 131 full-game sides so far, both with 6 or 7 readable moves; none of the 108 with more. Both readings together on real people: about 1 game in 130. Live and simulation: 4 of 122 sides differ a little in evidence (rounding at a lead's edge), never in who is noticed. Idea for 1.1 stands: ask more readable moves before a notice.
 
 - **Jan 1, 13:40Z.** The Cup rows fix is proved (8adafa613, events.spec only); the proof helper has it merged locally and pushes on my word, once the old run's last five shards are read. **#2026 open** (cf9f2d031, claude/three-retries): four retried tests fixed at their cause; one was a game bug (a champion's file failing twice on the Boss Battle screen reloaded the page, and a battle begun during it was lost). Full run going.
