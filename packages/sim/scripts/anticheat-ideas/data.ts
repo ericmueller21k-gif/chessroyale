@@ -288,7 +288,9 @@ async function batch(): Promise<void> {
     if (up.rise >= num("RISE", 100)) groups[BANDS.length]!.push({ key, set: "I", band, start: up.start });
     else groups[band]!.push({ key, set: "R", band, start: 0 });
   }
-  for (const g of groups) g.sort((x, y) => fnv1a(x.key + "#ideas") - fnv1a(y.key + "#ideas"));
+  // (SALT=<word>: another order, so another run takes other players first.)
+  const salt = process.env.SALT ?? "#ideas";
+  for (const g of groups) g.sort((x, y) => fnv1a(x.key + salt) - fnv1a(y.key + salt));
   console.log(`shard ${k}/${n}: players by band, then improvers: ${groups.map((g) => g.length).join("/")}; ${(process.resourceUsage().maxRSS / 1e6).toFixed(1)} GB at most`);
   mkdirSync(ROOT + "reports/anticheat-ideas", { recursive: true });
   const out = new Sealed(ROOT + `reports/anticheat-ideas/part-${k}.sealed`, process.env.IDEAS_PUB ?? "");
