@@ -18,6 +18,12 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, ~04:45Z. Eric (297):** get the ENTIRE anti-cheat built and in; keys on Cloudflare are fine; helpers that keep refusing: replace them with fresh ones. Done: Control Room 4 archived (its work is in main, its plan and findings in `notes/messages/`). **Every new anti-cheat job goes to a fresh helper once #2009 is in main** (CLAUDE.md then says the repo rule, which is what the refusers check).
+- **Two pushes blocked by the permission check, waiting for Eric's yes in those two chats:** J4 honest edge (frozen.json + test players' numbers, no names) and People (the draw, marked players' numbers, no names). Don't work around it.
+- **#2010** clashed with #2007: run canceled, the 1 v 1 helper joins main and pushes, its step 2 scripts with it. Early sign (14 pairs only, don't quote): counting won positions is what was missing.
+- **#2000** failed on its own new check (tower-party:714, too slow for 180 s): its helper is fixing.
+- Batch runs 53066477983 and 53067521141 finished, unread; GitHub deletes their reports Jan 15. People's part 1 (run 53063231357) goes Jan 4 ~01:30Z.
+
 - **Jan 1, ~04:40Z.** Eric ANSWERED on 296 (my decision, wrong, what's saved, what isn't). Saved by helpers: control 3, control 4, full file, not-engines, speed (on claude/anticheat-speed 0d6ad3640, reports/anticheat-speed-saved), needs-you. STILL OWED: 1 v 1 step 2, People, honest edge's frozen.json. When they're in, tell him and name what didn't make it. Judges' raw results can be made again (script pushed). Speed's reports draft c86894bd3 was blocked by its permission check; #2007 does that rule instead.
 - **#1997 (9fbbef7ef) and #2007 (0e25e3803) MERGED.** #2006's helper is joining main. Judges' author is doing A, B, C, D on claude/anticheat-judges. After #2007: J1 (full file) is next when a slot frees.
 - Helpers still say "GitHub shows public": the answer is in CLAUDE.md on #2009; get it in soon.
