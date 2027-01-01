@@ -171,3 +171,8 @@ So 3 to 4 games is enough for most every-move users, but only a lock that also n
 His words: "those players should immediately be getting checked more than players who aren't", "all of them should be getting caught as cheating within 2 games", "there should never be any issue or situations where someone does that and then they slip by the cracks".
 Before it goes live he gets: how many it catches after two games, engine by engine, and how many honest people it gets wrong.
 
+### First numbers (Jan 1, 05:39Z, rough: only the moves that count today; 118 people with each engine planted, 328 honest people, 4,000 pairs of games)
+Pooled after game 2 with no honest person over the bar: today / top-3 count after the trigger / odds over both games / odds, and past each game's first 4:
+our judge's own 66/36/95/81; Stockfish 19 37/16/75/64; Stockfish 16 phone 34/9/72/62; Stockfish 10 10/5/36/28; Ethereal 8/3/25/19; weak Stockfish 16 6/0/24/15; Toga 3/0/17/12; Glaurung 3/0/7/5.
+**Decided (director):** the pool rests on the odds over both games (how rarely a person of that rating plays each move). Eric's trigger picks who our server looks at first and whose every move counts. Honest people who prepared past our book are who it gets wrong (70% of pairs at 8 learned moves in both games), so the evidence must also come from later moves. A watched player's game goes to our server the moment it ends; a new search may take up to 30 s longer, silently. Bar picked once the won positions are in, from engines left out of the fit. Full tables: packages/sim/scripts/anticheat-real/two-games-first.txt on claude/anticheat-duel.
+
