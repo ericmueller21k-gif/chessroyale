@@ -96,6 +96,7 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | What moves can't tell: the examiner bot, other speeds, a look at the top, `beyond-moves.md` (to come) | claude/anticheat-beyond-moves | session_01JuCWRskuu3ciAzxikPrFUv |
 | How fast people punish real blunders, `decoy.md` (to come) | claude/anticheat-decoy | session_01JuCWRrwwPNnJ21BazENsFt |
 | A 1 v 1 with extra checks by choice: playback and fast moves, `opt-in.md` | claude/opt-in-checks | session_01JuCWRsiHdbev4QCanXKR6n |
+| **The surge's eight lanes (Jan 1)**: full file, adding up, hard finds, honest edge, many engines, bench, Squads, checker | see `../briefs/anticheat-surge.md` | SURGE_IDS |
 
 The two case-reader builders don't read each other's page until both have had one run of the exam.
 
