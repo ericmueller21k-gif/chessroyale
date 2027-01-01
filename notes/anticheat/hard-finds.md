@@ -1,9 +1,9 @@
 # Hard finds (J3, `claude/anticheat-hard-finds`)
 
-**Handoff (Jan 1, 01:54Z).**
+**Handoff (Jan 1, 02:08Z).**
 1. Eric's question: does a steady 20% of engine moves show over many games? **Yes, in this test:** about 7 in 10 such users are over the 20-to-1 bar within 50 games, and 3 of 217 honest people are. Simulated users on real people's games.
 2. **The frozen rule passed on people it never saw.** After 25 games 0 of 160 unmarked people are over, and **38 of 160 real accounts that Lichess has marked since** are.
-3. 100 games a person, for about half the people, at about 02:10Z.
+3. **Over 100 games (115 people so far): 95% of simulated 20% users are found, and 2 of 115 honest people are ever over.** The other 102 people at about 02:20Z.
 4. The code is one pure, tested function: `goodMovesEvidence` in `packages/anticheat/src/hard-finds.ts`. Nothing reads it.
 5. Not done: its numbers fitted on our own judge's games. Without that, don't add it to the full file.
 
@@ -35,6 +35,7 @@ The rule was chosen on the first 217 people at 25 games. It's now frozen and rea
 | 10 | 34 | 3.2 | 0 / 0.96 / 2.17 / 3.58 | 0.25 | 0.56 |
 | 25 | 82 | 7.9 | 0.38 / 0.95 / 1.74 / 2.28 | 0.21 | 0.35 |
 | 50 | 165 | 15.7 | 0.61 / 1.03 / 1.63 / 1.88 | 0.17 | 0.24 |
+| 100 (115 people) | 337 | 32.1 | 0.74 / 1.04 / 1.43 / 1.82 | 0.13 | 0.17 |
 
 They do. A 20% user's middle is about 2.1 times at any length, so by 50 games most users are past the highest honest person.
 
