@@ -1,9 +1,31 @@
 # Squads' own evidence (J7)
 
-**Handoff (Jan 1, 07:00Z).** Branch `claude/anticheat-squads` at db8943405: the Squads reading alone, nothing live.
-1. **The flat-position change is held and its code is off the branch** (director, 05:19Z). At the same honest rate it finds about as many engine users as a higher watch bar. My first figures (11 of 207 honest matches to 1 of 161) refilled each match to 20 picks and never made that comparison. The code, if it's ever wanted: commit e60571269. The script: `real-flat.ts`.
-2. **The Squads reading** is built and tested (below), with its own flat-position rule. Its wiring patch goes on once J1's join is in `main`.
-3. **The watch bar just over 3 is measured** (next section) and ready as a one-number patch: `notes/patches/watch-just-over-3/`, made on main at de5ce48e4. Not on a branch yet; the director decides.
+**Handoff (Jan 1, 08:45Z).** Branch `claude/anticheat-squads` at 148216b64, on main with #2015 in it: the Squads reading, wired into the full file. Logged only. Ready for its review.
+1. **It doesn't lower today's honest reviews by itself.** Reviews in Squads still open on the match scores. What it gives now is a second, better opinion on the case page.
+2. **The rule that would lower them** (not built; the director's call): in Squads, a review opens only while the reading is above 0. Next section.
+3. The flat-position change is held (director, 05:19Z): code at commit e60571269, script `real-flat.ts`.
+4. The watch bar just over 3: **not taken, director, Jan 1.** It takes about as many light engine users off watch as honest people, watch by itself does nothing a player feels (but for a held prize now and then), and the number reaches boss battles that weren't measured. The patch stays in `notes/patches/watch-just-over-3/`.
+
+## Who Squads sends to review, and what the reading says (Jan 1)
+The people lane's 100 (the 92 with 29 games: about 19 matches of 20 picks each). People ever there:
+| Of 92 | Sent to review today, on the judge's numbers | The reading at 3 or more (20 to 1) | The same, rating known | A review only with the reading over 0 |
+|---|---|---|---|---|
+| **Honest** | **14** | **1** | 1 | 3 |
+| Honest, 4 prepared moves every game | 21 | 2 | 3 | 11 |
+| Engine on every pick | 92 | 92 | 92 | 92 |
+| Half | 42 | 48 | 71 | 41 |
+| 30% | 22 | 17 | 32 | 19 |
+| 20% | 16 | 9 | 14 | 11 |
+| A run of 6 a game | 27 | 7 | 19 | 18 |
+
+**My "14 of 92" was too simple.** It left out the deep check, and this group has more strong players than usual.
+- As the server runs it (earlier matches deep-checked, the newest not yet), 9 of the 14 get a review opened, and a review once open waits for a person. After that match is deep-checked too, 4 are still over the bar. With the rule in the last column, 1 of the 9 opens.
+- By rating: 7 of 16 people at 2200 and up get a review opened, and 2 of 76 below that. All 4 that stay are 2200 and up.
+- 25 people drawn at random from the 100, deep-checked over 10 games: no honest person gets a review. So the 14 isn't hiding many others.
+- The hardest honest people (284, 6 games, about 3 matches): 10 on the judge's numbers, 7 as the server runs it, 6 after. The rule would leave 5 of the 7. The reading has too little to go on that early: 1 of the 284 is past 3.
+- **One honest person goes to the silent pool with no review:** rated 2391, by the sustained-strength rule (5 matches averaging 3,021; the bar is 3,000). Their matches are about 15 counted picks each, and the reading has them on the honest side (-1.7). Eric set that rule on Nov 11, so changing it is his call.
+
+Limits: the deep check here is Stockfish 16 at 500,000 positions a move over the judge's top 8 and the pick, not our 17.1 at 2 million over every move. No times. Engine users are the same people with another engine's first choice put in, and only the honest rows were deep-checked for everybody who needed it. An unmarked player isn't proven honest. Script: `real-review.ts`.
 
 ## A watch bar just over 3 (Jan 1)
 On people this lane never used, with the bar fixed before looking. % of matches on watch, today → just over 3; in brackets, % of people ever on watch.
@@ -20,7 +42,7 @@ On people this lane never used, with the bar fixed before looking. % of matches 
 - Over all 29 games (92 people, 2,611 matches in 50 v 50) the trade looks better: honest 4.9→3.9, 30% 10.0→9.5, half 18.2→17.7, every pick 53.1→53.0.
 - **In Squads it's a plain trade,** not a gain: a fifth of honest matches leave watch, and 11 to 16% of the matches with an engine on half or 30% of picks leave too. Squads needs its own reading more than a new bar.
 - **Who reaches a review barely changes** in any row (1 person in 100 at most).
-- **Found on the way:** with no room to compare with, today's bars take 14 of 92 honest people to review in Squads over 29 games (about 19 matches), before the deep check. In 50 v 50 it's 1 of 92.
+- **Found on the way:** today's bars take 14 of 92 honest people to review in Squads, before the deep check (the section above has it with the deep check). In 50 v 50 it's 1 of 92.
 - Limits: no deep check and no times; the room is played by Maia; an engine user is the same person with another engine's first choice put in. Games are 1 v 1 from Lichess: 10 a person for the 100, 6 for the 284.
 - The number is shared: it also moves when Santa's and the Snowman's prizes are held, and boss battles weren't measured. 1 v 1 has its own bars.
 - People: the people lane's part 1 and J4's honest-edge people (284 of 292 once games past Maia's range are out). Script: `real-watch.ts`.
@@ -69,7 +91,7 @@ Real people (Lichess, March 2016), the same picks scored both ways at today's ba
 | Reader | On Squads today | What it lacks |
 |---|---|---|
 | Crowd, match scores | runs | a guard for prepared openings |
-| Squads, every pick (new) | only the last 3 days' picks | the 18 counts in the summary |
+| Squads, every pick (new) | yes, once this branch lands | the player's rating |
 | 1 v 1, every move; 2nd or 3rd choice | no | two small counts a pick (moves within 1 and within 5 points), a rating, and our host's Maia prices |
 | The room record | no | a room: teammates see each other's picks |
 | Plain answers (seconds) | no | the first choice's seconds, the clock, the speed |
