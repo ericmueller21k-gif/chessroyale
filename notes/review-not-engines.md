@@ -75,3 +75,54 @@ Branch `claude/anticheat-not-engines` at `80e43f42c`. Probes: `packages/server/t
 
 **Ran on `5d69dcd06`:** the 9 test files around the change and the probes (207 passed), and the typecheck of core, chess and server (clean). The F2 control probe now passes the
 left-out accounts in, as `writeResult` does; the probes as first written expect `80e43f42c`. Not run: the full unit suites, app typecheck, e2e.
+
+# Third review: one account that gains from several, and "Looked at" (Jan 1, 2027)
+
+`pairs-many-and-looked.patch` (`84d567266` on `claude/director-notes`), applied with `git am` on `5d69dcd06`.
+
+**Verdict: SHIP AFTER FIXES.** F3 needs a fix. F4 is small and can go either way. Nothing here can change a level or a case.
+
+## Findings
+
+- **F3 (medium): the two lists share one cap of 1,000 pairs, so on a busy ladder the new list loses what it was made for, and the old list loses rows.**
+  `fairplay-pairs.ts`, `ORDER BY ABS(lead) DESC LIMIT ?7` (`pairs.read`). The query now lets in pairs from 7 games. An account fed 7 games by each of several
+  others has a lead of 7 in each pair, the least of all, so it is cut first. Nothing on the page says so.
+  - Made-up month, 300,000 games (the report's own size), 1,000 people who meet others near their rating, and one account fed 7 games by each of 5 others:
+
+    | | One-sided pairs listed | The fed account |
+    | --- | --- | --- |
+    | The pairs list alone, as at `5d69dcd06` | 57 | (no such list) |
+    | As sent (`read` 1,000) | 49 | not listed |
+    | `read` 3,000 | 57 | listed, all 5 |
+    | `read` 5,000 | 57 | listed, all 5 |
+
+  - It took 1.1 s as sent, 1.9 s at 3,000 and 2.8 s at 5,000 in the test database. With 2,000 people, or with half the games, nothing was lost.
+  - The accounts somebody has looked at add to it: all of their pairs are read from then on, one-sided or not.
+  - **Fix:** give each list its own cap, so the pairs list reads what it did before; give the new one about 5,000; and show a line on the page when a cap is
+    reached. Ordering by `lead * lead / n` alone isn't enough: the fed account came back, but the pairs list fell to 32.
+  - Probe: "accounts that gain from several are still listed when a thousand pairs of strong players lead by more".
+- **F4 (small): "Looked at" on an account also drops games the row never showed.** The look is kept as one time for the account. Accounts with 6 games each at that
+  time weren't in the row, so nobody saw them, and those games no longer count: 5 accounts that go on to 12 lost games each aren't listed.
+  Fix, if wanted: after a look, leave out an opponent's older games only if that opponent passed `manyBars` by then. Otherwise say it in the
+  note's "Still missed". Probe: "a group the row never showed keeps the games it had before the look".
+- **N6 (trivial):** a look older than the tab's 30 days stays, and still widens what is read, until the next press. `WHERE at > ?1` in `looked` ends the
+  second part.
+
+## The director's five questions
+
+1. **The new address's permission: right.** It is reached only after `adminSession`; the reviewer's token works on `/api/` paths alone; another site's press is
+   refused by the one Origin check in `index.ts`. Its row is in the permissions table with all three fields, and that test passes. Odd values store nothing.
+2. **Account deletion: right.** Either account's deletion takes the row, also for a banned account whose case is kept (probe). The table and its columns are pinned.
+   It is left out of the download like fair play's other records, which the privacy page says.
+3. **Hiding: right between the lists, and for a group that starts after the look** (probes). The exceptions are F4, and F3's cap.
+4. **Cost: fine as sent** (0.5 s for 3,000 people, 2.1 s for 300, over 300,000 games; 200 looks added nothing). The cap that keeps it cheap is F3.
+5. **Levels and cases: none can change.** The press writes only `fairplay_looked`, nothing but the tab reads it, and the probe finds no case or log line.
+
+## Checks run
+
+- The pairs, account data and both permissions tests: 5 files, 457 passed. Typecheck of core, anticheat, server and sim: clean.
+- Probes (`notes/probes/`, to copy to `packages/server/test/`): 4 passed, 2 failed on purpose (F3, F4).
+- The report's simulation again with 600 accounts a row: it agrees with the report's tables within what 600 can show.
+- It merges into main with no conflict.
+- Not run: the full unit suites, the app's typecheck, e2e. The timings are from the test database, not D1.
+- My timing script keeps everyone's rating fixed, so its count of honest accounts listed is too high and isn't a finding.
