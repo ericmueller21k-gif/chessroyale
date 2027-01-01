@@ -34,8 +34,14 @@ import { DIR as OWN } from "./data.ts";
 
 type J = Judged & { other?: string[] };
 type S = Side & { set: "R" | "I" | "N" };
-const CHOICE = process.env.SAMPLE === "choice";
+/**
+ * SAMPLE=people: the case reader's people (anticheat-people/score.ts's Line, one a side), PEOPLE=<jsonl> and PEOPLE_TABLE=<their player table>,
+ * with FROZEN: nobody there was in the fit, so the whole file is read, not one half by name. Kinds from the table's `tags` and `extra`.
+ */
+const PEOPLE = process.env.SAMPLE === "people";
+const CHOICE = process.env.SAMPLE === "choice" || PEOPLE;
 const DIR = CHOICE ? CACHE : OWN;
+if (PEOPLE && !process.env.FROZEN) throw new Error("SAMPLE=people reads frozen numbers: set FROZEN");
 const D = FAIRPLAY.duel;
 const MAX = Number(process.argv[2] ?? 24);
 const LATE = Number(process.env.LATE ?? 24);
@@ -57,7 +63,7 @@ interface Player {
 }
 
 const judged = new Map<string, J[]>();
-for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
+if (!PEOPLE) for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
   for (const l of readFileSync(DIR + f, "utf8").split("\n"))
     try {
       if (l) {
@@ -68,18 +74,38 @@ for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
       // (A line still being written.)
     }
 const bySide = new Map<string, S[]>();
-for (const l of readFileSync(DIR + "sides.jsonl", "utf8").split("\n"))
+const tagsOf = new Map<string, string[]>();
+if (PEOPLE) {
+  const text = readFileSync(process.env.PEOPLE_TABLE!, "utf8");
+  const parsed = text.trimStart().startsWith("[") ? (JSON.parse(text) as unknown[]) : text.split("\n").filter(Boolean).map((l) => JSON.parse(l) as unknown);
+  for (const t of parsed as { p: number; set?: string; tags?: string[]; extra?: string }[]) {
+    if (t.set === "exam") continue;
+    tagsOf.set(String(t.p), [...new Set([...(t.tags ?? []), ...(t.extra ? [t.extra] : [])])]);
+  }
+  for (const l of readFileSync(process.env.PEOPLE!, "utf8").split("\n").filter(Boolean)) {
+    const { plies, p, error, ...x } = JSON.parse(l) as Omit<S, "key"> & { p: number; error?: string; lv: number[]; plies: (Omit<J, "maia"> & { maia?: [string, number][][] })[] };
+    const key = String(p);
+    const tags = tagsOf.get(key);
+    // (Not in the table, or the exam's: never read.)
+    if (error || !tags) continue;
+    const at = x.lv.indexOf(x.level);
+    if (at < 0) throw new Error("a side's own level isn't among its Maia levels");
+    bySide.set(key, [...(bySide.get(key) ?? []), { ...x, key, g: String(x.n), split: 1, set: tags.includes("improver") ? "I" : "R" }]);
+    judged.set(key + ":" + x.n, plies.map(({ maia, ...j }) => ({ ...j, ...(maia ? { maia: maia[at]! } : {}) })));
+  }
+}
+if (!PEOPLE) for (const l of readFileSync(DIR + "sides.jsonl", "utf8").split("\n"))
   if (l) {
     const s = JSON.parse(l) as S;
     bySide.set(s.key, [...(bySide.get(s.key) ?? []), s]);
   }
-if (CHOICE)
+if (CHOICE && !PEOPLE)
   for (const f of readdirSync(DIR).filter((x) => /^alt-\d+\.jsonl$/.test(x)))
     for (const l of readFileSync(DIR + f, "utf8").split("\n").filter(Boolean)) {
       const o = JSON.parse(l) as { id: string; top: Record<string, string[]> };
       for (const j of judged.get(o.id) ?? []) if (o.top[j.ply]?.length) j.other = o.top[j.ply]!;
     }
-const labels = JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed?: boolean; disabled?: boolean; missing?: boolean }>;
+const labels = (PEOPLE ? Object.fromEntries([...bySide.keys()].map((k) => [k, { tos: false }])) : JSON.parse(readFileSync(DIR + "labels.json", "utf8"))) as Record<string, { tos: boolean; closed?: boolean; disabled?: boolean; missing?: boolean }>;
 const players: Player[] = [];
 const marked: Player[] = [];
 for (const [key, sides] of bySide) {
@@ -450,7 +476,7 @@ if (process.env.MOVES_OUT) {
   const out = people.map((pl) => {
     const all = pl.games.flat().every((p) => p.j.other?.length);
     const Mx = M[pl.half];
-    return { half: pl.half, set: pl.set, ...(all ? {} : { honest: true }), level: pl.games.flat()[0]!.s.level, games: pl.games.map((g) => g.map((p) => {
+    return { half: pl.half, set: pl.set, ...(all ? {} : { honest: true }), ...(PEOPLE ? { tags: tagsOf.get(pl.key) } : {}), level: pl.games.flat()[0]!.s.level, games: pl.games.map((g) => g.map((p) => {
       const x = features(p, p.real, false);
       const f = [1, (p.real.gap ?? 0) >= D.hardGap ? 1 : 0, p.real.near >= 2 ? 1 : 0];
       const lin = (w: readonly number[]) => w.reduce((t, c, i) => t + c * f[i]!, 0);

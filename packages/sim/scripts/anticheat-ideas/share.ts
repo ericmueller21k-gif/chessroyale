@@ -35,7 +35,7 @@ const SPREAD = 0.3;
 const LENGTHS = [10, 25, 50, 100];
 /** One position: the person's log odds (near the best; good or better), the engine user's chances, and both moves: [class, which move, today's ratio]. */
 interface M { a: number; b: number; e0: number; g: number; c: 0 | 1; own: [0 | 1 | 2, number, number]; eng: [0 | 1 | 2, number, number] }
-interface P { honest?: true; half: 0 | 1; set: string; level: number; games: M[][] }
+interface P { honest?: true; tags?: string[]; half: 0 | 1; set: string; level: number; games: M[][] }
 interface X { m: M; o: 0 | 1 | 2; w: number; today: number; early: boolean }
 const everybody = process.argv.slice(2).flatMap((f) => readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as P));
 const people = everybody.filter((p) => !p.honest);
@@ -247,9 +247,10 @@ if (process.env.READERS) {
     console.log(`| ${name}${which ? "" : ", without which move"} | ${quantile(h[0]!, 0.5).toFixed(1)} / ${quantile(h[0]!, 0.95).toFixed(1)} / ${top.toFixed(1)} | ${h.map((v) => `${v.filter((x) => x > 3).length}`).join(" | ")} | ${u.map((v) => share(v, 3)).join(" | ")} | ${u.map((v) => share(v, top)).join(" | ")} |`);
   }
   // (To add up with other lanes' people: by kind, how many over 1, 2, 3 and 5, and the five highest.)
-  const kinds = [...new Set(who.map((x) => x.p.set))];
-  for (const [name, f] of [["hard moves", hardEvidence], ["all games together", allEvidence]] as const) for (const which of [true, false]) for (const set of [...kinds, "2000+"]) {
-    const v = who.filter((x) => (set === "2000+" ? x.p.level >= 2000 : x.p.set === set)).map(({ p, i }) => f(turn(play(p, n, HONEST[0]!, i), which))).sort((a, b) => b - a);
+  const of = (p: P) => [...(p.tags ?? [p.set]), ...(p.level >= 2000 ? ["2000+"] : []), ...(p.tags && !p.tags.length ? ["no tag"] : []), "everybody"];
+  const kinds = [...new Set(who.flatMap((x) => of(x.p)))];
+  for (const [name, f] of [["hard moves", hardEvidence], ["all games together", allEvidence]] as const) for (const which of [true, false]) for (const set of kinds) {
+    const v = who.filter((x) => of(x.p).includes(set)).map(({ p, i }) => f(turn(play(p, n, HONEST[0]!, i), which))).sort((a, b) => b - a);
     console.log(`honest, ${n} games, ${name}${which ? "" : " without which move"}, ${set}: ${v.length} people; over 1 / 2 / 3 / 5: ${[1, 2, 3, 5].map((b) => v.filter((x) => x > b).length).join(" / ")}; highest ${v.slice(0, 5).map((x) => x.toFixed(1)).join(", ")}`);
   }
 }
