@@ -14,61 +14,61 @@ scoring 2 or more, and each player's two highest matches first. One seed a colum
 
 **What honest people outside the pool meet**
 
-|  | all, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
-| --- | ---: | ---: | ---: |
-| 1 v 1 games against an engine user using it, per 100 | 0.9 | 0.6 | 1.8 |
-| the same in the last 30 days | 0.9 | 0.5 | 1.3 |
-| with the engine on half the moves or more, per 100 | 0.3 | 0.2 | 0.6 |
-| 50 v 50 matches with an engine user in the last 8, per 100 | 25.5 | 17.1 | 38.1 |
-| engine users who finish ahead of an honest player, a match | 0.4 | 0.2 | 0.8 |
+|  | all, 3% engine users, human-like honest players (1 × 2,000) | all, 3% engine users, Stockfish-like honest players (1 × 2,000) | allnobody, 3% engine users, human-like honest players (1 × 2,000) | nobody, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, Stockfish-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 v 1 games against an engine user using it, per 100 | 0.9 | 0.6 | 0.8 | 0.9 | 0.6 | 0.7 | 1.8 |
+| the same in the last 30 days | 0.9 | 0.7 | 0.7 | 0.9 | 0.5 | 0.7 | 1.3 |
+| with the engine on half the moves or more, per 100 | 0.3 | 0.2 | 0.2 | 0.4 | 0.2 | 0.1 | 0.6 |
+| 50 v 50 matches with an engine user in the last 8, per 100 | 25.5 | 19.1 | 22.8 | 43.1 | 17.1 | 16 | 38.1 |
+| engine users who finish ahead of an honest player, a match | 0.4 | 0.3 | 0.4 | 0.6 | 0.2 | 0.3 | 0.8 |
 
 **The way out: games with engine help outside the pool, and honest games inside it**
 
-|  | all, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
-| --- | ---: | ---: | ---: |
-| helped 1 v 1 games against honest people, per engine user | 72.5 | 49.4 | 42.3 |
-| those per 100 honest 1 v 1 games | 0.9 | 0.6 | 1.8 |
-| honest 1 v 1 games played inside the pool, in all | 15 | 15 | 5 |
-| an honest pooled player's 1 v 1 games inside, middle | 5 | 15 | 5 |
+|  | all, 3% engine users, human-like honest players (1 × 2,000) | all, 3% engine users, Stockfish-like honest players (1 × 2,000) | allnobody, 3% engine users, human-like honest players (1 × 2,000) | nobody, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, Stockfish-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| helped 1 v 1 games against honest people, per engine user | 72.5 | 50.6 | 64.5 | 74 | 49.4 | 56.8 | 42.3 |
+| those per 100 honest 1 v 1 games | 0.9 | 0.6 | 0.8 | 0.9 | 0.6 | 0.7 | 1.8 |
+| honest 1 v 1 games played inside the pool, in all | 15 | 5,257 | 0 | 84 | 15 | 5,723 | 5 |
+| an honest pooled player's 1 v 1 games inside, middle | 5 | 18 | never | 20 | 15 | 29 | 5 |
 
 **Honest players**
 
-|  | all, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
-| --- | ---: | ---: | ---: |
-| ever in the pool | 2 of 1939 (0.1%) | 1 of 1939 (0.1%) | 1 of 1800 (0.1%) |
-| days there, middle / longest | 3 / 5 | 14 / 14 | 4 / 4 |
-| pooled twice or more | 0 | 0 | 0 |
-| ever locked | 0 | 0 | 0 |
-| ever in review | 0.1% | 16.5% | 18.1% |
+|  | all, 3% engine users, human-like honest players (1 × 2,000) | all, 3% engine users, Stockfish-like honest players (1 × 2,000) | allnobody, 3% engine users, human-like honest players (1 × 2,000) | nobody, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, Stockfish-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ever in the pool | 2 of 1939 (0.1%) | 215 of 1939 (11.1%) | 0 of 1939 (0%) | 2 of 1939 (0.1%) | 1 of 1939 (0.1%) | 174 of 1939 (9%) | 1 of 1800 (0.1%) |
+| days there, middle / longest | 3 / 5 | 6 / 17 | never / 0 | 11 / 19 | 14 / 14 | 12 / 28 | 4 / 4 |
+| pooled twice or more | 0 | 26 | 0 | 0 | 0 | 11 | 0 |
+| ever locked | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| ever in review | 0.1% | 0.2% | 0.1% | 14.2% | 16.5% | 28.5% | 18.1% |
 
 **Engine users: out of honest people's way (pooled or banned), middle day after joining, and how many within the season**
 
-|  | all, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
-| --- | ---: | ---: | ---: |
-| Every move, settled account | 1; 10 of 11 | 1; 11 of 11 | 2; 35 of 36 |
-| Every move, new account | 1; 6 of 6 | 2; 6 of 6 | 1; 20 of 20 |
-| 2nd or 3rd choice, every move | never; 0 of 5 | 72; 3 of 5 | 15; 13 of 16 |
-| 40% of moves | never; 1 of 5 | 29; 3 of 5 | 54; 8 of 16 |
-| 30% of moves | never; 2 of 5 | 14; 4 of 5 | 47; 10 of 16 |
-| 20% of moves | never; 1 of 3 | never; 1 of 3 | never; 5 of 12 |
-| A run of 2 to 8 moves in most games | never; 0 of 8 | 70; 4 of 8 | never; 12 of 28 |
-| Hard moments only | 72; 3 of 5 | 84; 3 of 5 | 7; 13 of 16 |
-| Every move in 1 game of 3 | 5; 5 of 5 | 6; 5 of 5 | 1; 16 of 16 |
-| Every move, a 2400+ player | 1; 2 of 2 | 2; 2 of 2 | 2; 7 of 8 |
-| Every move, stops while pooled, starts again | 1; 3 of 3 | 2; 3 of 3 | 2; 10 of 10 |
-| Every move, loses on purpose while pooled | 0; 2 of 2 | 0; 2 of 2 | 1; 6 of 6 |
+|  | all, 3% engine users, human-like honest players (1 × 2,000) | all, 3% engine users, Stockfish-like honest players (1 × 2,000) | allnobody, 3% engine users, human-like honest players (1 × 2,000) | nobody, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, Stockfish-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Every move, settled account | 1; 10 of 11 | 0; 10 of 11 | 1; 11 of 11 | 5; 9 of 11 | 1; 11 of 11 | 2; 10 of 11 | 2; 35 of 36 |
+| Every move, new account | 1; 6 of 6 | 2; 6 of 6 | 3; 6 of 6 | 8; 4 of 6 | 2; 6 of 6 | 3; 6 of 6 | 1; 20 of 20 |
+| 2nd or 3rd choice, every move | never; 0 of 5 | never; 1 of 5 | never; 2 of 5 | never; 1 of 5 | 72; 3 of 5 | 15; 4 of 5 | 15; 13 of 16 |
+| 40% of moves | never; 1 of 5 | 5; 3 of 5 | 74; 4 of 5 | 7; 3 of 5 | 29; 3 of 5 | 33; 3 of 5 | 54; 8 of 16 |
+| 30% of moves | never; 2 of 5 | never; 1 of 5 | never; 1 of 5 | never; 1 of 5 | 14; 4 of 5 | never; 2 of 5 | 47; 10 of 16 |
+| 20% of moves | never; 1 of 3 | never; 0 of 3 | never; 0 of 3 | never; 0 of 3 | never; 1 of 3 | never; 0 of 3 | never; 5 of 12 |
+| A run of 2 to 8 moves in most games | never; 0 of 8 | never; 0 of 8 | never; 1 of 8 | never; 0 of 8 | 70; 4 of 8 | 48; 4 of 8 | never; 12 of 28 |
+| Hard moments only | 72; 3 of 5 | 42; 4 of 5 | 13; 5 of 5 | never; 1 of 5 | 84; 3 of 5 | 10; 4 of 5 | 7; 13 of 16 |
+| Every move in 1 game of 3 | 5; 5 of 5 | 5; 5 of 5 | 3; 5 of 5 | 15; 3 of 5 | 6; 5 of 5 | 8; 5 of 5 | 1; 16 of 16 |
+| Every move, a 2400+ player | 1; 2 of 2 | 4; 2 of 2 | 6; 2 of 2 | never; 0 of 2 | 2; 2 of 2 | 16; 1 of 2 | 2; 7 of 8 |
+| Every move, stops while pooled, starts again | 1; 3 of 3 | 2; 3 of 3 | 4; 2 of 3 | never; 1 of 3 | 2; 3 of 3 | 28; 2 of 3 | 2; 10 of 10 |
+| Every move, loses on purpose while pooled | 0; 2 of 2 | 0; 2 of 2 | 0; 2 of 2 | 0; 2 of 2 | 0; 2 of 2 | 0; 2 of 2 | 1; 6 of 6 |
 
 **The pool and the people who read cases, a day after the first week, for this many players**
 
-|  | all, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
-| --- | ---: | ---: | ---: |
-| in the pool (honest) | 1.4 (0.1) | 1.3 (0.2) | 5.6 (0) |
-| pool games against a resident | 94.2% | 88.7% | 67.6% |
-| a pooled search's wait, seconds | 65 | 65 | 65 |
-| new cases for a person (honest) | 0.2 (0) | 5.8 (5.4) | 7.1 (5.7) |
-| most in one day | 5 | 20 | 28 |
-| 1 v 1 sides asked for / read on the host | 2,767 / 588 | 2,634 / 588 | 2,576 / 588 |
-| the crowd's searches asked for / made | 1,598 / 130 | 53,074 / 499 | 51,631 / 499 |
+|  | all, 3% engine users, human-like honest players (1 × 2,000) | all, 3% engine users, Stockfish-like honest players (1 × 2,000) | allnobody, 3% engine users, human-like honest players (1 × 2,000) | nobody, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, human-like honest players (1 × 2,000) | today, 3% engine users, Stockfish-like honest players (1 × 2,000) | today, 10% engine users, human-like honest players (1 × 2,000) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| in the pool (honest) | 1.4 (0.1) | 22.6 (20.8) | 26.2 (0) | 18.2 (0.4) | 1.3 (0.2) | 29 (25.7) | 5.6 (0) |
+| pool games against a resident | 94.2% | 36.7% | 45.3% | 57% | 88.7% | 33.4% | 67.6% |
+| a pooled search's wait, seconds | 65 | 64 | 64 | 65 | 65 | 64 | 65 |
+| new cases for a person (honest) | 0.2 (0) | 1.4 (1.2) | 0.3 (0) | 3.5 (3.1) | 5.8 (5.4) | 11.8 (11.4) | 7.1 (5.7) |
+| most in one day | 5 | 5 | 4 | 17 | 20 | 33 | 28 |
+| 1 v 1 sides asked for / read on the host | 2,767 / 588 | 3,442 / 588 | 2,796 / 588 | 2,768 / 588 | 2,634 / 588 | 3,376 / 588 | 2,576 / 588 |
+| the crowd's searches asked for / made | 1,598 / 130 | 3,128 / 151 | 1,766 / 129 | 60,129 / 499 | 53,074 / 499 | 62,484 / 499 | 51,631 / 499 |
 
 ## The crowd's deep check by itself
 
