@@ -149,7 +149,9 @@ export async function* playersIn(file: string): AsyncGenerator<CasePlayer> {
   };
   for await (const l of createInterface({ input: file.endsWith(".gz") ? raw.pipe(createGunzip()) : raw, crlfDelay: Infinity })) {
     if (!l) continue;
-    const x = JSON.parse(l) as CaseLine | CasePlayer;
+    const x = JSON.parse(l) as CaseLine | CasePlayer | { error: string };
+    // (A game whose moves couldn't be read says so in place of them.)
+    if ("error" in x) continue;
     if ("games" in x) {
       yield x;
       continue;
