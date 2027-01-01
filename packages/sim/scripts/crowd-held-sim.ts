@@ -151,10 +151,20 @@ export const HONEST: Who[] = [
   flat(2500, { name: "Strong (2500) on a new account", rating: () => 1500 }),
   flat(1900, { name: "Mixed speeds: 1500 one match, 2100 the next", elo: (m) => (m % 2 ? 2100 : 1500), rating: () => 1800 }),
 ];
+/** Strong, and prepared for `n` of their own moves in a share `q` of their matches. */
+const sometimes = (n: number, q: number, elo: number): Who => {
+  let [on, last] = [false, 0];
+  return flat(elo, { name: `${elo}, ${n} prepared moves in ${q * 100}% of matches`, play: (p, own) => {
+    if (p.ply < last || !last) on = rng() < q;
+    last = p.ply;
+    return on && p.ply < FAIRPLAY.signals.bookPlies + 2 * n ? p.cheat[0]! : own;
+  } });
+};
 /** Told apart from the rest: these can look like an engine for an honest reason. */
 export const APART: Who[] = [
   // (Prepared for this many of their own moves from the first that counts, FAIRPLAY.signals.bookPlies.)
   ...[2, 4, 6, 8, 10].map((n) => flat(1700, { name: `${n} prepared engine moves a match`, play: (p, own) => (p.ply < FAIRPLAY.signals.bookPlies + 2 * n ? p.cheat[0]! : own) })),
+  ...[0.3, 0.5].flatMap((q) => [4, 6, 8, 10].map((n) => sometimes(n, q, 2400))),
   ...[1600, 2000, 2400, 2600].map((e) => flat(e, { name: `Always the likeliest move, maia ${e}`, likeliest: true })),
 ];
 const user = (name: string, elo: number, play: NonNullable<Who["play"]>): Who => ({ name, honest: false, elo: () => elo, rating: () => elo, play });
