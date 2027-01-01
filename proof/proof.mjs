@@ -1,0 +1,31 @@
+// Notes taken on a week-old build of the game, looked for in today's.
+import { createRequire } from "node:module"; import { writeFileSync } from "node:fs"; import { join } from "node:path";
+const S=import.meta.dirname, NEW=join(S,"move"), OLD=join(S,"week"); const req=createRequire(NEW+"/package.json");
+const { createServer }=await import(NEW+"/node_modules/vite/dist/node/index.js"); const { chromium }=req("playwright"); const esbuild=req("esbuild");
+const find=(await esbuild.build({entryPoints:[NEW+"/packages/app/src/change/find-element.ts"],bundle:true,format:"iife",globalName:"F",write:false})).outputFiles[0].text;
+const serve=async(root,port)=>{const app=root+"/packages/app";process.chdir(app);const s=await createServer({root:app,configFile:app+"/vite.config.ts",cacheDir:join(S,"vite-"+port),logLevel:"error",server:{port,host:"127.0.0.1",hmr:false,watch:null}});await s.listen();return s;};
+const a=await serve(OLD,5291), b=await serve(NEW,5292);
+const scenes=["home","shop","locker","boss-pick","profile","handbook","duel-search","duel-play","duel-win","boss-win","crowd-play","squads"];
+const sizes=[["phone",390,844,true],["laptop",1366,768,false]];
+const browser=await chromium.launch({executablePath:"/opt/pw-browsers/chromium"});
+const open=async(port,scene,[,w,h,m])=>{const c=await browser.newContext({viewport:{width:w,height:h},isMobile:m,hasTouch:m});const p=await c.newPage();await p.addInitScript(()=>localStorage.setItem("hunchess.tutorial.dismissed","1"));await p.goto(`http://127.0.0.1:${port}/?scene=${scene}&theme=dark${m?"&device=touch":""}`);await p.waitForFunction(()=>document.querySelector("#app")?.querySelectorAll("button").length>1,null,{timeout:12000}).catch(()=>{});await p.waitForTimeout(1500);await p.addScriptTag({content:find});return p;};
+const rows=[];
+const jobs=scenes.flatMap(s=>sizes.map(z=>[s,z])); let i=0;
+await Promise.all([0,1,2].map(async()=>{while(i<jobs.length){const [s,z]=jobs[i++];let p,q;try{
+ p=await open(5291,s,z); q=await open(5292,s,z);
+ const notes=await p.evaluate(()=>{const seen=new Set();const out=[];for(const el of document.querySelectorAll("#app button, #app a, #app h1, #app h2, #app h3, #app p, #app span, #app img, #app [data-testid]")){const r=el.getBoundingClientRect();if(r.width<8||r.height<8||r.bottom<0||r.top>innerHeight||r.left>innerWidth)continue;if(el.closest("[data-sq],.board"))continue;out.push(F.noteOf(el));if(out.length>=60)break;}return out;});
+ const got=await q.evaluate((ns)=>ns.map(n=>{const f=F.findAgain(document,n);if(!f)return null;const m=F.noteOf(f.el);return{sure:f.sure,score:f.score,m};}),notes);
+ notes.forEach((n,k)=>rows.push({s,z:z[0],n,g:got[k]}));
+ if(s==="duel-win"&&z[0]==="phone")writeFileSync(join(S,"duel-win-notes.json"),JSON.stringify(notes));
+}catch(e){console.log(s,z[0],"failed",String(e).slice(0,120));}finally{await p?.context().close();await q?.context().close();}}}));
+await browser.close();await a.close();await b.close();
+writeFileSync(join(S,"proof.json"),JSON.stringify(rows));
+const gone=rows.filter(r=>!r.g);
+const same=(n,m)=>(n.testid&&n.testid===m.testid)||(n.text===m.text&&n.tag===m.tag)||(JSON.stringify(n.path)===JSON.stringify(m.path)&&JSON.stringify(n.classes)===JSON.stringify(m.classes));
+const f=rows.filter(r=>r.g), sure=f.filter(r=>r.g.sure);
+console.log({notes:rows.length,found:f.length,sure:sure.length,sureAndSame:sure.filter(r=>same(r.n,r.g.m)).length,unsureSame:f.filter(r=>!r.g.sure&&same(r.n,r.g.m)).length});
+for(const r of sure.filter(r=>!same(r.n,r.g.m)).slice(0,15))console.log("SURE BUT DIFFERENT",r.s,r.z,r.n.tag,r.n.classes.join("."),JSON.stringify(r.n.text.slice(0,40)),"->",r.g.m.classes.join("."),JSON.stringify(r.g.m.text.slice(0,40)),r.g.score.toFixed(2));
+const lost={};for(const r of rows.filter(r=>!r.g))lost[r.s]=(lost[r.s]??0)+1;console.log("not found by screen",lost);
+for(const r of gone.slice(0,14))console.log("NOT FOUND",r.s,r.z,r.n.tag,r.n.classes.join("."),JSON.stringify(r.n.text.slice(0,40)));
+for(const r of f.filter(r=>!r.g.sure).slice(0,10))console.log("UNSURE",r.s,r.z,r.n.tag,r.n.classes.join("."),JSON.stringify(r.n.text.slice(0,30)),"->",JSON.stringify(r.g.m.text.slice(0,30)),r.g.score.toFixed(2));
+process.exit(0);
