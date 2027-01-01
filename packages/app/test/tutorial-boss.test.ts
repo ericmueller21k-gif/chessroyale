@@ -28,12 +28,14 @@ afterEach(() => {
 
 /** `busy`: a device so slow that even a wait of no time takes 60 ms. */
 function open(busy = false) {
+  // (A return: in the dark until its step's scene is set, Stage.tsx.)
+  let unseen = false;
   const leaving: (() => void)[] = [];
   let run: Runner<HollowFight> | null = null;
   const ctx = {
     you: { name: "Ann" },
     reduced: false,
-    clock: new TutorialClock(),
+    clock: Object.assign(new TutorialClock(), { skip: (ms: number) => void vi.setSystemTime(Date.now() + ms) }),
     pawn: { flyTo: async () => undefined, off: () => undefined },
     redraw: () => undefined,
     wait: (ms: number) => {
@@ -41,12 +43,13 @@ function open(busy = false) {
       return new Promise<void>((r) => setTimeout(() => r(run?.fast ? void vi.setSystemTime(Date.now() + 60) : undefined), run?.fast ? 1 : ms));
     },
     ahead: () => !!run?.fast,
+    unseen: () => unseen,
     onLeave: (f: () => void) => leaving.push(f),
   } as unknown as TutorialContext;
   fight = new HollowFight(ctx, (demo) => new SoloMatch([], "Ann", SETTINGS, false, false, demo));
   const part = { id: "boss" as const, steps, open: () => fight, View: () => null as never };
-  run = new Runner(part, fight, { changed: () => undefined, now: Date.now, typeMs: () => 0, dark: async () => undefined });
-  return { run, leave: () => (run!.leave(), leaving.forEach((f) => f())) };
+  run = new Runner(part, fight, { changed: () => undefined, now: Date.now, typeMs: () => 0, dark: async (on) => void (unseen &&= on) });
+  return { run, back: (id: string) => ((unseen = true), run!.start(id, true)), leave: () => (run!.leave(), leaving.forEach((f) => f())) };
 }
 const upTo = async (so: () => boolean) => {
   for (let i = 0; i < 1200 && !so(); i++) await vi.advanceTimersByTimeAsync(50);
@@ -105,6 +108,17 @@ describe("the Boss Battle tutorial", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect([run.step!.id, run.state.kind, stands().history]).toEqual(["late", "line", PLY.late]);
     leave();
+  });
+
+  it("coming back to his entrance, or a step in or after Lights Out, plays none of it out in the dark (Dec 31: up to 30 s of it)", async () => {
+    for (const id of ["hollow", "fast", "smashed", "king", "two-2", "three-3"]) {
+      const { run, leave, back } = open();
+      void back(id);
+      let ms = 0;
+      for (; run.state.kind !== "line" && ms < 60_000; ms += 50) await vi.advanceTimersByTimeAsync(50);
+      expect(ms, id).toBeLessThan(3500);
+      leave();
+    }
   });
 
   it("left in the middle of a skip or of his move, nothing of the battle goes on", async () => {

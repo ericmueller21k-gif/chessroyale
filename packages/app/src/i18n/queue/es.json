@@ -73,5 +73,10 @@
   "queue.hidePuzzles": "Ocultar",
   "queue.showPuzzles": "Ver puzles",
   "queue.offerPuzzles": "¿Puzles mientras esperas? Toca aquí.",
+  "queue.solvedGreat": "¡Genial!",
+  "queue.solvedNice": "¡Muy bien!",
+  "queue.solvedWellDone": "¡Perfecto!",
+  "queue.solvedDone": "¡Resuelto!",
+  "queue.solvedBrilliant": "¡Brillante!",
   "queue.squads": "Squads · 8 equipos de 4"
 }

@@ -6,6 +6,7 @@ import { STALE_ADMIN } from "../src/admin.ts";
 import { forgetSecrets } from "../src/api.ts";
 import { LiveHub } from "../src/live-hub.ts";
 import { addTester } from "../src/testers.ts";
+import { saveContact } from "../src/contact.ts";
 import { memoryDb } from "./memory-db.ts";
 import { CONTROL_ROUTES } from "../src/control-routes.ts";
 import { ROUTES, TOO_BIG, type Answer, type Row } from "./permissions-table.ts";
@@ -85,7 +86,9 @@ async function world() {
   await sql.run("INSERT INTO friends (user_id, friend_id, since) VALUES (?, ?, 1), (?, ?, 1)", trader.id, trader2.id, trader2.id, trader.id);
   await sql.run("INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce) VALUES ('duel-0001', ?, ?, 'blitz', '1-0', 'resign', 'e2e4 e7e5', '', 1, 2, 'n')", ann.id, bob.id);
   const board = BOARD_SKINS.find((b) => boardPrice(b) > 0 && !b.rank && !b.unlock)!;
+  const message = await saveContact(sql, { topic: "other", message: "Hello", lang: null, userId: bob.id, email: null }, now);
   const things: Record<string, unknown> = {
+    message,
     ann: ann.id,
     bob: bob.id,
     cy: cy.id,

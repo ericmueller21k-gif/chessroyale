@@ -75,6 +75,7 @@
   "notices.leftEarly": "Saliste de esa partida antes de que empezara.",
   "notices.leftOut": "Saliste de esa partida después de quedar fuera.",
   "notices.leftKicked": "Te quitaron del grupo.",
+  "notices.kickedFloorLife": "Te quitaron del grupo y perdiste una vida.",
   "notices.leftAfk": "Te sacamos de esa partida por inactividad (no hiciste {n} jugadas): contó como derrota.",
   "notices.leftResigned": "Te rendiste en esa partida.",
   "notices.matchEnded": "Esa partida terminó.",

@@ -1,5 +1,6 @@
 import { t } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
+import { duelJudgeVersion } from "@chessroyale/chess/duel";
 import { deviceNow } from "./device-time.ts";
 import type { TowerStripInfo } from "./tower.ts";
 import { LookAways } from "./lookaway.ts";
@@ -1210,6 +1211,8 @@ export class NetMatch implements GameView {
         this.unscored = !!m.unscored;
         this.unaudited = !!m.unaudited;
         this.partied = !!m.partied;
+        // (A page loaded after the end: nothing else tells it who the boss was, so it couldn't say who won, or how. Dec 31.)
+        if (m.boss && !this.boss) this.setBoss(m.boss);
         return this.showResults(m);
     }
   }
@@ -1478,7 +1481,7 @@ export class NetMatch implements GameView {
       const nps = await engineSpeed();
       // (Maia's files saved here already: a phone may be drawn to check the boss's Maia moves, BOSS_CHECK. A tablet: fast enough, it
       // checks and hosts like a computer, BOSS_CHECK.tabletNps.)
-      this.send({ t: "speed", nps, ...(maiaAllowed() && (await maiaSaved()) ? { maiaSaved: true as const } : {}), ...(thisTablet() ? { tablet: true as const } : {}) });
+      this.send({ t: "speed", nps, build: duelJudgeVersion(), ...(maiaAllowed() && (await maiaSaved()) ? { maiaSaved: true as const } : {}), ...(thisTablet() ? { tablet: true as const } : {}) });
     } catch {
       // No engine here: this device doesn't judge.
     }

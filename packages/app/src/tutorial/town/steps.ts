@@ -105,7 +105,9 @@ export function openTown(ctx: TutorialContext): TownDemo {
 async function walk(d: TownDemo, him: Spot | null, you: Spot | null, cam: Spot): Promise<void> {
   const { ctx } = d;
   const s = d.scene!;
-  if (!ctx.reduced) {
+  // (Going ahead to a later step, nobody sees the walk: they're there at once, the camera too.)
+  const still = ctx.reduced || ctx.ahead();
+  if (!still) {
     let ms = 0;
     if (him) s.shadow.walk(him, (ms = s.shadow.time(him)));
     if (you) {
@@ -120,7 +122,7 @@ async function walk(d: TownDemo, him: Spot | null, you: Spot | null, cam: Spot):
   }
   if (him) s.shadow.put(him);
   if (you) s.you.put(you);
-  s.look(cam, ctx.reduced);
+  s.look(cam, still);
   await ctx.wait(T.breath);
   // (The camera comes to rest before he speaks: his box stands beside what's lit, on a screen that isn't moving.)
   for (let n = 0; n < T.rest / 40 && !s.still; n++) await ctx.wait(40);

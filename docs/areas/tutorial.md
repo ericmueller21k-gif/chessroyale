@@ -34,6 +34,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **The buttons at the top** (`TopButtons.tsx`): Save & exit, Skip tutorial, and the narrator's voice (his mumble alone). The place is kept on the device
   (`place.ts`). A return goes ahead in the dark, each step only leaving things as its end does (another piece's are passed over, `piece`): ask `ctx.ahead()`,
   never a timer. Finishing or skipping forgets the place.
+  A step's own scene is set in the dark too: while `ctx.unseen()`, skip its waits (`boss/fight.ts`; Lights Out took up to 30 s, Dec 31).
   While the part's free crate is still to be earned (`crateToEarn`), "Skip this tutorial?" says so, and the narrator does once near the start of the first part (the kit's `short` step).
 - **The music** under a tutorial plays at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it. A part's battle has its
   boss's own (`demoMusic`), one song through the script's jumps.

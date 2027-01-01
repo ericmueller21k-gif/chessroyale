@@ -1576,8 +1576,9 @@ export function santaMatchSettings(): Partial<Settings> {
  * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
  * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you. `lateScoreMs`: how long after 0:00 the
  * end may still wait for the scores of a move that went in before it (Eric, Dec 22: "a second or two later it should fire off, but not 20").
+ * `owedMs`: when our engine server has owed his move or your move's scores for longer than this at 0:00, nobody wins or loses (Dec 31).
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, owedMs: 5000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of
@@ -4797,6 +4798,9 @@ export interface JudgeConfig {
   uncheckedJobs: number;
   hostFaultRounds: number;
   hostAsks: number;
+  quietTryRounds: number;
+  quietMisses: number;
+  checkExtra: number;
   owedTries: number;
   serverRestMs: number;
   graceMs: number;
@@ -4851,8 +4855,8 @@ export const JUDGES: JudgeConfig = {
   blameMargin: 4,
   /**
    * A spot check (one judge's answer, checked on the engine server afterwards) blames it only when some move's loss
-   * is at least this many points off the server's: beyond the worst honest difference measured (see
-   * reports/judge-determinism.md), so only a gross lie is caught this way. 60 since Dec 5: against native Stockfish 17.1 (the engine
+   * is at least this many points off the server's (reports/judge-determinism.md). Not proof by itself: nothing goes on an account until
+   * our own run of the job on the devices' build differs too (docs/decisions/2027-01-01-own-build-before-a-strike.md). 60 since Dec 5: against native Stockfish 17.1 (the engine
    * server's) one honest phone in 300 jobs came out 50.3 off; to be measured on 2,000+ jobs once there's traffic, then set
    * (docs/decisions/2026-12-05-solo-blame-60.md).
    */
@@ -4914,6 +4918,21 @@ export const JUDGES: JudgeConfig = {
    * "Neon round 1".
    */
   hostAsks: 3,
+  /**
+   * A device that let a judging job's whole window pass (lobby.ts `quiet`, 15 s) judges only when fewer than two others can, until it
+   * answers a job in time. Each time it has gone this many judged rounds without a job, it's sent a copy of one that nobody waits for,
+   * so a device that's back is found. docs/decisions/2026-12-31-quiet-judges.md.
+   */
+  quietTryRounds: 5,
+  /** After this many windows missed in a match, a device is drawn only when fewer than two others can judge, for the rest of the match. */
+  quietMisses: 3,
+  /**
+   * A check that scores its job (an audit, one judge's answer alone, a dispute's verdict) also has the engine server look at this many
+   * moves the devices didn't list, the first of the server's own quick look (server judges.ts extraMoves), so a better one counts as the
+   * board's best. Blame never reads them: it compares the listed moves alone, as before, since an honest device can leave a good move out
+   * (packages/sim/scripts/judge-extra-moves.ts; docs/decisions/2026-12-31-judge-checks.md). At most ENGINE_SERVER.movesMax - 1; 0: off.
+   */
+  checkExtra: 3,
   /**
    * An owed audit (JudgesRecord.owed) is asked at most this many times with no answer; then it fails closed for its pair at once, so one
    * the server never answers can't hold up the owed audits behind it (the delta review 3 of #1194, M1: one refused every time was asked
@@ -6825,6 +6844,14 @@ export const ENGINE_SERVER = {
    * numbers: packages/sim/scripts/group-nodes.ts (docs/decisions/2026-12-03-judges-delta4-fixes.md).
    */
   splitSearches: 1.5,
+  /**
+   * The judges' added moves (JUDGES.checkExtra) go in a search of their own beside the board's best, at this share of the request's nodes
+   * (500k at the full 2M: twice what a device gives its whole list), sent once the listed moves are in and waited for at most `extraMs`,
+   * so it never holds up another lobby's check. The listed moves' searches are as they were, so their numbers are too. Unanswered, the
+   * check goes on without them.
+   */
+  extraSearch: 0.25,
+  extraMs: 2_000,
   /** How long one request to the engine container may take, its wait in the container's queue included (engine.ts containerScore). */
   requestMs: 12_000,
 } as const;
@@ -6834,8 +6861,8 @@ export const ENGINE_SERVER = {
  * (ENGINE_SERVER.auditShare), an audit or a lone answer is no longer failed closed: its job settles on the devices' numbers and goes on a
  * queue in D1 (`judge_replays`, server judge-replays.ts) that the residents' host replays with the engine server's own Stockfish 17.1 and
  * node count (scripts/residents/replay.ts). Two devices' re-check of close calls the engine server couldn't make goes there too, every
- * one that scored a job (Dec 21; lobby.ts replayCheck). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
- * account (recordJudgeStrikes), and nothing else.
+ * one that scored a job (Dec 21; lobby.ts replayCheck). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: the host runs
+ * the job again on the devices' own build, and only if that differs too, a strike on each judge's account (recordJudgeStrikes).
  */
 export const JUDGE_REPLAY = {
   /**
@@ -7022,6 +7049,49 @@ export const OPS = {
    * Don't raise it: with those the worst run adds up to about 980.
    */
   schedule: { queries: 800 },
+} as const;
+
+/**
+ * The form at /contact (server/contact.ts; docs/decisions/2026-12-31-contact-form.md). `topics`, in the form's order: `label` is the English the
+ * admins read (the app has its own words, i18n/handbook), `dueDays` how soon we mean to answer, `first`: atop "Needs you" whatever else is due.
+ */
+export const CONTACT_FORM = {
+  topics: [
+    { id: "purchase", label: "a purchase or refund", dueDays: 3 },
+    { id: "account", label: "an account", dueDays: 5 },
+    { id: "fairplay", label: "fair play", dueDays: 7 },
+    { id: "privacy", label: "privacy", dueDays: 7 },
+    { id: "family", label: "a parent or guardian", dueDays: 1, first: true },
+    { id: "other", label: "something else", dueDays: 7 },
+  ],
+  /** Letters in a message, and in our answer, at most. */
+  maxText: 2000,
+  maxAnswer: 5000,
+  /** A request's body, at most. */
+  maxBytes: 20_000,
+  /** Messages an hour, counted in each Worker instance, and a day, counted in the database: from one account or address, and from everyone signed out. */
+  perIp: { limit: 30, windowMs: 3_600_000 },
+  perUser: { limit: 10, windowMs: 3_600_000 },
+  perSenderDay: 5,
+  signedOutDay: 200,
+  /** A message about fair play sends this many of the player's newest matches to the deep check, looked for `among` so many, at most once in `everyDays`. */
+  check: { matches: 5, among: 20, everyDays: 7 },
+  /** Kept this long after our answer, or after it was closed as spam. */
+  keepDays: 365,
+  spamDays: 30,
+  /** A send that never came back holds the message this long; then it can be sent again. */
+  sendingMs: 120_000,
+  /** The mail service knows a try by its key for 24 hours (Resend's docs); past this, sending again could be a second email. */
+  mailKeyMs: 23 * 3_600_000,
+} as const;
+export type ContactTopic = (typeof CONTACT_FORM.topics)[number]["id"];
+
+/** "Needs you" (server/needs.ts): how soon each other kind of thing should be looked at, and the most of one kind it reads. */
+export const NEEDS = {
+  dueDays: { chat: 2, appeal: 7, pooled: 7, review: 7, prize: 7, cup: 3 },
+  /** A review open this long comes to a person. */
+  reviewAfterDays: 7,
+  perKind: 100,
 } as const;
 
 /**
@@ -9283,6 +9353,8 @@ export interface AutoChessSettings {
    */
   readonly buySeconds: number;
   readonly lockSeconds: number;
+  /** The shop takes no tap for this long (ms) after a new round shows: it comes up where Next round was, so a double tap on it spent 4 gold. */
+  readonly newRoundTapMs: number;
   readonly circlesDelaySeconds: number;
   /**
    * While you buy, a piece is revealed every this many seconds (Eric, Nov 1-2: 3 s; was 5 s at random), piece for piece by kind:
@@ -9554,6 +9626,7 @@ export const AUTOCHESS: AutoChessSettings = {
   lockInBonus: 3,
   buySeconds: 30,
   lockSeconds: 3,
+  newRoundTapMs: 400,
   circlesDelaySeconds: 0,
   revealSeconds: 3,
   revealGroups: [["p"], ["n", "b"], ["r"], ["q"]],

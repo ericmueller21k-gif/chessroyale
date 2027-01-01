@@ -783,7 +783,9 @@ written the same way, Dec 13, `SHOP_TOWER_COUNTER_SIGN`, a `low` sign the seal's
   climbs.") is the Durable
   Object's read of everyone's copies (`preparePartyFloor`), read again when its people change or a floor ends (3 s later while a member's
   last floor is still being written); a change of plan un-readies everyone; START reads it again and must find the plan they readied for;
-  a seat whose account has been deleted holds it ("… Kick them to climb on"; not read again until a kick or a leave). Out without leaving (kicked, turned away, closed), you're told in the town or at home (`onTowerPartyOver`). Resign on a party's floor says what it costs you (match-exit.ts), and a floor you were away from too long says so back in the tower, with the life if it cost one ([party-words](../decisions/2026-12-30-tower-party-words.md)). Kick is refused from
+  a seat whose account has been deleted holds it ("… Kick them to climb on"; not read again until a kick or a leave). Out without leaving (kicked, turned away, closed), you're told in the town or at home (`onTowerPartyOver`). Resign on a party's floor says what it costs you (match-exit.ts), and a floor you were away from too long, or were kicked from, says so back in the tower, with the life if it cost one ([party-words](../decisions/2026-12-30-tower-party-words.md)).
+  Its end page then reads "You resigned", "You left floor N", no place, one way back; a floor you come back to shows its last move alone,
+  never the game from the start (hooks.ts `useReplay`); a phone's Kick takes a tap in 44 x 44 px, unseen (`.dk-kick::after`; [back-in](../decisions/2026-12-31-tower-back-in.md)). Kick is refused from
   START until the room says the floor is over (`towerFloorOn`; the view's `tower.floor`); should its word never come (a room nobody
   reached, or its call lost), the party asks the room every `TOWER_PARTY.floorCheckMs` (`takeFloorCheck`, the room's `partyBattleDone`)
   and ends the floor itself once the room has closed or reached its results. The leader

@@ -36,9 +36,9 @@ const env = { ENGINE: {} as never };
 /** 20 moves: the anchor and 19 others, 3 groups. */
 const all = legalMoves(START_FEN);
 /** A request sent now; its answer (or null) and when it came, from `t0`. */
-function ask(moves: readonly string[], t0: number) {
+function ask(moves: readonly string[], t0: number, extra: readonly string[] = []) {
   const out = { moves: undefined as unknown, at: 0 };
-  void serverJudgeAt(env, START_FEN, moves, 2_000_000, "audit").then((x) => {
+  void serverJudgeAt(env, START_FEN, moves, 2_000_000, "audit", undefined, undefined, extra).then((x) => {
     out.moves = x;
     out.at = Date.now() - t0;
   });
@@ -90,6 +90,36 @@ describe("the delta review 4 of #1194: the judges' split requests on the contain
     await vi.advanceTimersByTimeAsync(30_000);
     expect(three.map((x) => x.moves === null)).toEqual([false, false, true]);
   });
+
+  it("the server's added moves (JUDGES.checkExtra) go last, once the listed are in, at ENGINE_SERVER.extraSearch: two such requests at once are both answered in time; out of time alone, the listed moves' answer stands", async () => {
+    const listed = all.slice(0, 15);
+    const extra = all.slice(15, 18);
+    const t0 = Date.now();
+    const two = [ask(listed, t0, extra), ask(listed, t0, extra)];
+    await vi.advanceTimersByTimeAsync(30_000);
+    // (The first's added search finds the second's listed moves on the queue past its ENGINE_SERVER.extraMs: it goes without.)
+    expect(box.log.map((s) => s.nodes)).toEqual([1_500_000, 1_500_000, 1_500_000, 1_500_000, 500_000]);
+    expect(two.map((x) => (x.moves as unknown[]).length)).toEqual([15, 18]);
+    expect(Math.max(...two.map((x) => x.at))).toBeLessThanOrEqual(ENGINE_SERVER.requestMs);
+    // (The queue busy so long that only the listed moves are in time.)
+    box.queue = new ContainerQueue();
+    box.queue.search(Date.now(), 6_000_000);
+    const late = ask(listed, Date.now(), extra);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect((late.moves as unknown[]).length).toBe(15);
+  });
+
+  for (const [n, size] of [[4, 8], [3, 12], [2, 17]] as const)
+    it(`${n} lobbies' checks of ${size} moves at the same instant are all answered, with added moves as without`, async () => {
+      for (const extra of [[], all.slice(17, 20)]) {
+        box.queue = new ContainerQueue();
+        const t0 = Date.now();
+        const asks = Array.from({ length: n }, () => ask(all.slice(0, size), t0, extra));
+        await vi.advanceTimersByTimeAsync(40_000);
+        expect(asks.map((a) => a.moves !== null)).toEqual(Array(n).fill(true));
+        expect(Math.max(...asks.map((a) => a.at))).toBeLessThanOrEqual(ENGINE_SERVER.requestMs);
+      }
+    });
 
   it("the review of #1246, E1: a request whose turn comes after its 12 s takes none of the queue, so the one behind it is answered as if it weren't there", async () => {
     const t0 = Date.now();

@@ -8,19 +8,29 @@ import type { HunReply, HunRequest } from "./hunchess-worker.ts";
  * fight no longer filters an engine's choices. Stockfish isn't loaded on this screen.
  */
 
-/** In a row, how many times the engine failed to answer in time; at `GIVE_UP` the rest of the visit plays stand-in moves. */
+/** In a row, how many times the engine died or failed to answer in time (each time a new worker takes over); at `GIVE_UP` the rest of the visit plays stand-in moves. */
 let failures = 0;
 const GIVE_UP = 3;
 const broken = () => failures >= GIVE_UP;
 
 let worker: Worker | null = null;
 let nextId = 0;
-const waiting = new Map<number, (r: HunReply) => void>();
+const waiting = new Map<number, (r: HunReply | null) => void>();
 
 /** A test switch (`?stall=1`): the engine never answers, so the fight plays stand-in moves (the timeout path). */
 let stalled = false;
 export function stallEngine(on: boolean): void {
   stalled = on;
+}
+
+/** The worker died or went silent: whoever waits on it is told at once, and the next look starts a new one. */
+function drop(): void {
+  failures++;
+  worker?.terminate();
+  worker = null;
+  const all = [...waiting.values()];
+  waiting.clear();
+  for (const resolve of all) resolve(null);
 }
 
 function engineWorker(): Worker | null {
@@ -32,9 +42,7 @@ function engineWorker(): Worker | null {
       waiting.delete(e.data.id);
       resolve?.(e.data);
     };
-    worker.onerror = () => {
-      failures = GIVE_UP;
-    };
+    worker.onerror = drop;
   } catch {
     failures = GIVE_UP;
   }
@@ -56,13 +64,10 @@ function ask(game: FightSoFar, nodes: number, cfg: AutoChessSettings, timeoutMs:
   const w = engineWorker();
   if (!w || broken()) return Promise.resolve(null);
   // (Stalled: no answer comes, so the caller's timeout runs out, as with a stuck worker.)
-  if (stalled) return new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs));
+  if (stalled) return new Promise((resolve) => setTimeout(() => (failures++, resolve(null)), timeoutMs));
   const id = ++nextId;
   return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      waiting.delete(id);
-      resolve(null);
-    }, timeoutMs);
+    const timer = setTimeout(drop, timeoutMs);
     waiting.set(id, (r) => {
       clearTimeout(timer);
       resolve(r);
@@ -77,7 +82,8 @@ function ask(game: FightSoFar, nodes: number, cfg: AutoChessSettings, timeoutMs:
  */
 export async function enginePick(game: FightSoFar, allowed: readonly string[], cfg: AutoChessSettings = AUTOCHESS, timeoutMs = 4000): Promise<PickAnswer | null> {
   const r = await ask(game, cfg.fightNodes, cfg, timeoutMs);
-  if (!r || !r.move) {
+  if (!r) return null;
+  if (!r.move) {
     failures++;
     return null;
   }

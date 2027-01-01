@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { START_FEN, applyMove, type NetBoard } from "@chessroyale/chess";
 import { modeSettings } from "@chessroyale/core";
 import type { GameView } from "../src/game.ts";
-import { useReplay } from "../src/hooks.ts";
+import { seenKey, useReplay } from "../src/hooks.ts";
 import { NetMatch } from "../src/net.ts";
 import { El, stubPage } from "./fake-page.ts";
 
@@ -62,7 +62,7 @@ describe("a page back in a 50 v 50, by its messages", () => {
   });
 });
 
-describe("the replay as a 50 v 50's board comes up", () => {
+describe("the replay as a board comes up", () => {
   let steps: number[];
   beforeEach(() => {
     vi.useFakeTimers();
@@ -73,9 +73,9 @@ describe("the replay as a 50 v 50's board comes up", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });
-  /** The plies shown, one by one, as `board` comes up on a page that has never seen it. */
-  async function shown(board: NetBoard, settings: object) {
-    const match = { seen: new Map(), settings: { ...modeSettings("crowd"), ...settings }, boss: null } as unknown as GameView;
+  /** The plies shown, one by one, as `board` comes up on a page that has never seen it, or last saw it at ply `seen`. */
+  async function shown(board: NetBoard, settings: object, boss: object | null = null, seen?: number) {
+    const match = { seen: new Map(seen === undefined ? [] : [[seenKey(board), seen]]), settings: { ...modeSettings("crowd"), ...settings }, boss } as unknown as GameView;
     const Shows = () => {
       const { fen } = useReplay(match, board, 0);
       const ply = [...Array(board.ply + 1).keys()].find((n) => boardAt(n).fen === fen)!;
@@ -92,6 +92,12 @@ describe("the replay as a 50 v 50's board comes up", () => {
   });
   it("a running game shows its last move alone", async () => {
     expect(await shown(boardAt(12), { openingMoves: 4 })).toEqual([11, 12]);
+  });
+  it("a boss battle you're back in shows its last move alone (a tower floor from 51 up, no loading card before your move)", async () => {
+    expect(await shown(boardAt(12), { raid: true }, {})).toEqual([11, 12]);
+  });
+  it("in a boss battle you've been in all along, every move since you last saw the board still plays: two together, both", async () => {
+    expect(await shown(boardAt(12), { raid: true }, {}, 10)).toEqual([10, 11, 12]);
   });
   it("with no opening, from its first move on", async () => {
     expect(await shown(boardAt(1), { openingMoves: 0 })).toEqual([0, 1]);
