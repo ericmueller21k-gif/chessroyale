@@ -97,5 +97,5 @@ The lane's shipped numbers, unchanged, on 478 new people from June 2026 (outside
 ## In nearly every lane
 - **The planted engine is usually one network:** the full Stockfish, at different depths. Any reading fitted on its habits looks better than it will be. J5's page and this one are the exceptions: read those numbers first.
 - **Everybody's level is a Lichess rating.** This page reads 1 v 1 people 400 lower and 400 higher. The crowd's record and hard finds haven't been tried that way.
-- **A draw offer can hide a move.** The people lane found the fault in the game reader it uses; hard finds' move pattern looks the same to me (not tested).
+- **A draw offer can hide a move.** The people lane found the fault in the game reader it uses; hard finds' pattern has it too (tested): its judge cuts such a game at that move and never reads it wrongly, and the lane is counting how many games that touches.
 - **Our own games have clocks, devices and prizes that Lichess doesn't.** Nothing here has seen one.
