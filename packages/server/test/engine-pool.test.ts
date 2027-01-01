@@ -5,7 +5,7 @@ import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { createGuest, createSession, ensureSchema, identityHashes, publicProfile, recordResult, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { BEFORE_POOLING, LINKED, appeal, banCheck, caseOf, decide, eligibleForRanked, isLinked, purgeEvidence, raiseCase, recordFairPlay, reportPlayer, setCase, type CaseMailer } from "../src/fairplay.ts";
 import { fairPlayDigest, handleAdmin, longPooled, openCases, poolExport, poolPlayers } from "../src/admin.ts";
-import { lockPool, poolOf } from "../src/fairplay-pool.ts";
+import { lockPool, notePooled, poolOf } from "../src/fairplay-pool.ts";
 import { purgeDuelGames } from "../src/ranked.ts";
 import { forgetTopPlaces, topPlace } from "../src/ranked-schema.ts";
 import { deleteAccount } from "../src/account-data.ts";
@@ -963,6 +963,27 @@ describe("nobody sits pooled forever (Fable 2)", () => {
     expect(block.match(/<td>20 days<\/td>/g)?.length).toBe(20);
     expect(block).toContain(`<a href="/admin/fairplay?status=pool">81 more: the pool tab</a>`);
     expect(page.slice(page.indexOf("<h2>Cases</h2>"))).toContain(">Rev<");
+  });
+
+  it("a player listed for their games, before the days: first in the block, and it says the games, not 0 days", async () => {
+    const now = T0 + 40 * DAY;
+    vi.setSystemTime(now);
+    const { sql, d1 } = memoryDb();
+    await ensureSchema(sql, d1);
+    const eric = await player(sql, "Eric");
+    for (let i = 0; i < 25; i++) await setCase(sql, (await player(sql, `L${i}`)).id, "pool", "detection", "level ban", now - 20 * DAY, null, "1v1");
+    const busy = await player(sql, "Busy");
+    await setCase(sql, busy.id, "pool", "detection", "level ban", now - DAY / 2, null, "1v1");
+    const games = FAIRPLAY.anticheat.release.personAfterGames;
+    await notePooled(sql, busy.id, now - DAY / 2, games, now);
+    expect((await longPooled(sql, now))[0]).toEqual({ userId: busy.id, name: "Busy", reason: "level ban", days: 0, games });
+    const env = { DB: d1, ADMIN_EMAILS: "eric@example.com" };
+    const cookie = `hc_session=${await createSession(sql, eric.id, now)}`;
+    const open = async (q: string) => await (await handleAdmin(new Request(`https://hunchess.test/admin/fairplay${q}`, { headers: { cookie } }), env))!.text();
+    const page = await open("");
+    expect(page.slice(page.indexOf("no lock (26): a person decides</h2>"), page.indexOf("<h2>Cases</h2>"))).toMatch(new RegExp(`^[^]{0,200}>Busy</a></td><td>${games} games</td>`));
+    expect(await open("?status=all")).toContain(`pooled ${games} games, no lock`);
+    expect(page).not.toContain("0 days,");
   });
 
   it("500 watches updated since never push a review or a ban's appeal off the open list: the priority's order comes before the limit (the #1169 delta review's S2, D6; the #1177 review's S2, F1)", async () => {

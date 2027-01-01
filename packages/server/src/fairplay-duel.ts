@@ -1012,6 +1012,7 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
     }
   }
   const sides: DeepAsk[] = [];
+  const ended = new Set<string>();
   for (const cand of duelDeepOrder(cands)) {
     if (sides.length >= want) break;
     if (slot && slot.n > 1 && slotOf(cand.row.id, slot.n) !== slot.k) continue;
@@ -1019,12 +1020,14 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
     const moves = splitMoves(cand.row);
     const plies = s.L === undefined ? [] : deepPlies(s, moves, cand.c);
     if (!plies.length) {
-      await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${cand.c}.want', '$.${cand.c}.t') WHERE id = ?`, cand.row.id);
-      await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE id = ?`, cand.row.id);
+      await stop(cand.row, cand.c);
+      ended.add(cand.userId);
       continue;
     }
     sides.push({ game: cand.row.id, side: cand.c, moves, level: s.L!, ...(s.T !== undefined ? { top: s.T } : {}), plies });
   }
+  // (Their level again, as after a read: a pooled player's release may have waited only for a side with nothing to read.)
+  for (const userId of ended) await duelRelevel(sql, userId, now);
   return { sides };
 }
 
@@ -1059,7 +1062,11 @@ export async function residentDeep(sql: Sql, body: unknown, now: number): Promis
       row.id,
     );
     await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE id = ?`, row.id);
-    if (gone) console.log(`fair play 1 v 1: the deep check failed ${f} times on game ${row.id} (${c}); the devices' numbers stand`);
+    if (gone) {
+      console.log(`fair play 1 v 1: the deep check failed ${f} times on game ${row.id} (${c}); the devices' numbers stand`);
+      // (Nothing of it waits now: a pooled player's release may have waited only for this game.)
+      await duelRelevel(sql, c === "w" ? row.white_id : row.black_id, now);
+    }
     return { ok: true, done: false };
   }
   const moves = splitMoves(row);
@@ -1241,7 +1248,8 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
     const row = await sql.first<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE id = ?`, id);
     const c: Color | null = row?.white_id === userId ? "w" : row?.black_id === userId ? "b" : null;
     const had = row && c ? (parseJson<Checks>(row.checked) ?? {})[c] : undefined;
-    if (row && c && had && !had.dm && (had.src ?? "server") !== "server") await want(sql, id, c, had.want ?? "past Maia's range at watch: the deep check reads it", 1);
+    // (Never one the deep check gave up on: it would be asked again at once, for good.)
+    if (row && c && had && !had.dm && (had.f ?? 0) < FAIRPLAY.duel.deep.failTries && (had.src ?? "server") !== "server") await want(sql, id, c, had.want ?? "past Maia's range at watch: the deep check reads it", 1);
   }
   // (A game of theirs in the window still waiting for its prices can't lower their level: it stays as it was, the tab and the case page
   // with it, until the prices come. The v2 review's S1. Only a level kept after the case's last decision: the delta review's N3.)
@@ -1321,6 +1329,9 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
   return "none";
 }
 
+/** A kept level (`fairplay_duel` d, their case c) nobody has decided on since: a release in the same pass is stamped with the same time, so at it counts. */
+const UNDECIDED = "(c.decided_at IS NULL OR c.decided_at < d.at)";
+
 /**
  * The review page's 1 v 1 tab: players at watch or review, with their numbers (none a person has decided on since: their next check says).
  * Reviews first, then by the level's strongest reason (core duelLevel's `signals.strongest`: its evidence over its bar), then the main
@@ -1329,7 +1340,7 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
 export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: string; name: string | null; level: string; score: number; at: number; status: string | null; reasons: string[]; signals: DuelVerdict["signals"] | null }[]> {
   const rows = await sql.all<{ user_id: string; level: string; score: number; verdict: string; at: number; name: string | null; status: string | null }>(
     `SELECT d.user_id, d.level, d.score, d.verdict, d.at, u.name, c.status FROM fairplay_duel d LEFT JOIN users u ON u.id = d.user_id
-     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE c.decided_at IS NULL OR c.decided_at <= d.at
+     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE ${UNDECIDED}
      ORDER BY CASE d.level WHEN 'review' THEN 0 ELSE 1 END, COALESCE(json_extract(d.verdict, '$.signals.strongest.over'), 0) DESC, d.score DESC LIMIT ?`,
     limit,
   );
@@ -1340,14 +1351,14 @@ export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: str
 }
 
 /**
- * The daily digest's 1 v 1 line (alerts.ts through admin.ts fairPlayDigest): players flagged, games waiting to settle (for their devices
+ * The daily digest's 1 v 1 line (alerts.ts through admin.ts fairPlayDigest): players flagged (the tab's), games waiting to settle (for their devices
  * or our program) and the oldest's age, sides waiting for the deep check by tier, games waiting for the human-move check's prices. "⚠️"
  * first when the oldest game waiting to settle is `duel.alertHours` past our program's wait, or a game settled that long ago still isn't
  * priced (the residents' program is down: detection is quietly stopping; the review's S4).
  */
 export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
   const d = FAIRPLAY.duel;
-  const flagged = await sql.all<{ level: string; n: number }>("SELECT level, COUNT(*) AS n FROM fairplay_duel GROUP BY level");
+  const flagged = await sql.all<{ level: string; n: number }>(`SELECT d.level, COUNT(*) AS n FROM fairplay_duel d LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE ${UNDECIDED} GROUP BY d.level`);
   const settle = await sql.first<{ n: number; oldest: number | null }>("SELECT COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL");
   const waits = await sql.all<{ t: number; n: number; oldest: number }>("SELECT server_wait AS t, COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE server_wait > 0 GROUP BY server_wait ORDER BY server_wait");
   const pricing = await sql.first<{ n: number; oldest: number | null; at: number | null }>("SELECT COUNT(*) AS n, MIN(ended_at) AS oldest, MIN(fair_at) AS at FROM ranked_1v1_games WHERE human_wait > 0");

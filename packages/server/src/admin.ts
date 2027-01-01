@@ -134,6 +134,8 @@ export interface CaseRow {
    * such a case). The "open" list never has one: they're the page's own block above it (longPooled; the #1169 review's M2).
    */
   pooledDays: number | null;
+  /** Listed for this many read pool games, before the days. */
+  pooledGames?: number;
   /** A pooled player's possible new account, its link alive (fairplay.ts LINK_LIVE): a person's, never the reviewer's (the review's M1). */
   linked: boolean;
 }
@@ -157,21 +159,27 @@ const longCutoff = (now: number) => now - FAIRPLAY.anticheat.personAfterDays * D
 
 const LONG = `Pooled ${FAIRPLAY.anticheat.personAfterDays} days or ${FAIRPLAY.anticheat.release.personAfterGames} games`;
 
+/** Why one of LONG_POOLED's is listed: their games when they aren't in for the days yet. */
+const byGames = (since: number, now: number) => (since > Math.floor(longCutoff(now)) ? { games: FAIRPLAY.anticheat.release.personAfterGames } : {});
+const longFor = (p: { days: number; games?: number }) => (p.games ? `${p.games} games` : `${p.days} days`);
+
 /** One of longPooled's players. */
 export interface LongPooled {
   userId: string;
   name: string;
   reason: string | null;
   days: number;
+  /** Listed for this many read pool games, before the days. */
+  games?: number;
 }
 
-/** The pooled players with no lock for `personAfterDays` or more (LONG_POOLED), the longest in first, with how many days. */
+/** The pooled players a person decides (LONG_POOLED): first those here for their games before the days, then the longest in, with how many days. */
 export async function longPooled(sql: Sql, now: number): Promise<LongPooled[]> {
   const rows = await sql.all<{ user_id: string; name: string; reason: string | null; since: number }>(
     `SELECT c.user_id, u.name, c.reason, ${POOLED_SINCE("c")} AS since FROM fairplay_cases c JOIN users u ON u.id = c.user_id
-     WHERE ${LONG_POOLED("c", longCutoff(now))} ORDER BY since, c.user_id`,
+     WHERE ${LONG_POOLED("c", longCutoff(now))} ORDER BY since > ${Math.floor(longCutoff(now))} DESC, since, c.user_id`,
   );
-  return rows.map((r) => ({ userId: r.user_id, name: r.name, reason: r.reason, days: Math.floor((now - r.since) / DAY) }));
+  return rows.map((r) => ({ userId: r.user_id, name: r.name, reason: r.reason, days: Math.floor((now - r.since) / DAY), ...byGames(r.since, now) }));
 }
 
 /** The case lists (the page's tabs, the API's `status`). */
@@ -234,6 +242,7 @@ export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[nu
       openAppeal: appeal,
       priority: (appeal ? 300 : 0) + (c.status === "review" ? 200 : c.status === "watch" ? 100 : 0) + 5 * cheating + (maxScore ?? 0),
       pooledDays: c.long ? Math.floor((now - c.since) / DAY) : null,
+      ...(c.long && c.since > Math.floor(longCutoff(now)) ? { pooledGames: FAIRPLAY.anticheat.release.personAfterGames } : {}),
       linked: !!c.linked,
     });
   }
@@ -1104,7 +1113,7 @@ ${appeals.length ? `<h2>Appeals waiting (${appeals.length})</h2><div class="card
     .join("")}</table></div>` : ""}
 ${long.length ? `<h2>${LONG}, no lock (${long.length}): a person decides</h2><div class="card scroll"><table><tr><th>Player</th><th>Pooled</th><th>Why</th></tr>${long
     .slice(0, LONG_SHOWN)
-    .map((p) => `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${p.days} days</td><td class="wrap">${esc(p.reason)}</td></tr>`)
+    .map((p) => `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${longFor(p)}</td><td class="wrap">${esc(p.reason)}</td></tr>`)
     .join("")}${long.length > LONG_SHOWN ? `<tr><td colspan="3"><a href="/admin/fairplay?status=pool">${long.length - LONG_SHOWN} more: the pool tab</a></td></tr>` : ""}</table></div>` : ""}
 <form class="row" method="get" action="/admin/fairplay/find"><input type="text" name="q" placeholder="A player's id or profile link" aria-label="A player's id or profile link"><button>Open</button></form>
 <h2>Cases</h2><nav>${tabs}</nav>
@@ -1112,7 +1121,7 @@ ${pool ? poolSection(pool) : bosses ? bossSection(bosses) : duels ? duelSection(
 ${cases.length ? cases
     .map(
       (c) =>
-        `<tr><td><a href="/admin/fairplay/case/${esc(c.userId)}">${esc(c.name)}</a>${c.openAppeal ? ' <span class="pill">appeal</span>' : ""}${c.linked ? ' <span class="pill">linked</span>' : ""}</td><td class="${esc(c.status)}">${esc(c.status)}</td><td class="wrap">${c.pooledDays !== null ? `<b class="pool">pooled ${c.pooledDays} days, no lock</b>: a person decides<br>` : ""}${esc(c.reason)}</td><td>${c.cheatingReports} (${c.reports} all)</td><td>${c.maxScore ?? ""}</td><td>${c.latestPerf ?? ""}</td><td>${c.matches}</td><td>${when(c.updatedAt)}</td></tr>`,
+        `<tr><td><a href="/admin/fairplay/case/${esc(c.userId)}">${esc(c.name)}</a>${c.openAppeal ? ' <span class="pill">appeal</span>' : ""}${c.linked ? ' <span class="pill">linked</span>' : ""}</td><td class="${esc(c.status)}">${esc(c.status)}</td><td class="wrap">${c.pooledDays !== null ? `<b class="pool">pooled ${longFor({ days: c.pooledDays, games: c.pooledGames })}, no lock</b>: a person decides<br>` : ""}${esc(c.reason)}</td><td>${c.cheatingReports} (${c.reports} all)</td><td>${c.maxScore ?? ""}</td><td>${c.latestPerf ?? ""}</td><td>${c.matches}</td><td>${when(c.updatedAt)}</td></tr>`,
     )
     .join("") : `<tr><td colspan="8" class="muted">Nothing here.</td></tr>`}</table></div>`}
 <h2>Recent decisions</h2><div class="card scroll"><table><tr><th>When</th><th>Player</th><th>Action</th><th>By</th><th>Reason</th></tr>

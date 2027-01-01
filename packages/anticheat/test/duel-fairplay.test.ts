@@ -792,7 +792,7 @@ describe("a game's first moves alone never make a review (`guard`, Jan 1)", () =
     const v = duelLevel(games(0, d.guard.after), 1500, NOW);
     expect(v.level).toBe("watch");
     expect(v.signals.reviewEvidence).toBeGreaterThanOrEqual(d.levels.review);
-    expect(v.reasons.join("\n")).toMatch(/first moves/);
+    expect(v.reasons.join("\n")).toMatch(/not enough on the later moves alone/);
     expect(duelLevel(games(0, d.guard.after), 1500, NOW, off).level).toBe("review");
   });
 

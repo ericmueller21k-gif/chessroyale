@@ -1323,7 +1323,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     ...(timingWatch
       ? [`their timing reads as a relay: score ${timing.score} over ${timing.moves} moves (the bar ${d.timing.watch}, a watch only: a bad connection or a slow phone changes timing too)`]
       : []),
-    ...(guarded ? [`past a review's bar on their games' first moves: the moves after the first ${d.guard.after} counted ones don't read as an engine's by themselves (the bar ${d.guard.evidence}), so a watch`] : []),
+    ...(guarded ? [`past a review's bar, but not enough on the later moves alone (after each game's first ${d.guard.after} counted ones; the bar ${d.guard.evidence}), so a watch`] : []),
     ...(lied ? [`their device's numbers differed from our program's on the same build in games against ${disputes} different opponents`] : []),
     `facts for a person, never scored: strength ${perf ?? "?"} against ${expected ?? "?"} for their rating; results ${points} of ${rated.length} against ${signals.expectedPoints} expected${z === null ? "" : ` (z ${z})`}; rating ${signals.from ?? "?"} to ${signals.to ?? "?"} over their last ${h.anchor.games} games; ${mistakes.made} mistakes against ${mistakes.expected} a person at their level makes${mistakes.z === null ? "" : ` (z ${mistakes.z})`}; ${away} page switches while moving${disputes && !lied ? `; their device's numbers differed from our program's on the same build in games against ${disputes} different opponents` : ""}`,
   ];

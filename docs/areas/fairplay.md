@@ -40,11 +40,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     re-check skips them. A person reviews them for a ban.
   - **1 v 1's release** (a "1v1" row; `FAIRPLAY.anticheat.release`): once their pool games are likelier a person's than any of three engine
     users' (`engine`: 3 moves in 10, 1 game in 3 from start to end, 2nd and 3rd choices 3 moves in 10), by `evidence` 2 (7 to 1)
-    over at least `games` (4) deep-checked games and `moves` (30) counted moves, and below watch together. A player whose first moves keep the sum up is released on the moves past
+    over at least `games` (4) games with a counted move and `moves` (30) counted moves, and below watch together. (At these odds the sums
+    need five games by themselves.) A player whose first moves keep the sum up is released on the moves past
     each game's first `after` (4) alone, at stricter odds (`later` 3.5, 33 to 1). Every counted move adds up, so a short game counts for what it
-    has; a game the deep check gave up on is passed over. The newest `release.read` (60) pool games since the pooling are read, however
+    has; a game the deep check gave up on counts on the devices' numbers, and the player is read again as it gives up. The newest `release.read` (60) pool games since the pooling are read, however
     old (the delta review's D1). Or the newest `release.long.games` (10) deep-checked games of `long.minCounted` (12) counted moves or more, below
-    watch together, whatever the sums say (the rule before Jan 2027). Nothing is decided while a game waits for prices or the deep check.
+    watch together, whatever the sums say (the rule before Jan 2027; here a game the deep check gave up on is passed over). Nothing is decided while a game waits for prices or the deep check.
   - **Still pooled after `release.personAfterGames` (20) read games**, neither locked nor released: a person decides. One log line a stay
     (`notePooled`) puts them in the "nobody sits pooled forever" list below; nothing changes for the player.
     Why all of this: [the decision](../decisions/2027-01-01-duel-pool-rules.md). The rules before Jan 2027 are kept for the

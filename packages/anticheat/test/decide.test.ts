@@ -224,10 +224,22 @@ describe("a pooled player's pool games", () => {
     expect(r).toMatchObject({ action: "none", lock: null, release: null });
   });
 
-  it("below watch together still holds: games the live rules would watch release nobody", () => {
-    const games = [...clean(8), between(30, 8, 14)];
+  it("below watch together holds somebody every sum would free: one game of help among twenty clean ones", () => {
+    const games = [...clean(20), between(30, 8, 14)];
+    const r = poolRead(games, 1500, NOW, pooled);
+    // (Sure enough both ways, whole games and later moves, and ten long games: only the level of the games together says no.)
+    expect(r.release!.all.person).toBeGreaterThanOrEqual(R.evidence);
+    expect(r.release!.later.person).toBeGreaterThanOrEqual(R.later);
     expect(duelLevel(games, 1500, NOW).level).not.toBe("none");
-    expect(poolRead(games, 1500, NOW, pooled).action).toBe("none");
-    expect(games.every((g) => g.moves.every((m) => duelSkip(m) === null))).toBe(true);
+    expect(r.action).toBe("none");
+    expect(poolRead(clean(20), 1500, NOW, pooled).action).toBe("release");
+  });
+
+  it("`release.games` games at least, however sure: a bar of its own if the odds are ever set lower", () => {
+    // (At today's odds the sums need five games by themselves: no game counts for more than 1.5 to 1 against an engine in one game of three.)
+    const easy = { ...s, release: { ...R, evidence: 0.1, later: 0.1 } } as unknown as typeof s;
+    expect(poolRead(clean(R.games - 1), 1500, NOW, pooled, 0, easy)).toMatchObject({ action: "none", why: expect.stringMatching(/^3 of 4 pool games/) });
+    expect(poolRead(clean(R.games), 1500, NOW, pooled, 0, easy).action).toBe("release");
+    expect(ENOUGH).toBeGreaterThan(R.games);
   });
 });
