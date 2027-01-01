@@ -1,13 +1,13 @@
 # Adding up (J2, claude/anticheat-sum)
 
-**Handoff (Jan 1, 02:30Z, final but for July's rerun)**
+**Handoff (Jan 1, 02:40Z, final)**
 1. **No sum of these readings beats the best single one by a gain clear of chance that also holds up.** Two were tried frozen on unseen people, `added` (July and October) and `two keys` (October). Both failed the rules written beforehand.
 2. The five readings are nearly one: among honest people the refit goes with three of the other four at 0.74 to 0.97 after 10 games, in all three months.
-3. **The baseline for case readers A and B is one reading: the refit from the 5th judged move on.** With about 1 in 100 honest people over, it finds 52% (August), 47% (July) and 73% (October) of the five faint kinds after 10 games.
+3. **The baseline for case readers A and B is one reading: the refit from the 5th judged move on.** With about 1 in 100 honest people over, it finds 52% (August), 50% (July) and 73% (October) of the five faint kinds after 10 games.
 4. Which moves are read matters far more than how they're added. Anything that counts a game's first 4 judged moves flags honest people who prepare 2 moves in every game.
 5. For J1's file: averaging the odds does no better than that one reading, and did worse on October's people (-24 points, range -28 to 3). Averaging is the director's decision and stays; the refit alone would be simpler.
 6. The deep check adds little of its own (59 sides with engine moves, 60 honest ones).
-7. Still to come: the duel lane's rerun of July with engine users on more people. It can change July's catches, not its honest counts.
+7. July was run again by the duel lane with every engine move filled in, and `added` still fails.
 8. Code: `packages/sim/scripts/anticheat-sum/`: `sum.ts` (the table; every rule and verdict in its header), `plain.ts`, `deep-read.ts`, `august.json` (frozen weights). Input: `anticheat-ideas/read.ts` with ROWS_OUT. That file and `deep.ts` are the ideas lane's, changed here.
 9. No player's data is on the branch. Checks run: the typecheck of packages/sim. No unit tests or e2e cover these scripts.
 10. Next, if anyone goes on: new kinds of evidence rather than new sums of these five, and far more honest people.
@@ -16,10 +16,10 @@
 **`added`.** Rule: more of the five faint kinds than refit from the 5th, with the range above 0, at 10 or 20 games.
 | | July 5 games | July 10 | July 20 | October 10 | October 20 |
 |---|---|---|---|---|---|
-| Honest people / engine users put on | 274 / 214 | 267 / 127 | 98 / 17 | 70 / 70 | 59 / 17 |
-| **Added, gain (95% range), points** | 1 (-6 to 14) | 5 (-17 to 10) | -2 (-13 to 6) | -9 (-14 to 0) | 11 (-17 to 15) |
-| Averaged odds | 5 (-8 to 13) | 1 (-24 to 10) | -9 (-18 to 5) | -24 (-28 to 3) | 9 (-24 to 13) |
-| Fitted weights | 2 (-7 to 12) | 2 (-20 to 8) | -4 (-18 to 7) | -10 (-15 to 2) | 9 (-22 to 13) |
+| Honest people / engine users put on | 274 / 218 | 267 / 188 | 98 / 32 | 70 / 70 | 59 / 17 |
+| **Added, gain (95% range), points** | 1 (-7 to 14) | 5 (-15 to 10) | -2 (-15 to 6) | -9 (-14 to 0) | 11 (-17 to 15) |
+| Averaged odds | 6 (-9 to 13) | 2 (-23 to 9) | -7 (-20 to 7) | -24 (-28 to 3) | 9 (-24 to 13) |
+| Fitted weights | 3 (-7 to 12) | 2 (-18 to 7) | -3 (-14 to 7) | -10 (-15 to 2) | 9 (-22 to 13) |
 | Honest over August's bar (set for 1 in 100), added | 5 | 6 | 3 | 0 | 1 |
 
 July's 5 games compare with the best single reading there, and July's other columns with refit from the 5th.
@@ -46,7 +46,7 @@ With the flat table the gain at 20 games is above 0, on 17 people with engine us
 | **Faint kinds, average** | 31 | 75 | 73 | 55 | 69 | 32 | 64 | 50 | 63 | 70 |
 | Honest over with 2 prepared, of 70 | 12 | 48 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 8 |
 
-July's faint average after 10 games, 3 of 267 honest over in each column: levels 25, refit+move late 59, refit from the 5th 47, added 52, averaged 49, weighted 49.
+July's faint average after 10 games, 3 of 267 honest over in each column: levels 28, refit+move late 58, refit from the 5th 50, hard 43, level and share 48, runs 47, added 55, averaged 53, weighted 52. At 20 games (1 of 98 over, engine users on 32): refit from the 5th 72, level and share 78, added 70.
 
 ## August: 340 real honest people, simulated engine users on their positions
 Clean by Lichess's marks; they had already been used to judge `refit+move`, and here they chose the sum. Every column has its own bar, set so that 3 of 340 honest people are over (3 of 334 at 10 games, 1 of 106 at 20).
