@@ -18,6 +18,12 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 06:48Z.** #2006 contact form MERGED (main de5ce48e4), live, /contact looked at on a phone and a computer. Main's whole run 53101795331 is on it (older main runs canceled: it covers them).
+  - **#2015 clashes with main in ONE line** (UPDATED in Legal.tsx, keep January 1, 2027). J1 makes the merge locally and waits for my "push": #2015's run on 7d6b959e0 finishes first. **Call:** if that run is green, the join (a date line only) merges on green units and `check`, without another whole run; main's run covers it.
+  - Weekly Cup's author is joining main (alerts.ts, account-data.test.ts), then PR full-e2e.
+  - Not engines N1 + N2: patch notes/patches/not-engines/pairs-many-and-looked.patch, being reviewed by session_01JuCWRu92CfutZebws6CKz6.
+  - J5: bars held on 1,109 honest pairs; trigger dropped; last job is games 3 to 6 for every engine.
+
 - **Jan 1, 06:28Z.** MERGED, live and looked at: #2000 Battle Tower (1e8a728d1), #2013 with #2001 Auto chess, Snowman, puzzles, tutorials (main 3f4bb521c). Open: #2006 contact form (3 shards left), #2014 judges, #2015 the anti-cheat join. J1's six follow-up patches are all reviewed (SHIP). Main's whole run goes on 3f4bb521c.
 
 - **Jan 1, 06:17Z. Two-game rule: bar B picked** (notes/anticheat/duel.md, end); the 1 v 1 helper builds it on #2015's head, then units, frozen numbers, J4's unseen half (run 53098601130), review, PR. Final table to Eric before it goes live.
