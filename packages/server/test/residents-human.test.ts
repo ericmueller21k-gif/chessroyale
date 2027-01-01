@@ -114,6 +114,14 @@ describe("the quick moves at the lower level (logged only)", () => {
     expect(Date.now() - t).toBeLessThan(2000);
   });
 
+  it("a fast player's long game keeps the answers that came in time (55 quick moves at 80 ms each)", async () => {
+    const long = line(3, 126);
+    const plies = Array.from({ length: 55 }, (_, i) => ({ ply: 8 + 2 * i, near: [], good: [], quick: 1 as const }));
+    const got = await quickSide(maia(() => new Promise((r) => setTimeout(() => r({ best: "a", moves: [{ move: "zz", p: 0.5 }], ms: 80 }), 80))), { ...ask, moves: long, plies });
+    expect(Object.keys(got).length).toBeGreaterThan(20);
+    expect(Object.keys(got)).toEqual(plies.slice(0, Object.keys(got).length).map((p) => String(p.ply)));
+  }, 20_000);
+
   it("the real program: a Maia stuck on a quick move costs neither the prices nor the next side, which gets a fresh one", async () => {
     const { work, eng } = humanWork();
     try {
