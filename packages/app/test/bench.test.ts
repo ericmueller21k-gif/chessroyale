@@ -56,7 +56,7 @@ describe("the bench's recorder", () => {
 describe("the bench's numbers", () => {
   it("reads from the ply asked on, premoves left out", () => {
     const s = summarize([run([at(2, 60_000), at(12, 1_000), at(14, 3_000, { away: 500 }), at(16, 5_000), at(18, 10, { pre: true, touch: null, touches: 0 })])], 12);
-    expect(s).toMatchObject({ n: 3, premoves: 1, middle: 3, quick: 1 / 3, left: 1 / 3, hand: 0.4, takebacks: 0 });
+    expect(s).toMatchObject({ n: 3, premoves: 1, middle: 3, quick: 2 / 3, left: 1 / 3, hand: 0.4, takebacks: 0 });
     expect(s.touch).toBeCloseTo(2.6);
     expect(s.spread).toBeCloseTo((4.6 - 1.4) / 3);
   });

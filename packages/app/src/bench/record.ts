@@ -49,7 +49,7 @@ export interface BenchFile {
   v: 1;
   /** Six digits drawn on the device, so that two files never get mixed up. */
   id: string;
-  /** Which game came first. */
+  /** Which kind they played first. */
   first: RunKind;
   device: "touch" | "mouse";
   /** Where the second board was. */
@@ -133,7 +133,7 @@ export interface Summary {
   middle: number;
   low: number;
   high: number;
-  /** The share of moves made in under 2 seconds. */
+  /** The share of moves made within 3 seconds: copied ones are thought to take longer. */
   quick: number;
   /** How uneven the times are: the distance from low to high, over the middle. */
   spread: number;
@@ -166,7 +166,7 @@ export function summarize(games: readonly Run[], fromPly: number): Summary {
     middle,
     low,
     high,
-    quick: share(s.filter((x) => x < 2).length),
+    quick: share(s.filter((x) => x <= 3).length),
     spread: middle > 0 ? (high - low) / middle : NaN,
     touch: quantile(touched.map((m) => m.touch! / 1000), 0.5),
     hand: quantile(touched.map((m) => (m.ms - m.touch!) / 1000), 0.5),
