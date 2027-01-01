@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, ~04:40Z.** Eric ANSWERED on 296 (my decision, wrong, what's saved, what isn't). Saved by helpers: control 3, control 4, full file, not-engines, speed (on claude/anticheat-speed 0d6ad3640, reports/anticheat-speed-saved), needs-you. STILL OWED: 1 v 1 step 2, People, honest edge's frozen.json. When they're in, tell him and name what didn't make it. Judges' raw results can be made again (script pushed). Speed's reports draft c86894bd3 was blocked by its permission check; #2007 does that rule instead.
+- **#1997 (9fbbef7ef) and #2007 (0e25e3803) MERGED.** #2006's helper is joining main. Judges' author is doing A, B, C, D on claude/anticheat-judges. After #2007: J1 (full file) is next when a slot frees.
+- Helpers still say "GitHub shows public": the answer is in CLAUDE.md on #2009; get it in soon.
+
 - **Jan 1, ~04:35Z: FULL CHECK THAT EVERYTHING IS ON GITHUB** (Eric, message 296). Main and every branch: pushed. This machine: five old local branches and three old joins are in main already; saved now: one finisher drawing (`patches/local/`), two load reports (`reports-load/`), my scripts (`tools/scratch/`). Ten helpers asked to push what sat only on their machines (1 v 1, People, needs-you, judges, speed, not-engines, control 3 and 4, full file, honest edge): read their replies, then tell Eric. The old "by message only" lines are out of the briefs.
 - **Judges' second review: NOT YET** (two small fixes A and B, and C: the device names its build, decided YES, optional field). Write-up on review/anticheat-judges daf1756e.
 - **#1997** whole run 20 shards, 0 failed, 0 flaky: merging.
