@@ -115,9 +115,9 @@ export const EVENT_COLUMNS: { table: string; column: string; type: string; then?
   // When the round being played starts (its games' clocks; core's roundStartAt, the Weekly Cup audit's issue 4): set with the round as
   // it's paired, shown on the page until then. `round_at` stays the pairing's own time (its claim).
   { table: "events", column: "round_starts_at", type: "INTEGER" },
-  // When a person first signed the event off: from then on its prizes are final, also while a cleared player's own sign-off is pending
-  // (the review's N1). With it, once: a prize left in the old `person` status (gone since the audit's fixes) waits for the sign-off like
-  // any checked prize, so it's never skipped (N4).
+  // When a person first signed the event off, kept when it waits for another sign-off (a player who moved up or was cleared). With it,
+  // once: a prize left in the old `person` status (gone since the audit's fixes) waits for the sign-off like any checked prize, so it's
+  // never skipped (N4).
   {
     table: "events",
     column: "signed_off_at",
@@ -127,4 +127,19 @@ export const EVENT_COLUMNS: { table: string; column: string; type: string; then?
   // A token every write the places and prizes are worked out from replaces (events.ts rework, payPrize, signOff, undoDisqualify): rework
   // writes only while it's the one it read, so two disqualifications at once never write over each other (the review's M1).
   { table: "events", column: "version", type: "TEXT" },
+  // 1: the deep check hasn't read every one of the winner's event games, so the prize waits at the sign-off (events.ts WAITS_SQL) until it
+  // has or a person pays it anyway. With it, once: the prizes checked before this whose note says so, and the other ones not signed off
+  // yet go back to their checks, which ask for every game now.
+  {
+    table: "event_payouts",
+    column: "unread",
+    type: "INTEGER NOT NULL DEFAULT 0",
+    then: [
+      "UPDATE event_payouts SET unread = 1 WHERE status = 'checked' AND why IS NOT NULL AND why NOT LIKE 'The payout failed%'",
+      "UPDATE event_payouts SET status = 'held', why = NULL, asked_at = NULL WHERE status = 'checked' AND unread = 0 AND event_id IN (SELECT id FROM events WHERE status = 'checking')",
+    ],
+  },
+  // Whether the chest was in what's paid (as `paid_coins` for the coins): a player who moves up after being paid is owed the rest (events.ts
+  // rework). With it, once: the prizes paid before this.
+  { table: "event_payouts", column: "paid_chest", type: "INTEGER NOT NULL DEFAULT 0", then: ["UPDATE event_payouts SET paid_chest = chest WHERE paid_at IS NOT NULL"] },
 ];

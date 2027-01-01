@@ -12,12 +12,14 @@ import {
   entriesOf,
   eventRow,
   eventsList,
+  gameIdsOf,
   gamesOf,
   logEvent,
   openChest,
   openGames,
   pagePublic,
   pastEvents,
+  payWaiting,
   pointsOf,
   prizeChangeRefusal,
   register,
@@ -30,13 +32,19 @@ import {
   signOffFacts,
   signUpAtFor,
   undoDisqualify,
+  waitText,
+  waitingCardOf,
   unregister,
   withdraw,
   youIn,
   type EntryRow,
   type EventRow,
   type PayoutRow,
+  type WaitingRow,
+  prizeCount,
+  dueOf,
 } from "./events.ts";
+import { cupReading, type CupReading } from "./fairplay-duel.ts";
 import { isPaused } from "./kill-switches.ts";
 import type { Env } from "./index.ts";
 
@@ -213,6 +221,15 @@ async function featured(env: Env, sql: Sql, now: number): Promise<CupFeatured | 
 
 // ---------------- The admins' page ----------------
 
+/** A winner's Cup games read on their own (fairplay-duel.ts cupReading), as the sign-off card shows them. */
+function readingCell(r: CupReading | null): string {
+  if (!r) return "couldn't be read";
+  if (!r.moves) return `none of ${r.played} weighed yet`;
+  const mark = r.mark === "over" ? "<b>Over the bar in these games</b><br>" : r.mark === "near" ? "<b>Just under the bar</b><br>" : "";
+  return `${mark}${r.read} of ${r.played} games, ${r.moves} moves<br>${r.reads.map((x) => `${x.what}: ${x.evidence.toFixed(1)} (honest ${x.honest}, bar ${x.bar})`).join("<br>")}`;
+}
+const READING_NOTE = `Cup games read: fair play's 1 v 1 check on these games alone. In real games, 999 in 1,000 honest players stay under the "honest" number. The bar is where a review starts. "Just under the bar" marks a winner past the honest number, or at a watch. It's for you to weigh and holds nothing by itself.`;
+
 async function wakeEvent(env: Env, id: string) {
   if (env.EVENTS) await env.EVENTS.get(env.EVENTS.idFromName(id)).wake(id).catch(() => undefined);
 }
@@ -222,7 +239,8 @@ async function wakeEvent(env: Env, id: string) {
  *   - **Waiting for sign-off:** each finished event with what the person deciding needs (the field's size, games played against forfeits
  *     and their lengths, and each prize's player: age, rated games, fair play, reports, their games, devices shared with other entrants),
  *     Disqualify on each prize and Undo on each disqualified player, and Sign off and pay all (greyed while fair play's checks run). Nothing
- *     is paid before it.
+ *     is paid before it. A prize fair play still holds says why and has its own press, Pay this prize anyway; the others are paid
+ *     without it.
  *   - **This week and next:** each event's controls (cancel with a line players read, move the start, one event's prize table, pause or
  *     resume pairing, end early with no prizes); while one runs, set a board's result, remove a player, disqualify, undo.
  *   - **Signed off:** the last five weeks' paid prizes, each with Disqualify (the prizes are final: places move up for the record), and
@@ -231,7 +249,7 @@ async function wakeEvent(env: Env, id: string) {
  */
 async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: User, now: number): Promise<Response> {
   const by = `admin:${me.email}`;
-  const m = url.pathname.match(/^\/admin\/events\/(wc-\d{4}-\d{2}-\d{2})\/(cancel|move|prizes|pause|resume|end|signoff|disqualify|undo|result|remove)$/);
+  const m = url.pathname.match(/^\/admin\/events\/(wc-\d{4}-\d{2}-\d{2})\/(cancel|move|prizes|pause|resume|end|signoff|pay|disqualify|undo|result|remove)$/);
   if (m && request.method === "POST") {
     const id = m[1]!;
     const form = await request.formData().catch(() => new FormData());
@@ -280,6 +298,10 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
         // (The prizes on the card the person read: paid only if they're still the ones waiting. The review's S1.)
         said = (await signOff(sql, id, by, now, f("prizes"))).message;
         break;
+      case "pay":
+        // (A prize that waits for fair play, paid anyway: only as the card showed it, its reason included.)
+        said = (await payWaiting(sql, id, f("user"), by, now, f("prize"), f("note"))).message;
+        break;
       case "disqualify":
         said = (await disqualify(sql, id, f("user"), by, now, f("note"))).message;
         break;
@@ -309,6 +331,9 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
   const player = (uid: string, name: string) => `<a href="/admin/fairplay/case/${esc(uid)}">${esc(name)}</a>`;
   const userForm = (id: string, action: string, uid: string, label: string, cls: string, confirm: string, note = true) =>
     `<form class="row" method="post" action="/admin/events/${esc(id)}/${action}" data-confirm="${esc(confirm)}"><input type="hidden" name="user" value="${esc(uid)}">${note ? '<input type="text" name="note" placeholder="Why">' : ""}<button class="${cls}">${label}</button></form>`;
+  // (A prize that waits for fair play, paid without waiting: a press of its own, with the prize and the reason the card shows.)
+  const payForm = (id: string, name: string, p: WaitingRow, ready: boolean, twice: string) =>
+    `<form class="row" method="post" action="/admin/events/${esc(id)}/pay" data-confirm="${esc(`Pay ${name} ${coins(p.coins)} coins${p.chest ? " and the secret chest" : ""} without waiting for fair play? ${waitText(p)}${twice} The log keeps your name.`)}"><input type="hidden" name="user" value="${esc(p.user_id)}"><input type="hidden" name="prize" value="${esc(waitingCardOf(p))}"><input type="text" name="note" placeholder="Why"><button${ready ? "" : " disabled"}>Pay this prize anyway</button></form>`;
   const struckList = (id: string, struck: { userId: string; name: string }[]) =>
     struck.length ? `<p><b>Disqualified:</b></p>${struck.map((s) => `<div class="row">${player(s.userId, s.name)} ${userForm(id, "undo", s.userId, "Undo disqualification", "", `Undo ${s.name}'s disqualification? Places and prizes are worked out again.`, false)}</div>`).join("")}` : "";
 
@@ -320,21 +345,35 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
         const f = await signOffFacts(sql, ev, now);
         // (What Sign off pays: the checked prizes, as this card shows them. The pill counts every prize still to pay, its checks done or
         // not; a reopened event's paid prizes read "paid" with their date: the delta review's F4.)
-        const toPay = f.prizes.filter((x) => x.p.status === "checked").map((x) => x.p);
+        const toPay = f.prizes.filter((x) => x.p.status === "checked" && !x.p.waits).map((x) => x.p);
+        const waiting = f.prizes.filter((x) => x.p.waits).length;
+        const readings = await Promise.all(f.prizes.map(async (x) => cupReading(sql, await gameIdsOf(sql, ev.id, x.p.user_id), x.p.user_id).catch(() => null)));
         const unpaid = f.prizes.filter((x) => x.p.status !== "paid");
-        const total = unpaid.reduce((a, x) => a + x.p.coins, 0);
+        const total = unpaid.reduce((a, x) => a + dueOf(x.p), 0);
+        // (A disqualified player who was already paid: in words, on the card and in each confirm, before anyone who moved up is paid.)
+        const won = (n: number, chest: boolean) => [n ? `${coins(n)} coins` : "", chest ? "the secret chest" : ""].filter(Boolean).join(" and ");
+        const twice = (ids: readonly string[]) => {
+          const up = f.paidTwice.up.filter((u) => ids.includes(u.userId));
+          if (!up.length) return "";
+          const extra = up.reduce((a, u) => a + u.coins, 0);
+          return ` ${f.paidTwice.struck.map((s) => `${s.name} was already paid ${won(s.coins, s.chest)} before being disqualified.`).join(" ")} Because of that, ${up.map((u) => `${u.name}'s prize grows by ${won(u.coins, u.chest)}`).join(", ")}.${extra ? ` That is ${coins(extra)} extra coins in all.` : ""} Check that they didn't work together.`;
+        };
+        // (Paid and due past the event's prizes: a strike moves players who were paid already. Said on the card and in each confirm.)
+        const over = (due: number) => (f.coins.paid + due > f.coins.prizes ? ` This brings the event to ${coins(f.coins.paid + due)} coins. Its prizes are ${coins(f.coins.prizes)}.` : "");
+        const costs = `${twice(unpaid.map((x) => x.p.user_id))}${over(total)}`;
         const rows = f.prizes
-          .map((x) => {
+          .map((x, i) => {
             const flags = [
-              x.p.status === "paid" ? `paid ${x.p.paid_at ? `${ny(x.p.paid_at)} New York` : ""}`.trim() : x.p.status === "held" ? "checks running" : (x.p.why ?? "checked"),
-              x.fairPlay ? `fair play: ${x.fairPlay}` : "",
+              x.p.status === "paid" ? `paid ${x.p.paid_at ? `${ny(x.p.paid_at)} New York` : ""}`.trim() : x.p.status === "held" ? "checks running" : x.p.waits ? "" : (x.p.why ?? "checked"),
+              x.p.paid_at && x.p.status !== "paid" ? `moved up: ${coins(x.p.paid_coins)} paid ${ny(x.p.paid_at)} New York, ${coins(dueOf(x.p))} to pay` : "",
+              x.fairPlay && (!x.p.waits || x.p.waits === "unread") ? `fair play: ${x.fairPlay}` : "",
               x.linked ? "linked to a pooled account" : "",
               x.reported ? `reported ${x.reported}× in this event` : "",
             ].filter(Boolean);
             const gamesCell = x.games.map((g) => `R${g.round} ${g.result} ${esc(g.opponent)}${g.plies !== null ? ` (${g.plies})` : g.reason ? ` (${esc(g.reason)})` : ""}`).join("<br>");
             const sharedCell = [x.sharedPaid.length ? `<b>paid: ${x.sharedPaid.map(esc).join(", ")}</b>` : "", x.sharedField ? `${x.sharedField} other entrant${x.sharedField === 1 ? "" : "s"}` : ""].filter(Boolean).join("<br>") || "none";
-            return `<tr><td>${x.p.place}</td><td>${player(x.p.user_id, x.name)}</td><td>${coins(x.p.coins)}</td><td>${x.p.chest ? "yes" : ""}</td><td class="wrap">${esc(flags.join("; "))}</td>
-  <td>${x.ageDays ?? "?"} days, ${x.rated} rated</td><td class="wrap">${gamesCell}</td><td class="wrap">${sharedCell}</td>
+            return `<tr><td>${x.p.place}</td><td>${player(x.p.user_id, x.name)}</td><td>${coins(x.p.coins)}</td><td>${x.p.chest ? "yes" : ""}</td><td class="wrap">${x.p.waits ? `<b>Waits.</b> ${esc(waitText(x.p))}${flags.length ? "<br>" : ""}` : ""}${esc(flags.join("; "))}${x.p.waits && !x.p.paid_at ? payForm(ev.id, x.name, x.p, f.ready, `${twice([x.p.user_id])}${over(dueOf(x.p))}`) : ""}</td>
+  <td>${x.ageDays ?? "?"} days, ${x.rated} rated</td><td class="wrap">${gamesCell}</td><td class="wrap">${readingCell(readings[i]!)}</td><td class="wrap">${sharedCell}</td>
   <td>${userForm(ev.id, "disqualify", x.p.user_id, "Disqualify", "ban", `Disqualify ${x.name}? Places and prizes are worked out again.`)}</td></tr>`;
           })
           .join("");
@@ -342,9 +381,9 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
         return `<div class="card"><b>${esc(ev.id)}</b> · ended ${esc(ev.ended_at ? ny(ev.ended_at) : "")} New York · <span class="pill">${unpaid.length} prize${unpaid.length === 1 ? "" : "s"}${unpaid.length < f.prizes.length ? " to pay" : ""}, ${coins(total)} coins</span>
   <p>Field: ${f.field.registered} registered, ${f.field.checkedIn} checked in, ${f.field.played} played at least one game over the board, ${f.field.withdrew} withdrew, ${f.field.struck} disqualified; ${f.field.paid} paid places.</p>
   <p>Games: ${g.boards} boards, ${g.played} played over the board, ${g.forfeits} forfeits (${g.doubleForfeits} with neither player there), ${g.noAnswer ? `${g.noAnswer} lost by both because the game never answered, ` : ""}${g.admin} set by a person; ${g.byes} byes.${g.plies ? ` Played games' length: shortest ${g.plies.shortest} plies, median ${g.plies.median}, ${g.plies.under20} under 20.` : ""}</p>
-  ${f.prizes.length ? `<div class="scroll"><table><tr><th>Place</th><th>Player</th><th>Coins</th><th>Chest</th><th>Checks</th><th>Account</th><th>Games (plies)</th><th>Shared devices</th><th></th></tr>${rows}</table></div>` : '<p class="muted">No prizes: no player in a paid place finished a played game with more than 0 points.</p>'}
-  ${struckList(ev.id, f.struck)}
-  <form class="row" method="post" action="/admin/events/${esc(ev.id)}/signoff" data-confirm="Sign off ${esc(ev.id)} and pay ${toPay.length} prizes (${coins(toPay.reduce((a, p) => a + p.coins, 0))} coins) now?"><input type="hidden" name="prizes" value="${esc(cardOf(toPay))}"><button class="clear"${f.ready ? "" : " disabled"}>Sign off and pay all</button>${f.ready ? "" : ' <span class="muted">Fair play\'s checks are still running.</span>'}</form></div>`;
+  ${f.prizes.length ? `<div class="scroll"><table><tr><th>Place</th><th>Player</th><th>Coins</th><th>Chest</th><th>Checks</th><th>Account</th><th>Games (plies)</th><th>Cup games read</th><th>Shared devices</th><th></th></tr>${rows}</table></div><p class="muted">${READING_NOTE}</p>` : '<p class="muted">No prizes: no player in a paid place finished a played game with more than 0 points.</p>'}
+  ${struckList(ev.id, f.struck)}${costs ? `<p><b>Extra coins:</b>${esc(costs)}</p>` : ""}
+  <form class="row" method="post" action="/admin/events/${esc(ev.id)}/signoff" data-confirm="Sign off ${esc(ev.id)} and pay ${prizeCount(toPay.length)} (${coins(toPay.reduce((a, p) => a + dueOf(p), 0))} coins) now?${esc(`${twice(toPay.map((p) => p.user_id))}${over(toPay.reduce((a, p) => a + dueOf(p), 0))}`)}${waiting ? ` ${waiting} more ${waiting === 1 ? "waits" : "wait"} for fair play. If one of those players is disqualified later, whoever moves up is owed the difference, and you sign that off then.` : ""}"><input type="hidden" name="prizes" value="${esc(cardOf(toPay))}"><button class="clear"${f.ready && (toPay.length || !waiting) ? "" : " disabled"}>${waiting ? "Sign off and pay the ready prizes" : "Sign off and pay all"}</button>${f.ready ? (waiting ? ` <span class="muted">${toPay.length} ready, ${waiting} waiting for fair play.</span>` : "") : ' <span class="muted">Fair play\'s checks are still running.</span>'}</form></div>`;
       }),
     )
   ).join("");
@@ -394,7 +433,7 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
         const rows = paidRows
           .map(
             (p) => `<tr><td>${p.place}</td><td>${player(p.user_id, p.name ?? p.user_id)}</td><td>${coins(p.coins)}</td><td>${p.chest ? "yes" : ""}</td><td>${esc(when(p.paid_at))}</td>
-  <td>${userForm(ev.id, "disqualify", p.user_id, "Disqualify", "ban", "Disqualify this player? The prizes are final: the places move up for the record, nobody is paid more, and the coins stay with them for now.")}</td></tr>`,
+  <td>${userForm(ev.id, "disqualify", p.user_id, "Disqualify", "ban", "Disqualify this player? The places move up, and whoever moves up is owed the difference, which waits for a sign-off. This player keeps their coins for now.")}</td></tr>`,
           )
           .join("");
         return `<div class="card"><b>${esc(ev.id)}</b> · <span class="pill">signed off</span>
