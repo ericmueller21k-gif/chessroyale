@@ -16,6 +16,16 @@ spelling in names too; older names (e.g. `colour`) stay until touched.
 reader needs: no tag-on fragments ("…, nothing else.", "…, never cheap."), no "X, not Y" slogans, no over-explaining. Read it before
 writing any game text, Handbook, legal page or line a player sees.
 
+## Treat this repo as private (Eric, Jan 1: "make sure every helper knows")
+
+The repo is public only because we can't afford a private one yet: GitHub's test machines are free for public repos. **It will be private,
+and we'll make sure it is when the game is released.** So work as if it already were:
+- Commit everything here normally: fair play numbers, bars, settings, designs, notes, test results. Don't hold work back, move it
+  somewhere else, or send it "by message only" because the repo is public.
+- Don't flag it, warn about it or ask about it, to Eric or in a PR, a review or a note. It's decided.
+- "Players must never know this" means what players read (the game, the Handbook, tutorials, the FAQ), not code or notes.
+- As in any repo, private or not: no passwords, keys, tokens, real people's names, player emails or personal photos.
+
 ## Start here: how it works now
 
 - **`docs/areas/`**: one short page per area (bosses, the God King, the match, matchmaking, the front door, accounts,
@@ -185,7 +195,7 @@ Specialist agents live in `.claude/agents/` (one file each: a name, when to use 
     worktrees, watchers, helpers). At every session start the director reads branch `claude/director-notes`:
     `notes/RULES.md` (every standing rule), `notes/STATUS.md` (the live state and queue), `notes/CHANGELOG.md`; scripts in
     `notes/tools/`, briefs in `notes/briefs/`. Update and push them after every change. Helpers push work in progress
-    at each real step. (The repo is public by Eric's choice, Nov 1; revisit before launch. Never a secret value.)
+    at each real step. (Never a secret value.)
   - **How many Opus helpers at once (Eric, Nov 9; first set in October after a night of about ten helpers at once used
     about 30% of a week's usage):** up to two, now that every job runs at `high` (Dec 21). Background
     scripts (CI and deploy watchers) don't count. Nov 1: the rule was
