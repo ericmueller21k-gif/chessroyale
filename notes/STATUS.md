@@ -18,6 +18,12 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 01 00:10Z.** ERIC asked: can we catch somebody who sits at about 2200 on purpose, playing decent moves far from the engine's first choices? Told him what gives them away over 50 games, what would stay hard (a human-like engine), and that it's being tested. The ideas helper builds and measures it after its 01:00Z verdict; the exam helper checks its kept-back kinds against it.
+  - fair-reviews df306e34b: reviewer finds nothing blocking; one small fix (`deepAt`) goes in the push that takes #1995's main in, then a last short look, then its PR.
+  - 1 v 1 deeper check going back over the last 10 games when a player first reaches watch (Eric's picture of it): cost helper prices it, duel helper measures it.
+  - after-caught: online rating moves in review too, terms name private games and events; then its independent review. #2000: a push with the unanswered-read fix and main is coming (old runs canceled).
+  - Patch kept: notes/patches/one-sided-pairs.patch (signal 1, its own PR after the 40-point limit).
+
 - **Jan 01 00:07Z.** ERIC: the Control Room's pictures "look fine … I'll have to test it to be sure, but it looks good" = YES; part 1 builds the real pages (Home, a player's page, Give first), part 4's guard goes to a full review as soon as it's ready.
   - ERIC rebuilt the detection picture's idea: a pawn climbs a column of boards, game by game, then a more careful one, then the deeper check. Brief `notes/briefs/tutorial-climb.md`, helper **session_01JuCWRtHYNna31GhPyPDvU3** (claude/tutorial-climb): stills and a clip first, for his yes. The duel helper sends the two middle players' real runs. The two-row mockup is dropped.
   - Part 3's drawing try-out works (clips sent); it hands in a small admin-only PR for Eric's iPhone first, then moves to the control address.
