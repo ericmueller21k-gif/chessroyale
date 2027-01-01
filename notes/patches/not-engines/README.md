@@ -2,7 +2,7 @@
 
 **Update, Jan 1: all three, with the review's fixes, are on `claude/anticheat-not-engines` at `5d69dcd06`. Use the branch; the patches below are an older version.**
 
-**The follow-up (the review's N1 and N2, with its F3 and F4 fixed): `pairs-many-and-looked.patch`.** It is commit `076be798f` on top of `5d69dcd06`, on the local `claude/anticheat-not-engines` and not pushed yet. Apply it with `git am`. `pairs-many-and-looked-fixes-only.patch` is only what changed since the version the third review read (`95f3eb6d4`). Tests on it: server 4,226, core, anti-cheat, sim and chess 3,701 (2 skipped), typecheck clean. The app suite passed on the earlier version. No e2e has run. Stills: `stills/pairs-computer.png`, `stills/pairs-phone.png`.
+**The follow-up (the review's N1 and N2, with its F3 and F4 fixed): `pairs-many-and-looked.patch`.** It is commit `076be798f` on top of `5d69dcd06`, and is pushed on `claude/anticheat-not-engines` (`6b7df7acf`, main merged in). Use the branch. `pairs-many-and-looked-fixes-only.patch` is only what changed since the version the third review read (`95f3eb6d4`). Tests on it: server 4,226, core, anti-cheat, sim and chess 3,701 (2 skipped), typecheck clean. The app suite passed on the earlier version. No e2e has run. Stills: `stills/pairs-computer.png`, `stills/pairs-phone.png`.
 
 The lane's page is `notes/anticheat/not-engines.md`. The 50 v 50 daily limit (#2003) is merged. These three aren't pushed as branches yet. Each is one commit, made with `git format-patch`.
 

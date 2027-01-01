@@ -32,6 +32,6 @@ Fair play without an engine: three changes, one commit each, one commit for the 
 
 ## Tests
 
-On `5d69dcd06`, with main at `41da6aa8d` merged in: server 4,215, core, anti-cheat and sim 899, app 5,704 (4 skipped) passed, and the typecheck is clean. `e2e/matchmaking.spec.ts` on the phone project: 7 passed. The rest of the e2e suite hasn't run yet.
+On `6b7df7acf`, with main at `79847e82f` merged in: server 4,365, core, anti-cheat, sim and chess 3,751 (2 skipped), app 5,708 (4 skipped) passed, and the typecheck is clean. `e2e/matchmaking.spec.ts` on the phone project passed (7) on `5d69dcd06`, before the pairs follow-up and this merge. The rest of the e2e suite hasn't run yet. The merge kept both sides in four files where #2015 and this branch each added a table, its account data or an export.
 
 https://claude.ai/code/session_01JuCWRs42FjvAVhBM1dZM31
