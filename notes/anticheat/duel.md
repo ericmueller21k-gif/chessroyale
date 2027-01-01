@@ -11,6 +11,42 @@ Branch `claude/anticheat-duel` (2b0fc98d8), scripts in `packages/sim/scripts/ant
 
 **What it rests on.** Real players' games from Lichess (July 2026, names dropped), their own moves or an engine's planted in them, read with the devices' numbers and no deep check. A player's 20 or so games are drawn again to make longer stretches, and their rating stays fixed. Only 9 players at random are judged so far, so one player is 11%. The full batch comes about 00:15 UTC. Then each rule is picked on one half of the players and counted on the other.
 
+## The guard for prepared openings (July 2026 batch)
+**Decided: after 4 judged moves, the later ones at 20 to 1 by themselves (evidence of 3), past Maia's range too.** Within 20 games; most players have about 15. Honest rows are flagged per 1,000, on all 412 random players within the range. Engine rows are % found, on the 202 held-out ones.
+
+| Who | No guard | 4 | 6 | 8 | 12 |
+|---|---|---|---|---|---|
+| Honest, as they played (736, every rating and kind) | 0 | 0 | 0 | 0 | 0 |
+| Honest, prepared in 3 games of 10 (planted) | 36 | 29 | 19 | 5 | 0 |
+| Honest, 4 moves prepared in every game (planted) | 400 | 49 | 32 | 34 | 29 |
+| Honest, 8 moves prepared in every game (planted) | 939 | 930 | 692 | 107 | 53 |
+| Spikes, 4 games in 5 | 30 | 30 | 22 | 16 | 6 |
+| Spikes from the first 4 moves, 4 games in 5 | 25 | 24 | 15 | 7 | 2 |
+| Spikes, half the games | 11 | 11 | 9 | 5 | 1 |
+| 40% of moves | 28 | 27 | 27 | 24 | 14 |
+| Every move | 100 | 100 | 100 | 96 | 75 |
+
+- **Real players hardly prepare past known theory:** no early excess of first choices on average in 409 players of 1500 and up. A few at 2380 and up open well more often than a person of their rating (5 of 160). Nobody opens on 8 good judged moves in half their games.
+- **Limit:** these are Lichess games, with no prize at stake. A cup could bring out more preparation, so a person should look at the first moves of every cup case.
+- **0 of 736 isn't zero:** the true rate could be up to about 5 per 1,000.
+
+**Two corrections (Jan 1)**
+- **Numbers from the first 9 players were too good:** 89% of the 40% users found within 20 games, against 28% on the held-out players. Use no number from before this batch.
+- **Quote catches from the held-out half only.** There, the planted moves in 69% of games come from another engine than our judge, as a real cheater's would. On the other half most come from our own judge, which is too easy to find (68% for the same users).
+
+## Reading the past games when a player first reaches watch (Jan 1; 7 of 12 simulated runs)
+
+| Who (on watch) | Share reviewed within 3 games of watch: new games only | Past games too |
+|---|---|---|
+| 40% of moves (71) | 24% | 52% |
+| Every move past Maia's range (25) | 32% | 96% |
+| 30% of moves (35) | 20% | 31% |
+| Honest, not prepared (1,604) | 3% | 4% |
+
+It costs about 9 extra reads for each honest player who reaches watch, and fewer for blatant cheaters. In the end it finds about the same people, only sooner. The sim's honest players reach watch and review far too often next to real ones, so compare the two columns and ignore the level.
+
+Director, Jan 1: yes, build it (newest first, at most 10), once the cheaper deep check is live.
+
 ## Dec 31
 
 **The way out, over 100 games from the first pooling (alive).** `life-read.ts`. Each cell: games with engine help outside the pool / games inside it / sent to a person or locked.
