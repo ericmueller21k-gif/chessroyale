@@ -263,17 +263,19 @@ function closeAppeals(userId: string, by: string, reason: string, reply: string,
 
 // ---------------- Bans: identities, devices, the check ----------------
 
+/** What 1 v 1's line on a case starts with once their level is back to none (fairplay-duel.ts duelRelevel): for a person, and no evidence. */
+export const BACK_TO_NONE = "1 v 1: their level is back to none";
 /** SQL over a log row `l`: a line of the room record's. */
 const ROOM_SAID = (l: string) => `(${l}.by = 'detection' AND substr(${l}.reason, 1, ${ROOM_LINE.length}) = '${ROOM_LINE}')`;
 /**
  * SQL over a case row (`c`): at watch by the room record alone: a line of its since the case's last decision, and none from anything else
- * (a place in the deep check's queue, a prize's hold and a person's note aren't evidence) in the last FAIRPLAY.evidenceDays: by then that
+ * (a place in the deep check's queue, a prize's hold, a person's note and 1 v 1's BACK_TO_NONE aren't evidence) in the last FAIRPLAY.evidenceDays: by then that
  * watch would have closed (purgeEvidence), and the room record's lines mustn't keep it alive. It holds no prize and asks for no deep check.
  */
 export const ROOM_ONLY = (c: string, now: number) => {
   const since = `rl.user_id = ${c}.user_id AND rl.at >= COALESCE(${c}.decided_at, 0) AND rl.action IN ('watch', 'note')`;
   return `(${c}.status = 'watch' AND EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND ${ROOM_SAID("rl")})
-    AND NOT EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND rl.at >= ${Math.floor(now - FAIRPLAY.evidenceDays * DAY)} AND NOT ${ROOM_SAID("rl")} AND NOT ${PLACE_LINE("rl")} AND rl.by NOT IN ('santa', 'snowman') AND NOT (rl.action = 'note' AND rl.by LIKE 'admin:%')))`;
+    AND NOT EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND rl.at >= ${Math.floor(now - FAIRPLAY.evidenceDays * DAY)} AND NOT ${ROOM_SAID("rl")} AND NOT ${PLACE_LINE("rl")} AND rl.by NOT IN ('santa', 'snowman') AND NOT (rl.action = 'note' AND (rl.by LIKE 'admin:%' OR substr(rl.reason, 1, ${BACK_TO_NONE.length}) = '${BACK_TO_NONE}'))))`;
 };
 /** Whether this account is at watch by the room record alone (ROOM_ONLY). */
 export const roomOnly = async (sql: Sql, userId: string, now: number): Promise<boolean> => !!(await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${ROOM_ONLY("c", now)}`, userId));
@@ -1150,22 +1152,35 @@ interface HistoryRow {
 /**
  * Up to when the case's last decision weighed their matches: the decision, or, for the crowd's one look (crowdPoolAct), the last match it
  * read (`look`). Those played between the two may still wait for the deep re-check as it frees them (the look's are read first), so each
- * counts once it's read: never on the devices' numbers alone, which would put a player just freed in review.
+ * counts once it's read: never on the devices' numbers alone, which would put a player just freed in review. `left`: 1 v 1's release, which
+ * weighs no crowd match: the ids of those that waited then (poolLeft). The pool's lock read the others, so they never count again.
  */
-async function weighed(sql: Sql, userId: string, c: Case | null): Promise<{ at: number; look: number }> {
+async function weighed(sql: Sql, userId: string, c: Case | null): Promise<Weighed> {
   const at = c?.decided_at ?? 0;
   if (c?.decided_by !== "anticheat") return { at, look: at };
-  const look = (await sql.first<{ last: number }>("SELECT json_extract(detail, '$.last') AS last FROM anticheat_events WHERE user_id = ? AND kind = 'look' AND at = ?", userId, at))?.last ?? at;
-  return { at, look };
+  const e = await sql.first<{ last: number; left: string | null }>("SELECT json_extract(detail, '$.last') AS last, json_extract(detail, '$.left') AS left FROM anticheat_events WHERE user_id = ? AND kind = 'look' AND at = ?", userId, at);
+  return { at, look: e?.last ?? at, ...(e?.left ? { left: new Set(JSON.parse(e.left) as number[]) } : {}) };
+}
+type Weighed = { at: number; look: number; left?: ReadonlySet<number> };
+
+/** Written as 1 v 1 releases a pooled player (fairplay-duel.ts poolAct): which of their crowd matches from the pool (`since`) still wait for the deep check (weighed). */
+export async function poolLeft(sql: Sql, userId: string, since: number, now: number): Promise<void> {
+  await sql.run(
+    `INSERT INTO anticheat_events (at, kind, user_id, detail) SELECT ?1, 'look', ?2, json_object('last', ?3, 'left', json_group_array(id)) FROM fairplay_matches
+     WHERE user_id = ?2 AND played_at > ?3 AND moves IS NOT NULL AND COALESCE(deep_done, 0) <> 1 GROUP BY user_id`,
+    now,
+    userId,
+    since,
+  );
 }
 
 /** How many of a player's newest stored matches today's rules read; past them only the room record reads on (FAIRPLAY.room.matches). */
 const LEVEL_MATCHES = 20;
 /** A player's stored matches as playerLevel reads them: those the case's last decision didn't weigh (weighed). */
-function levelInputs(history: readonly HistoryRow[], w: { at: number; look: number }): LevelInput[] {
+function levelInputs(history: readonly HistoryRow[], w: Weighed): LevelInput[] {
   // (Past the newest 20 only the room's numbers go on: a review averages the matches it's given, and mustn't reach further back for them.)
   return history.flatMap((h, i): LevelInput[] => {
-    if (!(h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1))) return [];
+    if (!(h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1 && (!w.left || w.left.has(h.id))))) return [];
     const m = releaseInput(h);
     return [i < LEVEL_MATCHES ? m : { at: m.at, score: 0, perf: null, counted: 0, ...(m.room ? { room: m.room } : {}) }];
   });
@@ -1337,7 +1352,9 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
     userId,
     pool.since,
   );
-  const inPool = rows.map((r) => releaseInput(r, r.deep_done === 1));
+  // (Without the room's numbers: they never lock or release anyone, and adding them up takes most of the time.)
+  const input = (r: HistoryRow): ReleaseInput => ({ ...releaseInput(r, r.deep_done === 1), room: undefined });
+  const inPool = rows.map(input);
   const lock = async (level: LevelVerdict): Promise<"none" | "lock"> => {
     if (!(await lockPool(sql, userId, now))) return "none";
     const why = `locked in the pool (a pool match at the ban level): ${level.reasons.join("; ")}`;
@@ -1357,7 +1374,7 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
   );
   // (Every one deep-checked first, then the lock over them as after each of them, the sim's: the delta 2 review's m1.)
   if (first.length < look || first.some((r) => r.deep_done !== 1)) return "none";
-  const firstIn = first.map((r) => releaseInput(r, true));
+  const firstIn = first.map(input);
   for (let m = 1; m <= look; m++) {
     const then = playerLevel(firstIn.slice(0, m), firstIn[m - 1]!.at + 1, FAIRPLAY.levels);
     if (then.level === "ban") return lock(then);

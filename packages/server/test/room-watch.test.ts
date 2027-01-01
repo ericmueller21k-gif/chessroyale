@@ -3,7 +3,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { atRoomWatch, matchSignals, roomPicks, roomRecord, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseDetail, caseLine, openCases } from "../src/admin.ts";
-import { caseOf, decide, eligibleForRanked, LET_GO, letGoOld, purgeEvidence, raiseCase, recordFairPlay, roomOnly, setCase } from "../src/fairplay.ts";
+import { BACK_TO_NONE, caseOf, decide, eligibleForRanked, LET_GO, letGoOld, logCase, purgeEvidence, raiseCase, recordFairPlay, roomOnly, setCase } from "../src/fairplay.ts";
 import { settleSantaWin } from "../src/santa-match.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -145,6 +145,21 @@ describe("beside another watch, over time", () => {
   });
   it("the room record's lines don't keep that watch's holds alive past those days", async () => {
     expect((await later(true))[2]).toBe("granted");
+  });
+  it("1 v 1's \"back to none\" line is no evidence: 30 days after 1 v 1's own watch, the room record's holds nothing (the join's review, F2)", async () => {
+    const { sql, target } = await world();
+    const from = T - 60 * DAY;
+    await setCase(sql, target.id, "watch", "detection", "1 v 1: 5 games, a test", from);
+    for (let i = 1; i <= 40; i++) {
+      await recordFairPlay(sql, target.id, { lobby: `N${++made}`, mode: "crowd", moves: room("bbsbbbbbs") }, from + i * DAY);
+      if (i === 25) {
+        // (As duelRelevel writes it.)
+        expect(await roomOnly(sql, target.id, from + i * DAY)).toBe(false);
+        await logCase(sql, target.id, "note", "detection", `${BACK_TO_NONE} (it was watch); still watch, for a person to release`, from + i * DAY + 1);
+      }
+      await purgeEvidence(sql, from + i * DAY + 2, true);
+    }
+    expect([(await caseOf(sql, target.id))?.status, await roomOnly(sql, target.id, from + 40 * DAY)]).toEqual(["watch", true]);
   });
   const letGo = async (withRoom: boolean) => {
     const { sql, target } = await world();

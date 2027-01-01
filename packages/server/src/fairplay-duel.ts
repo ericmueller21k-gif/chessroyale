@@ -26,7 +26,7 @@ import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
-import { ROOM_ONLY, roomOnly, LINKED_SQL, PLACED, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
+import { BACK_TO_NONE, ROOM_ONLY, roomOnly, LINKED_SQL, PLACED, caseOf, isResident, logCase, poolLeft, raiseCase, setCase, type Case } from "./fairplay.ts";
 import { adoptPool, lockPool, notePooled, setPoolLevel } from "./fairplay-pool.ts";
 import { SERVER_WAIT_SQL, WAIT_TIERS, raiseWaits } from "./fairplay-queue.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
@@ -1302,7 +1302,7 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
     // (Pooled: the pool's own read decides, HunChess AntiCheat; the level above is still kept for the page.)
     if (c?.status === "pool") return { verdict, acted: await poolAct(sql, userId, c, now) };
     if (was && c && (c.status === "review" || c.status === "watch") && c.reason?.startsWith("1 v 1:"))
-      await logCase(sql, userId, "note", "detection", `1 v 1: their level is back to none (it was ${was!.level}: the deep check, or the games that raised it left the window); still ${c.status}, for a person to release`, now);
+      await logCase(sql, userId, "note", "detection", `${BACK_TO_NONE} (it was ${was!.level}: the deep check, or the games that raised it left the window); still ${c.status}, for a person to release`, now);
     return { verdict, acted: "none" };
   }
   // (Watch or more: every other side of theirs already waiting goes to tier 1: the delta review, D2.)
@@ -1361,6 +1361,7 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
     return "lock";
   }
   if (read.action === "release") {
+    await poolLeft(sql, userId, pool.since, now);
     return (await setCase(sql, userId, "watch", "anticheat", read.why, now, null, null, c)) === "set" ? "release" : "none";
   }
   // (Only 1 v 1's own first pooling: the crowd's has its own rule, and a second one is a person's from the start.)
