@@ -60,7 +60,7 @@ function sceneCheck(kind: "back" | "jump", chat: DuelSession["chat"], you: DuelS
       tell();
     },
   };
-  const check = new DuelChecks(game, { ...CHECK_TRY, kind, random: false, startMs: [2_500, 2_500] }, undefined, undefined, SPOTS);
+  const check = new DuelChecks(game, { ...CHECK_TRY, kind, from: null, startMs: [2_500, 2_500] }, undefined, undefined, SPOTS);
   check.start();
   const noop = () => undefined;
   return {

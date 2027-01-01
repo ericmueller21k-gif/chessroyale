@@ -6,6 +6,7 @@ import { DuelScreen } from "../components/DuelScreen.tsx";
 import { BackButton } from "../components/FrontDoor.tsx";
 import { FrontFrame, GameFrame, type FrontNav } from "../components/FrontMenu.tsx";
 import { BenchDuel, draw } from "./bench-duel.ts";
+import { useCheckTry } from "./CheckTry.tsx";
 import { summarize, type BenchFile, type Run, type RunKind, type Summary } from "./record.ts";
 import "./bench.css";
 
@@ -61,7 +62,7 @@ const ROWS: [string, (s: Summary) => string][] = [
 const secs = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} s` : "–");
 const share = (x: number) => (Number.isFinite(x) ? `${Math.round(100 * x)}%` : "–");
 
-function Pick({ label, options, at, disabled = false, onPick }: { label: string; disabled?: boolean; options: readonly (readonly [string, string])[]; at: string; onPick: (id: string) => void }) {
+export function Pick({ label, options, at, disabled = false, onPick }: { label: string; disabled?: boolean; options: readonly (readonly [string, string])[]; at: string; onPick: (id: string) => void }) {
   return (
     <section class="bn-pick">
       <h2>{label}</h2>
@@ -104,6 +105,8 @@ export function BenchScreen({ onBack, nav, frame }: { onBack: () => void; nav: F
     live.current = d;
     setGame(d);
   };
+  const check = useCheckTry(nav, frame);
+  if (check.screen) return check.screen;
   if (game) return <DuelScreen queue={null} session={game} frame={frame} gameFrame={(board) => <GameFrame nav={nav}>{board}</GameFrame>} onCancel={() => finish(game)} onBot={() => undefined} onAway={() => undefined} onHome={() => finish(game)} onAgain={() => finish(game)} />;
 
   const order: RunKind[] = kept.first === "own" ? ["own", "copy"] : ["copy", "own"];
@@ -184,6 +187,7 @@ export function BenchScreen({ onBack, nav, frame }: { onBack: () => void; nav: F
             </button>
           </div>
         </div>
+        {check.section}
       </div>
     </FrontFrame>
   );

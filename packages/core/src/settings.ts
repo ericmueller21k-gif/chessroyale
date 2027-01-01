@@ -5176,8 +5176,10 @@ export const EXTRA_CHECKS = {
   back: 4, backSecondsEach: 3, backSecondsMore: 2,
   /** Then this many fast moves each, this long for each, and how fast the bot answers. Out of time: a share of the starting time, once. */
   fast: 2, fastSeconds: 3, botFastMs: [700, 1_800], costShare: 0.05, costFloorMs: 10_000,
-  /** By itself: once, from a random one of these moves of yours, this far into your turn, with at least this left on both clocks. */
-  jumpMoves: [15, 22], backMoves: [8, 22], startMs: [2_000, 4_000], minClockMs: 60_000,
+  /** On the bench it comes by itself from a random one of these moves of yours (a real game's would be 15 to 22), and again this many later. */
+  tryMoves: [12, 15], tryAgain: 5,
+  /** It begins this far into your turn, with at least this left on both clocks. */
+  startMs: [2_000, 4_000], minClockMs: 60_000,
   /** Over what's shown: a move this late still counts. */
   slackMs: 500,
   /** The steps' own beats. */

@@ -34,7 +34,7 @@ async function game(you: "w" | "b", upTo: number, kind: "jump" | "back") {
   const g = new BotDuel(2_500);
   vi.spyOn(Math, "random").mockReturnValue(0.5);
   const events: [string, Record<string, unknown>][] = [];
-  const check = new DuelChecks(g, { ...CHECK_TRY, kind, random: false }, (k, d) => void events.push([k, d]));
+  const check = new DuelChecks(g, { ...CHECK_TRY, kind, from: null }, (k, d) => void events.push([k, d]));
   g.pick("blitz");
   for (let i = 0; i < 4_000; i++) {
     const s = g.snapshot();

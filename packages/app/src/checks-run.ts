@@ -16,11 +16,12 @@ export interface CheckSettings {
   spotSeconds: number;
   fast: number;
   fastSeconds: number;
-  /** It also comes by itself, once, at a random moment. */
-  random: boolean;
+  /** It comes by itself from a random one of these moves of yours (null: only when asked for), so many times in the game. */
+  from: readonly [number, number] | null;
+  times: number;
   startMs: readonly [number, number];
 }
-export const CHECK_TRY: CheckSettings = { kind: "jump", back: E.back, spots: E.spots, spotSeconds: E.spotSeconds, fast: E.fast, fastSeconds: E.fastSeconds, random: true, startMs: E.startMs };
+export const CHECK_TRY: CheckSettings = { kind: "jump", back: E.back, spots: E.spots, spotSeconds: E.spotSeconds, fast: E.fast, fastSeconds: E.fastSeconds, from: E.tryMoves, times: 1, startMs: E.startMs };
 
 /** What a check needs of a game: the bot game's (duel.ts). */
 export type CheckGame = Pick<BotDuel, "snapshot" | "subscribe" | "move" | "hold" | "release">;
@@ -53,6 +54,9 @@ export class DuelChecks {
   private due = false;
   private armed = -1;
   private from = Infinity;
+  private done = 0;
+  /** Spots already asked in this game. */
+  private readonly used = new Set<number>();
   /** The game so far: each position, and the best moves in yours. */
   private readonly fens = [START_FEN];
   private readonly seen = new Map<number, MoveScore[]>();
@@ -69,7 +73,7 @@ export class DuelChecks {
     private readonly spots: readonly number[] | null = null,
   ) {
     this.you = game.snapshot().you!;
-    if (set.random) this.from = Math.round(rnd(set.kind === "jump" ? E.jumpMoves : E.backMoves));
+    if (set.from) this.from = Math.round(rnd(set.from));
     this.leave = game.subscribe(() => this.changed());
     this.changed();
   }
@@ -113,7 +117,7 @@ export class DuelChecks {
   private choices(): number[] {
     const { moves } = this.game.snapshot();
     const good = (p: number) => this.good(p).length;
-    const all = [...this.seen.keys()].filter((p) => p <= moves.length - 2 * E.spotAgo - 1 && p > 0 && moves[p]!.slice(2, 4) !== moves[p - 1]!.slice(2, 4) && good(p) >= 2);
+    const all = [...this.seen.keys()].filter((p) => !this.used.has(p) && p <= moves.length - 2 * E.spotAgo - 1 && p > 0 && moves[p]!.slice(2, 4) !== moves[p - 1]!.slice(2, 4) && good(p) >= 2);
     const best = all.filter((p) => good(p) >= E.choices);
     return best.length >= this.set.spots ? best : all;
   }
@@ -172,6 +176,7 @@ export class DuelChecks {
     clearTimeout(this.beat);
     [this.result, this.fastDone, this.wrong, this.answered] = [[], 0, false, null];
     this.at = this.spots ? [...this.spots] : this.choices().sort(() => Math.random() - 0.5).slice(0, this.set.spots);
+    for (const p of this.at) this.used.add(p);
     this.ply = ply;
     this.game.hold();
     this.event("check", { check: this.set.kind, ply, spotSeconds: this.set.spotSeconds, back: this.set.back, fast: this.set.fast, fastSeconds: this.set.fastSeconds });
@@ -279,6 +284,7 @@ export class DuelChecks {
     clearTimeout(this.limit);
     this.event("checkOver", { cost });
     this.step = "done";
+    if (++this.done < this.set.times && this.set.from) this.from = this.fens.length / 2 + E.tryAgain;
     this.game.release(cost, E.costFloorMs);
     this.go("done");
     this.next(E.doneMs, () => this.go(null));
