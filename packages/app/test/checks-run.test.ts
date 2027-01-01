@@ -149,7 +149,7 @@ describe("an extra check in the bot game", () => {
   }
 
   it("three openings, one move of yours in each: a known one, one that isn't, out of time; then the real game as it was", async () => {
-    const { g, check, events } = await game("w", 20, "open");
+    const { g, check, events } = await game("w", 20, "open", { openMoves: 1, both: false });
     const before = g.snapshot();
     const view = () => check.view(Date.now())!;
     expect(check.start()).toBe(true);
@@ -171,7 +171,7 @@ describe("an extra check in the bot game", () => {
     expect(view()).toMatchObject({ steps: ["done", "missed", "now"], lastMove: "c4d5" });
     await ms(E.openLandMs);
     await asked(check, "Scotch Game");
-    await ms(E.openSeconds * 1000 + E.slackMs);
+    await ms(E.openFirstSeconds * 1000 + E.slackMs);
     expect(view()).toMatchObject({ line: "Time's up", yours: false });
     await ms(E.wrongMs);
     expect(view()).toMatchObject({ steps: ["done", "missed", "missed"], lastMove: "g8f6" });
@@ -187,8 +187,34 @@ describe("an extra check in the bot game", () => {
     g.dispose();
   });
 
+  it("both sides' moves, in order: more seconds for the first, and each says whose it is", async () => {
+    const { g, check, events } = await game("w", 20, "open");
+    const view = () => check.view(Date.now())!;
+    check.start();
+    await ms(startMs + E.noticeMs);
+    await asked(check, "London System");
+    expect(view()).toMatchObject({ line: "White's move", seconds: { w: E.openFirstSeconds } });
+    expect(view().steps).toHaveLength(9);
+    await ms(1_000);
+    check.move("c2c3");
+    expect(view()).toMatchObject({ line: "Black's move", yours: true, seconds: { w: E.openSeconds } });
+    await ms(600);
+    check.move("a7a6");
+    expect(view()).toMatchObject({ line: "Not that one", yours: false });
+    await ms(E.wrongMs);
+    expect(view()).toMatchObject({ line: "White's move", yours: true, lastMove: "b8c6" });
+    await ms(E.openSeconds * 1000 + E.slackMs);
+    expect(view().line).toBe("Time's up");
+    await ms(E.wrongMs + E.openLandMs);
+    await asked(check, "Queen's Gambit Declined");
+    const open = events.filter(([kind]) => kind === "open").map(([, d]) => d);
+    expect(open.map((d) => [d.step, d.mine, d.known, d.out, d.ms])).toEqual([[1, true, true, false, 1_000], [2, false, false, false, 600], [3, true, false, true, E.openSeconds * 1000 + E.slackMs]]);
+    check.dispose();
+    g.dispose();
+  });
+
   it("two moves in an opening: theirs between them is played for you; a known move that nothing known follows still counts", async () => {
-    const { g, check, events } = await game("w", 20, "open", { openMoves: 2 });
+    const { g, check, events } = await game("w", 20, "open", { openMoves: 2, both: false });
     const view = () => check.view(Date.now())!;
     check.start();
     await ms(startMs + E.noticeMs);
@@ -214,7 +240,7 @@ describe("an extra check in the bot game", () => {
   });
 
   it("the name after: hidden until you've answered", async () => {
-    const { g, check } = await game("w", 20, "open", { named: false });
+    const { g, check } = await game("w", 20, "open", { named: false, openMoves: 1 });
     check.start();
     await ms(startMs + E.noticeMs);
     await asked(check, "An opening");

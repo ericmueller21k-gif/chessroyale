@@ -58,22 +58,22 @@ export function goesOn(spot: OpeningSpot, fen: string, plies: number): boolean {
   }
   return true;
 }
-/** A question of `moves` moves of the side to move (the other side's between them) can be asked here, and its first isn't plain to anybody. */
-function asks(spot: OpeningSpot, moves: number): boolean {
+/** The usual moves go on for `plies` from here, and the first isn't plain to anybody. */
+function asks(spot: OpeningSpot, plies: number): boolean {
   const fen = fenOf(spot.moves);
-  return goesOn(spot, fen, 2 * moves - 1) && !plain(spot.moves, fen, spot.next(fen)[0]!);
+  return goesOn(spot, fen, plies) && !plain(spot.moves, fen, spot.next(fen)[0]!);
 }
 
 /**
  * The player's own: the deepest position of each line they know. What counts as known there is any move played in their games, a move of the
  * popular set, and a move into opening theory, so somebody who has learned a better move isn't wrong.
  */
-export function ownSpots(games: readonly PastGame[], library: readonly Opening[], moves: number = E.openMoves, seenAtLeast: number = E.openSeen): OpeningSpot[] {
+export function ownSpots(games: readonly PastGame[], library: readonly Opening[], plies: number = E.openMoves, seenAtLeast: number = E.openSeen): OpeningSpot[] {
   const played = new Map<string, Map<string, number>>();
   const mine = new Map<string, { line: readonly string[]; counts: Map<string, number> }>();
   for (const g of games) {
     let fen = START_FEN;
-    for (const [ply, move] of g.moves.slice(0, E.openTo + 2 * moves).entries()) {
+    for (const [ply, move] of g.moves.slice(0, E.openTo + plies).entries()) {
       const key = keyOf(fen);
       const all = played.get(key) ?? played.set(key, new Map()).get(key)!;
       all.set(move, (all.get(move) ?? 0) + 1);
@@ -93,7 +93,7 @@ export function ownSpots(games: readonly PastGame[], library: readonly Opening[]
     const seen = Math.max(...counts.values());
     if (seen < seenAtLeast || found.some((f) => line.every((m, i) => f.moves[i] === m))) continue;
     const spot = { name: openingNameFor(line, library) ?? "An opening you play", own: true, seen, moves: line, next };
-    if (!found.some((f) => f.name === spot.name) && asks(spot, moves)) found.push(spot);
+    if (!found.some((f) => f.name === spot.name) && asks(spot, plies)) found.push(spot);
   }
   return found;
 }
@@ -102,7 +102,7 @@ export function ownSpots(games: readonly PastGame[], library: readonly Opening[]
  * `n` openings to ask: the player's own first (then the made-up ones), today's color before the other; then popular ones of either
  * color, no two of one family. Never a position of this game.
  */
-export function pickSpots(n: number, moves: number, own: readonly OpeningSpot[], game: PastGame, used: ReadonlySet<string> = new Set()): OpeningSpot[] {
+export function pickSpots(n: number, plies: number, own: readonly OpeningSpot[], game: PastGame, used: ReadonlySet<string> = new Set()): OpeningSpot[] {
   const here = new Set([START_FEN]);
   game.moves.reduce((fen, m) => (here.add(keyOf(applyMove(fen, m))), applyMove(fen, m)), START_FEN);
   const mix = <T,>(list: readonly T[]) => list.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
@@ -111,7 +111,7 @@ export function pickSpots(n: number, moves: number, own: readonly OpeningSpot[],
   const picked: OpeningSpot[] = [];
   for (const s of [...mix(own).sort((a, b) => Number(!!a.made) - Number(!!b.made) || side(a) - side(b)), ...mix(popularSpots())]) {
     if (picked.length === n) break;
-    if (!used.has(s.name) && !picked.some((p) => p.name === s.name || (!s.own && family(p) === family(s))) && !here.has(keyOf(fenOf(s.moves))) && asks(s, moves)) picked.push(s);
+    if (!used.has(s.name) && !picked.some((p) => p.name === s.name || (!s.own && family(p) === family(s))) && !here.has(keyOf(fenOf(s.moves))) && asks(s, plies)) picked.push(s);
   }
   return picked;
 }
@@ -127,5 +127,33 @@ const MADE_UP: readonly (readonly [string, Color, string])[] = [
   ["Caro-Kann, Advance", "b", "e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5"],
   ["Scandinavian Defense", "b", "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6"],
 ];
-export const madeUpSpots = (moves: number = E.openMoves): OpeningSpot[] =>
-  MADE_UP.flatMap(([name, you, san]) => ownSpots(Array.from({ length: 6 }, () => ({ you, moves: sanLineToUci(san.split(" ")) })), [], moves).slice(0, 1).map((s) => ({ ...s, name, made: true })));
+export const madeUpSpots = (plies: number = E.openMoves): OpeningSpot[] =>
+  MADE_UP.flatMap(([name, you, san]) => ownSpots(Array.from({ length: 6 }, () => ({ you, moves: sanLineToUci(san.split(" ")) })), [], plies).slice(0, 1).map((s) => ({ ...s, name, made: true })));
+
+/** One answer in an opening: in a line of the player's own or a popular one, on the side they play in it or the other, a known move or not. */
+export interface OpeningAnswer {
+  own: boolean;
+  mine: boolean;
+  known: boolean;
+  /** No answer in time, or a move that tests nothing: neither counts. */
+  out: boolean;
+  plain: boolean;
+}
+export type OpeningGroup = keyof typeof E.openKnown;
+export const groupOf = (a: Pick<OpeningAnswer, "own" | "mine">): OpeningGroup => (!a.own ? "popular" : a.mine ? "own" : "other");
+/**
+ * How many known of how many counted in each group, and the sum against somebody who never learned the lines (`never`: how often they'd play a
+ * known move): the natural log of how much likelier these answers are from them than from a 2200 who did (3: 20 to 1; below 0: it speaks for
+ * the player). Shown on the bench; it judges nobody.
+ */
+export function openingSum(answers: readonly OpeningAnswer[], never: number): { hits: Record<OpeningGroup, readonly [number, number]>; sum: number } {
+  const hits: Record<OpeningGroup, [number, number]> = { own: [0, 0], other: [0, 0], popular: [0, 0] };
+  for (const a of answers) {
+    if (a.out || a.plain) continue;
+    const h = hits[groupOf(a)];
+    h[1]++;
+    if (a.known) h[0]++;
+  }
+  const part = (g: OpeningGroup) => hits[g][0] * Math.log(never / E.openKnown[g]) + (hits[g][1] - hits[g][0]) * Math.log((1 - never) / (1 - E.openKnown[g]));
+  return { hits, sum: part("own") + Math.min(E.softMost, part("other") + part("popular")) };
+}

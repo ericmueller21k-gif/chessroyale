@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { EXTRA_CHECKS as E } from "@chessroyale/core";
 import { account } from "../account.ts";
 import type { Opening } from "@chessroyale/chess";
-import { madeUpSpots, ownSpots, pickSpots, type PastGame } from "../checks-openings.ts";
-import { CHECK_TRY, DuelChecks, type CheckEvent, type CheckOpenings, type CheckSettings } from "../checks-run.ts";
+import { madeUpSpots, openingSum, ownSpots, pickSpots, type OpeningAnswer, type PastGame } from "../checks-openings.ts";
+import { CHECK_TRY, DuelChecks, openPlies, type CheckEvent, type CheckOpenings, type CheckSettings } from "../checks-run.ts";
 import { DuelScreen } from "../components/DuelScreen.tsx";
 import { GameFrame, type FrontNav } from "../components/FrontMenu.tsx";
 import { BotDuel, type DuelSnapshot } from "../duel.ts";
@@ -87,16 +87,23 @@ function keep(key: string, list: readonly unknown[]): void {
 
 const WORD = ["", "one", "two", "three", "four", "five"];
 const two = (a: string, b: string) => [["a", a], ["b", b]] as const;
-/** The table's rows; an opening's by where it came from, its first move (with the looking in it) apart. */
-const STEP: Record<string, string> = { spot: "Earlier position", back: "Played back", own1: "Your own opening, first move", own: "Your own opening, next moves", popular1: "Popular opening, first move", popular: "Popular opening, next moves", fast: "Fast move" };
-const rowOf = (l: Line) => (l.kind === "open" ? `${l.own ? "own" : "popular"}${l.step === 1 ? "1" : ""}` : l.kind);
+/** The table's rows; an opening's by where it came from and whose move it is, its first move (with the looking in it) apart. */
+const STEP: Record<string, string> = {
+  spot: "Earlier position", back: "Played back", own1: "Your opening: the first move", own: "Your opening: your side, later", other: "Your opening: the other side", popular1: "Popular opening: the first move", popular: "Popular opening: later moves", fast: "Fast move",
+};
+const rowOf = (l: Line) => (l.kind === "open" ? (l.own && !l.mine ? "other" : `${l.own ? "own" : "popular"}${l.step === 1 ? "1" : ""}`) : l.kind);
 const nameOf = (l: Line) => (l.kind === "open" ? `${l.name} (${l.own ? `${l.made ? "as if" : ""} you played it ${l.seen} times`.trim() : "a popular opening"})` : STEP[l.kind]);
 const answer = (l: Line) => (l.out ? "Out of time" : l.kind === "open" ? (l.plain ? "An obvious move, not counted" : l.same ? (l.own ? "Your usual move" : "The most common move") : l.known ? "Another known move" : "Not a known move") : l.kind === "fast" ? "Played" : l.same ? "The same move" : l.good ? "Another good move" : "A different move");
+const answersOf = (lines: readonly Line[]) => lines.filter((l) => l.kind === "open") as unknown as OpeningAnswer[];
+/** A sum as odds: which way it points, and how strongly. */
+const odds = (sum: number) => (Math.abs(sum) < 0.1 ? "Even" : `${Math.exp(Math.abs(sum)).toFixed(Math.abs(sum) < 2.3 ? 1 : 0)} to 1 ${sum < 0 ? "you know them" : "you don't"}`);
 const secs = (x: number) => `${(x / 1000).toFixed(1)} s`;
-/** The middle time of the answers given, of one kind of step. */
-function middle(tries: Try[], how: How, kind: string): string {
-  const t = tries.filter((x) => x.how === how).flatMap((x) => x.lines.filter((l) => rowOf(l) === kind && !l.out && !l.plain).map((l) => Number(l.ms))).sort((a, b) => a - b);
-  return t.length ? `${secs((t[(t.length - 1) >> 1]! + t[t.length >> 1]!) / 2)} (${t.length})` : "–";
+/** The middle time of the answers given, of one kind of step, and how many there were (an opening's: how many of them known). */
+function middle(tries: Try[], how: How, row: string): string {
+  const lines = tries.filter((x) => x.how === how).flatMap((x) => x.lines.filter((l) => rowOf(l) === row && !l.out && !l.plain));
+  const t = lines.map((l) => Number(l.ms)).sort((a, b) => a - b);
+  if (!t.length) return "–";
+  return `${secs((t[(t.length - 1) >> 1]! + t[t.length >> 1]!) / 2)} (${lines[0]!.kind === "open" ? `${lines.filter((l) => l.known).length} of ${t.length} known` : t.length})`;
 }
 
 export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => VNode): { screen: VNode | null; section: VNode } {
@@ -131,7 +138,7 @@ export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => 
   };
   const play = () => {
     const lines: Line[] = [];
-    const g = new CheckDuel(account().profile?.rating ?? 1500, set, (kind, data) => void lines.push({ kind, ...data }), (now, used) => pickSpots(set.openings, set.openMoves, popular ? [] : [...ownSpots(games.current, library.current, set.openMoves), ...madeUpSpots(set.openMoves)], now, used));
+    const g = new CheckDuel(account().profile?.rating ?? 1500, set, (kind, data) => void lines.push({ kind, ...data }), (now, used) => pickSpots(set.openings, openPlies(set), popular ? [] : [...ownSpots(games.current, library.current, openPlies(set)), ...madeUpSpots(openPlies(set))], now, used));
     live.current = { game: g, lines };
     setGame(g);
   };
@@ -147,6 +154,9 @@ export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => 
   const [jump, open] = [set.kind === "jump", set.kind === "open"];
   const last = tries.at(-1)?.lines.filter((l) => rowOf(l) in STEP) ?? [];
 
+  const answers = answersOf(last);
+  const sums = Object.values(E.openNever).map((never) => openingSum(answers, never));
+
   return {
     screen: game && <DuelScreen queue={null} session={game} frame={frame} gameFrame={(board) => <GameFrame nav={nav}>{board}</GameFrame>} onCancel={finish} onBot={() => undefined} onAway={() => undefined} onHome={finish} onAgain={finish} />,
     section: (
@@ -159,8 +169,9 @@ export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => 
             <Pick label="Seconds for each earlier position" disabled={!jump} options={two("4 seconds", "5 seconds")} at={set.spotSeconds === 4 ? "a" : "b"} onPick={(id) => change({ spotSeconds: id === "a" ? 4 : 5 })} />
             <Pick label="Moves to play back" disabled={set.kind !== "back"} options={["3", "4", "5"].map((n) => [n, n] as const)} at={String(set.back)} onPick={(n) => change({ back: Number(n) })} />
             <Pick label="Which openings" disabled={!open} options={two("Your own", "Popular ones")} at={popular ? "b" : "a"} onPick={(id) => setPopular(id === "b")} />
-            <Pick label="Your moves in each opening" disabled={!open} options={["1", "2", "3"].map((n) => [n, n] as const)} at={String(set.openMoves)} onPick={(n) => change({ openMoves: Number(n) })} />
-            <Pick label="Seconds for each opening move" disabled={!open} options={two("5 seconds", "8 seconds")} at={set.openSeconds === 5 ? "a" : "b"} onPick={(id) => change({ openSeconds: id === "a" ? 5 : 8 })} />
+            <Pick label="Moves in each opening" disabled={!open} options={["1", "2", "3"].map((n) => [n, n] as const)} at={String(set.openMoves)} onPick={(n) => change({ openMoves: Number(n) })} />
+            <Pick label="Whose moves" disabled={!open} options={two("Both sides", "Your side only")} at={set.both ? "a" : "b"} onPick={(id) => change({ both: id === "a" })} />
+            <Pick label="Seconds for each opening move" disabled={!open} options={[["5", "5"], ["8", "8"], ["15", "15, then 8"]]} at={String(set.openFirstSeconds)} onPick={(n) => change({ openFirstSeconds: Number(n), openSeconds: n === "5" ? 5 : 8 })} />
             <Pick label="The opening's name" disabled={!open} options={two("Name first", "Name after")} at={set.named ? "a" : "b"} onPick={(id) => change({ named: id === "a" })} />
             <Pick label="Fast moves" options={two("2", "3")} at={set.fast === 2 ? "a" : "b"} onPick={(id) => change({ fast: id === "a" ? 2 : 3 })} />
             <Pick label="Checks in a game" options={two("One", "Three")} at={set.times === 1 ? "a" : "b"} onPick={(id) => change({ times: id === "a" ? 1 : 3 })} />
@@ -212,6 +223,28 @@ export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => 
                     <td>–</td>
                   </tr>
                 )}
+              </tbody>
+            </table>
+            <table class="bn-table" data-testid="opening-sum">
+              <thead>
+                <tr>
+                  <th scope="col">Openings, your last game</th>
+                  <th scope="col">Known moves</th>
+                </tr>
+              </thead>
+              <tbody>
+                {([["Your openings, your side", "own"], ["Your openings, the other side", "other"], ["Popular openings", "popular"]] as const).map(([name, g]) => (
+                  <tr key={g}>
+                    <th scope="row">{name}</th>
+                    <td>{sums[0]!.hits[g][1] ? `${sums[0]!.hits[g][0]} of ${sums[0]!.hits[g][1]}` : "–"}</td>
+                  </tr>
+                ))}
+                {Object.keys(E.openNever).map((level, i) => (
+                  <tr key={level}>
+                    <th scope="row">The sum, against a {level} who never learned them</th>
+                    <td>{answers.length ? odds(sums[i]!.sum) : "–"}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
             <button type="button" class="fd-btn" disabled={!tries.length} onClick={() => void copy()}>

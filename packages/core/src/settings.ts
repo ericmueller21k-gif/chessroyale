@@ -5165,7 +5165,7 @@ export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 6
 /**
  * A 1 v 1's extra checks (Eric, Jan 1, 2027; an experiment for admins on the bench, in no other game): the board jumps to a few earlier
  * positions and you play your own move again, or it goes back a few moves and you play them all again, or it shows a few openings and you
- * play your next move in each; then a few fast moves each. First
+ * play their next moves; then a few fast moves each. First
  * picks, to change once people have tried it. Nothing is ever judged on one check.
  */
 export const EXTRA_CHECKS = {
@@ -5176,11 +5176,17 @@ export const EXTRA_CHECKS = {
   /** The playback: this many moves (each side's counts as one), in this many seconds a move and this many more. */
   back: 4, backSecondsEach: 3, backSecondsMore: 2,
   /**
-   * The openings: this many, `openMoves` moves of yours in each (the other side's are played for you), this many seconds a move: cold is slower
-   * than in a game (there 99 in 100 of a real 2200's own moves come within 5 s in blitz), and nobody has measured it. (The bench can take 5.) The player's own openings first: a
-   * position they've made the same move in at least `openSeen` times, between these plies (6: move 4 on, popular ones too).
+   * The openings: this many, the next `openMoves` moves in each (both sides' or only yours), so many seconds for the first move (it has the
+   * looking in it: nobody has measured a position shown cold) and for each later one. The player's own openings first: a position they've made
+   * the same move in at least `openSeen` times, between these plies (6: move 4 on, popular ones too).
    */
-  openings: 3, openMoves: 1, openSeconds: 8, openSeen: 3, openFrom: 6, openTo: 20,
+  openings: 3, openMoves: 3, openFirstSeconds: 15, openSeconds: 8, openSeen: 3, openFrom: 6, openTo: 20,
+  /**
+   * How an opening's answers add up (checks-openings.ts `openingSum`): how often an honest 2200 plays a known move, started careful (in real
+   * games 98%, 89% and 81%: reports/opening-check-honest.md), and how often a 1400 and an 1800 do in an opening they never learned
+   * (reports/opening-check-weaker.md). The other side's moves and popular openings together never add more than `softMost`, under the 3 that is 20 to 1.
+   */
+  openKnown: { own: 0.95, other: 0.8, popular: 0.8 }, openNever: { 1400: 0.54, 1800: 0.62 }, softMost: 2,
   /** Then this many fast moves each, this long for each, and how fast the bot answers. Out of time: a share of the starting time, once. */
   fast: 2, fastSeconds: 3, botFastMs: [700, 1_800], costShare: 0.05, costFloorMs: 10_000,
   /** On the bench it comes by itself from a random one of these moves of yours (a real game's would be 15 to 22), and again this many later. */
