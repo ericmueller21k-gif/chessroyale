@@ -26,7 +26,24 @@ export function duelMoveOdds(m: Pick<DuelMove, "rank" | "bestExp" | "gap" | "leg
   return Math.log(o.slip + (1 - o.slip) * (engine / ties / Math.max(o.floor, person)));
 }
 
-/** One game's odds: all its read moves', and those past its first `late.after`. Null for a game the rule doesn't read (past Maia's range, or under `minMoves` read moves). */
+/** One game's read moves' odds, in order. Null for a game the rule doesn't read (past Maia's range, or under `minMoves` read moves). */
+export function duelGameMoveOdds(g: DuelGameInput, d: DuelSettings = FAIRPLAY.duel): number[] | null {
+  if (g.kept || duelGameAbove(g, d)) return null;
+  // (An anchored game is read at the top of their rating, as a review reads it: duelReviewTop.)
+  const anchored = duelGameAnchored(g, d);
+  if (anchored && duelReviewTop(g, d)?.above) return null;
+  const all = [...g.moves].sort((a, b) => a.ply - b.ply).flatMap((m) => duelMoveOdds(m, anchored ? m.humanTopPlayed : m.humanPlayed, d) ?? []);
+  return all.length < d.odds.minMoves ? null : all;
+}
+
+/** A game's moves the rule would read but for a missing number: Maia's price (our program failed on it), or its place (from before Jan 1, 2027). */
+export function duelGameUnread(g: DuelGameInput, d: DuelSettings = FAIRPLAY.duel): number {
+  if (g.kept || duelGameAbove(g, d)) return 0;
+  const anchored = duelGameAnchored(g, d);
+  return g.moves.filter((m) => m.legal > 1 && m.bestExp > FAIRPLAY.signals.decided && duelMoveOdds(m, anchored ? m.humanTopPlayed : m.humanPlayed, d) === null).length;
+}
+
+/** One game's odds: all its read moves', and those past its first `late.after` (null as above). */
 export interface DuelOddsGame {
   evidence: number;
   late: number;
@@ -34,12 +51,8 @@ export interface DuelOddsGame {
   lateMoves: number;
 }
 export function duelGameOdds(g: DuelGameInput, d: DuelSettings = FAIRPLAY.duel): DuelOddsGame | null {
-  if (g.kept || duelGameAbove(g, d)) return null;
-  // (An anchored game is read at the top of their rating, as a review reads it: duelReviewTop.)
-  const anchored = duelGameAnchored(g, d);
-  if (anchored && duelReviewTop(g, d)?.above) return null;
-  const all = [...g.moves].sort((a, b) => a.ply - b.ply).flatMap((m) => duelMoveOdds(m, anchored ? m.humanTopPlayed : m.humanPlayed, d) ?? []);
-  if (all.length < d.odds.minMoves) return null;
+  const all = duelGameMoveOdds(g, d);
+  if (!all) return null;
   const late = all.slice(d.odds.late.after);
   const sum = (v: readonly number[]) => v.reduce((t, x) => t + x, 0);
   return { evidence: sum(all), late: sum(late), moves: all.length, lateMoves: late.length };

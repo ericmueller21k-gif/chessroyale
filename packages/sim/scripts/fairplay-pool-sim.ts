@@ -24,6 +24,9 @@
  * <run>.<seeds>.json to POOL_DIR), POOL_REPORT=1 (only the report, merging every file in POOL_DIR), POOL_OUT (the report's path;
  * POOL_OUT=- prints only). SHARD=i/N (batch.yml): plays only every N-th of the runs' (run, seed) pairs, each to <run>.<seed>.json.
  *
+ * POOL_WAYS=<folder>: the way out by the rating gap (anticheat-real/way-out-gaps.ts): honest people only, by the live rules, and each one
+ * pooled by mistake written there as they stood (<seed>.json, the first stage); POOL_WAYS_READ=1 then plays their stays from those files.
+ *
  * Real games' length (the #1139 review's M2): each game's counted moves are drawn from real Lichess games through the game's own judge
  * (packages/sim/data/duel-counted.json, from duel-short-games.ts; reports/duel-short-games.md), the bank's longer game cut there, so
  * resignations, quick losses and decided games come as often as they do in real play. POOL_SHORT=0: the bank's games whole (12 to 36
@@ -34,6 +37,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
 import { duelAnchor, duelLevel, duelLockSettings, duelSkip, poolRead, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
 import { BEFORE, NO_GUARD, poolReadBefore } from "./anticheat-real/before.ts";
+import { playStays, type Pooled } from "./anticheat-real/way-out-gaps.ts";
 import { LOCK_RULES, STAY_RULES, stayGame } from "./anticheat-real/release-rule.ts";
 
 /** What the pool sim needs of a bank position (the 1 v 1 sim's `Pos`). */
@@ -197,7 +201,10 @@ export function runPool(lib: PoolLib): void {
   const { rng, gauss } = lib;
   // (Real games' counted moves, a side's share at 0 to 29 and 30+: drawn per game, the bank's game cut there. POOL_SHORT=0: whole.)
   const SHORT = process.env.POOL_SHORT === "0" ? null : (JSON.parse(readFileSync(`${lib.root}packages/sim/data/duel-counted.json`, "utf8")) as { share: number[] }).share;
+  /** (way-out-gaps.ts: a stay's own draw of a game's counted moves, in place of SHORT's.) */
+  let drawCounted: (() => number) | null = null;
   const countedTarget = (): number => {
+    if (drawCounted) return drawCounted();
     let u = rng();
     for (let k = 0; k < SHORT!.length - 1; k++) if ((u -= SHORT![k]!) < 0) return k;
     return Infinity;
@@ -358,6 +365,8 @@ export function runPool(lib: PoolLib): void {
     locked: number;
   }
 
+  /** (POOL_WAYS: who the run pooled, as they stood then.) */
+  let pooledAt: Pooled[] = [];
   function run(o: RunOpts, seed: number) {
     lib.setSeed(seed);
     const ps = population(o.cheatShare);
@@ -371,6 +380,14 @@ export function runPool(lib: PoolLib): void {
     const asInput = (rec: Rec, deep: boolean): DuelGameInput => (deep ? { ...rec.input, deep: deepOf(rec) } : rec.input);
 
     const enterPool = (p: Player, day: number) => {
+      if (WAYS) {
+        p.phase = "gone";
+        // (A population has one engine user of each kind at least: not a mistake.)
+        if (!p.kind.honest) return;
+        const then = p.n >= D.human.anchor.games ? p.pre[p.n - D.human.anchor.games]! : p.settledAt !== null ? { r: p.settledAt, rd: RANKED_1V1.rating.minRd } : null;
+        pooledAt.push({ kind: p.kind.name, base: p.base, n: p.n, snapshot: { ...p.r }, anchorThen: then, floor: p.floor });
+        return;
+      }
       p.poolTimes++;
       p.poolEntered.push(p.n);
       p.poolDays.push(day);
@@ -576,6 +593,34 @@ export function runPool(lib: PoolLib): void {
   }
 
   // ---------------- The runs ----------------
+
+  const WAYS = process.env.POOL_WAYS;
+  if (WAYS) {
+    const o: RunOpts = { name: "ways", release: "clean", R: 10, repeat: "again", read: "frozen", lockX: 2, reviewDays: 2, cheatShare: 0, live: true };
+    mkdirSync(WAYS, { recursive: true });
+    if (!process.env.POOL_WAYS_READ) {
+      for (const seed of DRAWS) {
+        pooledAt = [];
+        const { ps } = run(o, seed);
+        writeFileSync(`${WAYS}/${seed}.json`, JSON.stringify({ seed, people: ps.filter((p) => p.kind.honest).length, pooled: pooledAt }));
+        console.log(`${seed}: ${pooledAt.length} of ${ps.length} pooled`);
+      }
+      return;
+    }
+    const kinds = new Map([...honestKinds, ...cheatKinds].map((k) => [k.name, k]));
+    playStays(WAYS, {
+      rng,
+      setSeed: lib.setSeed,
+      game: (q, n, draw) => {
+        const k = kinds.get(q.kind)!;
+        const p = { kind: k, base: q.base, n: q.n + n, phase: "pool", snapshot: q.snapshot, anchorThen: q.anchorThen, floor: q.floor, r: q.snapshot, pre: [], settledAt: null, poolMode: null } as unknown as Player;
+        drawCounted = draw;
+        const g = play(p, o, (n + 1) * HOUR, true).played;
+        return { ...lib.gameOf(g), deep: lib.deepOf(g) };
+      },
+    });
+    return;
+  }
 
   const base: RunOpts = { name: "", release: "clean", R: 10, repeat: "again", read: "frozen", lockX: 2, reviewDays: 2, cheatShare: 0.03 };
   const RUNS: RunOpts[] = [

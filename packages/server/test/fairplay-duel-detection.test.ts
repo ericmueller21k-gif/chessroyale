@@ -2489,6 +2489,45 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     return { s, id };
   }
 
+  /** Ann with enough clean pool games to be released, and one more that has ended at `at` and isn't settled: nobody's numbers have come. */
+  async function heldByUnsettled(at: number) {
+    const s = await pooled(T0, null);
+    for (let k = 0; k < 8; k++) await poolGame(s, 40 + k, T0 + (k + 1) * 10 * MIN, "human");
+    const moves = line(2070);
+    const id = await s.play(moves, at);
+    await s.sql.run("UPDATE anticheat_pool SET mode = '1v1'");
+    expect(await duelRelevel(s.sql, s.ann.id, at + MIN)).toMatchObject({ acted: "none" });
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("pool");
+    return { s, id, moves };
+  }
+  const settleHours = FAIRPLAY.anticheat.release.settleHours;
+
+  it("a pool game that has ended but isn't settled holds the release, and is read once it settles: an engine's keeps them in, a person's lets them out", async () => {
+    for (const ann of ["engine", "human"] as const) {
+      const at = T0 + 100 * MIN;
+      const { s, id, moves } = await heldByUnsettled(at);
+      const r = reports(moves, { w: ann === "engine" ? () => engine : human, b: human });
+      await post(s.sql, s.ann, id, r, at + 2 * MIN);
+      await post(s.sql, s.bob, id, r, at + 2 * MIN);
+      await price(s.sql, { w: ann === "engine" ? RARE : PLAIN, b: PLAIN }, at + 3 * MIN);
+      await deep(s.sql, ann === "engine" ? () => engine : human, ann === "engine" ? RARE : PLAIN, at + 4 * MIN, "w");
+      expect((await caseOf(s.sql, s.ann.id))?.status).toBe(ann === "engine" ? "pool" : "watch");
+    }
+  });
+  it("that wait ends: both devices gone, the schedule settles the game after programWaitHours and reads them again; one that never settles is passed over after settleHours", async () => {
+    expect(settleHours).toBeGreaterThan(FAIRPLAY.duel.programWaitHours);
+    const at = T0 + 100 * MIN;
+    const { s, id } = await heldByUnsettled(at);
+    const due = at + FAIRPLAY.duel.programWaitHours * 60 * MIN + MIN;
+    await duelRun(s.sql, due);
+    expect((await row(s.sql, id))!.fair_at).toBe(due);
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("watch");
+    // (One whose settling fails at every run stays unsettled.)
+    const { s: t } = await heldByUnsettled(at);
+    expect(await duelRelevel(t.sql, t.ann.id, at + settleHours * 60 * MIN - MIN)).toMatchObject({ acted: "none" });
+    expect(await duelRelevel(t.sql, t.ann.id, at + settleHours * 60 * MIN + MIN)).toMatchObject({ acted: "release" });
+  });
+
   it("the deep check gives up on a game: a pooled player who waited only for it is read again at once, and released", async () => {
     const at = T0 + 100 * MIN;
     const { s, id } = await heldByOne(at);
