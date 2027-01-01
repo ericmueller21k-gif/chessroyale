@@ -71,7 +71,7 @@ describe("the 1 v 1 tutorial's steps", () => {
 
   it("their strong moves come first, then the report, then how we look for a cheater, then your own rank and the game again", () => {
     const ids = DUEL_STEPS.map((s) => s.id);
-    const order = ["qf3-to", "strong", "report", "sheet", "deeper", "engine", "third", "scored", "wrong", "case", "lit", "one", "flagged", "acts", "protect", "back", "ranks", "take"];
+    const order = ["qf3-to", "strong", "report", "sheet", "deeper", "engine", "third", "scored", "wrong", "case", "lit", "one", "flagged", "acts", "protect", "back", "ranks", "game", "take"];
     expect(ids.slice(ids.indexOf("qf3-to"), ids.indexOf("take") + 1)).toEqual(order);
   });
 

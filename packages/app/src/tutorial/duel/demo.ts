@@ -193,9 +193,9 @@ export class DuelDemo implements DuelSession {
   }
 
   /** Your move (or pick), a moment, then theirs. */
-  async exchange(yours: Point, theirs: Point, ms = 1_100) {
+  async exchange(yours: Point, theirs: Point) {
     this.show(yours);
-    await this.ctx.wait(ms);
+    await this.ctx.wait(1_100);
     this.show(theirs);
     await this.ctx.wait(500);
   }

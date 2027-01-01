@@ -11,9 +11,9 @@ const at = (p: Point) => (d: DuelDemo) => d.show(p);
 
 type DuelStep = Step<DuelDemo>;
 
-/** Your move: the piece glows, then the square it goes to, then `play`. */
-const yourMove = (id: string, says: string[], uci: string, from: Point, play: (d: DuelDemo) => void | Promise<void>): DuelStep[] => [
-  { id, say: says, only: `square:${uci.slice(0, 2)}`, before: at(from) },
+/** Your move: the piece glows (his box off the square it goes to), then that square, then `play`. */
+const yourMove = (id: string, line: string, uci: string, from: Point, play: (d: DuelDemo) => void | Promise<void>): DuelStep[] => [
+  { id, say: say(line), only: `square:${uci.slice(0, 2)}`, clear: [`square:${uci.slice(2, 4)}`], before: at(from) },
   { id: `${id}-to`, only: `square:${uci.slice(2, 4)}`, before: at(from), after: play },
 ];
 
@@ -28,15 +28,15 @@ const STEPS: readonly DuelStep[] = [
   { id: "line", say: say("line"), only: "duel-line-good-luck", before: at("count"), after: (d) => d.countdown() },
   { id: "you", say: say("you"), light: ["duel-you", "duel-them"], before: at("play") },
   { id: "first", say: say("first"), light: "duel-status", before: at("play") },
-  ...yourMove("e4", say("e4"), "e2e4", "play", (d) => d.exchange("e4", "e5")),
+  ...yourMove("e4", "e4", "e2e4", "play", (d) => d.exchange("e4", "e5")),
   { id: "clock", say: say("clock"), light: "duel-your-clock", before: at("e5") },
-  ...yourMove("bc4", say("bc4"), "f1c4", "e5", (d) => d.exchange("bc4", "nc6")),
+  ...yourMove("bc4", "bc4", "f1c4", "e5", (d) => d.exchange("bc4", "nc6")),
   { id: "added", say: say("added"), light: "duel-your-clock", before: at("nc6") },
   { id: "draw", say: say("draw"), light: "duel-draw", before: at("nc6") },
   { id: "resign", say: say("resign"), light: ["match-gear", "duel-resign"], before: at("nc6") },
   { id: "chat", say: say("chat"), light: "duel-chat", before: at("nc6") },
   // (Their answer is the engine's first choice; he speaks once it has landed.)
-  ...yourMove("qf3", say("qf3"), "d1f3", "nc6", (d) => d.exchange("qf3", "best")),
+  ...yourMove("qf3", "qf3", "d1f3", "nc6", (d) => d.exchange("qf3", "best")),
   { id: "strong", say: say("wait", "strong"), light: "duel-board", before: at("best") },
   { id: "report", say: say("seems", "report"), only: "duel-their-name", before: at("best"), after: (d) => d.open("report") },
   { id: "sheet", say: say("sheet", "reads"), light: "report-sheet", before: (d) => d.open("report") },
@@ -54,11 +54,12 @@ const STEPS: readonly DuelStep[] = [
   { id: "protect", say: say("protect"), skipAhead: true, only: "duel-your-rank", before: at("qf3"), after: (d) => d.open("ranks") },
   { id: "back", say: say("back"), light: "ranks-protect", before: (d) => d.open("ranks") },
   { id: "ranks", say: say("ranks", "divisions"), light: "ranks-list", before: (d) => d.open("ranks") },
+  { id: "game", say: say("game"), light: "square:d5", before: at("d5") },
   // (Your first capture: what you've taken is pointed at; Eric, Dec 30.)
-  ...yourMove("take", say("game", "take"), "c4d5", "d5", async (d) => (d.show("bxd5"), d.pause(700))),
+  ...yourMove("take", "take", "c4d5", "d5", async (d) => (d.show("bxd5"), d.pause(700))),
   { id: "taken", say: say("taken"), light: "duel-your-taken", before: at("bxd5") },
   { id: "decline", say: say("offer", "decline"), only: "duel-decline", before: at("bc5"), after: at("declined") },
-  ...yourMove("mate", say("mate"), "f3f7", "declined", async (d) => (d.show("mate"), d.pause(300))),
+  ...yourMove("mate", "mate", "f3f7", "declined", async (d) => (d.show("mate"), d.pause(300))),
   // (The points count and the bar fills as he talks about them, in the light: Eric, Jan 1.)
   { id: "won", say: say("won"), light: "end-head", before: (d) => d.ended("wait") },
   { id: "points", say: say("points", "stronger"), light: ["end-earned", "end-plate"], before: (d) => d.ended("play") },
