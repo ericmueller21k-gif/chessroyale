@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 05:47Z. Not engines: SHIP** (5d69dcd06). Its PR opens AFTER #2015 merges: they clash in packages/anticheat/src/index.ts, so the author merges main once, then full-e2e (body notes/pr-body-not-engines.md).
+- J1's follow-up: claude/anticheat-full-file-2, same reviewer as the join.
+- J5: won positions counted, the trigger "10 of 12 first choice" fires in game 1 on 55% of Stockfish 19 users and 0.8% of honest games; "8 of 8 in the top 3" on 61 to 83% of every engine and 20% of honest games. Two-game table still to come.
+
 - **Jan 1, 05:40Z. #2015 open: the joined anti-cheat** (claude/anticheat-full-file 7d6b959e0, full-e2e). Green → merge, close #2010 by hand, live look, tell Eric. Two-game rule's first numbers and decisions: notes/anticheat/duel.md, end.
 
 - **Jan 1, 05:36Z. THE JOIN IS REVIEWED: SHIP** (reports/review-anticheat-join.md on review/anticheat-join becab0723). PR opened with full-e2e on claude/anticheat-full-file add33f1ee. Its three findings go in J1's follow-up PR: F1 games played in the pool that still wait for the deep check must count after a release; F2 a "back to none" note isn't evidence; F3 drop `room` from crowdPoolAct's inputs (100 to 260 ms).
