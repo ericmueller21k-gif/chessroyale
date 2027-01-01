@@ -274,6 +274,15 @@ describe("a day's limits", () => {
     await agrees(sql, ann, bob);
   });
 
+  it("a program by any other name gets no more than Claude does", async () => {
+    const { sql, ann } = await world();
+    for (const by of ["helper", "", "Admin:boss@example.com"]) {
+      expect(await previewAct(sql, { by, past: true }, ann, coins(5_000), T0), by).toMatchObject({ asks: "yes", today: { coins: { max: CONTROL_GIFTS.claude.coins } } });
+      expect(await act(sql, { by, past: true }, ann, { do: "take", thing: { kind: "coins", n: 1 } }), by).not.toHaveProperty("id");
+    }
+    expect((await coinSplit(sql, ann)).coins).toBe(0);
+  });
+
   it("only so much waits at once", async () => {
     const { sql, ann } = await world();
     for (let i = 0; i < CONTROL_GIFTS.waitingMax; i++) expect(await act(sql, claude, ann, coins(5_000))).toMatchObject({ ok: true });
