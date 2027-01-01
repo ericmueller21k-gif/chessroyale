@@ -1,5 +1,5 @@
 import { availableParallelism } from "node:os";
-import { DEFAULT_SETTINGS, FAIRPLAY, mulberry32, type Rng } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, FAIRPLAY, cpFromExpected, mulberry32, type Rng } from "@chessroyale/core";
 import { HumanUciEngine, START_FEN, applyMove, legalMoves, runQuickJob, type JudgeReport, type UciEngine } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { DUEL_PROTOCOL, duelJudgeJob, duelJudgeVersion, type Color, type DuelOutcome, type DuelServerMessage, type DuelView } from "@chessroyale/chess/duel";
@@ -16,10 +16,15 @@ import { judgeLoop } from "../scripts/residents/judge.ts";
  * alone, so the other specs on the same server keep theirs.
  */
 
-/** How a player picks its moves. `best`: the engine's best; `top3`: any of its first three; `second`: its 2nd or 3rd; a number: a person of that rating. */
+/** How a player picks its moves. `best`: the engine's best; `top3`: any of its first three; `second`: its 2nd or 3rd (both skip a bad one, `sane`); a number: a person of that rating. */
 export type Style = "best" | "top3" | "second" | number;
 
-type Top = { move: string; expected: number }[];
+type Top = { move: string; expected: number; mate?: number }[];
+
+/** What a move gives away against the engine's first, in centipawns. */
+const lost = (top: Top, i: number) => cpFromExpected(top[0]!.expected) - cpFromExpected(top[i]!.expected);
+/** The choices a cheater takes, as the 1 v 1 measurement has them (packages/sim, two-games-mixed.ts): none over 100 centipawns worse than the first, and a mate only for a mate. */
+const sane = (top: Top) => top.slice(0, 3).filter((t, i) => i === 0 || ((t.mate ?? 0) > 0 === (top[0]!.mate ?? 0) > 0 && lost(top, i) <= 100));
 
 /** The engines everyone shares: one search a position, kept, so the two devices of a game (the same build: the same numbers) cost one. */
 export class Engines {
@@ -97,6 +102,8 @@ export class Player {
   /** Every answer and message the server gave this player, as text: what they could read. */
   readonly heard: { from: string; text: string }[] = [];
   /** A game's own chances, from the player's seed, how many they've played and their color: the same game every run. */
+  /** An engine user's picks so far: how many, how many were the engine's first choice, and the centipawns given away. */
+  readonly took = { moves: 0, first: 0, lost: 0 };
   private rng: Rng = Math.random;
 
   constructor(
@@ -148,9 +155,14 @@ export class Player {
 
   private async pick(fen: string, ply: number): Promise<string> {
     if (typeof this.style === "number") return this.engines.person(fen, this.style, this.rng);
-    const top = await this.engines.top(fen, ply);
-    const at = this.style === "best" ? 0 : this.style === "top3" ? Math.floor(this.rng() * 3) : 1 + Math.floor(this.rng() * 2);
-    return top[Math.min(at, top.length - 1)]!.move;
+    const all = await this.engines.top(fen, ply);
+    const top = sane(all);
+    const any = (from: number) => (top.length > from ? from + Math.floor(this.rng() * (top.length - from)) : 0);
+    const at = this.style === "best" ? 0 : any(this.style === "top3" ? 0 : 1);
+    this.took.moves++;
+    this.took.first += Number(at === 0);
+    this.took.lost += lost(all, at);
+    return top[at]!.move;
   }
 
   /** Plays the game to its end; `resignAt`: gives up at this ply if it's still going. Then this device scores it and posts its numbers. */

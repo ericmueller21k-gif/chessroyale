@@ -4,6 +4,7 @@ import { DUEL_PING, DUEL_PONG, DUEL_PROTOCOL, DUEL_UPDATE, type DuelServerMessag
 import { createGuest, createSession, d1Sql, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { duelEntrant, duelGamesOf, rankedRecordOf, recordDuel, type FinishedDuel } from "../src/ranked.ts";
 import { DuelGame, withXp } from "../src/duel-do.ts";
+import { setCase } from "../src/fairplay.ts";
 import { xpOf } from "../src/xp.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -774,6 +775,21 @@ describe("the same two players' win bonus (Dec 23): from their 4th game in 24 ho
   }
   beforeEach(() => void vi.useFakeTimers({ now: T0, toFake: ["Date"] }));
   afterEach(() => void vi.useRealTimers());
+
+  it("a player in the silent pool is paid the same XP and coins for the same game: nothing in the answer tells them (Jan 1, 2027)", async () => {
+    const pay = async (pool: boolean) => {
+      const { ann, bo, play, sql } = await rig();
+      if (pool) for (const p of [ann, bo]) await setCase(sql, p.id, "pool", "detection", "1 v 1: a test", T0, null, "1v1");
+      if (pool) await sql.run("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ?", T0, bo.id);
+      const games = [];
+      for (let i = 1; i <= PAIR.gamesPerDay + 1; i++) games.push(await play(ann.id, bo.id, 2 * MIN, T0 + i * 5 * MIN));
+      // (Without the day's quests, drawn by the account's id, and the totals they add to: each call makes new accounts.)
+      return games.flatMap((g) => [g.w, g.b]).map(({ xp, ...o }) => ({ ...o, parts: xp!.parts.filter((p) => p.label !== "Quest"), coinParts: xp!.coins!.parts }));
+    };
+    const usual = await pay(false);
+    expect(usual[0]!.coinParts.length).toBeGreaterThan(0);
+    expect(await pay(true)).toEqual(usual);
+  });
 
   it("the first 3 pay in full at any length; the 4th by its length; full from 3 minutes; someone else, or the next day, in full again", async () => {
     expect(PAIR).toMatchObject({ gamesPerDay: 3, fullWinMinutes: 3 });

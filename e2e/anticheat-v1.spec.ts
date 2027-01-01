@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { duelGameOdds, type DuelGameInput } from "@chessroyale/anticheat";
 import { RANKED_1V1 } from "@chessroyale/core";
 import { Engines, Player, program, shapeOf, type Played, type Style } from "./anticheat-players.ts";
 import { targetFrom } from "../scripts/residents/client.ts";
@@ -8,12 +9,16 @@ import { localSql } from "./helpers.ts";
  * Version 1 of the anti-cheat, whole, on the real local server (docs/areas/anticheat-v1.md): made-up players sign up, queue for ranked
  * 1 v 1, play whole games and post their devices' numbers, our own program scores and prices them, and the server decides by itself. The
  * test writes nothing in the database but clocks: it reads the cases to see what the server did, which no player's answer may show.
- * The short one runs in CI; the long one (ANTICHEAT_LONG=1, about half an hour on four cores) adds the other cheaters, the way out, the
- * lock and a Weekly Cup's prizes: `ANTICHEAT_LONG=1 npx playwright test e2e/anticheat-v1.spec.ts --project desktop --trace off`.
+ * The short one runs in CI; the two long ones (ANTICHEAT_LONG=1, about 20 and 25 minutes on four cores) add the other cheaters, the way
+ * out and a Weekly Cup's prizes: `ANTICHEAT_LONG=1 npx playwright test e2e/anticheat-v1.spec.ts --project desktop --trace off`.
  */
 
 const LONG = process.env.ANTICHEAT_LONG === "1";
 test.skip(() => test.info().project.name !== "desktop", "no screen in it: once is enough");
+
+/** The server's own reading of a player's stored games (by name: its types are the Worker's, which these tests don't load). */
+const SERVER = "../packages/server/src/fairplay-duel.ts";
+type Inputs = (sql: { all: World["sql"] }, userId: string, now: number) => Promise<DuelGameInput[]>;
 
 /** Words that could say a player is noticed, moved or locked. An answer everyone gets may hold one (the data download names fair play's rules). */
 const TELLS = /fair.?play|anti.?cheat|cheat|suspic|noticed|\bpool(ed)?\b|\blocked\b|detection|review|holdUntil|"held"|flagged/gi;
@@ -112,6 +117,14 @@ class World {
     }
   }
 
+  /** How an engine user played, and how much of it the two-game rule could read, game by game (oldest first). */
+  async read(p: Player): Promise<string> {
+    const { duelInputs } = (await import(SERVER)) as { duelInputs: Inputs };
+    const games = (await duelInputs({ all: (q, ...v) => this.sql(q, ...v) }, p.id, Date.now())).reverse();
+    const t = p.took;
+    return `${t.moves} engine moves, ${Math.round((100 * t.first) / t.moves)}% its first choice, ${(t.lost / t.moves).toFixed(0)} centipawns lost a move; the rule read ${games.map((g) => duelGameOdds(g)?.moves ?? 0).join(" + ")}`;
+  }
+
   /** One cheater against two people in turn, until they're moved or have played `most` games. */
   async hunt(cheat: Player, people: Player[], most = 12) {
     let [noticed, watched] = [0, 0];
@@ -120,9 +133,9 @@ class World {
       const s = await this.state(cheat);
       if (s.noticed && !noticed) noticed = n;
       if (s.status === "watch" && !watched) watched = n;
-      if (s.status === "pool") return this.say(`== ${cheat.name}: noticed after ${noticed}, pool after ${n}: ${s.reason}`);
+      if (s.status === "pool") return this.say(`== ${cheat.name}: noticed after ${noticed}, pool after ${n}: ${await this.read(cheat)}: ${s.reason}`);
     }
-    this.say(`== ${cheat.name}: ${noticed ? `noticed after ${noticed}` : "never noticed"}${watched ? `, at watch after ${watched}` : ""}, not moved in ${most}: ${(await this.state(cheat)).reason}`);
+    this.say(`== ${cheat.name}: ${noticed ? `noticed after ${noticed}` : "never noticed"}${watched ? `, at watch after ${watched}` : ""}, not moved in ${most}: ${await this.read(cheat)}: ${(await this.state(cheat)).reason}`);
   }
 
   /** What a player can open about themselves and others: each answer is kept with the rest they heard. */

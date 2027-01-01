@@ -1831,6 +1831,21 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect((await side(s.sql, (await s.sql.first<{ id: string }>("SELECT id FROM ranked_1v1_games ORDER BY ended_at DESC LIMIT 1"))!.id, "b")).R).toBeUndefined();
   });
 
+  it("the Weekly Cup's prize hold: a locked winner's games, which nobody scores, count as unread at once: waiting for them held the honest winners' prizes for 72 hours (Jan 1, 2027, the version 1 proof)", async () => {
+    const s = await pooled(T0);
+    await s.sql.run("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ?", T0 + MIN, s.ann.id);
+    const moves = line(2100);
+    const id = await s.play(moves, T0 + 10 * MIN);
+    // (Not settled yet: Bob's side is still to be scored.)
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    await s.sql.run("UPDATE ranked_1v1_games SET fair_at = ? WHERE id = ?", T0 + 12 * MIN, id);
+    expect(await side(s.sql, id, "w")).toEqual({});
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+    // (Anyone else's missing side is still on its way.)
+    await s.sql.run("UPDATE anticheat_pool SET locked_at = NULL WHERE user_id = ?", s.ann.id);
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+  });
+
   it("pooled while anchored by a climb: her pool games' review level is the top of the pooled record, priced there, and the lock reads them (the #1157 review's S2)", async () => {
     const s = await setup();
     const a = FAIRPLAY.duel.human.anchor;
