@@ -95,6 +95,7 @@ import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, t
 import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
 import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
+import { CONTACT_SCHEMA } from "./contact-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, xpColumns, xpOf } from "./xp.ts";
 import { userStreak } from "./rewards.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
@@ -292,6 +293,8 @@ const SCHEMA = [
   ...FRIENDS_SCHEMA,
   // Chat moderation: the moderators' decisions about a player's chat (chat-mod.ts).
   ...CHAT_MOD_SCHEMA,
+  // Messages sent from the form at /contact, and our answers (contact.ts).
+  ...CONTACT_SCHEMA,
   // Ranked 1 v 1: each player's rank, and each ranked game kept for a while (ranked.ts).
   ...RANKED_SCHEMA,
   // The mode ranks (Nov 30: 50 v 50; Squads later): each player's rank in each mode (mode-ranks.ts).

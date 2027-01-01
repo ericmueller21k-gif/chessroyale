@@ -13,7 +13,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   (`components/TrialEnded.tsx`), mid-battle too. Everything else shows greyed with the sign-up prompt (`signup-prompt.ts`), and a guest's
   end screen is one line, "Sign in to see your results.", with Sign up and Sign in. **The guest gate** (`guest-gate.ts`, in `index.ts`
   after the ban gate, before every `/api/*` route and WebSocket): a request without a signed-in session reaches only what core's
-  `guestMayCall` names (`/api/auth/…`, `/api/me`, `/api/status`, `/api/problems` with errors only, an invite's GET `/api/lobby/CODE`) and
+  `guestMayCall` names (`/api/auth/…`, `/api/me`, `/api/status`, `/api/problems` with errors only, `/api/contact`, an invite's GET `/api/lobby/CODE`) and
   the machines' routes (Stripe's webhook, `/api/admin/…`); every other answers 403 `{message: GUEST_LINES.account, signUp: true}`. Its
   session read is the ban gate's, kept (`ban-gate.ts` `sessionSignedIn`). The app asks nothing else (`account.ts` `api`), never polls the
   live line or calls the engine server for a guest, and never sends or keeps a guest's result. A guest session from before Dec 14 is

@@ -24,6 +24,7 @@ import { ALERTS, CHAT_MOD, FAIRPLAY, JUDGE_REPLAY, PAYMENTS, TOWN_GL_FALLBACK } 
 import type { Sql } from "./accounts.ts";
 import { health } from "./health.ts";
 import { fairPlayDigest } from "./admin.ts";
+import { needsDigest } from "./needs.ts";
 import { ERASE_FAILED_OP } from "./account-data.ts";
 import { BOARD_STUCK, STEP_FAILED, awaitingSignOff } from "./events.ts";
 import { replayDrops, replayQueue } from "./judge-replays.ts";
@@ -427,7 +428,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
   const since = hourOf(now - DAY);
   const fallback = TOWN_GL_FALLBACK.kind;
   const safe = <T>(p: Promise<T>, none: T) => p.catch(() => none);
-  const [before, newKinds, fair, stuck, cupWaiting, chatWaiting, replays, dropped] = await Promise.all([
+  const [before, newKinds, fair, stuck, cupWaiting, chatWaiting, replays, dropped, needs] = await Promise.all([
     safe(sql.first<{ n: number | null }>("SELECT SUM(count) AS n FROM ops_errors WHERE hour >= ? AND hour < ? AND kind != ?", since - DAY, since, fallback), null),
     // (New: not seen in the week before the last 24 hours.)
     safe(
@@ -454,6 +455,8 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     // (The judges' checks waiting for the residents' host, and those dropped unreplayed.)
     safe(replayQueue(sql, now), null),
     safe(replayDrops(sql, now - DAY), []),
+    // (What waits for a person, needs.ts: counts and a link.)
+    safe(needsDigest(sql, now), null),
   ]);
   const pages = state.log.filter((l) => now - l.at < DAY);
   const counts = (o: Record<string, number>) => Object.entries(o).map(([k, n]) => `${k} ${n}`).join(", ") || "none";
@@ -468,6 +471,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     `**Errors:** ${h.errors.day} (the 24 hours before: ${before?.n ?? 0}), ${h.errors.kinds} kinds; ${newKinds.length ? `${newKinds.length === 5 ? "5 or more" : newKinds.length} new` : "no new"} kinds. **Durable Objects:** ${counts(h.durableObjects.byEntry)}.`,
     `**Players' reports:** ${r.bug ?? 0} bugs, ${r.feedback ?? 0} feedback, ${r.idea ?? 0} ideas.`,
     `**Live now:** ${h.live ? `${h.live.online} online, ${h.live.players} in lobbies` : "no answer from the live hub"}. **D1:** ${h.d1.ok ? `ok (${h.d1.ms} ms)` : "failing"}. **Deployed:** ${plain(h.deploy.version, 20)}.`,
+    ...(needs ? [`${needs} <${new URL(ALERTS.opsPage).origin}/admin/needs>`] : []),
     ...(fair ? [fair] : []),
     ...(chatWaiting ? [`💬 ${chatReportsLine(chatWaiting)} <${new URL(ALERTS.opsPage).origin}/admin/fairplay>`] : []),
     ...(cupWaiting.length ? [`**Weekly Cup:** waiting for sign-off: ${cupWaiting.map((e) => `${e.id} (over since ${central(e.ended_at ?? e.starts_at, { weekday: "short", hour: "numeric", minute: "2-digit" })} Central)`).join(", ")}. Nothing is paid until a person signs it off. <${new URL(ALERTS.opsPage).origin}/admin/events>`] : []),

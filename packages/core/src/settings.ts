@@ -6938,6 +6938,47 @@ export const OPS = {
 } as const;
 
 /**
+ * The form at /contact (server/contact.ts; docs/decisions/2026-12-31-contact-form.md). `topics`, in the form's order: `label` is the English the
+ * admins read (the app has its own words, i18n/handbook), `dueDays` how soon we mean to answer, `first`: atop "Needs you" whatever else is due.
+ */
+export const CONTACT_FORM = {
+  topics: [
+    { id: "purchase", label: "a purchase or refund", dueDays: 3 },
+    { id: "account", label: "an account", dueDays: 5 },
+    { id: "fairplay", label: "fair play", dueDays: 7 },
+    { id: "privacy", label: "privacy", dueDays: 7 },
+    { id: "family", label: "a parent or guardian", dueDays: 1, first: true },
+    { id: "other", label: "something else", dueDays: 7 },
+  ],
+  /** Letters in a message, and in our answer, at most. */
+  maxText: 2000,
+  maxAnswer: 5000,
+  /** A request's body, at most. */
+  maxBytes: 20_000,
+  /** Messages an hour, counted in each Worker instance, and a day, counted in the database: from one account or address, and from everyone signed out. */
+  perIp: { limit: 30, windowMs: 3_600_000 },
+  perUser: { limit: 10, windowMs: 3_600_000 },
+  perSenderDay: 5,
+  signedOutDay: 200,
+  /** A message about fair play sends this many of the player's newest matches, and of their 1 v 1 games, to the deep check, at most once in `everyDays`. */
+  check: { matches: 5, games: 5, everyDays: 7 },
+  /** Kept this long after our answer, or after it was closed as spam. */
+  keepDays: 365,
+  spamDays: 30,
+  /** A send that never came back holds the message this long; then it can be sent again. */
+  sendingMs: 120_000,
+} as const;
+export type ContactTopic = (typeof CONTACT_FORM.topics)[number]["id"];
+
+/** "Needs you" (server/needs.ts): how soon each other kind of thing should be looked at, and the most of one kind it reads. */
+export const NEEDS = {
+  dueDays: { appeal: 7, pooled: 7, review: 7, prize: 7, cup: 3 },
+  /** A review open this long comes to a person. */
+  reviewAfterDays: 7,
+  perKind: 100,
+} as const;
+
+/**
  * Alerts to Discord (Nov 10; docs/ideas/live-ops.md, sections 1 and 5; server/alerts.ts): the 15-minute cron compares the server's
  * stored error counts with normal and posts to the Worker secret ALERT_WEBHOOK. A PAGE (players can't play) pings at once; the rest
  * waits for the morning digest. A PAGE needs a real count, well above that hour's normal, two checks in a row.
