@@ -5,7 +5,7 @@ Measured on real players' public games with an engine's moves planted in some, a
 - **The guard.** A review stands only if the moves past each game's first four counted ones point to an engine by themselves, at 55 to 1. People prepare
   openings, and knowing a line by heart isn't cheating.
 - **The way out.** A pooled player leaves once their pool games say a person, by 7 to 1, over at least 4 games and 30 moves; or, as before, after ten long
-  games that look clean together. Either one is enough. In six simulated draws, honest players were out within 20 pool games 35 times of 86 (the old rule
+  games that look clean together. In six simulated draws, honest players were out within 20 pool games 35 times of 86 (the old rule
   alone: 3 of 68) and within 40, 65 of 72 (45 of 53; the new rule alone: 41 of 64). Engine users still using one: freed 1 in 39 (old 0 of
   38, new 1 of 38).
 - **Neither after 20 pool games:** a person looks. Nothing changes for the player.
