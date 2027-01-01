@@ -23,7 +23,7 @@
  * 0.3 in logs), plain ones in the same share; otherwise times are the player's own, as with a helper that plays by itself.
  *
  * FIRST RUN (Jan 1, 00:58 UTC, commit 26ee9140b, August's 340): the sum put forward then, weights fitted on every kind and every reading, failed its
- * rule written beforehand: no row's gain over the best single reading was clear of 0. It also flagged 47 of 340 honest people with 2 prepared
+ * rule written beforehand: no row's gain over the best single reading was clear of 0. It also flagged 49 of 340 honest people with 2 prepared
  * moves a game, and plain adding looked better than the fitted weights (blatant users had set them). Hence this second version:
  * WRITTEN BEFORE ITS RESULT WAS SEEN (Jan 1, 01:02 UTC):
  *  - August's players, seen by now, only choose ONE of the three sums: the highest average catch over the faint kinds at 10 games.
