@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 05:36Z. THE JOIN IS REVIEWED: SHIP** (reports/review-anticheat-join.md on review/anticheat-join becab0723). PR opened with full-e2e on claude/anticheat-full-file add33f1ee. Its three findings go in J1's follow-up PR: F1 games played in the pool that still wait for the deep check must count after a release; F2 a "back to none" note isn't evidence; F3 drop `room` from crowdPoolAct's inputs (100 to 260 ms).
+- #2010's own run canceled: its reviewed commits land with the join. Close #2010 by hand after (its branch has gone on with measuring scripts).
+
 - **Jan 1, 05:20Z.** #2008 merged (main 636c8a001), live and looked at: the 1 v 1 tutorial's bars wait. Still to tell Eric.
 - **Two-game rule, J5's trigger table** (counting moves as today): top 3, 9 of 10 moves, fires in game 1 on 40% (Stockfish 19) to 15% (Glaurung) of every-move users and on 6% of honest games; first choice 9 of 10 on 8% and 0%. Cause: only 43% of games have 10 counted moves. **Decided: won positions count toward the trigger too.** Top 3 only opens the second step. J4's re-read: even half run 53093479826, the odd half starts by itself and stays unread until the 1 v 1 helper says "final".
 - **J7: the flat-position change is HELD** (no better than a higher watch bar); its code comes out of claude/anticheat-squads. Next: the watch bar just over 3 for 50 v 50 (honest 4.4% → 2% or less, every-pick users 74 → 72%).
