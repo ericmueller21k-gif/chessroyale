@@ -5512,10 +5512,17 @@ export const MODE_RANKS = {
 /**
  * Small 50 v 50s' daily limit on rank points (Eric, Dec 31: "that's fine"; docs/decisions/2026-12-31-small-50v50-limit.md; core
  * smallCrowdCapped, server mode-ranks.ts smallCrowdNet): every match stays ranked, but a player nets at most `pointsPerDay` rank points in
- * `windowHours` from all their 50 v 50s with fewer than `opponents` real opponents together. Losses count in full, and the hidden rating
- * moves as ever. 1 v 1's twin: RANKED_1V1.newAccounts.pointsPerDay.
+ * `windowHours` from all their 50 v 50s with fewer than `opponents` real opponents together, counted at the end of the match (core
+ * crowdStayed). Losses count in full, and the hidden rating moves as ever. 1 v 1's twin: RANKED_1V1.newAccounts.pointsPerDay.
  */
 export const SMALL_CROWD = { opponents: 10, pointsPerDay: 40, windowHours: 24 };
+
+/**
+ * Two accounts that both played from one device in the last `days` don't count as each other's opponents in 50 v 50's rank (Dec 31;
+ * docs/decisions/2026-12-31-shared-device-50v50.md; server mode-ranks.ts sharedDeviceAccounts), as two in one party don't. Both are still
+ * ranked against everyone else. `read`: the most accounts read for one player.
+ */
+export const CROWD_SHARED_DEVICE = { days: 30, read: 100 };
 
 /**
  * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
@@ -8655,6 +8662,17 @@ export const FAIRPLAY = {
         rapid: { mean: [0.147, 2.921, -0.086, 0.586, 0.112, 0.562, 1.193], sd: [0.136, 4.507, 0.163, 0.159, 0.096, 0.253, 0.305] },
       } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
     },
+    /**
+     * One-sided pairs (Dec 31; anticheat pairs.ts; reports/one-sided-pairs.md): two accounts with `minGames` rated games against each other in
+     * the last `days`, one of them scoring `bar` standard deviations or more above what the two ratings said before each game, and
+     * `minShare` of the points or more (without it, a coach who lets a much weaker pupil win a game in ten was listed up to 97% of the
+     * time). Shown on the review page's pairs tab and nothing more: no case, no level. `shown`: the most pairs it lists; `read`: the
+     * most it weighs. `many`: one account that gains from several (Jan 1): `accounts` others or more, each with `minGames` games against
+     * it and it `bar` standard deviations or more above and `minShare` of the points, so games given away in small parts by many show too;
+     * and they're `ofRegulars` or more of all the accounts it has `minGames` games with, or luck alone lists whoever plays hundreds of people.
+     * `many.read`: the most pairs this list weighs, apart from `read`, or longer pairs would crowd its short ones out.
+     */
+    pairs: { days: 30, minGames: 15, bar: 3, minShare: 0.7, shown: 100, read: 1000, many: { accounts: 3, minGames: 7, bar: 2, ofRegulars: 0.1, read: 5000 } },
   },
 } as const;
 
