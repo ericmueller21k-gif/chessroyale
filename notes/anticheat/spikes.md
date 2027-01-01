@@ -48,8 +48,11 @@ these people's own games. "Engine known" knows the engine and its settings, whic
 | 3 moves in 10 | engine known | 4.6 | 4 to 5 / 6 |
 | | our judge's numbers | 0.35 | 26 / 45 |
 
-- **Said plainly:** on today's numbers, no way of adding up should be expected to find half the spike users in under about 40 games. Spikes of 2 to
-  4 moves and spikes in half the games are out of reach. At 4 honest people in 1,000 (about today's rate), half take about 31 games (4 in 5), 105 (half) and 18 (3 in 10).
+- **Said plainly:** on today's numbers, half the 4-games-in-5 spike users take about 35 to 50 games at 1 or 2 honest people in 1,000, and that counts
+  every move. Spikes of 2 to 4 moves and spikes in half the games are out of reach. At 4 in 1,000 (about today's rate), half take about 31 games
+  (4 in 5), 105 (half) and 18 (3 in 10).
+- The "our judge's numbers" rows are a good guide and no hard limit: Maia isn't exactly right about people, so another sum can do a little better. The
+  best run did (57% within 40 games at 2 in 1,000, every move counted). Only the "engine known" rows are close to a true limit.
 - If Maia were exactly right about everybody, the bar would be 6.9 and half would be found in 18, 44 and 15 games. Real people need a bar of 13 to 20.
 - The gap to "engine known" is in reading each move. That is where more could be won. The engine-known row is a limit, not a target.
 - The bars rest on few people: 18.1 for spikes could be 13.6 to 26.3, and 13.4 for 3 in 10 could be 9.9 to 16.9.
