@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 17:48Z. Spikes, step 1** (session_01JuCWRuiP94K5FEUrMkK6Vq, claude/anticheat-spikes 9bd44ac7c, used people, 268 cheaters, 725 honest). Version 1 pools within 20 / 40 games: spikes in 4 games of 5 about 2 / 4% (noticed 65%), spikes in half the games 1 / 2%, 3 moves in 10 about 8.5 / 18%. **The ceiling on today's numbers:** half found after 47 games (spikes, 4 in 5), over 200 (half the games), 26 (3 in 10); with the exact engine known 7 to 8, 14 to 16, 4 to 5. So adding games up can't fix spikes: our reading of each move loses the evidence. A light-use sum past the first 8 moves: 3 in 10 to 25 / 56% at 4.8 honest per 1,000, but hard on people read too low (up to 40 per 1,000 in small groups).
+  The Jan 1 read's "pooled in 20 ordinary games" figures draw on each person's first 6 games and read high (3 in 10: 13% there, 9% on 10 to 12 games).
+  Told it: b first (a better reading of each move, several engines, on noticed players only; dead if spikes need more than about 25 games), then a's rule for people read too low. Used people only.
+
 - **Jan 1, 17:42Z. #2028 merged: main f26269fd30ee88a99b7c48e87f065478475a6a7f** (our program checks two drawn moves of each player in every ranked 1 v 1 game; 2,630 passed, 0/0). Live look and main's run to come. #2029 still merges cleanly.
 
 - **Jan 1, 17:38Z. PR #2029: the faster way out, setting on** (claude/way-out f199a4594, full-e2e; only the setting, words, docs and tests moved since the review's SHIP; the live rule equals the measured one in 12,732 stays; merges cleanly with #2028). Its author plays the long way-out test on the real server meanwhile. #2028's run: 16 of 20 parts in, 2,076 passed, 0 failed.
