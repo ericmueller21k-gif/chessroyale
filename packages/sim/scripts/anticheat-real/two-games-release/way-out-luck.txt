@@ -1,0 +1,27 @@
+114 people used; 10000 reads of 200 people drawn from them
+
+| Line | They got | Bar | Middle, and 1 read in 20 is past | Fails by luck |
+|---|---|---|---|---|
+| best move always, out within 20 | 0.00 | at most 0 | 0.00, 0.00 | 0.0% |
+| best half, else 2nd or 3rd, out within 20 | 0.00 | over 0.5 | 0.00, 0.00 | 0.0% |
+| any of the top 3, out within 20 | 0.00 | over 0.5 | 0.00, 0.00 | 0.0% |
+| only the 2nd or 3rd, out within 20 | 0.00 | over 1 | 0.00, 0.00 | 0.0% |
+| 1 clean, then 1, out within 20 | 0.48 | over 2 | 0.44, 0.81 | 0.0% |
+| 2 clean, then 1, out within 20 | 2.92 | over 7 | 2.88, 3.88 | 0.0% |
+| 3 clean, then 1, out within 20 | 4.17 | over 10 | 4.12, 5.31 | 0.0% |
+| 3 clean, then always, out within 20 | 0.58 | at most 1 | 0.56, 0.94 | 2.5% |
+| 3 moves in 10, out within 20 | 10.34 | over 14 | 10.31, 12.38 | 0.2% |
+| after their first 8, out within 20 | 0.55 | over 3 | 0.56, 0.94 | 0.0% |
+| first 8 alone, out within 20 | 4.20 | over 10 | 4.12, 5.69 | 0.0% |
+| only the 2nd or 3rd, out and still out | 0.00 | over 1 | 0.00, 0.00 | 0.0% |
+| 1 clean, then 1, out and still out | 0.07 | over 2 | 0.06, 0.19 | 0.0% |
+| 2 clean, then 1, out and still out | 1.50 | over 4 | 1.50, 2.19 | 0.0% |
+| 3 clean, then 1, out and still out | 2.63 | over 6 | 2.62, 3.56 | 0.0% |
+| 3 clean, then always, out and still out | 0.00 | over 0.25 | 0.00, 0.06 | 0.0% |
+| 3 clean, then always, out and still out (the old line) | 0.03 | at most 0 | 0.00, 0.12 | 32.0% |
+| 3 moves in 10, out and still out | 9.28 | over 12 | 9.25, 11.19 | 0.9% |
+| after their first 8, out and still out | 0.29 | over 3 | 0.25, 0.56 | 0.0% |
+| first 8 alone, out and still out | 2.30 | over 6 | 2.25, 3.50 | 0.0% |
+
+Any of them (the old line left out): 3.4% of reads
+3 clean, then always, out and still out, by person who ever did (b4's stays, today's), of 240 each: [(6, 6), (1, 0)]

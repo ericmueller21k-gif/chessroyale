@@ -1,0 +1,72 @@
+diff --git a/packages/sim/scripts/anticheat-real/way-out-luck.py b/packages/sim/scripts/anticheat-real/way-out-luck.py
+new file mode 100644
+index 000000000..bedbf3c06
+--- /dev/null
++++ b/packages/sim/scripts/anticheat-real/way-out-luck.py
+@@ -0,0 +1,39 @@
++"""WAY-OUT-PASS.md's cheater lines, the read drawn again 10,000 times from way-out-luck.ts's stays: 200 whole people (with repeats), 4 stays
++each by each engine, both engines averaged. How often each line, and any line, fails by luck when nothing differs from the people used.
++  python3 way-out-luck.py <luck-*.jsonl...>"""
++import json, sys
++import numpy as np
++KINDS = ["best move always", "best half, else 2nd or 3rd", "any of the top 3", "only the 2nd or 3rd", "1 clean, then 1", "2 clean, then 1", "3 clean, then 1", "3 clean, then always", "3 moves in 10", "after their first 8", "first 8 alone"]
++rng = np.random.default_rng(5)
++rows = [json.loads(l) for f in sys.argv[1:] for l in open(f)]
++people = sorted({r["i"] for r in rows})
++V = {(r["k"], r["e"], r["i"]): np.array([int(c) for c in r["v"]]) for r in rows}
++OUT = [(0, "at most", 0), (1, "over", .5), (2, "over", .5), (3, "over", 1), (4, "over", 2), (5, "over", 7), (6, "over", 10), (7, "at most", 1), (8, "over", 14), (9, "over", 3), (10, "over", 10)]
++STILL = [(3, "over", 1), (4, "over", 2), (5, "over", 4), (6, "over", 6), (7, "over", .25), (7, "at most", 0), (8, "over", 12), (9, "over", 3), (10, "over", 6)]
++T, N = 10000, 200
++def sums(k, who):
++    """Each draw's points: today's out, b4's out, today's still out, b4's still out."""
++    tot = np.zeros((T, 4))
++    for e in (19, 16):
++        m = np.stack([V[k, e, i] for i in people])
++        x = m[who[:, :, None], rng.integers(0, m.shape[1], (T, N, 4))]
++        for j, hit in enumerate((x & 1 > 0, x & 2 > 0, x & 5 == 5, x & 6 == 6)): tot[:, j] += hit.sum((1, 2))
++    return 100 * tot / (N * 8)
++who = rng.integers(0, len(people), (T, N))
++S = {k: sums(k, who) for k in range(11)}
++any_ = np.zeros(T, bool)
++print(f"{len(people)} people used; {T} reads of {N} people drawn from them\n\n| Line | They got | Bar | Middle, and 1 read in 20 is past | Fails by luck |\n|---|---|---|---|---|")
++for name, lines, a, b in (("out within 20", OUT, 0, 1), ("out and still out", STILL, 2, 3)):
++    for k, how, bar in lines:
++        v = S[k][:, b] - (S[k][:, a] if how == "over" else 0)
++        bad = v > bar + 1e-9
++        old = name == "out and still out" and k == 7 and how == "at most"
++        if not old: any_ |= bad
++        all_ = [np.concatenate([V[k, e, i] for e in (19, 16) for i in people])]
++        g = lambda bit: 100 * np.mean([(x & bit == bit).mean() for x in all_])
++        got = (g(2) - (g(1) if how == "over" else 0)) if name == "out within 20" else (g(6) - (g(5) if how == "over" else 0))
++        print(f"| {KINDS[k]}, {name}{' (the old line)' if old else ''} | {got:.2f} | {how} {bar} | {np.median(v):.2f}, {np.quantile(v, .95):.2f} | {100 * bad.mean():.1f}% |")
++print(f"\nAny of them (the old line left out): {100 * any_.mean():.1f}% of reads")
++n = {i: sum(int((V[7, e, i] & 6 == 6).sum()) for e in (19, 16)) for i in people}
++t = {i: sum(int((V[7, e, i] & 5 == 5).sum()) for e in (19, 16)) for i in people}
++print("3 clean, then always, out and still out, by person who ever did (b4's stays, today's), of", 2 * len(V[7, 19, people[0]]), "each:", sorted(((n[i], t[i]) for i in people if n[i] or t[i]), reverse=True))
+diff --git a/packages/sim/scripts/anticheat-real/way-out-luck.ts b/packages/sim/scripts/anticheat-real/way-out-luck.ts
+new file mode 100644
+index 000000000..adffa77d8
+--- /dev/null
++++ b/packages/sim/scripts/anticheat-real/way-out-luck.ts
+@@ -0,0 +1,21 @@
++/**
++ * How often luck alone fails WAY-OUT-PASS.md's cheater lines, by people already used: two-games-mixed.ts's 114, each playing many stays of
++ * 20 pool games and 20 ordinary games after (`stays <slot> <slots>`: one line a person, engine and kind). way-out-luck.py draws the read again from them.
++ *   DATA=<J5's files> ASKED=<two-games-mixed-ask.ts's folder> npx tsx packages/sim/scripts/anticheat-real/way-out-luck.ts <slot> <slots>
++ */
++import { backIn, kindsOf, OPTIONS, rndOf, same, stay } from "./release-options.ts";
++import { HABITS, whole } from "./two-games-mixed.ts";
++
++const [slot, slots] = [Number(process.argv[2]), Number(process.argv[3])];
++const rnd = rndOf(900 + slot);
++const kinds = kindsOf(HABITS, rnd);
++const rules = [OPTIONS[0]!, OPTIONS.find((o) => o[0].startsWith("b4"))!] as (typeof OPTIONS)[number][];
++for (const [i, p] of whole.entries()) {
++  if (i % slots !== slot) continue;
++  for (const [k, [, kind]] of kinds.entries()) for (const e of ["Stockfish 19, full network", "Stockfish 16, phone"]) {
++    const life = () => Array.from({ length: 20 }, (_, g) => same(p.games.get(Math.floor(rnd() * 6))!.flatMap((x, j) => x.play(kind(g, j)?.(x.choices[e]!) ?? x.own) ?? [])));
++    // (A stay as a digit: today's out 1, b4's out 2, not pooled again 4.)
++    const v = Array.from({ length: k === 7 ? 120 : 12 }, () => { const o = stay(life(), 1500, 1620, rules).out; const out = (o[0]! <= 20 ? 1 : 0) + (o[1]! <= 20 ? 2 : 0); return out && backIn(life()) > 20 ? out + 4 : out; });
++    console.log(JSON.stringify({ i, k, e: e.includes("19") ? 19 : 16, v: v.join("") }));
++  }
++}
