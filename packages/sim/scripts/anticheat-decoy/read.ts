@@ -279,6 +279,22 @@ if (process.argv[2] === "weights") {
   // For helper B's examiner: the evidence of one answer by its time, everybody's games (log odds; + toward passing moves along by hand).
   console.log(`| Clock, moment | ${EDGE.map((e) => "under " + e).join(" | ")} | ${EDGE.at(-1)}+ |`);
   for (const w of ["rec", "only", "big"] as const) weights(H, w).forEach((x, i) => console.log(`| ${SPEEDS[i]}, ${{ rec: "recapture", only: "only move", big: "queen free or mate in one" }[w]} | ${x.map((v) => v.toFixed(1)).join(" | ")} |`));
+} else if (process.argv[2] === "lag") {
+  // A bad line or slow hands: every answer of every honest person here, and every ordinary move, so much later. The bar was set without it.
+  console.log("\nHonest people over the bar (10 per 1,000) when every move of theirs comes this much later\n| Read by | games | as it is | +0.2 s | +0.5 s | +1 s | +1.5 s |\n|---|---|---|---|---|---|---|");
+  for (const read of ["seconds", "both"] as const) for (const k of [5, 10, 30]) {
+    const late = [0, 0.2, 0.5, 1, 1.5];
+    const v = late.map(() => [] as number[]);
+    for (const half of [0, 1] as const) {
+      const g = H.filter((p) => p.half !== half);
+      const w = { m: { s: weights(g, "m"), p: odds(g, "m") }, rec: { s: weights(g, "rec"), p: odds(g, "rec") }, only: { s: weights(g, "only"), p: odds(g, "only") } };
+      const sc = (p: Person, d: number) => { let s = 0; for (let i = 0; i < k; i++) for (const m of pick(p.perGame)) { const x = w[m.row[8] === 1 && m.kind === "" ? "only" : m.kind === "recapture" ? "rec" : "m"]; s += x.s[p.sp]![tb(m.t + d)]! + (read === "both" ? x.p[bin(m.p)]! : 0); } return s; };
+      const ok = (p: Person) => p.games >= 20;
+      const bar = quantile(g.filter(ok).flatMap((p) => Array.from({ length: DRAWS }, () => sc(p, 0))), 0.99);
+      for (const p of H.filter((x) => x.half === half && ok(x))) late.forEach((d, i) => v[i]!.push(mean(Array.from({ length: DRAWS }, () => (sc(p, d) > bar ? 1 : 0)))));
+    }
+    console.log(`| ${read} | ${k} | ${v.map((x) => (1000 * mean(x)).toFixed(0) + " per 1,000").join(" | ")} |`);
+  }
 } else if (process.argv[2] === "b") {
   byGames("(c) on the players (b) is read on", "seconds", 0, ["m", "rec", "only"], undefined, false, 5);
   byGames("(b) the same and a practice bot's blunder each game", "seconds", 1, ["m", "rec", "only"]);
