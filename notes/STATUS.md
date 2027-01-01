@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 18:20Z. The way out played on the real local server with the new rule** (f199a4594, 43 min, one run of one made-up honest player rated 1055): let out on their first 6 pool games (the test says 7: game 7 had started). New rule's sum after games 2 to 6: -0.14, 0.81, 1.21, 1.61, 2.02 (needs 2). The old rule after 6: -0.04, still held. Each readable clean game adds about 0.4, so about 5 readable games are needed; a close pass, so another run could take a game or two longer.
+
 - **Jan 1, 18:17Z. #2029's full run is green** (f199a4594: 2,630 passed, 0 failed, 0 retries; merges cleanly). Still a draft, **held for Eric's answer**. On his yes: merge, live look, then the follow-up (claude/anticheat-judges 6bfa51d87).
 
 - **Jan 1, 18:10Z. HOLD: no anti-cheat change merges until Eric answers** (#2029 included, even when green). He asked how an honest player ever gets flagged, how Chess.com and Lichess compare, and wants to give input "before we do anything". Told him: 0 of 1,135 honest people moved by the main check; 4 in 1,000 is a projection to 100 games, not a count; "honest" means not banned by Lichess. Asked: OK to move people after two very suspicious games, with the faster way out beside it? Measuring (the spikes trial) goes on.
