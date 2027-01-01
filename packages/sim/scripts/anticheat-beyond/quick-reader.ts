@@ -21,7 +21,7 @@ const LEFT_MS = 60_000;
 /** At least this many quick moves to say anything. */
 const LEAST = 12;
 /** How much honest people of one level differ in this, beyond luck, and how much one move varies (picks.ts, 2200s). */
-const PEOPLE = 0.057;
+const PEOPLE = 0.062;
 const MOVE = 0.52;
 
 /** One move's evidence: how much better it fits the weaker player. */
