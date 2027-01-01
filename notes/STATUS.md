@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:00Z.** J3's frozen rule passed on 160 unseen people read once (0 over 20 to 1 at 25 games; 38 of 160 accounts marked on Lichess over, marks for any reason; simulated: a steady 20% found 72% in 50 games, middle one after 32). Next: the ideas helper fits it on games our judge has read. Logged only when built.
+  - Eric's odd openings: answered, nothing to build (ideas.md, "Eric's question"). Number 4 there is worth a second test on the people helper's players.
+  - Full file reviewed: ship after fixes (review/anticheat-full-file 603b3a31 probes, 2cd193cb suggested fixes); J1 is doing all six, then a last look by session_01JuCWRtqy22fws6tXAtDFei. After that J1 redoes the two Readers' patch with the real numbers, on trial.
 - **Jan 1, ~01:55Z. Eric: "I want you to put all that stuff in GitHub … we can't have it sitting here in your memory."** Done for the 30 fitted numbers and the 50 v 50 check (notes/anticheat/data/, seen on GitHub). He also suggested a private repo that runs no tests: offered him the form ("hunchess-private"). Once it exists (attach it with add_repo): anything private goes there. The opening day limits are on GitHub too (notes/anticheat/data/opening-day-limits.md). It gets no workflows.
   - J2's sum: adding readings of the same moves gives no gain clear of chance; average the odds, read from the 5th judged move. Draft page in notification b61d8fc1-a79d-5478-a431-ede88e8631d1, final before 02:40Z.
 - **Jan 1, 01:55Z.** The crowd watch's fixes are at e67d0006f (also the live half of the freeze), last look by session_01JuCWRuHGYcX3q13VUKkrSU. PR body: notification 930a5650-e132-5272-a407-a31caf8fa7f7, with "about 5 ms at 12 picks a match and about 18 ms at 60".
