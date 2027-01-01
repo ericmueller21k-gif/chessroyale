@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 07:54Z.** THE TWO-GAME RULE IS BUILT (claude/anticheat-duel df48284f0; numbers at the end of notes/anticheat/duel.md). Under review, and J4's unseen half is being run on it. **#2016** Weekly Cup open (cedb44c9b, full-e2e). Main's whole run on de5ce48e4: green.
+
 - **Jan 1, 07:50Z. #2015, THE ANTI-CHEAT JOIN, IS MERGED AND LIVE** (main 79847e82f; its whole run on 7d6b959e0: 2,613 passed, 0/0; then a one-line join, `check` green). Main's run on it is still to be read.
   - Coming as PRs, each by its helper from the new main: Weekly Cup (claude/anticheat-modes, merging main once more: two merge bases), J1's six follow-ups (claude/anticheat-full-file started again), not engines with N1 + N2 (reviewed SHIP), J7's Squads reading + wiring (needs a fresh reviewer), the judges' author's 1 v 1 re-score (claude/anticheat-judges started again).
   - The two-game rule: 1 v 1 helper building; asked where it stands.

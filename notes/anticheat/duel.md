@@ -188,3 +188,10 @@ Next: 3 to 6 games in a row for the weak engines; J4's unseen half once. Tables:
 Pooled by game 2 / 4 / 6, each length at 1 honest run in 50,000: our judge's own 96/99/99; Stockfish 19 72/94/98; Stockfish 16 phone 76/97/99; Stockfish 10 41/79/89; Ethereal 25/62/81; weak Stockfish 16 18/49/69; Toga 18/44/63; Glaurung 10/30/46. With one 1 in 50,000 for all five lengths: Stockfish 19 62% by game 2, 9 in 10 by game 4; half by game 4 (Stockfish 10), 5 (Ethereal), 6 (weak Stockfish 16, Toga); Glaurung 36% by game 6. Honest: 0 of 2,057 to 2,625 runs of each length (142 people). About 9 points either way.
 **Director's call:** two games keeps its own 1 in 50,000; lengths 3 to 6 share one more. Lengths 3 to 6 go live only after a test on people read below their strength (one speed, new, back after a break); the two-game rule doesn't wait for it.
 
+### Built, numbers frozen (1 v 1 helper, Jan 1, 07:50Z): claude/anticheat-duel df48284f0, the rule is 883dc5f49
+Noticed after 1 game / pooled by game 2 / 4 / 6 (114 people, an engine on every move): our judge's own 95/89/98/99; Stockfish 19 86/68/90/96; Stockfish 16 phone 85/68/91/98; Stockfish 10 73/28/62/80; Ethereal 52/18/43/61; weak Stockfish 16 50/18/44/58; Toga 39/13/29/46; Glaurung 34/5/21/27.
+Honest people wrongly pooled per 1,000 over 100 games (two games / runs of 3 to 6): everybody 1.8/1.6; one speed starting a stronger one 2.5/2.1; strong new accounts 6.4/3.1; opening experts 6.1/3.3; improvers 6.8/1.4; back after a break 0.3/0.3; premovers 2.8/4.6; very slow 0.7/2.5. None of 835 was pooled; curves past what was seen, 8 to 16 people a kind.
+Limits: needs both devices' scores before the third game (else up to 30 minutes, as today); the reading lift costs Stockfish 19 about 2 points and is capped.
+**Calls:** runs of 3 to 6 stay in. The 1 v 1 re-score never holds a game: drawn moves are scored afterwards. Follow-up: a game whose device left goes to our server after about 3 minutes (cost first).
+Left: J4's unseen half (once), the review (session_01JuCWRt2i9vxZRmZbMVF65u), the PR, the table to Eric before it goes live.
+
