@@ -2,13 +2,15 @@
 
 Newest first. Counts only: never a name, a game link or which random number belongs to whom. Code: `packages/sim/scripts/anticheat-people/` (`find.ts` finds, `plan.ts` chooses, `score.ts` judges).
 
-## Handoff, Jan 1, 02:40Z (paused)
+## Handoff, Jan 1, 17:00Z (nothing running)
 1. **Done:** part 1, run 53063231357 (100 learn players). Files: artifacts `shard-0` to `shard-7`. **Download the run's `report` artifact by Jan 15, 03:07Z** (the `shard-` ones go on Jan 4, 01:35Z). Every reader but builder B has been told.
 2. **Choose's main part is done and checked** (Jan 1, 09:55Z), in two runs. Read both, as 318 people have games in each: 53090161755 (`people-c1-0` to `-7`; its shards 8 to 31 crashed and hold nothing) and 53098661825 (`people-c1b-0` to `-23`).
    - **Download the `report` artifact of each by Jan 15** (the separate `shard-` ones go on Jan 4). Part 1's is there until Jan 15, 03:07Z too.
    - All 16,380 planned sides, once each, 546 people: 16,084 good, 296 that couldn't be read (1.8%). 385 people have all 30 games, the fewest is 21. 592 good sides have no counted move.
    - About 20 runner-hours, against 24 planned.
-   - **300 of choose's 546 are used for 1 v 1** (Jan 1, 11:00Z): the 1 v 1 helper read them once for version 1's second reading, and it passed (none of the 300 pooled, by their report). They count as seen for any later 1 v 1 number; who they are: `results/for-1v1/used-300.txt`. That helper hasn't opened the other 246. An unencrypted copy of all 546 would end their use as unseen people. **Jan 1, 15:30Z: the director gave the other 246 to the way-out rule's one read (claude/way-out, WAY-OUT-PASS.md); after it they count as seen for 1 v 1 too.**
+   - **300 of choose's 546 are used for 1 v 1** (Jan 1, 11:00Z): the 1 v 1 helper read them once for version 1's second reading, and it passed (none of the 300 pooled, by their report). They count as seen for any later 1 v 1 number; who they are: `results/for-1v1/used-300.txt`. An unencrypted copy of all 546 would end their use as unseen people. **Jan 1, 15:30Z: the director gave the other 246 to the way-out rule's one read (claude/way-out, WAY-OUT-PASS.md); they count as used for 1 v 1 from then on, so nobody in choose is unseen for a later 1 v 1 rule.**
+   - **The 246's files are ready** (Jan 1, 17:00Z), sealed to the 1 v 1 helper's key: d213435ec on `claude/case-people-plans`, `results/for-1v1/second-246/` (people, `prices/`, `asked/`), run 53160307406. 2,952 sides priced, 2,529 with both engines' choices (the other 423 are past Maia's range), none failed. The rehearsal on 60 of the 300: `rehearsal-60/`, run 53160288119, 720 sides. Script: `anticheat-people/fill-ask.ts`, on the plans branch only. About 15 runner-hours.
+   - The 300 took the rare kinds first, so the 246 have 2 improvers, 12 new and 33 strong players, and no prepared or titled ones.
    - **Part 1 and choose are also kept on GitHub for good**, encrypted to each reader: `claude/case-people-plans` (30af8f0fe), `packages/sim/data/anticheat-real-batch/results/`. Its README says how to open them with your key.
    - **Cause:** each kept game held on to the 35 MB of text its player's name was cut from, and choose keeps five times as many games per process as part 1. Fixed in the reader (9a4626a26), with a test. Shard 20's reading went from over 4 GB (crash) to 12 MB held; a whole process peaks at 1.4 GB.
    - Each side is written as soon as it's scored. A runner that is shut down still loses its own files, since GitHub uploads them at the end.
@@ -63,3 +65,5 @@ Newest first. Counts only: never a name, a game link or which random number belo
 ## Traps
 - A script whose file name ends like another's (`scan.ts`, `judge.ts`) sets off that one's command line when it imports it: give it its own name.
 - A short string cut from a decompressed 35 MB block keeps the whole block in memory: copy it before keeping it.
+- GitHub's runners moved to Ubuntu 26.04, whose `stockfish` package is 17, not 16 (Jan 1). Fetch an engine by exact version and check its checksum, and try one runner before a whole batch.
+- Count runners by name when checking a run: the plan step is a job too.
