@@ -5,7 +5,10 @@
  * quick to pass through an engine by hand, in the games people play anyway). For each: the log of
  * Maia LOW's chance of the move over Maia HIGH's.
  *
- *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-beyond/picks.ts run <slow|fast|quick> <positions a group> | read
+ * `people <level> <people>`: 24 moves each (over 20 s left, at least three games) of some people of one rating: how much honest people of
+ * one rating differ from each other in this reading, beyond luck.
+ *
+ *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-beyond/picks.ts run <slow|fast|quick> <positions a group> | people <level> <people> | read | read-people
  */
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -86,6 +89,66 @@ async function run(): Promise<void> {
   process.exit(0);
 }
 
+/** Moves read of each person. */
+const EACH = 24;
+async function people(level: number, want: number): Promise<void> {
+  const by = new Map<string, [string, string, number[]][]>();
+  const tmp = tmpdir() + `/beyond-people-${level}.zst`;
+  for (let c = 140; c < 140 + Number(process.env.RANGES ?? 2); c++) await chunkGames(c, fileSize(), tmp, (g) => {
+    if (Number(g[2].split("+")[0]) < 180) return;
+    for (const side of [0, 1] as const) {
+      if (Math.abs((g[5 + side] as number) - level) > 100) continue;
+      const plies: number[] = [];
+      for (let p = 16 + side; p < g[12].length; p += 2) if (g[12][p - 2]! > 20) plies.push(p);
+      if (plies.length < 8) continue;
+      const k = (g[3 + side] as string).toLowerCase();
+      by.set(k, [...(by.get(k) ?? []), [g[0], g[11], plies]]);
+    }
+  });
+  rmSync(tmp, { force: true });
+  const maia = new HumanUciEngine(maiaProcess());
+  if (!(await maia.init(180_000))) throw new Error("Maia didn't load");
+  const out: { who: number; v: number[] }[] = [];
+  for (const [k, games] of [...by].filter(([, g]) => g.length >= 3).sort((a, b) => fnv1a(a[0]) - fnv1a(b[0]))) {
+    if (out.length >= want) break;
+    const v: number[] = [];
+    const used = new Set<string>();
+    for (let i = 0; i < 90 && v.length < EACH; i++) {
+      const [id, san, plies] = games[i % games.length]!;
+      const p = plies[fnv1a(`${id}#${i}`) % plies.length]!;
+      const moves = used.has(id + p) ? null : toUci(san.split(" "));
+      used.add(id + p);
+      if (!moves) continue;
+      const fen = duelPositions(moves)[p]!;
+      const legal = legalMoves(fen).length;
+      if (isTheory(fen) || legal < 2) continue;
+      const ask = async (l: number) => (await maia.candidates(fen, l, null, { temperature: 0, topP: 1, multipv: 20 }))!.moves.find((m) => m.move === moves[p])?.p ?? 0;
+      v.push(Math.log((0.95 * (await ask(LOW)) + 0.05 / legal) / (0.95 * (await ask(HIGH)) + 0.05 / legal)));
+    }
+    if (v.length === EACH) out.push({ who: fnv1a(k), v });
+  }
+  writeFileSync(DIR + `people-${level}.json`, JSON.stringify(out));
+  console.log(`${level}: ${out.length} people of ${by.size}`);
+  process.exit(0);
+}
+
+function readPeople(): void {
+  const load = (l: number) => JSON.parse(readFileSync(DIR + `people-${l}.json`, "utf8")) as { who: number; v: number[] }[];
+  const [lo, hi] = [load(LOW), load(HIGH)];
+  const each = (g: typeof lo) => {
+    const m = g.map((x) => mean(x.v));
+    const luck = mean(g.map((x) => sd(x.v) ** 2)) / EACH;
+    return { m: mean(m), s: sd(m), luck: Math.sqrt(luck), own: Math.sqrt(Math.max(0, sd(m) ** 2 - luck)), one: Math.sqrt(luck * EACH) };
+  };
+  const [L, H] = [each(lo), each(hi)];
+  const d = L.m - H.m;
+  const left = d ** 2 - (3.09 * H.own) ** 2;
+  console.log(`${lo.length} people at ${LOW}, ${hi.length} at ${HIGH}, ${EACH} moves each: ${d.toFixed(3)} a move apart; ${HIGH}s' averages spread ${H.s.toFixed(3)}, luck alone ${H.luck.toFixed(3)}, so people differ by ${H.own.toFixed(3)} (${LOW}s: ${L.own.toFixed(3)})`);
+  console.log(`  moves until half the ${LOW}s are past a mark 1 in 1,000 ${HIGH}s pass: ${Math.ceil((3.09 * H.one / d) ** 2)} by luck alone, ${left > 0 ? Math.ceil((3.09 * H.one) ** 2 / left) : "never"} with people's own differences`);
+  const top = [...hi].map((x) => mean(x.v)).sort((a, b) => b - a);
+  for (const k of [0, Math.floor(hi.length / 50), Math.floor(hi.length / 20)]) console.log(`  past the mark ${k} of ${hi.length} ${HIGH}s pass at ${EACH} moves: ${lo.filter((x) => mean(x.v) > top[k]!).length} of ${lo.length} ${LOW}s`);
+}
+
 function read(): void {
   for (const f of readdirSync(DIR).filter((x) => x.startsWith("picks-"))) {
     const o = JSON.parse(readFileSync(DIR + f, "utf8")) as Record<string, Row[]>;
@@ -105,4 +168,6 @@ function read(): void {
   }
 }
 if (mode === "run") await run();
+else if (mode === "people") await people(Number(pace), Number(n));
+else if (mode === "read-people") readPeople();
 else read();
