@@ -2,19 +2,20 @@ import type { ComponentChildren } from "preact";
 import type { ControlActs, ControlWaitingList } from "@chessroyale/core";
 import { Coin } from "../../components/Coin.tsx";
 import { Find } from "../find.tsx";
-import type { Need, NeedsAnswer, Tile as TileId } from "../needs.ts";
+import { dueOf, isLate, type NeedItem, type NeedsAnswer } from "../needs.ts";
 import { Art, Card, Count, Icon, More, Pawn, PlayerLink, RowButton, Top, Who, dayOf, noOf, sinceOf } from "../parts.tsx";
 import { ADMIN_LINKS, giveAt, pathOf, playerAt } from "../routes.ts";
 import { useGet, usePages } from "../server.ts";
 import { pickOf } from "../thing-art.tsx";
 
-const ICONS: Record<Need["icon"] | "gift", (n?: Need) => ComponentChildren> = {
-  player: (n) => <Pawn look={n?.look} />,
-  message: () => <Art def="folio-crane" color="pearl" bare />,
-  question: () => <Art def="smudgy-brush" bare />,
-  gift: () => <Art def="present" color="red" color2="emerald" />,
+/** Each kind's picture: its tile's. */
+const PICS: Record<string, () => ComponentChildren> = {
+  messages: () => <Art def="folio-crane" color="pearl" bare />,
+  "held prizes": () => <Art def="present" color="emerald" color2="red" />,
+  "the Weekly Cup": () => <Art def="fire-ice-crown" color="cobalt" />,
 };
-const Row = ({ href, pic, title, about, due, tone, since }: { href: string; pic: ComponentChildren; title: string; about: string; due: string; tone: Need["tone"]; since: number }) => (
+const picOf = (kind: string) => PICS[kind]?.() ?? <Art def="spyglass" color="yellow" />;
+const Row = ({ href, pic, title, about, due, tone, since }: { href: string; pic: ComponentChildren; title: string; about: string; due: string; tone: string; since: number }) => (
   <a class="row" href={href}>
     <span class="pic">{pic}</span>
     <span class="tx">
@@ -29,14 +30,17 @@ const Row = ({ href, pic, title, about, due, tone, since }: { href: string; pic:
   </a>
 );
 
-/** Late things first, then what Claude prepared, then the rest. */
+/** Late things first, and what goes before everything; then what Claude prepared; then the rest. */
 function Needs({ needs, error }: { needs: NeedsAnswer | null; error: string | null }) {
   const gifts = useGet<ControlWaitingList>("/api/control/waiting");
-  const late = needs?.needs.filter((n) => n.tone === "late") ?? [];
-  const rest = needs?.needs.filter((n) => n.tone !== "late") ?? [];
+  const items = needs?.items ?? [];
   const waiting = gifts.data?.waiting ?? [];
-  const n = late.length + rest.length + waiting.length;
-  const row = (x: Need) => <Row key={x.id} {...x} pic={ICONS[x.icon](x)} />;
+  const n = items.length + waiting.length;
+  const ahead = (x: NeedItem) => !!x.first || isLate(x);
+  const row = (x: NeedItem) => {
+    const due = dueOf(x);
+    return <Row key={x.href + x.title} href={x.href} pic={picOf(x.kind)} title={x.title} about={x.who ?? ""} due={due.words} tone={due.tone} since={x.at} />;
+  };
   return (
     <Card
       class="needs"
@@ -47,12 +51,12 @@ function Needs({ needs, error }: { needs: NeedsAnswer | null; error: string | nu
         </>
       }
     >
-      {late.map(row)}
+      {items.filter(ahead).map(row)}
       {waiting.map((w) => (
         <Row
           key={w.id}
           href={pathOf({ page: "waiting", id: w.id })}
-          pic={ICONS.gift()}
+          pic={<Art def="present" color="red" color2="emerald" />}
           title={`For ${w.player.name}`}
           about={"no" in w.preview ? w.preview.no : (w.preview.says[0] ?? "")}
           due="Your OK"
@@ -60,10 +64,12 @@ function Needs({ needs, error }: { needs: NeedsAnswer | null; error: string | nu
           since={w.at}
         />
       ))}
-      {rest.map(row)}
+      {items.filter((x) => !ahead(x)).map(row)}
       {gifts.error && <p class="none">What Claude prepared for you didn't load. {gifts.error}</p>}
       {error && <p class="none">Messages, payments and fair play aren't counted here. Open their own pages to see what's waiting.</p>}
-      {!n && !error && !gifts.error && <p class="none">{needs && gifts.data ? "Nothing is waiting for you." : "Loading…"}</p>}
+      {needs?.unread.map((k) => <p key={k} class="none">This part didn't load: {k}.</p>)}
+      {needs?.cut.map((k) => <p key={k} class="none">There's more waiting than this list holds: {k}.</p>)}
+      {!n && !error && !gifts.error && !needs?.unread.length && <p class="none">{needs && gifts.data ? "Nothing is waiting for you." : "Loading…"}</p>}
     </Card>
   );
 }
@@ -110,8 +116,11 @@ const Tile = ({ href, name, line, n = 0, children }: { href: string; name: strin
 
 export function Home() {
   const { data: needs, error } = useGet<NeedsAnswer>("/api/control/needs");
-  /** A tile's own line, and what it says until there is one. */
-  const live = (id: TileId, line: string) => ({ line: needs?.tiles[id]?.line ?? line, n: needs?.tiles[id]?.n });
+  /** How much waits on a tile's pages. */
+  const live = (href: string, line: string) => {
+    const n = needs?.items.filter((x) => x.href.startsWith(href)).length ?? 0;
+    return { href, line: n ? `${n} waiting` : line, n };
+  };
   return (
     <>
       <Top page="home" />
@@ -125,25 +134,25 @@ export function Home() {
           <Tile href={giveAt()} name="Give items" line="Coins, crates too">
             <Art def="present" color="emerald" color2="red" />
           </Tile>
-          <Tile href={ADMIN_LINKS.fairplay} name="Fair play" {...live("fairplay", "Cases")}>
+          <Tile name="Fair play" {...live(ADMIN_LINKS.fairplay, "Cases")}>
             <Art def="spyglass" color="yellow" />
           </Tile>
-          <Tile href={ADMIN_LINKS.payments} name="Payments" {...live("payments", "Refunds, trades")}>
+          <Tile name="Payments" {...live(ADMIN_LINKS.payments, "Refunds, trades")}>
             <Coin size={40} />
           </Tile>
           <Tile href={pathOf({ page: "change" })} name="Change a page" line="Draw on it">
             <Art def="smudgy-brush" bare />
           </Tile>
-          <Tile href={pathOf({ page: "requests" })} name="My requests" {...live("requests", "What you asked for")}>
+          <Tile href={pathOf({ page: "requests" })} name="My requests" line="What you asked for">
             <Art def="folio-crane" color="pearl" bare />
           </Tile>
-          <Tile href={ADMIN_LINKS.events} name="Events" {...live("events", "The Weekly Cup")}>
+          <Tile name="Events" {...live(ADMIN_LINKS.events, "The Weekly Cup")}>
             <Art def="fire-ice-crown" color="cobalt" />
           </Tile>
-          <Tile href={ADMIN_LINKS.testers} name="Testers" {...live("testers", "Who can play")}>
+          <Tile href={ADMIN_LINKS.testers} name="Testers" line="Who can play">
             <Art def="ski-goggles" color="cobalt" />
           </Tile>
-          <Tile href={ADMIN_LINKS.site} name="Site" {...live("site", "How it's running")}>
+          <Tile href={ADMIN_LINKS.site} name="Site" line="How it's running">
             <Art def="rocket" bare />
           </Tile>
         </div>

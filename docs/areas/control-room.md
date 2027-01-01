@@ -38,7 +38,7 @@ A row in `CONTROL_ROUTES` (`control-routes.ts`); types and `refuse` come from `c
 - Each page's address is in `routes.ts`; its parts are a folder each (`home`, `players`, `give`, `take`). `npm run dev:control -w @chessroyale/app` shows them
   all with no server, on made-up answers (`made-up.ts`, never in a build). The answers' shapes: `packages/core/src/control-types.ts`.
 - Every act ends in `confirm.tsx`: the server's own words for what will happen, why, and one request id, so a second tap or a retry is the same act.
-- Home's "Needs you" takes what waits elsewhere from `GET /api/control/needs` (`needs.ts`). No row answers it yet, and Home says so.
+- Home's "Needs you" takes what waits elsewhere from `GET /api/control/needs` (`needs.ts`, as `needsYou` answers). Until a row answers it, Home says so.
 - The guard's own pages: `/control/sign-in` and `/control/devices` (`control-page.ts`).
 - Cloudflare serves any other address there as a file, without the Worker: `index.html` stops the game and moves on to `/control…`.
 

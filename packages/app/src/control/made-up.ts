@@ -254,13 +254,14 @@ function run(ask: ControlDoIt): ControlDone {
 }
 
 const NEEDS: NeedsAnswer = {
-  needs: [
-    { id: "n1", icon: "player", look: MADE[0]!.p.player.look, title: "A purchase or refund", about: "MapleKnight, message 142", due: "1 day late", tone: "late", since: START - 4 * DAY, href: "/admin/payments" },
-    { id: "n2", icon: "message", title: "A parent or guardian", about: "Not signed in, message 147", due: "Answer first", tone: "soon", since: START - 2 * HOUR, href: "/admin/payments" },
-    { id: "n4", icon: "question", title: "A question for you", about: "Request 31: the Events button", due: "Your answer", tone: "soon", since: START - HOUR, href: "/control/requests/31" },
-    { id: "n5", icon: "player", look: MADE[2]!.p.player.look, title: "Fair play", about: "QuietRook, message 145", due: "Due in 5 days", tone: "plain", since: START - 2 * DAY, href: "/admin/fairplay" },
+  items: [
+    { kind: "messages", title: "Message 147: a parent or guardian", who: "not signed in", at: START - 2 * HOUR, due: START + 3 * DAY, href: "/admin/needs/message/147", first: true },
+    { kind: "messages", title: "Message 142: a purchase or refund", who: "MapleKnight", at: START - 4 * DAY, due: START - DAY, href: "/admin/needs/message/142" },
+    { kind: "appeals", title: "Ban appeal", who: "QuietRook", at: START - 2 * DAY, due: START + 5 * DAY, href: "/admin/fairplay/case/made-up" },
+    { kind: "the Weekly Cup", title: "Weekly Cup: sign off the prizes", who: "cup-made-up", at: START - HOUR, due: START + 2 * DAY, href: "/admin/events" },
   ],
-  tiles: { fairplay: { line: "1 to review" }, payments: { line: "1 to answer" }, requests: { line: "1 ready to look at", n: 2 }, events: { line: "Cup on Sunday" }, testers: { line: "14 people" }, site: { line: "Live, 12 on now" } },
+  unread: [],
+  cut: [],
 };
 
 const plain = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;

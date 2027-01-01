@@ -9,6 +9,7 @@ vi.stubGlobal("matchMedia", () => ({ matches: false }));
 const { actOf } = await import("../src/control/give/Give.tsx");
 const { madeUp } = await import("../src/control/made-up.ts");
 const { theirs } = await import("../src/control/take/Take.tsx");
+const { dueOf } = await import("../src/control/needs.ts");
 const { dayOf, sinceOf } = await import("../src/control/parts.tsx");
 
 const SRC = join(import.meta.dirname, "../src");
@@ -77,6 +78,8 @@ it("a date has its year only once it's long ago", () => {
   const day = (y: number, m: number, d: number) => dayOf(new Date(y, m, d, 9).getTime(), now);
   expect([day(2027, 0, 1), day(2026, 11, 31), day(2026, 11, 28), day(2025, 11, 28)]).toEqual(["Today", "Yesterday", "Dec 28", "Dec 28, 2025"]);
   expect([20, 3 * 60, 4 * 1440].map((min) => sinceOf(now - min * 60_000, now))).toEqual(["20 minutes", "3 hours", "4 days"]);
+  const due = (h: number | null, first?: true) => dueOf({ kind: "messages", title: "", who: null, at: now, due: h === null ? null : now + h * 3_600_000, href: "", first }, now).words;
+  expect([due(-50), due(-2, true), due(70, true), due(5), due(26), due(70), due(null)]).toEqual(["2 days late", "1 day late", "Answer first", "Due today", "Due in 1 day", "Due in 3 days", "No hurry"]);
 });
 
 describe("the dev server's made-up answers", () => {

@@ -1,25 +1,34 @@
-import type { ItemLook } from "@chessroyale/core";
-
 /**
- * GET /api/control/needs: what waits for Eric from everywhere but the player tools (messages, payments, fair play, requests), worst first, and
- * the line under each of Home's tiles. (Claude's prepared gifts are the player tools' own: ControlWaitingList.) Home shows without it.
+ * GET /api/control/needs: what waits for a person in messages, fair play, prizes and events, in the order to do it (the server's needs.ts,
+ * `needsYou`). Claude's prepared gifts aren't in it: they're the player tools' own (ControlWaitingList).
  */
-export interface Need {
-  id: string;
-  /** What it is, for its picture; `look`: the player it's about. */
-  icon: "player" | "message" | "question";
-  look?: ItemLook;
+export interface NeedItem {
+  /** Its source: "messages", "appeals", "held prizes". */
+  kind: string;
   title: string;
-  about: string;
-  /** "1 day late", "Due in 5 days". */
-  due: string;
-  tone: "late" | "soon" | "plain";
-  since: number;
+  who: string | null;
+  /** Since when it waits, and when it should be done by (null: no hurry). */
+  at: number;
+  due: number | null;
   /** Where it opens. */
   href: string;
+  /** Goes before everything else. */
+  first?: true;
 }
-export type Tile = "fairplay" | "payments" | "requests" | "events" | "testers" | "site";
 export interface NeedsAnswer {
-  needs: Need[];
-  tiles: Partial<Record<Tile, { line: string; n?: number }>>;
+  items: NeedItem[];
+  /** The kinds that couldn't be read, and those with more waiting than the list holds. */
+  unread: string[];
+  cut: string[];
+}
+
+const DAY = 86_400_000;
+export const isLate = (n: NeedItem, now = Date.now()) => n.due !== null && n.due < now;
+/** When it should be done by, in a few words. */
+export function dueOf(n: NeedItem, now = Date.now()): { words: string; tone: "late" | "soon" | "plain" } {
+  const days = (ms: number) => `${Math.max(1, Math.round(ms / DAY))} ${Math.round(ms / DAY) > 1 ? "days" : "day"}`;
+  if (isLate(n, now)) return { words: `${days(now - n.due!)} late`, tone: "late" };
+  if (n.first) return { words: "Answer first", tone: "soon" };
+  if (n.due === null) return { words: "No hurry", tone: "plain" };
+  return n.due - now < DAY ? { words: "Due today", tone: "soon" } : { words: `Due in ${days(n.due - now)}`, tone: "plain" };
 }
