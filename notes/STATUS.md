@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 13:32Z. #2025's run: two failures, not its own.** languages-guard home and the Weekly Cup page: events.spec:211 leaves the real weeks' Cup rows in the test machine's database, and the new spec in ci-timings dealt events.spec and languages.spec onto one machine. Fix (events.spec deletes them) being proved, goes in on claude/gallant-hamilton-laoi45, the proof helper merges it, then a new full run.
+
 - **Jan 1, 13:14Z. Honest players noticed in the proof: short games, no fault in the live path.** The 2 CI notices were one seeded game (24 plies, cut by the test, 8 moves read); one more in a Cup run (19 plies, 4 moves read, the fewest the rule takes). The server's code and the simulation's formula agree on every move of both. Played to the end: 0 of 46 readable sides noticed, 0 of 48 resigned early. About 300 more full sides being played offline. Idea for 1.1: ask more than 4 readable moves before a notice.
 
 - **Jan 1, 13:05Z. #2025 open: the version 1 proof** (2c13e28b0, full-e2e, the Cup fix reviewed SHIP). Merge when its 20 shards are green, then main's whole run, then the stamp. Seen on the real server: best-move cheater noticed after game 1, in the pool after game 2; 6 of 6 mixers after 2 or 3; locked after 11 pool games; three wrongly moved players out after 7, 7 and 10; no honest player moved. **To settle before the stamp:** honest players noticed in 2 of 5 CI runs (measured: about 1 game in 150; those games are cut short): asked the helper.
