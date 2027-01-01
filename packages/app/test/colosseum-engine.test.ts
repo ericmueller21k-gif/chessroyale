@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { START_FEN, legalMoves } from "@chessroyale/chess";
+import { DEVICE_ENGINES } from "@chessroyale/core";
 import { floorEngine } from "../src/colosseum/floor-engine.ts";
 import { FLOOR } from "../src/colosseum/match.ts";
 
@@ -10,11 +11,13 @@ class FakeWorker {
   onerror = null;
   silent = false;
   ended = false;
+  searching = false;
   constructor() {
     FakeWorker.made.push(this);
   }
   postMessage(c: string) {
     const say = c === "uci" ? "uciok" : c === "isready" ? "readyok" : c.startsWith("go") ? "bestmove e2e4" : null;
+    this.searching ||= c.startsWith("go");
     if (say && !this.silent) setTimeout(() => this.onmessage?.({ data: say }), 10);
   }
   terminate() {
@@ -51,5 +54,25 @@ describe("the Colosseum's engine", () => {
     await vi.advanceTimersByTimeAsync(200);
     expect(FakeWorker.made).toHaveLength(3);
     expect(FakeWorker.made.every((w) => w.ended)).toBe(true);
+  });
+
+  it("a worker already ended is never heard: its late lines aren't the eval bar's", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("Worker", FakeWorker);
+    FakeWorker.made = [];
+    const e = (await after(floorEngine(), 200))!;
+    const old = FakeWorker.made[0]!;
+    const heard = old.onmessage!;
+    old.silent = true;
+    const bar = e.evaluate(START_FEN);
+    await vi.advanceTimersByTimeAsync(DEVICE_ENGINES.silentMs - 100);
+    // (The same engine's next worker, its search just asked for.)
+    for (let i = 0; i < 1000 && !FakeWorker.made[1]?.searching; i++) await vi.advanceTimersByTimeAsync(1);
+    expect(FakeWorker.made[1]!.searching).toBe(true);
+    heard({ data: "info depth 40 multipv 1 score cp 900 wdl 1000 0 0 pv h2h4" });
+    heard({ data: "bestmove h2h4" });
+    FakeWorker.made[1]!.onmessage!({ data: "info depth 9 multipv 1 score cp 0 wdl 0 1000 0 pv e2e4" });
+    expect((await after(bar, 50))!.white).toBe(0.5);
+    e.close();
   });
 });
