@@ -103,3 +103,8 @@
   font: 16px Archivo, system-ui, sans-serif;
   text-align: center;
 }
+.sz-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
