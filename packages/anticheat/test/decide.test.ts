@@ -127,6 +127,20 @@ describe("a pooled player's pool games", () => {
     expect(r.lock!.level).not.toBe("review");
   });
 
+  it("the lock reads the newest ten pool games only: the slow total pools, it doesn't lock (Dec 3)", () => {
+    expect(duelLockSettings().slow.games).toBe(d.windowGames);
+    // (One move a game, past the guard's first ones, where a person almost never finds it: over the lock's bar across thirty games as the slow total adds them up,
+    // under it over any ten. Not locked.)
+    const part = (k: number) => {
+      const g = humanGame(k);
+      const moves = g.moves.map((m, i) => (i === d.guard.after ? { ...m, loss: 0, rank: 1, best: m.move, ...rare } : m));
+      return { ...g, moves, deep: moves };
+    };
+    const games = Array.from({ length: d.slow.games }, (_, k) => part(k));
+    expect(duelLevel(games, 1500, NOW, { ...duelLockSettings(), slow: d.slow } as typeof d).level).toBe("review");
+    expect(poolRead(games, 1500, NOW, pooled).action).not.toBe("lock");
+  });
+
   it("help on some moves keeps them pooled, unlocked and not released", () => {
     const part = Array.from({ length: 8 }, (_, k) => between(k, 10, 12));
     const r = poolRead(part, 1500, NOW, pooled);

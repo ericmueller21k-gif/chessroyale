@@ -594,7 +594,7 @@ export function runPool(lib: PoolLib): void {
     { ...base, name: "live", read: "live" },
     { ...base, name: "heavy", cheatShare: 0.1 },
     { ...base, name: "nopool", noPool: true },
-    ...(process.env.POOL_RUNS?.split(",").includes("live") ? [{ ...base, name: "live", live: true }] : []),
+    ...(process.env.POOL_RUNS?.split(",").includes("shipped") ? [{ ...base, name: "shipped", live: true }] : []),
     ...(process.env.POOL_RUNS?.split(",").includes("stay") ? [{ ...base, name: "stay", stay: true, cheatShare: 0.3 }] : []),
     ...(process.env.POOL_RUNS?.split(",").includes("back") ? [{ ...base, name: "back", back: true, cheatShare: 0.3 }] : []),
     // (POOL_RULES="<a rule's name>;…": a run each, beside "today", in the same population: engine users 3 in 10, so each kind has enough.)

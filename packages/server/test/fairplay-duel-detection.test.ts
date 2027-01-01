@@ -1340,7 +1340,7 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     let k = 0;
     while (!(await poolRow(s.sql, s.ann.id))?.locked_at && k < 4) await poolGame(s, 10 + k, T0 + ++k * 10 * MIN, "engine");
     expect((await poolRow(s.sql, s.ann.id))!.locked_at).not.toBeNull();
-    expect(k).toBeLessThanOrEqual(3);
+    expect(k).toBeLessThanOrEqual(2);
     const log = await s.sql.all<{ action: string; by: string; reason: string }>("SELECT action, by, reason FROM fairplay_log WHERE user_id = ? ORDER BY id", s.ann.id);
     expect(log.at(-1)).toMatchObject({ action: "locked", by: "anticheat", reason: expect.stringMatching(/^locked in the pool \(2 times the review bars\)/) });
     expect((await caseOf(s.sql, s.ann.id))?.status).toBe("pool");
@@ -1392,7 +1392,7 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
       await s.sql.run("UPDATE ranked_1v1 SET rating = rating + 10 WHERE user_id = ?", s.ann.id);
     }
     expect((await poolRow(s.sql, s.ann.id))!.locked_at).not.toBeNull();
-    expect(k).toBeLessThanOrEqual(3);
+    expect(k).toBeLessThanOrEqual(2);
     // (Bob isn't pooled: his side keeps no record but the game's own.)
     expect((await side(s.sql, (await s.sql.first<{ id: string }>("SELECT id FROM ranked_1v1_games ORDER BY ended_at DESC LIMIT 1"))!.id, "b")).R).toBeUndefined();
   });
@@ -1411,7 +1411,7 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
       expect(await side(s.sql, id, "w")).toMatchObject({ L: 1500 + a.rdTimes * 60 + a.growth, T: 1700 + a.rdTimes * 60, R: [1700, 60] });
     }
     expect((await poolRow(s.sql, s.ann.id))!.locked_at).not.toBeNull();
-    expect(k).toBeLessThanOrEqual(3);
+    expect(k).toBeLessThanOrEqual(2);
   });
 
   it("pooled by the crowd before any ranked 1 v 1 game, then winning in the pool: never anchored by the live rating (the #1157 delta review's S1)", async () => {
