@@ -110,6 +110,29 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Home
 
 });
 
+test("a finished event's prizes: each winner's whole name shows in its box, a long one in smaller letters, beside the chest and the coins", async ({ page }) => {
+  await page.goto("/?nolanding&noevents&debug");
+  const now = Date.now();
+  const id = eventId();
+  ownEvents.push(id);
+  await localSql(page, `INSERT OR REPLACE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now - DAY}, 'done', ${now})`);
+  const winners = [["Wolfgang Amadeus", 24_000], ["Player2", 12_000], ["Maximiliana Knig", 6_000]] as const;
+  for (const [i, [name, coins]] of winners.entries()) {
+    await rival(page, id, i, now);
+    await localSql(page, `UPDATE users SET name = '${name}' WHERE id = 'e2ecup${id.replace(/\W/g, "")}${i}'`);
+    await localSql(page, `UPDATE event_entries SET name = '${name}' WHERE event_id = '${id}' AND user_id = 'e2ecup${id.replace(/\W/g, "")}${i}'`);
+    await localSql(page, `INSERT INTO event_payouts (event_id, user_id, place, coins, chest, status) VALUES ('${id}', 'e2ecup${id.replace(/\W/g, "")}${i}', ${i + 1}, ${coins}, ${i ? 0 : 1}, 'checked')`);
+  }
+  await page.goto(`/events/${id}?nolanding&noevents&debug`);
+  const names = page.locator(".ev-prize-who");
+  await expect(names).toHaveText(winners.map(([name]) => name));
+  await expect.poll(() => names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
+  // (The chest beside 1st's coins, never over them.)
+  const box = async (at: string) => (await page.locator(at).first().boundingBox())!;
+  const [coins, chest] = [await box(".ev-prize.p1 .ev-prize-coins"), await box(".ev-prize.p1 .ev-prize-chest")];
+  expect(chest.x).toBeGreaterThanOrEqual(coins.x + coins.width - 0.5);
+});
+
 test("Unregister asks first; registered but missed check-in: Join now while the event runs, greyed with its line once round 3 begins (review M3, S5)", async ({ page }) => {
   await page.goto("/?nolanding&noevents&debug");
   const me = await asSignedIn(page, "cuplate");

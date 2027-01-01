@@ -661,8 +661,7 @@ export interface CupPayout extends CupPlayer {
   place: number;
   coins: number;
   chest: boolean;
-  /** The same for every payout of the event (events.ts payoutShown); missing while some are paid and some aren't. */
-  status?: "checking" | "paid" | "void";
+  status: "checking" | "paid" | "void";
 }
 
 /** GET /api/events/:id */

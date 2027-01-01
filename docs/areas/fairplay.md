@@ -255,8 +255,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   devices shared with other entrants. Fair play never refuses a sign-up (a line only held accounts got would be a tell: the Weekly Cup
   review's M5); only an account sharing a device with an entrant (30 days) is refused. **A ban disqualifies** from any event running or
   not yet signed off (setCase → events.ts `disqualifyBanned`, logged as `fairplay:<by>`); a lifted ban doesn't undo it (the events
-  page's Undo does). Disqualify on `/admin/events` strikes the player; after the sign-off the prizes stay as paid, and taking back a
-  banned player's paid prize is a follow-up.
+  page's Undo does). Disqualify on `/admin/events` strikes the player; whoever moves up after being paid is owed the difference,
+  and taking back a banned player's paid prize is a follow-up.
 - **Santa's prize hold** (Dec 18; [santa-match.md](santa-match.md); `santa-match.ts`): a server-refereed win against Santa grants
   the Claus Crate only when that match's own check is clean, at least `FAIRPLAY.score.minCounted` of the player's own moves counted, no more turns left out for his powers than counted,
   and the account's case isn't open (a watch that only an earlier held crate opened aside). Otherwise the crate is held

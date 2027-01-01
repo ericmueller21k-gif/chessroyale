@@ -399,7 +399,7 @@ This section is the ${C.name}'s official rules. Along with everything above:
 - **To win a prize you must finish at least one game played over the board and score more than 0 points.** A paid place whose player doesn't meet this isn't paid, and nobody moves up into it.
 - **The prizes never go down once sign-up opens.**
 - **Prizes are paid once the fair-play checks are done and a person at HunChess has reviewed the results.** The checks take up to ${n(C.holdHours, "hour")}.
-- **A player found cheating is disqualified,** and the places move up. Until the prizes are paid they follow the new places; once paid, they stay as they were paid.
+- **A player found cheating is disqualified,** and the places move up. If the prizes are already paid, a player who moves up gets the difference, and the other players keep what they were paid.
 - **Coins and items have no cash value** and can't be exchanged for money.
 - **We may cancel or move a week's event before it starts,** and we say so on the Events card. If something goes wrong while one runs, we may cancel it, and a canceled event pays no prizes.
 - **Your name, look and results show publicly** on the event's standings and in Past winners.

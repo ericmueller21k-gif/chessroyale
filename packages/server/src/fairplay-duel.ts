@@ -1500,13 +1500,15 @@ export async function duelEvidence(sql: Sql, userId: string, now: number): Promi
 /**
  * A prize winner's event games, for the payout (events.ts advancePayouts): each of their sides asked of the deep check at tier 0 once
  * it has settled ("a Weekly Cup prize"), and read once the deep check has read it, or dropped it with nothing to read (a short game: its
- * request gone after it was asked for this, `cup`, so a game that settled after an earlier run is still asked for). "waiting" while any side isn't settled or read yet; `unread` (how many) when the deep check gave up on some
- * (`deep.failTries`): read so far as it could, and the prize goes to a person.
+ * request gone after it was asked for this, `cup`, so a game that settled after an earlier run is still asked for). "waiting" while any
+ * side isn't recorded, settled or read yet; `unread` (how many) when the deep check gave up on some (`deep.failTries`): read so far as it
+ * could, and the prize goes to a person.
  */
 export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string): Promise<"waiting" | "read" | { unread: number }> {
   if (!gameIds.length) return "read";
   const rows = await sql.all<GameRow & { fair_at: number | null }>(`SELECT ${GAME_COLS}, fair_at FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(gameIds));
-  let waiting = 0;
+  // (A game whose record isn't written yet is waited for like one that hasn't settled.)
+  let waiting = new Set(gameIds).size - rows.length;
   let unread = 0;
   for (const row of rows) {
     const c: Color = row.white_id === userId ? "w" : "b";
