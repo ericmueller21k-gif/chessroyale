@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 14:58Z. The residents run ended red:** a player moved by mistake was still in after 21 pool games (the first run: out after 7). notes/anticheat/way-out-case-1.md, given to the way-out helper. **To settle before the stamp if possible:** his game 4 had no deep read 76 minutes on; if a release waits for such a game for ever, that's a fault in version 1 (asked the proof helper: by the code, then a unit test).
+
 - **Jan 1, 14:55Z. The way out, step 1: even games barely help** (claude/way-out ef782fec4): out within 10 pool games 25 to 29% at every gap from 0 to 400 points, 20% at 600; today's spread 27%; 20 games 43 to 52%. The old 22 of 97 already assumed even games. What holds people: the release's 7 to 1 on about 8 counted moves a game (20 counted moves a game: 51% and 98%). Lower bar (even games): 29% at 7 to 1, 43% at 4, 57% at 2, cheaters not measured. **Now:** a release that also reads what the two-game rule reads; the 1 v 1 helper runs the cheaters' side on its files. Residents' mix and range rule dropped. Correct it with Eric: I'd said even games would help.
 
 - **Jan 1, 14:36Z.** 7d40bb853 is live. Main's whole run on it: 53151946747 (the older one on b286919c6 canceled, covered). **Way-out helper started:** session_01JuCWRsLn4mrfQC3WuwpS3V, claude/way-out, brief notes/briefs/way-out.md; measures first, nothing merges before the stamp.
