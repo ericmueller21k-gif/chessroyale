@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
-import { matchSignals, skipReason, type FairMove } from "@chessroyale/anticheat";
+import { deepResult, matchSignals, skipReason, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, signInWithIdentity, d1Sql, type Sql, type User } from "../src/accounts.ts";
 import { caseOf, decide, recordFairPlay } from "../src/fairplay.ts";
-import { deepCheckRun, deepResult, type DeepSearch } from "../src/fairplay-deep.ts";
+import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { newLobbyRecord, type PendingResult } from "../src/lobby.ts";
 import { memoryDb } from "./memory-db.ts";
 

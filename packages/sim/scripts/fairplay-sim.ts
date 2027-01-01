@@ -22,6 +22,7 @@ import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { CROWD_KNOCKOUTS, CROWD_STAGE_ROUNDS, FAIRPLAY, RATING_CURVE, mulberry32 } from "@chessroyale/core";
 import { deepResult, outside, looksHuman, honestChance, matchSignals, moveEvidence, nearBest, playerLevel, referenceStrength, skipReason, crowdRate, type FairLevel, type FairLevels, type FairMove, type FairScore, type FairSignals, type FairSummary } from "@chessroyale/anticheat";
+import { bankCounted } from "../src/bank-counted.ts";
 import { pickDepth, randUint, skillPick } from "../src/skill.ts";
 import type { BothWays } from "./deep-one-search.ts";
 import type { BankGame, BankPosition } from "./fairplay-bank.ts";
@@ -303,7 +304,10 @@ function playMatch(games: Pos[][], subjects: Subject[], at: number, crowdInfo: b
 
 // ---------------- Running everything ----------------
 
+/** The positions deep-one-search.ts read both ways; with them, only the games they cover whole are played. */
+const both = new Map((process.env.FAIRPLAY_DEEP_BOTH ?? "").split(",").filter(Boolean).flatMap((f) => JSON.parse(readFileSync(f, "utf8")) as BothWays[]).map((x) => [x.fen, x]));
 const games = loadBank()
+  .filter((g) => !both.size || g.positions.every((p) => both.has(p.fen) || !bankCounted(p)))
   .sort((a, b) => a.g - b.g)
   .map((g) => g.positions.map(prepare));
 const positions = games.flat();
@@ -344,7 +348,6 @@ const rank: Record<FairLevel, number> = { none: 0, watch: 1, review: 2, ban: 3 }
  * pick other than its best loses what the judges see between the two either way round (Nov 11): where the judges prefer the pick,
  * the two engines disagree by about that much (before, such a pick lost nothing: every other engine's top move "near the best").
  */
-const both = new Map((process.env.FAIRPLAY_DEEP_BOTH ?? "").split(",").filter(Boolean).flatMap((f) => JSON.parse(readFileSync(f, "utf8")) as BothWays[]).map((x) => [x.fen, x]));
 /** Which of the two a match is read with (FAIRPLAY_DEEP_BOTH), and the one search's picks outside its 8. */
 let way: "groups" | "one" | null = null;
 /** A pick by the real engine's search of its position, in groups or in one (null: a position nobody searched). */
