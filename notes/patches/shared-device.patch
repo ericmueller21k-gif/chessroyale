@@ -1,0 +1,286 @@
+From 5cddbcf862c6aacbd320a746f8109823cfad8945 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 00:50:29 +0000
+Subject: [PATCH] 50 v 50: two accounts on one device aren't each other's
+ opponents for the rank
+
+Claude-Session: https://claude.ai/code/session_01JuCWRs42FjvAVhBM1dZM31
+---
+ docs/areas/ranked.md                          |  3 +++
+ .../2026-12-31-shared-device-50v50.md         | 13 +++++++++++
+ packages/core/src/mode-ranks.ts               |  7 ++++--
+ packages/core/src/settings.ts                 |  7 ++++++
+ packages/core/test/mode-ranks.test.ts         | 13 +++++++++++
+ packages/server/src/lobby-do.ts               |  8 ++++---
+ packages/server/src/lobby.ts                  | 13 +++++++----
+ packages/server/src/mode-ranks.ts             | 17 +++++++++++++-
+ .../server/test/lobby-do-mode-ranks.test.ts   | 23 +++++++++++++++++--
+ 9 files changed, 92 insertions(+), 12 deletions(-)
+ create mode 100644 docs/decisions/2026-12-31-shared-device-50v50.md
+
+diff --git a/docs/areas/ranked.md b/docs/areas/ranked.md
+index cb0e6b72d..676b2f323 100644
+--- a/docs/areas/ranked.md
++++ b/docs/areas/ranked.md
+@@ -498,6 +498,9 @@ placements "…goes on your record."). Squads: its own section below.
+   (`modeRecordOf`: their row, or one seeded from their 1 v 1 rating, else the start; never the account's Rating, which casual play
+   moves: the audit's pass 3, #2, Dec 5) into `LobbyRecord.modes` (rating,
+   deviation, when it last moved), once; never a practice seat's. A read that fails leaves that person unranked in that match.
++- **One device (Dec 31, [the note](../decisions/2026-12-31-shared-device-50v50.md)):** two accounts that both played from one device in the last
++  `CROWD_SHARED_DEVICE.days` (30) aren't in each other's field, as two in one party aren't (`sharedDeviceAccounts`, read with the seat and
++  kept as `ModeSeat.shares`; core `CrowdEntrant.shares`). Both are ranked against everyone else; with nobody else, the match moves nothing.
+ - **The per-cut windows:** core's `endStage` keeps each person's points a move and counted moves at each cut they're in for, keyed
+   by the cut's move (`PlayerState.perMoveAt`), and `finishGame` the whole match's for those in at the end. A pair compares over
+   the window of the earlier one's last cut, its own moves checked against `scoreMinMoves`; a missing window is no score.
+diff --git a/docs/decisions/2026-12-31-shared-device-50v50.md b/docs/decisions/2026-12-31-shared-device-50v50.md
+new file mode 100644
+index 000000000..2d29d77a1
+--- /dev/null
++++ b/docs/decisions/2026-12-31-shared-device-50v50.md
+@@ -0,0 +1,13 @@
++# Two accounts on one device aren't opponents in 50 v 50's rank (Dec 31, 2026)
++
++Picked by the director from the fair play lane's proposals. 1 v 1 limits what two accounts can move between them. 50 v 50 had nothing like it
++for two accounts on one device.
++
++**What changed.** Two accounts that both played from one device in the last 30 days don't count as each other's opponents, as two in one party
++don't: it's the rule parties already have. A match with other real people stays ranked for both of them.
++
++**Calls made.**
++- Nothing is flagged, and no player is told. Families share devices, and for them this only means one opponent fewer.
++- 30 days is the Weekly Cup's number for the same question.
++- If the two are the only real players, the match moves no rank, as with a party alone.
++- A device read that fails leaves nobody out.
+diff --git a/packages/core/src/mode-ranks.ts b/packages/core/src/mode-ranks.ts
+index d8937bfbd..455616f29 100644
+--- a/packages/core/src/mode-ranks.ts
++++ b/packages/core/src/mode-ranks.ts
+@@ -251,6 +251,8 @@ export interface CrowdEntrant {
+   record: ModeRecord | null;
+   /** The party they queued with (null: alone). Party members aren't in each other's field. */
+   party: string | null;
++  /** The entrants they share a device with (ids; CROWD_SHARED_DEVICE): not in each other's field either, whichever of the two names it. */
++  shares?: readonly string[];
+   /** The match's place (1 is best; equal places allowed). */
+   place: number;
+   /**
+@@ -298,8 +300,9 @@ export function crowdPairScore(me: CrowdEntrant, opp: CrowdEntrant, m: ModeRankR
+   return m.placeWeight * place + (1 - m.placeWeight) * score;
+ }
+ 
+-/** Whether `o` is in `me`'s 50 v 50 field (crowdField): another real player outside their party. */
+-const inCrowdField = (me: CrowdEntrant, o: CrowdEntrant): boolean => o.record !== null && o.id !== me.id && (me.party === null || o.party !== me.party);
++/** Whether `o` is in `me`'s 50 v 50 field (crowdField): another real player outside their party, never on a device they share. */
++const inCrowdField = (me: CrowdEntrant, o: CrowdEntrant): boolean =>
++  o.record !== null && o.id !== me.id && (me.party === null || o.party !== me.party) && !me.shares?.includes(o.id) && !o.shares?.includes(me.id);
+ 
+ /** The field a real player in a 50 v 50 is measured against: every other real player outside their party, at `now`. */
+ export function crowdField(me: CrowdEntrant, entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd, s: RankSettings = modeRankSettings("crowd", m)): FieldOpponent[] {
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index c4b2135ac..645a0ea72 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -5455,6 +5455,13 @@ export const MODE_RANKS = {
+  */
+ export const SMALL_CROWD = { opponents: 10, pointsPerDay: 40, windowHours: 24 };
+ 
++/**
++ * Two accounts that both played from one device in the last `days` don't count as each other's opponents in 50 v 50's rank (Dec 31;
++ * docs/decisions/2026-12-31-shared-device-50v50.md; server mode-ranks.ts sharedDeviceAccounts), as two in one party don't. Both are still
++ * ranked against everyone else. `read`: the most accounts read for one player.
++ */
++export const CROWD_SHARED_DEVICE = { days: 30, read: 100 };
++
+ /**
+  * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
+  * non-ranked modes available right now. Everything's just ranked by default"; docs/decisions/2026-12-05-mode-ranks-live.md, which says
+diff --git a/packages/core/test/mode-ranks.test.ts b/packages/core/test/mode-ranks.test.ts
+index 4adc2345d..0a83d9e74 100644
+--- a/packages/core/test/mode-ranks.test.ts
++++ b/packages/core/test/mode-ranks.test.ts
+@@ -4,6 +4,7 @@ import type { PerMoveWindow } from "../src/match.ts";
+ import { expectedScore, glickoUpdate, ladderRating, placeLadder, rankView } from "../src/ranked.ts";
+ import { mulberry32 } from "../src/rng.ts";
+ import {
++  crowdCounts,
+   crowdField,
+   crowdIsLast,
+   crowdPairScore,
+@@ -589,6 +590,18 @@ describe("mode ranks: one player's change, their own row fresh (the write)", ()
+     expect(mine).not.toEqual(all.get("b"));
+   });
+ 
++  it("50 v 50: two who share a device aren't in each other's field, whichever of them names it, and both still are in everyone else's", () => {
++    const lobby = (shares: Partial<Record<string, string[]>>) => ["a", "b", "c"].map((id, i) => seat(id, i + 1, settled(1500), shares[id] ? { shares: shares[id] } : {}));
++    for (const shares of [{ a: ["b"] }, { b: ["a"] }, { a: ["b"], b: ["a"] }]) {
++      const all = crowdRanks(lobby(shares), NOW);
++      expect([...all].map(([id, d]) => [id, d.change.opponents])).toEqual([["a", 1], ["b", 1], ["c", 2]]);
++    }
++    expect([...crowdRanks(lobby({}), NOW).values()].map((d) => d.change.opponents)).toEqual([2, 2, 2]);
++    // (Only the two of them: nobody to compare with, as a party alone.)
++    expect(crowdCounts(lobby({ a: ["b"] }).slice(0, 2))).toBe(false);
++    expect(crowdRanks(lobby({ a: ["b"] }).slice(0, 2), NOW).size).toBe(0);
++  });
++
+   it("50 v 50's daily limit: a gain against fewer than SMALL_CROWD.opponents is cut to what's left, a loss and a bigger match never; the hidden rating as ever", () => {
+     const { opponents, pointsPerDay } = SMALL_CROWD;
+     expect(smallCrowdCapped(20, opponents - 1, pointsPerDay - 5)).toBe(5);
+diff --git a/packages/server/src/lobby-do.ts b/packages/server/src/lobby-do.ts
+index b3eaf2912..68e10e95a 100644
+--- a/packages/server/src/lobby-do.ts
++++ b/packages/server/src/lobby-do.ts
+@@ -38,7 +38,7 @@ import { readTogether } from "./reads.ts";
+ import { socketAllows } from "./socket-limits.ts";
+ import { wornLook } from "./locker.ts";
+ import { socketChatNo, socketRefusal } from "./typed-chat.ts";
+-import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
++import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, sharedDeviceAccounts, type ModeSeat } from "./mode-ranks.ts";
+ import type { SeatAccounts } from "./party-seats.ts";
+ 
+ const library = openings as unknown as Opening[];
+@@ -193,8 +193,10 @@ export class Lobby extends DurableObject<Env> {
+     if (!rec || rec.phase !== "lobby" || !this.env.DB || !crowdRankedLobby(rec) || !modeRanksOn(this.env, "crowd")) return null;
+     if (Object.entries(rec.accounts ?? {}).some(([pid, uid]) => uid === userId && rec.modes?.[pid])) return null;
+     try {
+-      const read = await modeRecordOf(d1Sql(this.env.DB), userId, "crowd");
+-      return read ? modeSeatOf(read.record) : null;
++      const sql = d1Sql(this.env.DB);
++      // (Who they share a device with: a read that fails leaves nobody out, and their rank counts as ever.)
++      const [read, shares] = await Promise.all([modeRecordOf(sql, userId, "crowd"), sharedDeviceAccounts(sql, userId, Date.now()).catch(() => [])]);
++      return read ? { ...modeSeatOf(read.record), ...(shares.length ? { shares } : {}) } : null;
+     } catch (e) {
+       console.log(`lobby ${rec.code}: ${userId}'s 50 v 50 record couldn't be read (${String(e)}): unranked in this match`);
+       countCall("lobby.modeSeatFailed");
+diff --git a/packages/server/src/lobby.ts b/packages/server/src/lobby.ts
+index 6ffe2c7b9..37c68df55 100644
+--- a/packages/server/src/lobby.ts
++++ b/packages/server/src/lobby.ts
+@@ -423,6 +423,8 @@ export interface ModeSeat {
+   rating: number;
+   rd: number;
+   lastAt: number | null;
++  /** 50 v 50: the accounts that played from a device of theirs lately (mode-ranks.ts sharedDeviceAccounts); left out: none. */
++  shares?: string[];
+ }
+ 
+ export interface LobbyRecord {
+@@ -1043,13 +1045,14 @@ const LEFT_MID_MATCH = new Set(["resigned", "away", "kicked", "afk"]);
+  *     write comes mid-match) is 0, ahead of every place there is, as they will be of the leaver's;
+  *   - their windows (the runner's PlayerState.perMoveAt; a leaver's don't count);
+  *   - their party (a matchmade party of 2 or more: its members aren't in each other's field);
++ *   - who of them shares a device with them (ModeSeat.shares: not in each other's field);
+  *   - whether they left mid-match. A person who left before move 1 was never in it, and isn't here; one who left once out keeps their place.
+  * Their records carry only what the others' expected results need (each person's own is read fresh when their result is written).
+  * Before the match (no runner yet) they're the people in their seats, so the queue can say whether it will count.
+  * (Here, beside the lobby, so its message can say whether the match counts: crowdCounts. The results' writes use it too: lobby-do.ts.)
+  */
+ export function crowdEntrantsOf(
+-  rec: Pick<LobbyRecord, "modes" | "left" | "placements" | "crowdParties"> & { humans?: readonly { id: string }[]; runner: { state: { players: readonly PlayerState[] } } | null },
++  rec: Pick<LobbyRecord, "modes" | "left" | "placements" | "crowdParties" | "accounts"> & { humans?: readonly { id: string }[]; runner: { state: { players: readonly PlayerState[] } } | null },
+ ): CrowdEntrant[] {
+   const out: CrowdEntrant[] = [];
+   const players = new Map((rec.runner?.state.players ?? []).map((p) => [p.id, p]));
+@@ -1057,21 +1060,23 @@ export function crowdEntrantsOf(
+   for (const [id, seat] of Object.entries(rec.modes ?? {})) {
+     const record: ModeRecord = { rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt };
+     const party = parties.find(([, p]) => p.ids.includes(id))?.[0] ?? null;
++    const near = seat.shares && Object.keys(rec.modes ?? {}).filter((o) => o !== id && seat.shares!.includes(rec.accounts?.[o] ?? ""));
++    const shares = near?.length ? { shares: near } : {};
+     const left = rec.left?.find((l) => l.id === id);
+     if (left?.how === "early") continue;
+     if (left?.result && LEFT_MID_MATCH.has(left.how)) {
+       // (Half a place behind their result's: behind anyone who stayed and was placed the same at a later cut, equal with another leaver
+       // there. The review of #1111, S2: a stayer cut last at the next cut would otherwise tie the one who quit.)
+-      out.push({ id, record, party, place: left.result.placement + 0.5, perMoveAt: [], left: true });
++      out.push({ id, record, party, ...shares, place: left.result.placement + 0.5, perMoveAt: [], left: true });
+       continue;
+     }
+     if (!rec.runner) {
+-      if (rec.humans?.some((h) => h.id === id)) out.push({ id, record, party, place: 0, perMoveAt: [], left: false });
++      if (rec.humans?.some((h) => h.id === id)) out.push({ id, record, party, ...shares, place: 0, perMoveAt: [], left: false });
+       continue;
+     }
+     const p = players.get(id);
+     if (!p || p.isBot) continue;
+-    out.push({ id, record, party, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
++    out.push({ id, record, party, ...shares, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
+   }
+   return out;
+ }
+diff --git a/packages/server/src/mode-ranks.ts b/packages/server/src/mode-ranks.ts
+index 05b543a74..f44a17c65 100644
+--- a/packages/server/src/mode-ranks.ts
++++ b/packages/server/src/mode-ranks.ts
+@@ -15,7 +15,7 @@
+  *     nor while held) and a mark (ranked_conduct, mode "crowd"), unless PAUSE_LEAVE_PENALTIES; the bot that takes their seat plays at
+  *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill). Too many marks lock the mode's queue (`modeLockOf`), as 1 v 1's.
+  */
+-import { LEAVES, MODE_API_NAMES, MODE_RANKS, MODE_RANKS_LIVE, SMALL_CROWD, crowdRankOf, isSmallCrowd, ladderAfterFee, lockedLine, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type LeaveMode, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
++import { CROWD_SHARED_DEVICE, LEAVES, MODE_API_NAMES, MODE_RANKS, MODE_RANKS_LIVE, SMALL_CROWD, crowdRankOf, isSmallCrowd, ladderAfterFee, lockedLine, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type LeaveMode, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
+ import { d1Sql, recordResult, stmt, type MatchResult, type ResultEtch, type Sql, type Stmt } from "./accounts.ts";
+ import { isPaused } from "./kill-switches.ts";
+ import type { ModeSeat } from "./lobby.ts";
+@@ -80,6 +80,21 @@ export async function modeRecordOf(sql: Sql, userId: string, mode: RankMode): Pr
+   return { record: newModeRecord(mode, { duel: row.duel, crowd: row.crowd }), stored: false };
+ }
+ 
++/**
++ * The accounts that played from a device this one played from, both lately (fair play's device markers; CROWD_SHARED_DEVICE): read as
++ * they take a seat in a public 50 v 50, and kept with it (ModeSeat.shares).
++ */
++export async function sharedDeviceAccounts(sql: Sql, userId: string, now: number): Promise<string[]> {
++  const rows = await sql.all<{ id: string }>(
++    `SELECT DISTINCT o.user_id AS id FROM fairplay_devices d JOIN fairplay_devices o ON o.device = d.device AND o.user_id != d.user_id
++     WHERE d.user_id = ?1 AND d.last_seen > ?2 AND o.last_seen > ?2 ORDER BY o.last_seen DESC LIMIT ?3`,
++    userId,
++    now - CROWD_SHARED_DEVICE.days * 86_400_000,
++    CROWD_SHARED_DEVICE.read,
++  );
++  return rows.map((r) => r.id);
++}
++
+ export type { ModeSeat };
+ 
+ /** A person's 50 v 50 record as the lobby keeps it (LobbyRecord.modes): what the other players' expected results need, rounded. */
+diff --git a/packages/server/test/lobby-do-mode-ranks.test.ts b/packages/server/test/lobby-do-mode-ranks.test.ts
+index 77f6f92da..b703042db 100644
+--- a/packages/server/test/lobby-do-mode-ranks.test.ts
++++ b/packages/server/test/lobby-do-mode-ranks.test.ts
+@@ -1,7 +1,7 @@
+ import { describe, expect, it, vi } from "vitest";
+-import { CROWD_CUTS, MATCH_SAVE, MODE_RANKS_LIVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
++import { CROWD_CUTS, CROWD_SHARED_DEVICE, MATCH_SAVE, MODE_RANKS_LIVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
+ import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
+-import { newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
++import { crowdEntrantsOf, newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
+ import { modeSeatOf } from "../src/mode-ranks.ts";
+ import { memoryDb } from "./memory-db.ts";
+ 
+@@ -109,6 +109,25 @@ describe("the join's read", () => {
+     expect(seatOf(L.record(), ann)!.rating).toBe(1700);
+   });
+ 
++  it("who they share a device with lately is kept with it, and leaves the two out of each other's field; an old or another device doesn't", async () => {
++    const L = await lobbyOf({ TEST_SWITCHES: "1" });
++    const [ann, bo, cy, di] = [await account(L.sql, "Ann", null), await account(L.sql, "Bo", null), await account(L.sql, "Cy", null), await account(L.sql, "Di", null)];
++    const played = (device: string, id: string, daysAgo: number) =>
++      L.sql.run("INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES (?, ?, 0, ?)", device, id, Date.now() - daysAgo * 86_400_000);
++    await played("home", ann, 1);
++    await played("home", bo, CROWD_SHARED_DEVICE.days - 1);
++    await played("home", cy, CROWD_SHARED_DEVICE.days + 1);
++    await played("other", di, 0);
++    for (const [name, id] of [["Ann", ann], ["Bo", bo], ["Cy", cy], ["Di", di]] as const) await L.hello(name, id);
++    expect(seatOf(L.record(), ann)!.shares).toEqual([bo]);
++    expect(seatOf(L.record(), bo)!.shares).toEqual([ann]);
++    for (const id of [cy, di]) expect(seatOf(L.record(), id)).toEqual(modeSeatOf(newModeRecord("crowd")));
++    const pid = (id: string) => Object.entries(L.record().accounts!).find(([, u]) => u === id)![0];
++    const entrants = crowdEntrantsOf({ ...L.record(), runner: null });
++    expect(entrants).toHaveLength(4);
++    expect(entrants.map((e) => [e.id, e.shares])).toEqual([[pid(ann), [pid(bo)]], [pid(bo), [pid(ann)]], [pid(cy), undefined], [pid(di), undefined]]);
++  });
++
+   it("none for players while it's switched off (MODE_RANKS_LIVE), none while PAUSE_MODE_RANKS rests it, none in a private lobby", async () => {
+     const seated = async (env: Record<string, string>, kind: "public" | "private") => {
+       const L = await lobbyOf(env, kind);
+-- 
+2.43.0
