@@ -36,23 +36,32 @@ export function whichMove(seat: number[], m: DuelMove, scored: Scored[], maiaCha
   return e[i]! / sum(e) / (0.9 * (h[i]! / sum(h)) + 0.1 / same.length);
 }
 
-/** One move: how much likelier from an engine user than from a person at the level. */
-export function moveRatio(f: Fits, { m, which }: ReadMove, level: number): number {
+/** A move in numbers: the person's log odds (near the best; good or better), the engine user's chances, what was played, today's ratio. */
+export interface Nums { a: number; b: number; e0: number; g: number; o: 0 | 1 | 2; which: number; today: number }
+export function nums(f: Fits, { m, which }: ReadMove, level: number): Nums {
   const [n, g] = m.human!;
   const x = [logit(n), logit(n + g), Math.min(m.gap ?? 0, 20) / 10, m.near >= 2 ? 1 : 0, Math.min(1, (m.near - 1) / 7), (level - 1500) / 400, Math.abs(m.bestExp - 0.5) * 2];
-  const near = sig(line(f.near, x));
-  const ok = Math.max(near + 0.005, sig(line(f.ok, x)));
-  const c = [near, ok - near, 1 - ok].map((v) => Math.max(D.human.floor, v));
-  const z = c[0]! + c[1]! + c[2]!;
   const q = [1, (m.gap ?? 0) >= D.hardGap ? 1 : 0, m.near >= 2 ? 1 : 0];
   const lin = (w: readonly number[]) => w.reduce((t, v, i) => t + v * q[i]!, 0);
-  const p0 = Math.min(0.98, sig(lin(D.cheat.best)));
-  const p01 = Math.max(p0 + 0.02 * (1 - p0), Math.min(0.98, sig(lin(D.cheat.good))));
-  const q0 = Math.max(p0, c[0]! / z);
-  const good = (p01 - p0) / (1 - p0);
-  const o = duelOutcome(m);
-  return ([q0, (1 - q0) * good, Math.max(1e-3, (1 - q0) * (1 - good))][o]! / (c[o]! / z)) * which;
+  const e0 = Math.min(0.98, sig(lin(D.cheat.best)));
+  const e1 = Math.max(e0 + 0.02 * (1 - e0), Math.min(0.98, sig(lin(D.cheat.good))));
+  return { a: line(f.near, x), b: line(f.ok, x), e0, g: (e1 - e0) / (1 - e0), o: duelOutcome(m), which, today: duelMoveRatio(m, level).ratio };
 }
+/** The person's chances (near the best, good, a mistake), `d` stronger or weaker than their level. */
+function person(x: Nums, d = 0): [number, number, number] {
+  const near = sig(x.a + d);
+  const ok = Math.max(near + 0.005, sig(x.b + d));
+  const c = [near, ok - near, 1 - ok].map((v) => Math.max(D.human.floor, v));
+  const z = c[0]! + c[1]! + c[2]!;
+  return [c[0]! / z, c[1]! / z, c[2]! / z];
+}
+export function ratioAt(x: Nums, d = 0): number {
+  const h = person(x, d);
+  const q0 = Math.max(x.e0, h[0]);
+  return ([q0, (1 - q0) * x.g, Math.max(1e-3, (1 - q0) * (1 - x.g))][x.o]! / h[x.o]) * x.which;
+}
+/** One move: how much likelier from an engine user than from a person at the level. */
+export const moveRatio = (f: Fits, x: ReadMove, level: number): number => ratioAt(nums(f, x, level));
 
 /** A game's moves as ratios: today's for its first `cut` judged moves, the new one after them. */
 export const gameRatios = (f: Fits, g: ReadGame, cut = 4): { r: number; crit: boolean }[] =>
@@ -61,23 +70,64 @@ export const gameRatios = (f: Fits, g: ReadGame, cut = 4): { r: number; crit: bo
     return { r: i < cut ? t.ratio : moveRatio(f, x, g.level), crit: t.crit };
   });
 
-/**
- * All the games given, read together. `evidence` is the mixture's: 0 or more, never for the player, because the share of engine moves is
- * fitted. So it's the best case for "an engine user", not a plain likelihood ratio: a sum needs its honest spread at that many games.
- */
-export function refitMove(f: Fits, games: ReadGame[], at: number[], cut = 4): Reading | null {
-  const v = games.flatMap((g) => gameRatios(f, g, cut));
-  if (v.length < D.fast.minCounted) return null;
-  const ev = (crit: boolean) => mixtureFit(v.filter((x) => x.crit === crit).map((x) => x.r)).evidence;
-  const evidence = ev(true) + ev(false);
-  return {
-    name: "refit+move",
-    evidence,
-    games: games.length,
-    moves: v.length,
-    from: Math.min(...at),
-    to: Math.max(...at),
-// (Points, never "N times likelier": honest players score above 0 too, and only the sum knows how high they go.)
-    said: `Over ${games.length} games (${v.length} judged moves), which good moves they found gives ${evidence.toFixed(1)} points toward an engine's help.`,
-  };
+// ---------------- The two Readers for the full file (at least MIN_GAMES games; logged only) ----------------
+
+export const MIN_GAMES = 25;
+/** A game's first judged moves, where people play what they prepared. */
+export const CUT = 4;
+/** A hard position: a person at the level finds a near-best move at most this often. */
+export const HARD = 0.25;
+/** How much honest people differ from their level (a logit's spread). */
+const SPREAD = 0.3;
+const SHARES = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.55, 0.75, 1];
+/** An engine on a share of these moves against none, every share alike: below 0 speaks for the player. */
+export function shareEvidence(ratios: number[]): number {
+  const l = SHARES.map((p) => ratios.reduce((t, r) => t + Math.log(1 - p + p * r), 0));
+  const top = Math.max(...l);
+  return top + Math.log(l.reduce((t, x) => t + Math.exp(x - top), 0) / l.length);
 }
+/** How much stronger or weaker than their level these moves say they are: the likeliest, pulled toward 0. */
+function ownLevel(v: Nums[]): number {
+  let d = 0;
+  for (let it = 0; it < 8; it++) {
+    let [g, h] = [-d / SPREAD ** 2, 1 / SPREAD ** 2];
+    for (const x of v) {
+      const c = person(x, d);
+      g += 0.5 * ((x.o === 0 ? 1 : 0) - c[0] + (x.o <= 1 ? 1 : 0) - (c[0] + c[1]));
+      h += 0.5 * (c[0] * (1 - c[0]) + (c[0] + c[1]) * c[2]);
+    }
+    d += g / h;
+  }
+  return d;
+}
+const later = (games: Nums[][]) => games.flatMap((g) => g.slice(CUT));
+const isHard = (x: Nums) => person(x)[0] <= HARD;
+/** Hard positions only, against the player's own level (worked out from all their other moves). */
+export function hardEvidence(games: Nums[][]): number {
+  const v = later(games);
+  const d = ownLevel(v.filter((x) => !isHard(x)));
+  return shareEvidence(v.filter(isHard).map((x) => ratioAt(x, d)));
+}
+/** Every move of every game. Unless the moves past the games' first CUT say 20 to 1 by themselves, it says no more than they do. */
+export function allEvidence(games: Nums[][]): number {
+  const late = shareEvidence(later(games).map((x) => ratioAt(x)));
+  const all = shareEvidence(games.flatMap((g) => g.map((x, i) => (i < CUT ? x.today : ratioAt(x)))));
+  return late >= Math.log(20) ? all : Math.min(all, late);
+}
+
+/** One game as the Readers take it: when it ended too. */
+export interface FiledGame extends ReadGame { at: number }
+const reader = (name: string, evidence: (games: Nums[][]) => number, moves: (games: Nums[][]) => number, said: (games: number, moves: number, e: number) => string) =>
+  (f: Fits) => (games: readonly FiledGame[]): Reading | null => {
+    const read = games.filter((g) => g.moves.length > 0);
+    if (read.length < MIN_GAMES) return null;
+    const v = read.map((g) => g.moves.map((x) => nums(f, x, g.level)));
+    const n = moves(v);
+    if (n < D.fast.minCounted) return null;
+    const e = Math.round(evidence(v) * 100) / 100;
+    return { name, evidence: e, games: read.length, moves: n, from: Math.min(...read.map((g) => g.at)), to: Math.max(...read.map((g) => g.at)), said: said(read.length, n, e) };
+  };
+const way = (e: number) => (e >= 1 ? "point toward an engine's help" : e <= -1 ? "point to a person" : "say nothing either way");
+/** Both are given the fitted numbers: `hardMoves(fits)(games)`. Every move needs `human`; `which` is 1 where it isn't known. */
+export const hardMoves = reader("1 v 1, hard moves", hardEvidence, (g) => later(g).filter(isHard).length, (games, n, e) => `Over ${games} games, the ${n} moves that few people at their rating find, measured against their own play on the rest, ${way(e)}.`);
+export const everyMove = reader("1 v 1, all games together", allEvidence, (g) => g.flat().length, (games, n, e) => `Over ${games} games, all ${n} judged moves together ${way(e)}.`);
