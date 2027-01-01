@@ -106,6 +106,17 @@ export const FAIRPLAY_SCHEMA = [
     user_id TEXT PRIMARY KEY,
     trail TEXT NOT NULL
   )`,
+  // The pairs tab's rows an admin has looked at (fairplay-pairs.ts; Jan 1), and the last game they saw (`at`), so only games after it
+  // count on that list: `pair`, two accounts (`a` before `b`); `many`, an account that gains from several (`a`) and each other account its
+  // row named (`b`). Once it's past the tab's window the next press forgets it; either account's deletion does too.
+  `CREATE TABLE IF NOT EXISTS fairplay_looked (
+    list TEXT NOT NULL,
+    a TEXT NOT NULL,
+    b TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    by TEXT NOT NULL,
+    PRIMARY KEY (list, a, b)
+  )`,
   // The full file (Jan 1, 2027; fairplay-file.ts): one row a player, asked for (`why`, `asked_at`) and built (`built_at`, `file`: anticheat's
   // FullFile as JSON; null until the schedule builds it). For a person's eyes only; no level or case reads it. Gone with the account.
   `CREATE TABLE IF NOT EXISTS fairplay_files (

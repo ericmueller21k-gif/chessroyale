@@ -1442,6 +1442,10 @@ export interface ResultRankPart {
   /** How many opponents the rank was measured against, a placement match's too (null: it didn't move), and the player's party in the lobby (null: none). */
   opponents?: number | null;
   party?: string | null;
+  /** A 50 v 50's opponents who stayed (core crowdStayed; null: as `opponents`). */
+  stayed?: number | null;
+  /** The accounts a shared device kept out of a 50 v 50 result's opponents (core crowdApart; null or empty: none). */
+  apart?: readonly string[] | null;
 }
 
 /**
@@ -1484,8 +1488,8 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
     stmt(
       `INSERT INTO results (user_id, mode, online, placement, players, team, team_won, avg_score, rating, played_at,
          brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, lobby, ranked, held, boss_id, eval_bar, abandoned,
-         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
+         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed, rp_apart)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
        ${since !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?)" : ""}
        ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}
        ${part?.guard ? `AND ${part.guard.sql}` : ""}`,
@@ -1527,6 +1531,8 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
       part?.waits ? 1 : null,
       part?.opponents ?? null,
       part?.party ?? null,
+      part?.stayed ?? null,
+      part?.apart?.length ? JSON.stringify(part.apart) : null,
       // (An account deleted mid-match gets nothing new.)
       userId,
       ...(since !== null ? [userId, lobby, since] : []),

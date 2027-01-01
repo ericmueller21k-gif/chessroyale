@@ -428,6 +428,8 @@ export interface ModeSeat {
   rating: number;
   rd: number;
   lastAt: number | null;
+  /** 50 v 50: the accounts that played from a device of theirs lately (mode-ranks.ts sharedDeviceAccounts); left out: none. */
+  shares?: string[];
 }
 
 export interface LobbyRecord {
@@ -1060,13 +1062,14 @@ const LEFT_MID_MATCH = new Set(["resigned", "away", "kicked", "afk"]);
  *     write comes mid-match) is 0, ahead of every place there is, as they will be of the leaver's;
  *   - their windows (the runner's PlayerState.perMoveAt; a leaver's don't count);
  *   - their party (a matchmade party of 2 or more: its members aren't in each other's field);
+ *   - who of them shares a device with them (ModeSeat.shares: not in each other's field);
  *   - whether they left mid-match. A person who left before move 1 was never in it, and isn't here; one who left once out keeps their place.
  * Their records carry only what the others' expected results need (each person's own is read fresh when their result is written).
  * Before the match (no runner yet) they're the people in their seats, so the queue can say whether it will count.
- * (Here, beside the lobby, so its message can say whether the match counts: crowdCounts. The results' writes use it too: lobby-do.ts.)
+ * (Here, beside the lobby, so its message can tell each person whether the match counts for them: crowdCounts. The results' writes use it too: lobby-do.ts.)
  */
 export function crowdEntrantsOf(
-  rec: Pick<LobbyRecord, "modes" | "left" | "placements" | "crowdParties"> & { humans?: readonly { id: string }[]; runner: { state: { players: readonly PlayerState[] } } | null },
+  rec: Pick<LobbyRecord, "modes" | "left" | "placements" | "crowdParties" | "accounts"> & { humans?: readonly { id: string }[]; runner: { state: { players: readonly PlayerState[] } } | null },
 ): CrowdEntrant[] {
   const out: CrowdEntrant[] = [];
   const players = new Map((rec.runner?.state.players ?? []).map((p) => [p.id, p]));
@@ -1074,21 +1077,23 @@ export function crowdEntrantsOf(
   for (const [id, seat] of Object.entries(rec.modes ?? {})) {
     const record: ModeRecord = { rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt };
     const party = parties.find(([, p]) => p.ids.includes(id))?.[0] ?? null;
+    const near = seat.shares && Object.keys(rec.modes ?? {}).filter((o) => o !== id && seat.shares!.includes(rec.accounts?.[o] ?? ""));
+    const shares = near?.length ? { shares: near } : {};
     const left = rec.left?.find((l) => l.id === id);
     if (left?.how === "early") continue;
     if (left?.result && LEFT_MID_MATCH.has(left.how)) {
       // (Half a place behind their result's: behind anyone who stayed and was placed the same at a later cut, equal with another leaver
       // there. The review of #1111, S2: a stayer cut last at the next cut would otherwise tie the one who quit.)
-      out.push({ id, record, party, place: left.result.placement + 0.5, perMoveAt: [], left: true });
+      out.push({ id, record, party, ...shares, place: left.result.placement + 0.5, perMoveAt: [], left: true });
       continue;
     }
     if (!rec.runner) {
-      if (rec.humans?.some((h) => h.id === id)) out.push({ id, record, party, place: 0, perMoveAt: [], left: false });
+      if (rec.humans?.some((h) => h.id === id)) out.push({ id, record, party, ...shares, place: 0, perMoveAt: [], left: false });
       continue;
     }
     const p = players.get(id);
     if (!p || p.isBot) continue;
-    out.push({ id, record, party, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
+    out.push({ id, record, party, ...shares, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
   }
   return out;
 }
@@ -1386,20 +1391,33 @@ export class LobbyCore {
         ? { auto: true, fillAt: this.r.auto.fillAt, ...(this.r.auto.botsOff ? { botsOff: true } : {}), ...(this.r.auto.filledAt ? { filledAt: this.r.auto.filledAt } : {}) }
         : {}),
       ...(this.r.party ? { party: { seats: { ...this.r.party.seats }, leader: this.partyLeader() } } : {}),
-      ...(this.countsForRanks() ? { ranked: true as const } : {}),
     };
   }
 
   /**
-   * Whether this match counts for the 50 v 50 rank (its message's `ranked`: the queue's and the end page's words, the match menu's cost
-   * line): a ranked lobby not resting on
-   * one device's word, with someone to compare with (core crowdCounts over the entrants its results are written with, lobby-do.ts
-   * writeResult). So a match of bots, of your own party or of guests never promises a fee or a mark the server won't write (#1263's
-   * review, B1). The lobby's message goes out again as it fills, begins and loses a player, and when a seat's record changes it
-   * (keepModeSeat).
+   * The lobby's message to everyone in it, or only to `to`, each with their own word on whether the match counts for their rank. (Those it
+   * counts for first, then the others: two messages, each written out once. messageTexts.)
    */
-  private countsForRanks(): boolean {
-    return crowdRankedLobby(this.r) && !this.r.unvouched && crowdCounts(crowdEntrantsOf({ ...this.r, runner: this.runner }));
+  private tellLobby(looks: "all" | string | null = null, to: readonly string[] = this.r.humans.map((h) => h.id)) {
+    const msg = this.lobbyMessage(looks);
+    const counts = this.countsForRanks();
+    const ranked = { ...msg, ranked: true as const } as Outgoing;
+    for (const id of to) if (counts.has(id)) this.send(id, ranked, false);
+    for (const id of to) if (!counts.has(id)) this.send(id, msg, false);
+  }
+
+  /**
+   * The people this match counts for in the 50 v 50 rank (their message's `ranked`: the queue's and the end page's words, the match menu's
+   * cost line): in a ranked lobby not resting on one device's word, each person with a record kept and someone to compare with (core
+   * crowdCounts over the entrants its results are written with, lobby-do.ts writeResult). So nobody in a match of bots, of their own
+   * party, of accounts on their own device or of guests is promised a fee or a mark the server won't write (#1263's review, B1; Jan 1: each
+   * person's own answer). The lobby's message goes out again as it fills, begins and loses a player, and to those whose answer a seat's
+   * record changes (keepModeSeat).
+   */
+  private countsForRanks(): Set<string> {
+    if (!crowdRankedLobby(this.r) || this.r.unvouched) return new Set();
+    const all = crowdEntrantsOf({ ...this.r, runner: this.runner });
+    return new Set(all.filter((me) => crowdCounts(me, all)).map((e) => e.id));
   }
 
   /** Matchmaking: this lobby still takes players (open, not full, and, unless Bots off, a few seconds left before bots fill it). */
@@ -1468,7 +1486,7 @@ export class LobbyCore {
     if (fillAt >= a.fillAt) return;
     a.fillAt = fillAt;
     this.setTimer("autoStart", fillAt);
-    this.broadcast(this.lobbyMessage(), false);
+    this.tellLobby();
   }
 
   /** Matchmaking: seats still free for new players (0 once it no longer takes players), less those held for parties on their way. */
@@ -1601,7 +1619,7 @@ export class LobbyCore {
   private setHost(id: string | null) {
     if (id === this.r.hostId) return;
     this.r.hostId = id;
-    this.broadcast(this.lobbyMessage(), false);
+    this.tellLobby();
   }
 
   /**
@@ -1698,7 +1716,7 @@ export class LobbyCore {
         }
       }
       this.send(existing.id, { t: "welcome", playerId: existing.id, token: existing.token, code: this.r.code }, false);
-      this.broadcast(this.lobbyMessage(existing.id), false);
+      this.tellLobby(existing.id);
       this.resendPhase(existing.id);
       this.resendExtraTime(existing.id);
       this.resendHostWork();
@@ -1764,7 +1782,7 @@ export class LobbyCore {
     }
     delete this.r.emptiedAt;
     this.send(id, { t: "welcome", playerId: id, token: newToken, code: this.r.code }, false);
-    this.broadcast(this.lobbyMessage(id), false);
+    this.tellLobby(id);
     // Matchmade and full (or, Bots off, ready): start now. A party's battle: once every member is here.
     if (this.r.auto && (this.r.humans.length >= this.settings.lobbySize || (this.r.auto.botsOff && this.botsOffReady()))) this.startMatch();
     else if (pl && this.dueToStart()) this.startMatch();
@@ -1824,7 +1842,7 @@ export class LobbyCore {
     const h = this.human(playerId);
     if (!h) return;
     this.io.send(playerId, { t: "welcome", playerId, token: h.token, code: this.r.code });
-    this.io.send(playerId, { ...this.lobbyMessage("all"), ...(this.r.voted ? { voted: this.r.voted } : {}) } as Outgoing);
+    this.io.send(playerId, { ...this.lobbyMessage("all"), ...(this.countsForRanks().has(playerId) ? { ranked: true } : {}), ...(this.r.voted ? { voted: this.r.voted } : {}) } as Outgoing);
     this.sendMoves(playerId);
     this.resendPhase(playerId);
     this.resendExtraTime(playerId);
@@ -1861,7 +1879,7 @@ export class LobbyCore {
     if (this.r.phase === "phase2" && recluseLobby.onBoard(this.r, playerId)) console.log(`lobby ${this.r.code}: ${playerId}'s connection closed in phase 2`);
     recluseLobby.resend(this.phase2Lobby);
     this.judgeGone(playerId);
-    this.broadcast(this.lobbyMessage(), false);
+    this.tellLobby();
     // (A person away doesn't hold the round up: if everyone here has moved, it locks now.)
     if (this.r.phase === "play" && this.r.round && this.roundDone()) this.lock();
     // (Nor Boingo's tower: if everyone here has sent their run, its verdict comes now, not at its longest. The review of #1413, M1.)
@@ -1888,7 +1906,7 @@ export class LobbyCore {
     // A private lobby's last person has gone: it closes now (lobbyClosing), and its code stops working. (Not a party's
     // battle: the others may still be on their way; it starts with whoever comes, or closes when nothing happens.)
     if (!this.r.auto && !this.r.party && !this.r.humans.length) this.r.emptiedAt = this.io.now();
-    this.broadcast(this.lobbyMessage(), false);
+    this.tellLobby();
   }
 
   // ---------------- Leaving the match (LEAVING in settings.ts) ----------------
@@ -2256,7 +2274,7 @@ export class LobbyCore {
     this.io.send(id, { t: "resigned", ...this.netLeft(this.r.left.at(-1)!) });
     this.io.close?.(id);
     // Everyone else: the seat's new name (a bot), or the player gone.
-    this.broadcast(this.lobbyMessage(), false);
+    this.tellLobby();
   }
 
   /** Someone left mid-round: if everyone the round still waits for has moved, it locks now; Lights out may end sooner. */
@@ -2593,7 +2611,7 @@ export class LobbyCore {
       this.r.auto.filledAt = now;
       this.r.auto.waiters = waiting.length;
       this.r.auto.waitMs = waiting.length ? waiting.reduce((a, h) => a + (now - h.joinedAt!), 0) / waiting.length : 0;
-      this.broadcast(this.lobbyMessage(), false);
+      this.tellLobby();
       // The bots just sat down: one or two say hello in the lobby chat (within the full grid's moment).
       if (bots.length) this.botChat({ kind: "lobby" });
       this.setTimer("autoGo", now + FRONT_DOOR.fillShowMs);
@@ -2617,7 +2635,7 @@ export class LobbyCore {
     const voting = pregameVotes(this.settings).length > 0;
     this.r.phase = voting ? "vote" : "opening";
     this.r.startedAt = now;
-    this.broadcast(this.lobbyMessage(), false);
+    this.tellLobby();
     // Quick chat carries on from the lobby into the match, now with teams (and a bot or two wishes everyone luck).
     // (Icons already sent in the lobby aren't sent again.)
     for (const h of this.r.humans) this.sendChatLog(h.id, false);
@@ -4712,7 +4730,7 @@ export class LobbyCore {
     this.r.unvouched = why;
     console.log(`lobby ${this.r.code}: one device's word alone (${why}): results pay as a solo game's`);
     // (The match no longer counts for ranks: the lobby says so now, so Resign's cost line goes at once. Review of #1274, M1.)
-    this.broadcast(this.lobbyMessage(), false);
+    this.tellLobby();
   }
 
   /** `alone`: boards scored on one judge's answer alone this round (no fair-play evidence from them: noteFair). */
@@ -6746,8 +6764,11 @@ export class LobbyCore {
     if (account && Object.entries(this.r.accounts ?? {}).some(([pid, uid]) => uid === account && this.r.modes?.[pid])) return;
     const counted = this.countsForRanks();
     (this.r.modes ??= {})[playerId] = seat;
-    // (The seat's record is read just after they took it: everyone hears when it's the one that makes the match count.)
-    if (this.countsForRanks() !== counted) this.broadcast(this.lobbyMessage(), false);
+    // (The seat's record is read just after they took it: everyone whose own answer it changes hears, as a rule its player and, when they're
+    // the first to compare with, the others.)
+    const now = this.countsForRanks();
+    const changed = this.r.humans.map((p) => p.id).filter((id) => now.has(id) !== counted.has(id));
+    if (changed.length) this.tellLobby(null, changed);
   }
 
   ranked(): boolean {

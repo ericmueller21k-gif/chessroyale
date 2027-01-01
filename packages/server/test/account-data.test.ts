@@ -215,6 +215,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   fairplay_devices: "device user_id first_seen last_seen",
   fairplay_duel: "user_id level score verdict at",
   fairplay_duel_trail: "user_id trail",
+  fairplay_looked: "list a b at by",
   fairplay_files: "user_id why asked_at built_at waiting file",
   fairplay_identities: "kind hash user_id at",
   fairplay_log: "id user_id at action by reason",
@@ -256,7 +257,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   reports: "id reporter target reason at match line line_at lines",
   refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at counted hold_before hold_after stopped",
   results:
-    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party",
+    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party rp_stayed rp_apart",
   series_crates: "user_id crate n",
   sessions: "token_hash user_id created_at expires_at",
   solo_battles: "user_id id started_at",
