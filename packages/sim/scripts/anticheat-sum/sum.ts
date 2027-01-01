@@ -98,6 +98,8 @@ const KINDS: Kind[] = [
   { name: "2nd or 3rd choice", pick: (m, r) => m.eng[1 + Math.floor(r * 2)] ?? m.eng[1] ?? m.eng[0]! },
   // (This lane's stand-in for the actor: never the engine's first thought for its own sake, always the one that looks most like a person's.)
   { name: "actor: the most natural of its top 3, 60% of moves", share: 0.6, pick: natural },
+  // (The actor lane's hardest that still plays above its rating, with the person's own mistakes in place of Maia's.)
+  { name: "actor: best moves, the person's own mistakes kept", pick: (m) => (m.own[0] === 2 ? m.own : m.eng[0]!) },
 ];
 const normal = (r: () => number) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
 function play(p: P, n: number, k: Kind | null, hand: boolean, seed: number, prepared = 0): Career {
