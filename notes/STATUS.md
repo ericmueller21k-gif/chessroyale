@@ -17,6 +17,7 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, ~01:50Z.** The ideas helper's push of its 30 fitted numbers was refused by its permission check. Not tried another way. They're in its message to the checker and being sent to the director. Eric is asked for one yes that covers three things: those numbers, the new 50 v 50 check's file, the opening day limits. On his yes the director pushes them; before it, nobody does.
 - **Jan 1, ~01:50Z.** The full file (J1, claude/anticheat-full-file ed5519f0e, body notes/pr-body-anticheat-full-file.md) is with its reviewer session_01JuCWRtqy22fws6tXAtDFei (brief full-file-review.md). Order: fair-reviews merges first, then this (full-e2e), then the crowd's watch. The Readers' follow-up stays local with J1, comes as a patch by message, and goes on J1's own branch after the merge, with helper B's duelQuick line.
   - #1997 joined with #1995 at e894ff08a, tests queued.
 - **Jan 1, ~01:45Z. Open question to Eric:** may the new 50 v 50 check (the held file) and the opening day limits go on the public GitHub? On yes: push both. The ideas helper was told to push its fitted numbers now (Eric: they can be public, and must not get lost); check with my own eyes that they're there, then tell him.
