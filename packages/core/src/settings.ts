@@ -6758,10 +6758,12 @@ export const ENGINE_SERVER = {
   splitSearches: 1.5,
   /**
    * The judges' added moves (JUDGES.checkExtra) go in a search of their own beside the board's best, at this share of the request's nodes
-   * (500k at the full 2M: twice what a device gives its whole list), sent last. The listed moves' searches are as they were, so their
-   * numbers are too. Unanswered, the check goes on without them.
+   * (500k at the full 2M: twice what a device gives its whole list), sent once the listed moves are in and waited for at most `extraMs`,
+   * so it never holds up another lobby's check. The listed moves' searches are as they were, so their numbers are too. Unanswered, the
+   * check goes on without them.
    */
   extraSearch: 0.25,
+  extraMs: 2_000,
   /** How long one request to the engine container may take, its wait in the container's queue included (engine.ts containerScore). */
   requestMs: 12_000,
 } as const;

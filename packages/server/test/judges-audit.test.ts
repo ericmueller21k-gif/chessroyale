@@ -1779,6 +1779,34 @@ describe("a judging device that lets a whole window pass (docs/decisions/2026-12
     expect(quiet(L, "p2")).toBe(true);
   });
 
+  it("a job sent again on coming back has its whole time from then: half a second isn't a window", async () => {
+    const L = ringMatch({ k: 2, timed: true, server: false });
+    await L.judgeNext(["p1", "p2"]);
+    L.advance(2_000);
+    L.core.disconnect("p2");
+    L.advance(12_500);
+    L.core.connect(L.core.save().humans.find((h) => h.id === "p2")!.token, undefined, "phone");
+    L.advance(600);
+    L.core.disconnect("p2");
+    expect(L.core.record.judges!.devices.p2!.quiet).toBeUndefined();
+    expect(L.core.record.judges!.devices.p2!.misses ?? 0).toBe(0);
+    // The same for one back while the job was full, put on it again once its replacement's partner drops.
+    const M = ringMatch({ k: 3, timed: true, server: false });
+    const [job] = await M.judgeNext(M.ids);
+    const [x, y] = job!.judges as [string, string];
+    M.advance(2_000);
+    M.core.disconnect(x);
+    M.core.connect(M.core.save().humans.find((h) => h.id === x)!.token, undefined, "phone");
+    const t = M.core.record.judges!.tasks![job!.id]!;
+    expect(t.judges).not.toContain(x);
+    M.advance(12_500);
+    M.core.disconnect(y);
+    expect(t.judges).toContain(x);
+    M.advance(600);
+    M.core.disconnect(x);
+    expect(M.core.record.judges!.devices[x]!.quiet).toBeUndefined();
+  });
+
   it("after JUDGES.quietMisses windows missed, answering in time no longer puts it back in the draw while two others can judge; with one other, it judges, its grace back", async () => {
     for (const k of [3, 2]) {
       // (The pair of two never always audited here: such a pair has no grace to give back.)
@@ -2131,6 +2159,25 @@ describe("a dispute's third device that never answers (docs/decisions/2026-12-31
     expect(strikes(L)).toEqual({ [off]: 1, [right]: 0, [third]: 0 });
     expect(L.core.record.judges!.devices[off]!.why![0]).toContain("never answered");
     expect(L.core.record.judges!.referees).toEqual({});
+  });
+
+  it("small differences all round strike nobody: a strike needs the same margin with two answers as with one", async () => {
+    const L = ringMatch({ k: 3, timed: true, judges: { auditShare: 0 } });
+    /** A number up to 10 points from the truth, its own for each `by`. */
+    const near = (by: string, fen: string, m: MoveScore): MoveScore => ({ ...m, expected: truth(fen, m.move) + (hash(by + m.move + fen) - 0.5) * 0.2 });
+    let fen = "";
+    const own = (r: JudgeReport, judge: string): JudgeReport => ({ ...r, top: r.top.map((m) => near(judge, fen, m)).sort((a, b) => b.expected - a.expected), extra: r.extra.map((m) => near(judge, fen, m)) });
+    const from = L.now;
+    for (let n = 0; L.now - from < 400_000 && L.core.record.phase !== "results" && n < 400; n++) {
+      fen = L.last("p1", "round")?.board?.fen ?? fen;
+      await L.judgeNext(["p3"], (r, judge) => ((fen = Object.values(L.core.record.judges!.tasks!)[0]!.job.fen), own(r, judge)));
+      for (let i = 0; i < 40 && L.core.record.phase === "scoring"; i++) {
+        L.advance(500);
+        for (const req of L.serverAsks.splice(0)) L.core.serverScored(req.id, [...req.moves, ...(req.extra ?? [])].map((move) => near("server", req.fen, { move, expected: 0 })));
+      }
+    }
+    expect(L.core.record.judges!.stats.disagreed).toBeGreaterThan(5);
+    expect(Object.values(strikes(L))).toEqual([0, 0, 0]);
   });
 
   it("answering within its minute: its answer alone decides, once", async () => {

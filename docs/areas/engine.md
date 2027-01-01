@@ -137,7 +137,7 @@ Lane: `engine`. The bosses' strength is here; their powers are on [bosses.md](bo
   searches in groups (`serverJudgeAt`, `judgeGroups`): the board's best as the anchor in each, sent together, counted once, sharing
   `ENGINE_SERVER.splitSearches` (1.5) searches' nodes, merged through the anchor (`mergeGroups`): about 4 s, against 2.6 s for one search.
   **A check also looks at moves the devices didn't list** (Dec 31, [decision](../decisions/2026-12-31-judge-checks.md)): `JUDGES.checkExtra` 3
-  of the server's quick look (`extraMoves`), searched last (`extraSearch`, 0.7 s). They can score the job and never blame (`blameMoves`).
+  of the server's quick look (`extraMoves`), searched once the listed are in (`extraSearch`, 0.7 s, waited for `extraMs`). They can score the job and never blame (`blameMoves`).
   **The container is one queue** for every lobby, `ENGINE_SERVER.requestMs` (12 s) a request, its wait included: two split requests at
   once fit, and a third behind them times out (`engine-queue.test.ts`; its delta review 4, M1). Each request says how long its caller
   waits (`within`), and the container answers 503 without searching one still queued past that (Dec 4, the outside audit's finding 3:

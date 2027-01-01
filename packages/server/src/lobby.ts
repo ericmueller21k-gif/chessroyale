@@ -5284,7 +5284,8 @@ export class LobbyCore {
     // until its partner was drawn beside it, and in a mass close every device back recomputed the job. The review of #1508, 1; round 2, S1.)
     for (const t of tasks) if (!t.done && (!t.server || t.server.kind === "lone") && t.judges.length < t.want && this.mayReturn(t).includes(playerId)) t.judges.push(playerId);
     const jobs = tasks.filter((t) => !t.done && t.judges.includes(playerId) && !t.reports[playerId]).map((t) => t.job);
-    for (const job of jobs) this.owes(playerId, job.id, this.r.judges!.tasks![job.id]!.sent[playerId]);
+    // (Its time to answer is counted from now: it has the job again only now.)
+    for (const job of jobs) this.owes(playerId, job.id);
     if (jobs.length) this.io.send(playerId, { t: "judge", key: this.r.round?.key ?? "", jobs });
   }
 
@@ -5354,7 +5355,7 @@ export class LobbyCore {
     back.sort((x, y) => (t.sent[y] ?? t.sentAt) - (t.sent[x] ?? t.sentAt));
     for (const j of back.slice(0, Math.max(0, t.want - t.judges.length))) {
       t.judges.push(j);
-      this.owes(j, t.job.id, t.sent[j]);
+      this.owes(j, t.job.id);
       this.io.send(j, { t: "judge", key: this.r.round?.key ?? "", jobs: [t.job] });
     }
   }
@@ -6141,8 +6142,9 @@ export class LobbyCore {
     const refereed = !!t.refereed;
     console.log(`judges: verdict for ${t.job.id} in ${this.r.code}: ${a} ${distances[0]!.toFixed(1)} and ${b} ${distances[1]!.toFixed(1)} points off${refereed ? " (a third device decides who's to blame)" : ""}`);
     // A third device will say exactly who was off; without one, blame goes by distance from the verdict.
-    // (Kept meanwhile, in case the third device never answers: refereesOver.)
-    const blame = blamed.map((i) => ({ id: i === 0 ? a : b, why: `${distances[i]!.toFixed(1)} points off the engine server's verdict on ${t.job.id}` }));
+    // (Kept meanwhile, in case the third device never answers: refereesOver. Its word was asked for and is missing then, so a strike needs
+    // JUDGES.soloBlame, the same margin with two answers as with one.)
+    const blame = blamed.filter((i) => !t.refereeBy || distances[i]! >= this.jcfg.soloBlame).map((i) => ({ id: i === 0 ? a : b, why: `${distances[i]!.toFixed(1)} points off the engine server's verdict on ${t.job.id}` }));
     const ref = refereed ? this.r.judges?.referees?.[`${t.job.id}~ref`] : undefined;
     if (!refereed) for (const x of blame) this.strike(x.id, x.why);
     else if (ref && blame.length) ref.blame = blame;
@@ -6264,7 +6266,7 @@ export class LobbyCore {
 
   /**
    * Second opinions asked over `ms` ago and never given: no longer waited for, and the engine server's verdict on the dispute, if one came,
-   * blames by distance as it does when there's no third device (serverScored). Called as a round's scoring starts, a minute on (an answer is
+   * blames a judge JUDGES.soloBlame points or more off it (serverScored). Called as a round's scoring starts, a minute on (an answer is
    * heard till then), and at the match's end for those past their window.
    */
   private refereesOver(ms: number) {

@@ -61,14 +61,17 @@ export function onQueue(queue: ContainerQueue, req: Pick<ServerScoreRequest, "mo
     if (ends === null) skipped = true;
     end = Math.max(end, ends ?? queue.free);
   }
-  // (The added moves' search, sent last: out of time, the request's answer is the listed moves' alone; engine.ts serverJudgeAt.)
+  // (The added moves' search, sent once the listed are in, with ENGINE_SERVER.extraMs or what's left of the request's time: out of time,
+  // the request's answer is the listed moves' alone; engine.ts serverJudgeAt.)
   const added = extraSearch(groups[0]?.[0], req.extra ?? [], serveNodes(req.boards));
-  if (added && !skipped) {
-    const ends = queue.search(at, added.nodes, ENGINE_SERVER.requestMs);
+  const left = Math.min(ENGINE_SERVER.extraMs, ENGINE_SERVER.requestMs - (end - at));
+  const inTime = !skipped && end - at <= ENGINE_SERVER.requestMs;
+  if (added && inTime && left > 0) {
+    const ends = queue.search(end, added.nodes, left);
     nodes.push(added.nodes);
-    if (end - at <= ENGINE_SERVER.requestMs) end = Math.min(at + ENGINE_SERVER.requestMs, Math.max(end, ends ?? queue.free));
+    end = Math.min(end + left, ends ?? queue.free);
   }
-  return { ms: end - at, inTime: !skipped && end - at <= ENGINE_SERVER.requestMs, nodes };
+  return { ms: end - at, inTime, nodes };
 }
 
 /**
