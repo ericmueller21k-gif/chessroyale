@@ -1,8 +1,8 @@
 # Squads' own evidence (J7)
 
-**Handoff (Jan 1, 08:10Z).** Branch `claude/anticheat-squads` at 94f8bcb70, on main with #2015 in it: the Squads reading, wired into the full file. Logged only. Ready for its review.
-1. **It doesn't lower today's honest reviews by itself.** Reviews in Squads still open on the match scores. What it gives now is a second, better opinion on the case page.
-2. **The rule that would lower them** (not built; the director's call): in Squads, a review opens only while the reading is above 0. Next section.
+**Handoff (Jan 1, 08:45Z).** Branch `claude/anticheat-squads` at 1ec5faa09: the Squads reading, in the full file, and the rule that uses it. Ready for its review.
+1. **The rule is built and on** (the director, 08:11Z; `levels.squadsHold`): in Squads a review opens only while the reading is above 0. No reading: it opens as before. Each one held is logged, and shown on the case page and in the digest.
+2. **It opens 5 of 92 honest people's reviews, not the 1 I said** (today 9). Next section.
 3. The flat-position change is held (director, 05:19Z): code at commit e60571269, script `real-flat.ts`.
 4. The watch bar just over 3: **not taken, director, Jan 1.** It takes about as many light engine users off watch as honest people, watch by itself does nothing a player feels (but for a held prize now and then), and the number reaches boss battles that weren't measured. The patch stays in `notes/patches/watch-just-over-3/`.
 
@@ -18,12 +18,27 @@ The people lane's 100 (the 92 with 29 games: about 19 matches of 20 picks each).
 | 20% | 16 | 9 | 14 | 11 |
 | A run of 6 a game | 27 | 7 | 19 | 18 |
 
+**The rule as built, as the server runs it** (the last column above is the older count: all their matches, and held when there was no reading). "Averaged" is the 10 newest matches that the review averages.
+| People with a review opened | Today | **Built: averaged, no reading opens** | All their matches, no reading opens | All their matches, no reading holds |
+|---|---|---|---|---|
+| Honest, of 92, deep check in | 9 | **5** (3 stay over; 4 today) | 3 | 2 |
+| Honest, of 92, judge's numbers | 14 | **6** | 5 | 4 |
+| Engine on half, judge's numbers | 42 | **41** | 41 | 39 |
+| 20% | 16 | **12** | 12 | 11 |
+| A run of 6 a game | 27 | **21** | 21 | 17 |
+| Honest for 10 matches, then half | 23 | **21** | 14 | 13 |
+| An engine only before move 15 | 76 | **49** | 46 | 16 |
+- My "1" was the last column less the one person who is pooled by strength. The director asked for the opposite where there's no reading, so it never applied.
+- **Why the averaged matches:** older honest matches would shield somebody who starts cheating later (14 caught, against 21).
+- **The biggest hole:** an engine only before move 15, since the later picks must say it too. Using every pick alone for the rule closes it (76 of 76), and the honest count is the same (5), but 18 of 92 people who prepare their openings get a review instead of 13 (judge's numbers). Not done; a choice for later.
+
 **My "14 of 92" was too simple.** It left out the deep check, and this group has more strong players than usual.
-- As the server runs it (earlier matches deep-checked, the newest not yet), 9 of the 14 get a review opened, and a review once open waits for a person. After that match is deep-checked too, 4 are still over the bar. With the rule in the last column, 1 of the 9 opens.
+- As the server runs it (earlier matches deep-checked, the newest not yet), 9 of the 14 get a review opened, and a review once open waits for a person. After that match is deep-checked too, 4 are still over the bar. With the rule as built, 5 of the 9 open.
 - By rating: 7 of 16 people at 2200 and up get a review opened, and 2 of 76 below that. All 4 that stay are 2200 and up.
 - 25 people drawn at random from the 100, deep-checked over 10 games: no honest person gets a review. So the 14 isn't hiding many others.
-- The hardest honest people (284, 6 games, about 3 matches): 10 on the judge's numbers, 7 as the server runs it, 6 after. The rule would leave 5 of the 7. The reading has too little to go on that early: 1 of the 284 is past 3.
+- The hardest honest people (284, 6 games, about 3 matches): 10 on the judge's numbers, 7 as the server runs it, 6 after. The rule leaves 5 of the 7 (4 of the 6 after). The reading has too little to go on that early: 1 of the 284 is past 3.
 - **One honest person goes to the silent pool with no review:** rated 2391, by the sustained-strength rule (5 matches averaging 3,021; the bar is 3,000). Their matches are about 15 counted picks each, and the reading has them on the honest side (-1.7). Eric set that rule on Nov 11, so changing it is his call.
+- **What "only if the reading doesn't lean honest" would cost the strength rule** (not built; the director asks Eric). People who reach it, today → with that condition, of 92 on the judge's numbers: honest 1→0, prepared 1→1, every pick 72→72, half 3→3, 30%, 20% and a run of 6 1→1 each, only before move 15 2→2, honest for 10 matches then half 2→2, and **honest for 10 matches then every pick 44→39**. On the 284, nobody is lost in any row (every pick 21→21). So it costs 5 of 44 who switch to an engine later, and those would still reach a review by the scores. It rests on one honest person, so how often it happens to honest people isn't known.
 
 Limits: the deep check here is Stockfish 16 at 500,000 positions a move over the judge's top 8 and the pick, not our 17.1 at 2 million over every move. No times. Engine users are the same people with another engine's first choice put in, and only the honest rows were deep-checked for everybody who needed it. An unmarked player isn't proven honest. Script: `real-review.ts`.
 
