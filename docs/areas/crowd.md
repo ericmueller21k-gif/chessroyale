@@ -62,6 +62,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   px, 5 from 700, else 4) keeps the scoreboard's three-row room, and `useBarSlots` reads it. The box shows as many of the most-voted
   moves as it has rows. The played move is the pick rule's (Strong by default: the judge's best of the top three), not always the most
   voted. Guard: `e2e/crowd.spec.ts`, "50 v 50's vote box is a standing skeleton" (phone and computer).
+  A move too long for its column ("axb1=Q+") gets smaller words, never under 11 px, on one line and at least 5 px clear of its bar (`useFitLines`, Dec 31).
 - **A mode is a preset over one engine.** `modeSettings()` and `CROWD_SETTINGS` / `RAID_SETTINGS` in settings.ts
   patch `DEFAULT_SETTINGS`. Two are played on these screens:
   - **Crowd 50 v 50** (the main mode): 100 players, one board, two teams of 50, each playing one side all game. Every
@@ -366,7 +367,7 @@ The bosses' rules are on [bosses.md](bosses.md), the judge on [engine.md](engine
   (the brain's pill, which ellipsizes first, and "Trigger ultimate (testing)": `Hud.tsx`, `.match-tools`; Eric, Oct 13);
   a phone keeps those as tiny icons beside the God King (Oct 24). The list's confirms are centered too (Cancel focused).
   Before move 1 it's **Leave**; once out, **Leave the match** (also a plain button on the cut screen, Classic's watching
-  and stage break, and solo's play-out: "Skip to your result": your end then says "Out at move N" over your place, `MatchRunner.cutAt`, Dec 23). The screens with a chessboard and no top line of their
+  and stage break, and solo's play-out: "Skip to your result": your end then says "Out at move N" over your place, `MatchRunner.cutAt`, Dec 23; its Play again comes up under Skip, so its buttons take no tap for 0.6 s, `useTapReady`, Dec 31). The screens with a chessboard and no top line of their
   own (the openings, Classic's watching, a stage break, the results) carry the gear in their top right corner
   (`.mm-corner`; its open list is over everything on the page, Dec 22). A boss result and Squads' have it wherever the side menu isn't beside them (`GAME_MENU`).
   - **Solo:** the match stops at once (`SoloMatch.resign`: every timer, every step after an engine search, Maia and the

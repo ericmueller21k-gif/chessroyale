@@ -1038,7 +1038,8 @@ export function App() {
       if (st) heardNow();
       const away = awayLobby?.kind === "squads" && awayLobby.code === squadsRejoin && st?.open && st.phase === "waiting" ? awayLobby.since : undefined;
       if (away === undefined) saveAwayLobby(null);
-      if (st?.open !== false && st?.phase !== "results") joinSquads(squadsRejoin, undefined, away);
+      // (Its results, reloaded there: its end page again, Dec 31. From home, that match is done.)
+      if (st?.open !== false && (st?.phase !== "results" || squadsLinkCode)) joinSquads(squadsRejoin, undefined, away);
       else {
         forgetSquads(squadsRejoin);
         if (squadsLinkCode) setSquadsNote(t("notices.matchEnded"));
@@ -4473,7 +4474,8 @@ export function App() {
     return (
       <PlayedIn value={playedMatch(match)}>
         {phaseScreen(match, actions)}
-        {actions.why?.open && <WhyCut match={match} onClose={() => actions.why?.set(false)} />}
+        {/* (Open as the match ends, it goes: the results play their rewards. Dec 31.) */}
+        {actions.why?.open && match.phase.kind !== "results" && <WhyCut match={match} onClose={() => actions.why?.set(false)} />}
       </PlayedIn>
     );
   }

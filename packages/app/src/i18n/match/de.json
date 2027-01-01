@@ -76,7 +76,7 @@
   "match.leaderboard": "Bestenliste",
   "match.previousMove": "Voriger Zug",
   "match.backToLiveLabel": "Zurück zur aktuellen Stellung",
-  "match.backToLive": "Zug {n} · {ply}/{total} · zurück zu live",
+  "match.backToLive": "Zurück zu live · Zug {n}",
   "match.nextMove": "Nächster Zug",
   "match.dontShowThese": "Nicht mehr anzeigen",
   "match.stepOf": "{n} von {of}",

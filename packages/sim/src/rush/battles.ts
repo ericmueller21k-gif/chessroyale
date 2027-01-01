@@ -1,5 +1,5 @@
 import { RUSH } from "@chessroyale/core";
-import { botCommands, championDeck, deckFor, newBattle, newBotMemory, step, unitDef, type BotSkill, type CardId, type Side } from "@chessroyale/chess/rush";
+import { botCommands, championDeck, deckFor, newBattle, newBotMemory, step, unitDef, type Battle, type BotSkill, type CardId, type ChampionId, type RushEvent, type Side } from "@chessroyale/chess/rush";
 import { deckOf, player, type Player } from "./players.ts";
 import { reader } from "./reader.ts";
 import { STEPS, tapper } from "./tapper.ts";
@@ -31,10 +31,13 @@ export interface Result {
 
 const none = (): Part => ({ sent: 0, across: 0, home: 0, beaten: 0, bar: 0, for: 0, against: 0 });
 
-export function battle(a: Who, c: Who, seed: number, limit = 15000): Result {
+/** `champs`: each side's ten, in place of the ready-made ones. `watch` sees every step's events, after the step. */
+export interface Options { champs?: readonly [ChampionId[], ChampionId[]]; watch?: (b: Battle, events: readonly RushEvent[]) => void }
+
+export function battle(a: Who, c: Who, seed: number, limit = 15000, { champs, watch }: Options = {}): Result {
   const deck = (w: Who, s: number): CardId[] => (!RUSH.cards.on ? [] : typeof w === "string" ? deckFor(s) : w.cards === "none" ? [] : deckOf(w, s, deckFor));
   // (The ready-made champion decks aren't equally strong: 16 battles in a row go through every pair of the four.)
-  const b = newBattle(seed, [deck(a, seed * 2 + 1), deck(c, seed * 2 + 2)], RUSH.champs.on ? [championDeck(seed), championDeck(Math.floor(seed / 4))] : undefined);
+  const b = newBattle(seed, [deck(a, seed * 2 + 1), deck(c, seed * 2 + 2)], RUSH.champs.on ? [...(champs ?? [championDeck(seed), championDeck(Math.floor(seed / 4))])] : undefined);
   const make = (w: Who, s: number): Player => {
     if (typeof w !== "string") return w.taps ? tapper(w.taps, s) : w.reads ? reader(s, w.never) : player(w, s);
     const m = newBotMemory(s);
@@ -51,6 +54,7 @@ export function battle(a: Who, c: Who, seed: number, limit = 15000): Result {
     const bars = [b.sides[0].bar, b.sides[1].bar];
     const cmds = [...up(b, 0), ...down(b, 1)];
     const events = step(b, cmds);
+    watch?.(b, events);
     // (What was tapped is paid for at the tap, whether it goes at once or waits for room.)
     for (const c of cmds) if (c.do === "send" && !events.some((e) => e.e === "refused" && e.side === c.side)) part(c.side, c.piece).bar += unitDef(b, c.side, c.piece).cost;
     for (const e of events) {

@@ -99,6 +99,9 @@ function FinalTurnLabel({ match, side }: { match: GameView; side: "w" | "b" }) {
   );
 }
 
+/** How long every pick has been in before a 50 v 50's status box says the votes are being counted. */
+const SCORING_SHOWS_MS = 1000;
+
 export function PlayScreen({
   match,
   board,
@@ -181,7 +184,7 @@ export function PlayScreen({
   // (The power-up row in the box beside or under the board: a phone's middle box, and a computer's column in the 50 v 50's frame, Nov 26.)
   const powerInBox = [useMedia(LOCKED_PHONE), useMedia(CROWD_FRAME)].some(Boolean) && fifty;
   const powerRow = match.boss ? null : (
-    <HistoryNav view={history} total={board.history.length} bare={fifty} extra={<PowerUps count={powerUps} max={match.settings.powerUpsMax} used={hint !== null} disabled={waiting} onUse={() => match.usePowerUp()} />} />
+    <HistoryNav view={history} bare={fifty} extra={<PowerUps count={powerUps} max={match.settings.powerUpsMax} used={hint !== null} disabled={waiting} onUse={() => match.usePowerUp()} />} />
   );
   // Crowd 50 v 50: only your team is picking this turn.
   const alive = standings.filter((s) => !s.out && (s.team == null || s.team === side));
@@ -194,6 +197,12 @@ export function PlayScreen({
   // (The pieces taken in the position shown: looking back, that move's; your move as it stands on the board.)
   const taken = takenAt(match, board, history.ply, history.browsing ? null : moved?.lastMove);
   const doneCount = alive.filter((s) => match.done.has(s.id)).length;
+  // (A 50 v 50: everyone has picked and the scoring takes over SCORING_SHOWS_MS, so the status box says what the other team's turn does. Usually the move plays sooner.)
+  const allIn = fifty && waiting && doneCount === alive.length;
+  const allInAt = useRef(0);
+  if (!allIn) allInAt.current = 0;
+  else allInAt.current ||= Date.now();
+  const scoring = allIn && now - allInAt.current > SCORING_SHOWS_MS;
   // (A phone's line over a 50 v 50's board: words too long for it in another language get smaller, so the board stays where it is.)
   const nameLine = useRef<HTMLDivElement>(null);
   const fitName = useMedia(LOCKED_PHONE) && fifty && lang() !== "en";
@@ -522,7 +531,7 @@ export function PlayScreen({
         {match.reconnecting && (waiting || fifty) ? (
           <LinkDown />
         ) : fifty && history.browsing ? (
-          <BackToLive view={history} total={board.history.length} />
+          <BackToLive view={history} />
         ) : waiting ? (
           <div class="waiting-banner" role="status">
             <span class="waiting-dots" aria-hidden="true">
@@ -531,7 +540,7 @@ export function PlayScreen({
               <i />
             </span>
             <span>
-              <strong>{picked ? tx("match.moveIn") : tx("match.timesUp")}</strong> {extraWait ? tx("match.waitExtra", { name: extraWait.name, n: extraWait.secs }) : tx("match.waitingOthers")}
+              <strong>{picked ? tx("match.moveIn") : tx("match.timesUp")}</strong> {extraWait ? tx("match.waitExtra", { name: extraWait.name, n: extraWait.secs }) : tx(scoring ? "vote.counting" : "match.waitingOthers")}
             </span>
             {/* (How many have picked: the line above the board says it, "16/50 picked".) */}
           </div>

@@ -5222,7 +5222,7 @@ export const RANKED_1V1 = {
   drawHoldMs: 1_200,
   /** After a draw offer is declined (or lapses with a move), its maker offers again only after this many more moves of their own. */
   drawOfferEveryMoves: 3,
-  /** Accept and Decline take no tap for this long after the offer shows: they come up where other buttons were, under a thumb on its way (Dec 30). */
+  /** Accept and Decline take no tap for this long after the offer shows, nor a result's buttons after it does: they come up where other buttons, or the board, were, under a thumb on its way (Dec 30, Dec 31). */
   drawAnswerWaitMs: 600,
   /** A finished game's results stay up this long, then the game's object deletes everything it stored. */
   resultsKeepMinutes: 10,
@@ -8323,8 +8323,9 @@ export const FAIRPLAY = {
      * `inRange`: within Maia's range the deep read replaces the devices' for the games it read ("replace", as main's server check did:
      * the #1127 review's S2, since keeping the higher of the two raised honest improvers' reviews by a third or more), or the higher of the
      * two reads stands ("higher", what #1127 first did; the sim compares them). Past the range the higher read always stands (#1126's S4).
+     * `priceEvery`: during a side's read our program looks for new games to price this many seconds after it last did (Dec 31).
      */
-    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
+    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, priceEvery: 10, inRange: "replace" as "replace" | "higher" },
     /**
      * An engine's 2nd or 3rd choice (Dec 2, real games; anticheat duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
      * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` over its games

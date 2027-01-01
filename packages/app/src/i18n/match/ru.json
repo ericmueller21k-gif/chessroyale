@@ -76,7 +76,7 @@
   "match.leaderboard": "Таблица",
   "match.previousMove": "Предыдущий ход",
   "match.backToLiveLabel": "К текущей позиции",
-  "match.backToLive": "Ход {n} · {ply}/{total} · к текущей",
+  "match.backToLive": "К текущей позиции · ход {n}",
   "match.nextMove": "Следующий ход",
   "match.dontShowThese": "Больше не показывать",
   "match.stepOf": "{n} из {of}",

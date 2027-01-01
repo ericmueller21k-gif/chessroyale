@@ -328,6 +328,12 @@ export function standBy(W: number, H: number, at: { lit: readonly SpotBox[]; abo
   return best ?? SHAPES.flatMap(([w, h]) => [boxAt(W - w - 16, top, w, h), boxAt(16, top, w, h), boxAt(W - w - 16, H - h - 16, w, h), boxAt(16, H - h - 16, w, h)]).reduce((a, p) => (covered(p, lit) < covered(a, lit) - 1 ? p : a));
 }
 
+/** Right under a thing, its left edge and his in one line (a step's `under`); null where he'd come over any of `keep` or off the screen. */
+export function placeUnder(W: number, H: number, s: SpotBox, keep: readonly SpotBox[]): Area | null {
+  const places = SHAPES.slice(0, 3).map(([w, h]) => boxAt(Math.round(s.left), Math.round(s.top + s.height + GAP), w, h));
+  return places.find((p) => p.right <= W - 8 && p.bottom <= H - 8 && covered(p, keep, 8) < 1) ?? null;
+}
+
 /** A phone's: the first place that covers nothing lit and none of `clear` (a step's own); else nothing lit; else the least of it. */
 export function placeFor(places: readonly Area[], lit: readonly SpotBox[], clear: readonly SpotBox[] = []): Area {
   const free = places.filter((p) => covered(p, lit, 4) < 1);
