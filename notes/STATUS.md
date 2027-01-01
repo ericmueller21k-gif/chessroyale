@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 11:55Z. #2023: SHIP from the reviewer**; merge on its green run. Follow-up by the 1 v 1 helper on a fresh branch: the first reading's 14.4 per 1,000 on the 300 (0.6 to 81) in the note, a test for the second reading's notice, and how many mixers get back out of the pool (unmeasured; over 1 in 10 by 20 games, it tells me first). Count wrong poolings closely from the start.
+
 - **Jan 1, 11:50Z. #2022 merged** (a426b0271; 100 passed, 0/0): main's check is green again. The proof's Cup fix got SHIP at f5e16bd36 (one rare case left, one line, its helper has it).
 
 - **Jan 1, 11:45Z. #2023: the second reading** (claude/anticheat-duel 80578a038, full-e2e running beside its review; holds #2022's commit too). Merge after #2022 and the reviewer's SHIP. The director's public key is `notes/anticheat/exam-pub.pem`: helpers seal FILES to it, never their own keys.
