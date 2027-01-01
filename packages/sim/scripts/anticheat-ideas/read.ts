@@ -670,7 +670,17 @@ for (const r of results) {
     };
     const per1000 = (v: number[]) => Math.round((1000 * v.filter((x) => x >= 0).length) / v.length);
     const prepared = own.slice(1).map((v) => per1000(v.map((x, i) => at(people[i]!, x))));
-    const cells = users.map((v) => per1000(v.map((x) => at(x.pl, x.read))));
+    const cells = users.map((v) => {
+      const hit = v.map((x) => at(x.pl, x.read));
+      if (!MANY) return String(per1000(hit));
+      // (Two careers a person aren't two people: the range draws people again.)
+      const by = new Map<string, number[]>();
+      v.forEach((x, i) => by.set(x.pl.key, [...(by.get(x.pl.key) ?? []), hit[i]! >= 0 ? 1 : 0]));
+      const each = [...by.values()].map((h) => h.reduce((t, y) => t + y, 0) / h.length);
+      const rnd = mulberry32(5);
+      const means = Array.from({ length: 400 }, () => each.reduce((t) => t + each[Math.floor(rnd() * each.length)]!, 0) / each.length);
+      return `${per1000(hit)} (${Math.round(1000 * quantile(means, 0.025))} to ${Math.round(1000 * quantile(means, 0.975))})`;
+    });
     // (Today's row against the game's own code: does duelLevel say review at some game exactly when this reading does?)
     if (r === base && how === "today's bars")
       for (const x of users.flat().filter((y) => y.draw === 0 && fnv1a(y.pl.key) % Math.ceil(people.length / 60) === 0)) {
