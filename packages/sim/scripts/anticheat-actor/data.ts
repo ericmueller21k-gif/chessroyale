@@ -194,14 +194,14 @@ async function run(slot: number, slots: number): Promise<void> {
       } catch {
         // (A line cut off by a stop: judged again.)
       }
-  // (Everybody's first games first, so a stop leaves every player read equally far; the 2200s before the rest of their block.)
+  // (Everybody's first games first, so a stop leaves every player read equally far; the 2200s two blocks ahead of the rest.)
   const block = (x: Side) => Math.floor(x.n / 5);
   const t0 = Date.now();
   let n = 0;
   for (let idle = 0; idle < 10; ) {
     const mine = readFileSync(DIR + "sides.jsonl", "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as ActorSide)
       .filter((x) => (fnv1a(x.key + ":" + x.g) >>> 8) % slots === slot && !done.has(x.key + ":" + x.g));
-    mine.sort((x, y) => block(x) - block(y) || fnv1a(x.key) - fnv1a(y.key) || x.n - y.n);
+    mine.sort((x, y) => (block(x) + (x.set === "2200" ? 0 : 2)) - (block(y) + (y.set === "2200" ? 0 : 2)) || fnv1a(x.key) - fnv1a(y.key) || x.n - y.n);
     if (!mine.length) {
       idle++;
       await sleep(30);

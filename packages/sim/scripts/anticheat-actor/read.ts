@@ -56,14 +56,27 @@ const cls = (l: number): 0 | 1 | 2 => (l <= NEAR ? 0 : l <= GOOD ? 1 : 2);
 
 function posOf(s: Side, j: ActorPly): Pos | null {
   const m = duelMove(s, j);
-  if (!m || duelSkip(m) !== null || !j.scores?.length || !j.at || !j.menu?.length) return null;
+  if (!m || duelSkip(m) !== null || !j.scores?.length || !j.menu?.length) return null;
   const best = Math.max(...j.scores.map((x) => x[1]));
   const loss = new Map<string, number>();
   for (const [mv, e] of [...j.scores, ...(j.more ?? [])]) if (!loss.has(mv)) loss.set(mv, Math.max(0, (best - e) * 100));
+  // (The ideas lane's games have no judge's score for the rest of the second engine's list: its own number, never under the judge's 8th.)
+  if (!j.more) {
+    const worst = Math.max(...j.scores.slice(0, 8).map((x) => (best - x[1]) * 100));
+    const first = Math.max(...j.menu.map((x) => x[1]));
+    for (const [mv, e] of j.menu) if (!loss.has(mv)) loss.set(mv, Math.max(worst, (first - e) * 100));
+  }
   const moves = [...loss.keys()];
   const chance = (v: [string, number][]) => { const t = v.map(([move, p]) => ({ move, p })); const c = moves.map((x) => maiaChance(t, x, m.legal)); const z = c.reduce((a, b) => a + b, 0); return c.map((x) => x / z); };
   const menu = [...j.menu].filter((x) => loss.has(x[0])).sort((a, b) => b[1] - a[1]);
-  return { s, m, moves, loss: [...loss.values()], p: chance(j.maia ?? []), low: j.at.map(chance), menu: menu.map((x) => moves.indexOf(x[0])), menuLoss: menu.map((x) => Math.max(0, (menu[0]![1] - x[1]) * 100)), played: moves.indexOf(m.move), lp: [], pc: [0, 0, 0] };
+  return { s, m, moves, loss: [...loss.values()], p: chance(j.maia ?? []), low: (j.at ?? []).map(chance), menu: menu.map((x) => moves.indexOf(x[0])), menuLoss: menu.map((x) => Math.max(0, (menu[0]![1] - x[1]) * 100)), played: moves.indexOf(m.move), lp: [], pc: [0, 0, 0] };
+}
+
+/** data.ts's set; for other lanes' games, by the middle of the player's ratings. */
+function groupOf(sides: (Side & { set: string })[]): string {
+  if (["2200", "2400", "I"].includes(sides[0]!.set) && !process.env.ACTOR_DIR) return sides[0]!.set;
+  const r = quantile(sides.map((x) => x.rating), 0.5);
+  return r >= 2100 && r < 2300 ? "2200" : r >= 2350 && r < 2550 ? "2400" : r >= 1900 && r < 2100 ? "2000" : "other";
 }
 
 export function load(): { people: Person[]; set: Map<string, string> } {
@@ -84,14 +97,17 @@ export function load(): { people: Person[]; set: Map<string, string> } {
     }
   const people: Person[] = [];
   const set = new Map<string, string>();
+  const marks = existsSync(DIR + "labels.json") ? (JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed?: boolean }>) : null;
   for (const [key, sides] of by) {
+    if (marks && (!marks[key] || marks[key]!.tos || marks[key]!.closed)) continue;
     const games: Pos[][] = [];
     for (const s of sides.sort((a, b) => a.n - b.n)) {
       const js = judged.get(key + ":" + s.g);
       if (!js) continue;
-      games.push(js.map((j) => posOf(s, j)).filter((x): x is Pos => x !== null && x.played >= 0));
+      const g = js.map((j) => posOf(s, j)).filter((x): x is Pos => x !== null && x.played >= 0);
+      if (g.length) games.push(g);
     }
-    if (games.length >= MIN_GAMES) people.push({ key, half: sides[0]!.split, games }), set.set(key, sides[0]!.set);
+    if (games.length >= MIN_GAMES) people.push({ key, half: sides[0]!.split, games }), set.set(key, groupOf(sides));
   }
   return { people, set };
 }
@@ -175,7 +191,7 @@ function signals(c: Career, tf: TimeFit): number[] {
       const inK = p.loss.map((l) => (k === 2 ? cls(l) === 2 : cls(l) < 2));
       const z = e.reduce((t, x, q) => t + (inK[q] ? x : 0), 0);
       const o = -(p.lp[at]! - Math.log(z)) + e.reduce((t, x, q) => t + (inK[q] ? (x / z) * (p.lp[q]! - Math.log(z)) : 0), 0);
-      const lowP = p.low[1]!;
+      const lowP = p.low[1] ?? p.p;
       const zl = lowP.reduce((t, x, q) => t + (inK[q] ? x : 0), 0);
       const tilt = p.lp.map((l, q) => (inK[q] ? Math.log(Math.max(lowP[q]!, 1e-5) / zl) - (l - Math.log(z)) : 0));
       weaker += tilt[at]! - e.reduce((t, x, q) => t + (inK[q] ? (x / z) * tilt[q]! : 0), 0);
@@ -258,7 +274,7 @@ const realLoss = [0, 1].map((h) => people.filter((x) => x.half !== h).flatMap((x
 {
   let off = Infinity;
   for (let s = 4; s <= 80; s += 2) { const d = Math.abs(mean(flat.map((p) => mean(p.menu.filter((_, i) => p.menuLoss[i]! <= s).map((i) => Math.min(40, p.loss[i]!))))) - target); if (d < off) (off = d), (matched = s); }
-  fixShare = [0, 1, 2].map((low) => { const raw = mean(flat.map((p) => p.low[low]!.reduce((t, x, i) => t + x * Math.min(40, p.loss[i]!), 0))); const bad = mean(flat.map((p) => p.low[low]!.reduce((t, x, i) => t + (cls(p.loss[i]!) === 2 ? x * Math.min(40, p.loss[i]!) : 0), 0))); return Math.max(0, Math.min(1, (raw - target) / bad)); });
+  if (flat[0]?.low.length) fixShare = [0, 1, 2].map((low) => { const raw = mean(flat.map((p) => p.low[low]!.reduce((t, x, i) => t + x * Math.min(40, p.loss[i]!), 0))); const bad = mean(flat.map((p) => p.low[low]!.reduce((t, x, i) => t + (cls(p.loss[i]!) === 2 ? x * Math.min(40, p.loss[i]!) : 0), 0))); return Math.max(0, Math.min(1, (raw - target) / bad)); });
 }
 console.log(`set ${SET}: ${people.length} real players (${people.filter((x) => !x.half).length} + ${people.filter((x) => x.half).length}), ${people.reduce((t, x) => t + x.games.length, 0)} games, ${flat.length} counted moves, ${flat.length - people.reduce((t, x) => t + x.games.reduce((a, g) => a + Math.min(SKIP, g.length), 0), 0)} read; they give away ${target.toFixed(1)} points a move`);
 console.log(`person fit: ${fitted.map((f) => `Maia's chance to the ${f.beta.toFixed(2)}, ${f.kappa.toFixed(3)} a point`).join("; ")}; time's spread ${tfs.map((t) => `${Math.sqrt(t.va).toFixed(3)} -> ${Math.sqrt(t.vb).toFixed(3)}`).join("; ")}; matched set loss ${matched}; mended share ${fixShare.map((x) => x.toFixed(2)).join("/")}`);
@@ -271,7 +287,8 @@ const chunks = (x: Person, n: number): Pos[][][] => Array.from({ length: Math.fl
 const readAll = (c: { half: 0 | 1; key: string; c: Career }[]): Read[] => c.map((v) => ({ ...v, x: signals(v.c, tfs[v.half]!) }));
 const perGame = (name: string, make: (g: Pos[], rnd: () => number, half: 0 | 1) => Move[], n: number, who = people) =>
   readAll(who.flatMap((x) => chunks(x, n).map((gs, i) => { const rnd = mulberry32(fnv1a(`${x.key}|${name}|${i}`)); return { half: x.half, key: x.key, c: gs.map((g) => make(g, rnd, x.half)) }; })));
-const kinds = KINDS.flatMap((k) => (k.lows ?? [1]).map((low) => ({ name: k.name + (k.lows ? ` (true ${TRUE[low]})` : ""), make: (g: Pos[], rnd: () => number, half: 0 | 1): Move[] => k.play(g, rnd, realLoss[half]!, low).map((at, i) => ({ p: g[i]!, at, think: g[i]!.m.thinkMs })) })));
+const hasLow = people.some((x) => x.games.some((g) => g.some((p) => p.low.length)));
+const kinds = KINDS.filter((k) => !k.lows || hasLow).flatMap((k) => (k.lows ?? [1]).map((low) => ({ name: k.name + (k.lows ? ` (true ${TRUE[low]})` : ""), make: (g: Pos[], rnd: () => number, half: 0 | 1): Move[] => k.play(g, rnd, realLoss[half]!, low).map((at, i) => ({ p: g[i]!, at, think: g[i]!.m.thinkMs })) })));
 // (Times: everything else the person's own.)
 const TIMES: { name: string; make: (g: Pos[], rnd: () => number, half: 0 | 1) => Move[] }[] = [
   { name: "times at random", make: (g, rnd) => { const t = g.map((p) => p.m.thinkMs); for (let i = t.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [t[i], t[j]] = [t[j]!, t[i]!]; } return g.map((p, i) => ({ p, at: p.played, think: t[i]! })); } },
@@ -304,12 +321,17 @@ const today = (c: Career): boolean => {
   return inputs.length > 0 && duelLevel(inputs, inputs.at(-1)!.rating ?? null, inputs.at(-1)!.at + 1000).level !== "none";
 };
 const pct = (v: boolean[]) => `${Math.round((100 * v.filter(Boolean).length) / Math.max(1, v.length))}%`;
+/** The quarter of real players whose games differ most from one another in what they give away. */
+const wild = (() => {
+  const u = people.map((x) => ({ x, v: sd(x.games.map((g) => g.slice(SKIP)).filter((g) => g.length >= 4).map((g) => give(g.map((p) => ({ p, at: p.played }))))) || 0 })).sort((a, b) => b.v - a.v);
+  return u.slice(0, Math.ceil(u.length / 4)).map((v) => v.x);
+})();
 const improvers = everyone.filter((x) => sets.get(x.key) === "I");
 
 for (const n of LENGTHS) {
   const honest = perGame("real", honestMake, n);
   const halves = [0, 1].map((h) => honest.filter((r) => r.half === h));
-  if (halves.some((h) => new Set(h.map((r) => r.key)).size < 8)) { console.log(`\n${n} games: too few real players with that many yet (${halves.map((h) => h.length).join(" + ")} careers)`); continue; }
+  if (halves.some((h) => new Set(h.map((r) => r.key)).size < Number(process.env.HALF_MIN ?? 8))) { console.log(`\n${n} games: too few real players with that many yet (${halves.map((h) => h.length).join(" + ")} careers)`); continue; }
   const sims = kinds.map((k) => ({ name: k.name, v: perGame(k.name, k.make, n) }));
   const times = TIMES.map((k) => ({ name: k.name, v: perGame(k.name, k.make, n) }));
   const rows = [
@@ -317,6 +339,7 @@ for (const n of LENGTHS) {
     { name: "real, first 4 counted moves prepared", v: perGame("prep4", prepared(4), n), honest: true },
     { name: "real, first 8 prepared", v: perGame("prep8", prepared(8), n), honest: true },
     ...(improvers.length ? [{ name: "fast improvers", v: perGame("real", honestMake, n, improvers), honest: true }] : []),
+    { name: "the most uneven quarter", v: perGame("real", honestMake, n, wild), honest: true },
     ...sims.map((s) => ({ ...s, honest: false })),
     ...times.map((s) => ({ ...s, honest: false })),
   ];
@@ -337,5 +360,39 @@ for (const n of LENGTHS) {
     const cells = NAMES.map((_, i) => { const d = r.v.map((v) => (v.x[i]! - mu[v.half]![i]!) / s[v.half]![i]!); const m = quantile(d, 0.5); return `${m.toFixed(1)}, ${pct(d.map((x) => (m >= 0 ? x : -x) > z99))}`; });
     const some = r.v.filter((_, i) => i % Math.max(1, Math.floor(r.v.length / 60)) === 0);
     console.log(`| ${r.name} (${r.v.length}) | ${give(r.v.flatMap((v) => v.c.flat())).toFixed(1)} | ${cells.join(" | ")} | ${pct(r.v.map((v) => whole[v.half]!.f(v.x) > whole[v.half]!.bar))} | ${pct(r.v.map((v) => other[v.half]!.f(v.x) > other[v.half]!.bar))} | ${pct(some.map((v) => today(v.c)))} |`);
+  }
+}
+
+// ---------------- How many games: between people, and within one ----------------
+
+/**
+ * Past the games a real player has here, a career's average is worked out, not seen: how much real players differ for good (`between`, from
+ * how the odd and the even games of one player agree) and how much one player's games differ (`within`, falls with the number of games).
+ * For each signal and kind: the fewest games at which half, and nine in ten, such accounts pass a bar one real player in 100 (1,000) passes.
+ */
+{
+  const n0 = Number(process.env.BLOCK ?? 4);
+  const sig = (c: Career) => signals(c, tfs[0]!);
+  const blocks = (make: (g: Pos[], rnd: () => number, half: 0 | 1) => Move[], name: string, who = people) => who.map((x) => { const rnd = mulberry32(fnv1a(`${x.key}|${name}|b`)); return chunks(x, n0).map((gs) => sig(gs.map((g) => make(g, rnd, x.half)))); }).filter((b) => b.length >= 2);
+  const parts = (b: number[][][], i: number) => {
+    const within = mean(b.map((v) => sd(v.map((x) => x[i]!)) ** 2));
+    const ms = b.map((v) => mean(v.map((x) => x[i]!)));
+    const size = 1 / mean(b.map((v) => 1 / v.length));
+    return { mu: mean(ms), between: Math.max(0, sd(ms) ** 2 - within / size), within };
+  };
+  const real = blocks(honestMake, "real");
+  if (real.length >= 12) {
+    const SHOW = ["odd", "odd mist.", "odd sound", "best", "place", "weaker", "time"] as const;
+    const games = (h: ReturnType<typeof parts>, k: ReturnType<typeof parts>, za: number, zb: number): string => {
+      const d = Math.abs(k.mu - h.mu);
+      for (let n = n0; n <= 400; n++) if (d >= za * Math.sqrt(h.between + (h.within * n0) / n) + zb * Math.sqrt(k.between + (k.within * n0) / n)) return String(n);
+      return "never";
+    };
+    console.log(`\n### Games needed, worked out from ${real.length} real players' runs of ${n0} games (half / nine in ten of such accounts past a bar 1 real player in 100 passes; then half at 1 in 1,000)\n| Who | ${SHOW.join(" | ")} |\n|${" --- |".repeat(SHOW.length + 1)}`);
+    console.log(`| real players: how much they differ for good, in points of one run's noise | ${SHOW.map((w) => { const h = parts(real, NAMES.indexOf(w)); return Math.sqrt(h.between / h.within).toFixed(2); }).join(" | ")} |`);
+    for (const k of [...kinds, ...TIMES]) {
+      const v = blocks(k.make, k.name);
+      console.log(`| ${k.name} | ${SHOW.map((w) => { const i = NAMES.indexOf(w); const h = parts(real, i); const q = parts(v, i); return `${games(h, q, 2.326, 0)} / ${games(h, q, 2.326, 1.282)}; ${games(h, q, 3.09, 0)}`; }).join(" | ")} |`);
+    }
   }
 }
