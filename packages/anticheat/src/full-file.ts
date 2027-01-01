@@ -10,6 +10,7 @@ import { roomReader } from "./room-record.ts";
 import { averageLine, reviewAverage } from "./fairplay.ts";
 import { everyMove, hardMoves } from "./fitted-readers.ts";
 import { plainAnswers } from "./plain-answers.ts";
+import { duelQuick } from "./quick-moves.ts";
 import { deepest, inRange, round2, shareEvidence, type CrowdGame, type PlayerGames, type Reader, type Reading } from "./reading.ts";
 
 export * from "./reading.ts";
@@ -134,6 +135,7 @@ export const READERS: readonly { read: Reader; of: ReadsOf; trial?: true }[] = [
   { read: roomReader, of: { mode: "crowd" } },
   { read: hardMoves(FAIRPLAY.file.fits), of: { mode: "1 v 1" }, trial: true },
   { read: everyMove(FAIRPLAY.file.fits), of: { mode: "1 v 1" }, trial: true },
+  { read: ({ duel }) => duelQuick(duel), of: { mode: "1 v 1" }, trial: true },
 ];
 
 export type FiledReading = Reading & { of: ReadsOf };
@@ -202,7 +204,7 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
     ...(silent ? [`${duels(silent)} left out: no counted move past the first ${FAIRPLAY.file.skipMoves}, or none priced yet at the level a review reads.`] : []),
     ...(gone ? [`${duels(gone)} left out: cleared, so their moves are deleted.`] : []),
     ...(cleared ? [`${count(cleared, "crowd match", "crowd matches")} read from ${cleared === 1 ? "its" : "their"} summary: the moves are deleted.`] : []),
-    ...(short ? [`${count(short, "crowd match", "crowd matches")} left out: fewer than ${FAIRPLAY.levels.reviewCounted} counted moves.`] : []),
+    ...(short ? [`${count(short, "crowd match", "crowd matches")} left out of the match scores: fewer than ${FAIRPLAY.levels.reviewCounted} counted moves.`] : []),
   ];
   return { readings, sum: addUp(readings), trial: onTrial, games: { duel: duel.length, crowd: crowd.length, deep: duel.filter((g) => g.deep?.length).length + crowd.filter((g) => g.moves && g.summary.deepChecked > 0).length }, missing, waiting: duelWaiting + deepWait };
 }

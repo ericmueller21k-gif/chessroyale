@@ -132,7 +132,7 @@ describe("the full file", () => {
       "Too little in their crowd matches for any check to say anything.",
       "2 games of 1 v 1 still waiting for some of their numbers.",
       "1 game still waiting for the deep check.",
-      "1 crowd match left out: fewer than 4 counted moves.",
+      "1 crowd match left out of the match scores: fewer than 4 counted moves.",
     ]);
     expect(fullFile(games({})).missing).toEqual(["No checked 1 v 1 games.", "No crowd matches."]);
   });
@@ -144,7 +144,7 @@ describe("the full file", () => {
     expect(f.missing).toEqual([
       "Too little in their 1 v 1 games for any check to say anything.",
       "1 crowd match read from its summary: the moves are deleted.",
-      "1 crowd match left out: fewer than 4 counted moves.",
+      "1 crowd match left out of the match scores: fewer than 4 counted moves.",
     ]);
     expect(f.games).toEqual({ duel: 2, crowd: 7, deep: 1 });
   });
@@ -177,5 +177,10 @@ describe("the full file", () => {
     const real = fullFile(games({ duel: slow }));
     expect(real.trial).toMatchObject([{ name: "1 v 1, plain answers", moves: 30 }]);
     expect(real.readings.map((r) => r.name)).not.toContain("1 v 1, plain answers");
+    // Quick moves priced at the lower level too: the same.
+    const quick = list(3, (k) => duel(k, 0, { rating: 2200, level: 2320, low: 1520, moves: Array.from({ length: 20 }, (_, i) => ({ ...move(12 + 2 * i, 0, [0.06, 0.24]), clockMs: 120_000, thinkMs: 1000, humanPlayed: 0.1, humanLow: 0.3 })) }));
+    const q = fullFile(games({ duel: quick }));
+    expect(q.trial.map((r) => r.name)).toContain("1 v 1, quick moves");
+    expect(q.readings.map((r) => r.name)).not.toContain("1 v 1, quick moves");
   });
 });
