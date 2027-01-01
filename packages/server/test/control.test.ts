@@ -7,10 +7,9 @@ const { default: worker } = await import("../src/index.ts");
 
 import { createSession, sha256, signInWithIdentity } from "../src/accounts.ts";
 import { backTo } from "../src/control-page.ts";
-import { CONTROL_COOKIE } from "../src/control-passkeys.ts";
+import { CONTROL_COOKIE, PASSKEY_HEADER } from "../src/control-passkeys.ts";
 import { CONTROL_ROUTES } from "../src/control-routes.ts";
 import { refuse, type ControlEnv, type ControlRoute } from "../src/control-call.ts";
-import { PASSKEY_HEADER } from "../src/control.ts";
 import { checkSigned } from "../src/passkey.ts";
 import { ADMIN_EMAIL, AUD, CODE, HOST, NOW, ORIGIN, SoftPasskey, accessTeam, controlKit, type Wrong } from "./control-kit.ts";
 
@@ -21,7 +20,7 @@ const done: string[] = [];
 /** Rows of each kind, beside the real ones. */
 const SAMPLE: ControlRoute[] = [
   { method: "GET", path: "/control/t/look", kind: "look", you: () => new Response("<p>hi</p>", { headers: { "content-type": "text/html" } }) },
-  { method: "GET", path: "/api/control/t/look/:id", kind: "look", you: (c) => ({ id: c.params.id, email: "ann@example.com" }), claude: (c) => ({ id: c.params.id, email: "ann@example.com", deep: [{ said: "mail bob@example.com!" }] }) },
+  { method: "GET", path: "/api/control/t/look/:id", kind: "look", you: (c) => ({ id: c.params.id, email: "ann@example.com" }), claude: (c) => ({ id: c.params.id, email: "ann@example.com", deep: [{ said: "mail bob@example.com!", "bob@example.com": 1 }] }) },
   { method: "POST", path: "/api/control/t/note", kind: "note", you: (c) => (done.push(`note by ${c.by}`), {}), helper: (c) => (done.push(`note by ${c.by}`), {}) },
   { method: "POST", path: "/api/control/t/change", kind: "change", you: (c) => (done.push(`${c.body.what} by ${c.by}`), { ok: true }), claude: (c) => (done.push(`prepared ${c.body.what} by ${c.by}`), { prepared: true }) },
   { method: "GET", path: "/api/control/t/page", kind: "look", claude: () => new Response("ann@example.com", { headers: { "content-type": "text/html" } }) },
@@ -46,8 +45,15 @@ describe("the rows", () => {
     }
     expect(new Set(CONTROL_ROUTES.map((r) => `${r.method} ${r.path}`)).size).toBe(CONTROL_ROUTES.length);
   });
-  it("only the sign-in's own rows come before the session, and only these and the plain notes go without a passkey", () => {
-    expect(CONTROL_ROUTES.filter((r) => r.door).map((r) => r.path)).toEqual(["/control/sign-in", "/api/control/sign-in/ask", "/api/control/sign-in", "/api/control/sign-in/setup"]);
+  it("only the sign-in's own rows come before the session, and only the notes named here go without a passkey", () => {
+    const door = ["/api/control/sign-in/ask", "/api/control/sign-in", "/api/control/sign-in/setup"];
+    expect(CONTROL_ROUTES.filter((r) => r.door).map((r) => r.path)).toEqual(["/control/sign-in", ...door]);
+    // A new note goes here, with why it needs no passkey: it changes no account, and reaches no player.
+    const notes: Record<string, string> = {
+      "/api/control/ask": "asks the passkey's question",
+      "/api/control/sign-out": "ends this browser's own session",
+    };
+    expect(CONTROL_ROUTES.filter((r) => r.kind === "note").map((r) => r.path).sort()).toEqual([...door, ...Object.keys(notes)].sort());
   });
   it("no program may sign in, set up, add or remove a device", async () => {
     for (const r of CONTROL_ROUTES.filter((x) => /sign-in|devices|\/ask$/.test(x.path))) {
@@ -71,7 +77,9 @@ describe("each lock missing, on every row: shut, and nothing written", () => {
   it("any setting empty or missing", async () => {
     for (const s of ["CONTROL_HOST", "CONTROL_ACCESS_AUD", "ACCESS_TEAM_DOMAIN", "ADMIN_EMAILS", "DB"] as const) for (const v of s === "DB" ? [undefined] : ["", " ", undefined]) await shut({ env: { [s]: v } as Partial<ControlEnv> });
   });
-  it("the pause", () => shut({ env: { PAUSE_CONTROL: "1" } }));
+  it("the pause, in any of the ways a switch is set", async () => {
+    for (const PAUSE_CONTROL of ["1", "true", "YES", " on "]) await shut({ env: { PAUSE_CONTROL } });
+  });
   it("another address, the game's above all", async () => {
     for (const origin of ["https://hunchess.com", "https://www.hunchess.com", "https://control.hunchess.com.example.com"]) await shut({ origin, headers: { origin } });
   });
@@ -170,6 +178,8 @@ describe("a passkey's yes", () => {
       { origin: "https://hunchess.com" }, { host: "hunchess.com" }, { host: "www.hunchess.com" }, { type: "webauthn.create" }, { crossOrigin: true }, { challenge: "AAAA" },
       // (There but not proven; proven but not there; neither.)
       { flags: 0x01 }, { flags: 0x04 }, { flags: 0 },
+      // (Copied, by a passkey that says it can't be.)
+      { flags: 0x15 },
     ];
     for (const w of wrong) expect((await send("{}", await k.yesTo(k.phone, PATH, "{}", {}, w))).status, JSON.stringify(w)).toBe(403);
     expect((await send("{}", await k.yesTo(await SoftPasskey.new(), PATH, "{}"))).status, "a stranger's").toBe(403);
@@ -184,6 +194,33 @@ describe("a passkey's yes", () => {
     expect((await send("{}", k.header(await k.phone.yes(q)))).status).toBe(403);
     const change = k.asking(await k.you.note("/api/control/ask", { path: PATH, hash: await sha256("{}") }));
     expect((await k.ask("POST", "/api/control/sign-in", { body: { passkey: await k.phone.yes(change) } })).status).toBe(400);
+  });
+  it("is for the session it was asked in", async () => {
+    const first = `${CONTROL_COOKIE}=${k.jar.session}`;
+    const yes = await k.yesTo(k.phone, PATH, "{}");
+    expect((await k.signIn(k.phone)).status).toBe(200);
+    expect((await send("{}", yes)).status).toBe(403);
+    expect((await k.ask("POST", PATH, { body: "{}", cookie: first, headers: { [PASSKEY_HEADER]: yes } })).status).toBe(200);
+  });
+  it("a question answered as another kind, or by another account, is still waiting for its own", async () => {
+    await signInWithIdentity(k.sql, null, "email", "other@example.com", {}, NOW);
+    const access = await k.team.person("other@example.com");
+    const waiting = async () => (await k.sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM control_asks"))!.n;
+    const before = await waiting();
+    const passkey = await k.phone.yes(k.asking(await k.ask("POST", "/api/control/sign-in/ask", { body: { for: "setup" } })));
+    expect((await k.ask("POST", "/api/control/sign-in", { body: { passkey } })).status, "a set-up's").toBe(400);
+    expect(await waiting()).toBe(before + 1);
+    const mine = await k.phone.yes(k.asking(await k.ask("POST", "/api/control/sign-in/ask")));
+    expect((await k.ask("POST", "/api/control/sign-in", { access, body: { passkey: mine } })).status).toBe(400);
+    expect((await k.ask("POST", "/api/control/sign-in", { body: { passkey: mine } })).status).toBe(200);
+  });
+  it("a device that counts: each yes is kept, and the same count again is refused, at once or later", async () => {
+    const count = async (counter: number) => send("{}", await k.yesTo(k.phone, PATH, "{}", {}, { counter }));
+    expect((await count(5)).status).toBe(200);
+    expect(await k.sql.first("SELECT counter FROM control_keys WHERE id = ?", k.phone.id)).toEqual({ counter: 5 });
+    expect((await count(5)).status).toBe(403);
+    const two = [await k.yesTo(k.phone, PATH, "{}", {}, { counter: 6 }), await k.yesTo(k.phone, PATH, "{}", {}, { counter: 6 })];
+    expect((await Promise.all(two.map((yes) => send("{}", yes)))).map((a) => a.status).sort()).toEqual([200, 403]);
   });
   it("a device that counts: a count that didn't go up is a copy's", async () => {
     const ask = { challenge: "abc", origin: ORIGIN, host: HOST };
@@ -215,6 +252,10 @@ describe("signing in", () => {
     expect(a.status).toBe(200);
     expect(a.headers.get("set-cookie")).toMatch(new RegExp(`^__Host-hc_control=control\\.[\\w-]+; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${ADMIN.sessionHours * 3600}$`));
     expect((await k.you.get("/api/control/t/look/a")).status).toBe(200);
+    // And out: this session ends on the server too.
+    const cookie = `${CONTROL_COOKIE}=${k.jar.session}`;
+    expect((await k.you.note("/api/control/sign-out")).headers.get("set-cookie")).toMatch(/^__Host-hc_control=; .*Max-Age=0$/);
+    expect((await k.you.get("/api/control/t/look/a", { cookie })).status).toBe(401);
   });
   it("not by a stranger's passkey, one for the game's address, or one answer sent twice", async () => {
     expect((await k.signIn(await SoftPasskey.new())).status).toBe(400);
@@ -255,6 +296,13 @@ describe("the set-up code", () => {
     for (const w of [{ host: "hunchess.com" }, { origin: "https://hunchess.com" }, { flags: 0x41 }, { flags: 0x05 }, { type: "webauthn.get" }] as Wrong[]) expect((await k.setUp(await SoftPasskey.new(), env.CONTROL_SETUP_CODE, { env }, w)).status, JSON.stringify(w)).toBe(400);
     expect(await phones()).toEqual(before);
   });
+  it(`after ${CONTROL.wrongCodes} wrong ones, not even the right one for an hour`, async () => {
+    const env = { CONTROL_SETUP_CODE: "another-code-of-some-length" };
+    const tryIt = async (code: string, now = NOW) => (await k.setUp(await SoftPasskey.new(), code, { env, now })).status;
+    for (let i = 0; i < CONTROL.wrongCodes; i++) expect(await tryIt("wrong")).toBe(400);
+    expect(await tryIt(env.CONTROL_SETUP_CODE)).toBe(429);
+    expect(await tryIt(env.CONTROL_SETUP_CODE, NOW + HOUR + 1)).toBe(200);
+  });
   it("starting over: every earlier device is out, and the account is signed out everywhere", async () => {
     const game = await createSession(k.sql, k.boss.id, NOW);
     const old = k.jar.session!;
@@ -273,12 +321,29 @@ describe("devices", () => {
   it("another is added by one already in, and both work", async () => {
     const pc = await SoftPasskey.new(-257);
     expect((await add(pc)).status).toBe(200);
+    expect(await k.sql.first("SELECT added_by FROM control_keys WHERE id = ?", pc.id)).toEqual({ added_by: k.phone.id });
     expect((await k.signIn(pc)).status).toBe(200);
     const page = (await k.you.get("/control/devices")).text;
     expect(page).toContain("Computer b");
     expect(page).not.toContain("Computer <b>");
     const stranger = await SoftPasskey.new();
     expect((await add(stranger, stranger)).status, "one can't let itself in").toBe(403);
+  });
+  it("what happened at the door is kept, with the device that approved it, and listed", async () => {
+    const pc = await SoftPasskey.new();
+    await add(pc);
+    await k.signIn(pc);
+    await k.you.changeWith(pc, "/api/control/devices/remove", { id: k.phone.id });
+    await k.setUp(await SoftPasskey.new(), "wrong");
+    const door = await k.sql.all<{ what: string; device: string | null }>("SELECT what, device FROM control_door ORDER BY id");
+    expect(door.map((d) => [d.what, d.device])).toEqual([
+      [expect.stringContaining("A set-up code was used: Phone is in"), k.phone.id],
+      ["Computer b was added, approved by Phone.", k.phone.id],
+      ["Signed in with Computer b.", pc.id],
+      ["Phone was removed, approved by Computer b.", pc.id],
+      [expect.stringContaining("A wrong set-up code"), null],
+    ]);
+    expect((await k.you.get("/control/devices")).text).toContain("Phone was removed, approved by Computer b.");
   });
   it("one is removed, never the last, and the account is signed out everywhere else", async () => {
     expect((await k.you.change("/api/control/devices/remove", { id: k.phone.id })).status).toBe(409);
@@ -294,6 +359,24 @@ describe("devices", () => {
   it(`at most ${CONTROL.keysMax}`, async () => {
     for (let i = 1; i < CONTROL.keysMax; i++) expect((await add(await SoftPasskey.new())).status).toBe(200);
     expect((await add(await SoftPasskey.new())).status).toBe(409);
+  });
+  it("as many at once as there's room for", async () => {
+    const all = [];
+    for (let i = 0; i < CONTROL.keysMax + 2; i++) {
+      const device = await (await SoftPasskey.new()).make(k.asking(await k.you.note("/api/control/ask", { for: "add" })));
+      const raw = JSON.stringify({ name: "One", device });
+      all.push({ body: raw, headers: { [PASSKEY_HEADER]: await k.yesTo(k.phone, "/api/control/devices/add", raw) } });
+    }
+    const got = await Promise.all(all.map((o) => k.ask("POST", "/api/control/devices/add", o)));
+    expect(got.filter((a) => a.status === 200)).toHaveLength(CONTROL.keysMax - 1);
+    expect((await k.sql.all("SELECT id FROM control_keys WHERE removed_at IS NULL")).length).toBe(CONTROL.keysMax);
+  });
+  it("a new device's question leaves time for the other one's approval, and says so when it's over", async () => {
+    const made = async () => (await SoftPasskey.new()).make(k.asking(await k.you.note("/api/control/ask", { for: "add" })));
+    const later = (s: number) => ({ now: NOW + s * 1000 });
+    expect((await k.you.change("/api/control/devices/add", { name: "PC", device: await made() }, later(CONTROL.addSeconds - 1))).status).toBe(200);
+    const late = await k.you.change("/api/control/devices/add", { name: "PC", device: await made() }, later(CONTROL.addSeconds + 1));
+    expect([late.status, late.body.message]).toEqual([400, "This device's passkey wasn't accepted, or it took more than 10 minutes. Start again from button 1."]);
   });
 });
 
@@ -314,7 +397,7 @@ describe("the programs' keys", () => {
     for (const env of [{ CONTROL_HELPER_CLIENT_ID: "claude.access" }, { CONTROL_CLAUDE_CLIENT_ID: "", CONTROL_HELPER_CLIENT_ID: "" }]) expect((await k.claude("POST", "/api/control/t/change", {}, { env })).status).toBe(404);
   });
   it("is never told an email, and gets no page", async () => {
-    expect((await k.claude("GET", "/api/control/t/look/a")).body).toEqual({ id: "a", email: "[email]", deep: [{ said: "mail [email]" }] });
+    expect((await k.claude("GET", "/api/control/t/look/a")).body).toEqual({ id: "a", email: "[email]", deep: [{ said: "mail [email]", "[email]": 1 }] });
     expect((await k.claude("GET", "/api/control/t/no")).body.message).toBe("Not for [email]");
     await expect(k.claude("GET", "/api/control/t/page")).rejects.toThrow("isn't JSON or a picture");
     expect((await k.you.get("/api/control/t/look/a")).body.email).toBe("ann@example.com");

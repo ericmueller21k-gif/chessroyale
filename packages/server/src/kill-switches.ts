@@ -28,7 +28,7 @@ const BANNER_MAX = 200;
 const cache = new WeakMap<object, { at: number; status: SwitchStatus }>();
 
 // (A dashboard "Text" variable is a string; a JSON one may be true or 1.)
-const on = (v: unknown) => v === true || v === 1 || (typeof v === "string" && /^(1|true|yes|on)$/i.test(v.trim()));
+export const on = (v: unknown) => v === true || v === 1 || (typeof v === "string" && /^(1|true|yes|on)$/i.test(v.trim()));
 
 function read(env: object): SwitchStatus {
   const vars = env as Record<string, unknown>;

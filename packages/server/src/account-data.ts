@@ -374,12 +374,12 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => forgetTester(cond("user_id = ? OR email = ?", u.id, u.email)),
   },
   {
-    // The Control Room (control-passkeys.ts, Dec 31): an admin's devices for signing in to it (each one's public key and name), and the
-    // questions waiting for one. The download lists the devices (only an admin's account has any). Deleting: they go.
+    // The Control Room (control-passkeys.ts, Dec 31): an admin's devices for signing in to it (each one's public key and name), the
+    // questions waiting for one, and the sign-ins and device changes. The download lists the devices and what happened (only an admin's account has any). Deleting: they go.
     name: "controlRoom",
-    tables: ["control_keys", "control_asks"],
-    export: async (sql, u) => ({ devices: await all(sql, "SELECT name, added_at, used_at, removed_at FROM control_keys WHERE user_id = ? ORDER BY added_at", u.id) }),
-    erase: (u) => [stmt("DELETE FROM control_keys WHERE user_id = ?", u.id), stmt("DELETE FROM control_asks WHERE user_id = ?", u.id)],
+    tables: ["control_keys", "control_asks", "control_door"],
+    export: async (sql, u) => ({ devices: await all(sql, "SELECT name, added_at, used_at, removed_at FROM control_keys WHERE user_id = ? ORDER BY added_at", u.id), door: await all(sql, "SELECT at, what FROM control_door WHERE user_id = ? ORDER BY id", u.id) }),
+    erase: (u) => [stmt("DELETE FROM control_keys WHERE user_id = ?", u.id), stmt("DELETE FROM control_asks WHERE user_id = ?", u.id), stmt("DELETE FROM control_door WHERE user_id = ?", u.id)],
   },
   {
     // Purchases (purchases.ts, Nov 26, payments PR 5): each coin pack the player began to buy or bought (the pack, its coins and how

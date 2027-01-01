@@ -50,6 +50,9 @@ const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every(
 const THERE = 0x01;
 const PROVEN = 0x04;
 const HAS_KEY = 0x40;
+/** Kept in more than one place (0x10), which only a passkey that may be (0x08) can say. */
+const COPIED = 0x10;
+const MAY_COPY = 0x08;
 
 /** The browser's side of an answer: the right kind, to our question, on our page, not from inside another site's frame. */
 function clientOk(raw: Bytes, type: "webauthn.get" | "webauthn.create", ask: PasskeyAsk): boolean {
@@ -62,7 +65,7 @@ function clientOk(raw: Bytes, type: "webauthn.get" | "webauthn.create", ask: Pas
 }
 /** The device's side: a passkey of our address, with the person there and proven. */
 const deviceOk = async (data: Bytes, ask: PasskeyAsk): Promise<boolean> =>
-  data.length >= 37 && same(data.subarray(0, 32), await sha(Uint8Array.from(new TextEncoder().encode(ask.host)))) && (data[32]! & (THERE | PROVEN)) === (THERE | PROVEN);
+  data.length >= 37 && same(data.subarray(0, 32), await sha(Uint8Array.from(new TextEncoder().encode(ask.host)))) && (data[32]! & (THERE | PROVEN)) === (THERE | PROVEN) && (data[32]! & (COPIED | MAY_COPY)) !== COPIED;
 const counterOf = (data: Bytes) => new DataView(data.buffer, data.byteOffset).getUint32(33);
 
 async function importKey(alg: number, spki: Bytes): Promise<CryptoKey | null> {

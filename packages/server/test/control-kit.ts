@@ -1,8 +1,8 @@
 import { ensureSchema, sha256, signInWithIdentity } from "../src/accounts.ts";
 import { forgetAccessKeys } from "../src/access.ts";
-import { CONTROL_COOKIE } from "../src/control-passkeys.ts";
+import { CONTROL_COOKIE, PASSKEY_HEADER } from "../src/control-passkeys.ts";
 import type { ControlEnv, ControlRoute } from "../src/control-call.ts";
-import { PASSKEY_HEADER, handleControl, type ControlOpts } from "../src/control.ts";
+import { handleControl, type ControlOpts } from "../src/control.ts";
 import { toB64url, type PasskeyAsk } from "../src/passkey.ts";
 import { memoryDb } from "./memory-db.ts";
 

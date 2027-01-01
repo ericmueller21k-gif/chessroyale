@@ -89,9 +89,10 @@ press("in", async function () { await control.signIn(); location.replace(to); })
 press("setup", async function () { await control.setUp(document.getElementById("code").value, document.getElementById("name").value); location.replace(to); });`,
   );
 
+const timeOf = (t: number) => `${new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(t)} UTC`;
 const dayOf = (t: number) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(t);
 
-export const devicesPage = (devices: { id: string; name: string; addedAt: number; usedAt: number | null }[]) =>
+export const devicesPage = (devices: { id: string; name: string; addedAt: number; usedAt: number | null }[], lately: { at: number; what: string }[]) =>
   controlPage(
     "Devices",
     `<h1>Your devices</h1>
@@ -103,11 +104,17 @@ ${devices.map((d) => `<div class="card"><div><b>${esc(d.name)}</b><br><span clas
 <label>Its name<input id="name" maxlength="40" placeholder="My computer"></label>
 <button id="make">1. Set up this device</button>
 <button id="add" disabled>2. Approve it with a device you already use</button>
+<h2>Lately</h2>
+${lately.map((l) => `<p>${esc(l.what)}<br><span class="muted">${timeOf(l.at)}</span></p>`).join("")}
+<h2>Sign out</h2>
+<button id="out">Sign out of this browser</button>
 <p><a href="/control">Back to the Control Room</a></p>`,
     `${PRESS}
+press("out", async function () { await control.send("/api/control/sign-out"); location.replace("/control/sign-in"); });
 var made = null, add = document.getElementById("add");
 press("make", async function () { made = await control.makeDevice(); add.disabled = false; said.textContent = "Now approve it with a device you already use."; });
 press("add", async function () {
+  if (!made) throw new Error("Press button 1 first.");
   try { await control.change("/api/control/devices/add", { name: document.getElementById("name").value, device: made }); }
   catch (e) { if (!e.canceled) made = null; throw e; }
   location.reload();
