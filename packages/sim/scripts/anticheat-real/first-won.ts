@@ -1,6 +1,6 @@
 /**
  * The decided positions judge.ts passes over, for honest people's own moves (the July sample): our judge's top 8 and the move played, with
- * centipawns and mates (its winning chance is flat there), and Maia's 20 likeliest moves at the game's level. Everybody's earliest games
+ * centipawns and mates (its winning chance is flat there), and Maia's 20 likeliest moves at the game's level. Everybody's first two games
  * first, so a stop leaves all read about equally far. `first-won-<slot>.jsonl` in the cache, a side a line (the form of J5's won.jsonl).
  *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/first-won.ts <slot> <slots> <games a person>
  */
@@ -51,7 +51,7 @@ if (process.argv[1]?.endsWith("first-won.ts")) {
   const [slot, slots, games] = process.argv.slice(2).map(Number) as [number, number, number];
   const done = new Set(readdirSync(CACHE).filter((f) => /^first-won-\d+\.jsonl$/.test(f)).flatMap((f) => readFileSync(CACHE + f, "utf8").split("\n").filter(Boolean)).map((l) => (JSON.parse(l) as { id: string }).id));
   const file = CACHE + `first-won-${slot}.jsonl`;
-  const mine = load().filter((p) => p.group === "clean" && fnv1a(p.key + "#won") % slots === slot).flatMap((p) => p.games.slice(0, games).map((g, i) => ({ p, g, i, id: `${p.key}:${g.side.g}` }))).filter((x) => !done.has(x.id)).sort((a, b) => a.i - b.i || fnv1a(a.id) - fnv1a(b.id));
+  const mine = load().filter((p) => p.group === "clean" && fnv1a(p.key + "#won") % slots === slot).flatMap((p) => p.games.slice(0, games).map((g, i) => ({ p, g, i, id: `${p.key}:${g.side.g}` }))).filter((x) => !done.has(x.id)).sort((a, b) => Math.floor(a.i / 2) - Math.floor(b.i / 2) || fnv1a(a.p.key) - fnv1a(b.p.key) || a.i - b.i);
   const judge = new Plain();
   await judge.ask(`uci\nsetoption name UCI_ShowWDL value true\nsetoption name Hash value ${DEFAULT_SETTINGS.engineHashMb}\nisready\n`, /^readyok/);
   const maia = new HumanUciEngine(maiaProcess());

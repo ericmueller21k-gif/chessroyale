@@ -12,6 +12,7 @@ Run each with `ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-re
 | `first-deep.ts <slot> <slots> <people>` | The deep check over every move after the book in two games, won positions too; `near <games>` reads honest games closest to an engine's |
 | `first-other.ts <slot> <slots>` | The same games with the small network as the cheater's engine, and a device's numbers in won positions |
 | `first-won.ts <slot> <slots> <games>` | Honest people's won and lost positions, which `judge.ts` passes over: our judge with centipawns, and Maia |
+| `two-games-rule.ts` | The rule's tables: engines left out of the fit, three bars, learned openings, hard kinds, one game, by rating, and J5's plain rule |
 | `two-games.ts`, `two-games-read.ts` | The two-game rule, on J5's engines (`DATA`), J4's even half (`EDGE`) and the July people |
 | `first-deep-read.ts` | The evidence after one and two games, by which moves are read |
 
@@ -34,4 +35,6 @@ Run each with `ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-re
 3. Everybody else keeps today's stop once a game is decided. Won positions count toward the trigger (the director).
 4. Two games in a row like that: the silent pool, by itself, before the third game.
 
-First numbers (won and lost positions not in yet: today's counted moves only): `two-games-first.txt`.
+The director's decisions: the pool rests on the odds over both games, and the trigger only says who our server looks at first. First
+numbers, on today's counted moves alone: `two-games-first.txt`. With won positions: `two-games-rule.txt` (won positions ranked by
+centipawns) and `two-games-rule-order.txt` (by the judge's own list, which phones already send; `GAME=order`).
