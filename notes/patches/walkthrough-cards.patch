@@ -1,0 +1,976 @@
+From 78a3e8862909c565f722d28f673bc573402031a9 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 21:33:05 +0000
+Subject: [PATCH] The walkthrough's Handbook and Play anywhere are small cards
+ in the middle, each with a picture
+
+Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
+---
+ docs/areas/hub.md                             |  6 +-
+ .../decisions/2027-01-01-walkthrough-cards.md | 12 +++
+ e2e/areas.json                                |  2 +-
+ e2e/walkthrough.spec.ts                       | 70 ++++++++-------
+ packages/app/src/components/FrontMenu.tsx     |  1 +
+ packages/app/src/components/WalkPictures.tsx  | 54 +++++++++++
+ packages/app/src/components/Walkthrough.tsx   | 90 +++++++------------
+ packages/app/src/i18n/tutorials/de.json       |  8 +-
+ packages/app/src/i18n/tutorials/en.json       |  8 +-
+ packages/app/src/i18n/tutorials/es.json       |  8 +-
+ packages/app/src/i18n/tutorials/fr.json       |  8 +-
+ packages/app/src/i18n/tutorials/pt-BR.json    |  8 +-
+ packages/app/src/i18n/tutorials/ru.json       |  8 +-
+ packages/app/src/screens/Home.tsx             |  2 +-
+ packages/app/src/styles.css                   | 62 +++++++++----
+ packages/app/src/tutorial.ts                  | 76 ++++------------
+ packages/app/test/tutorial.test.ts            | 84 ++++-------------
+ 17 files changed, 236 insertions(+), 271 deletions(-)
+ create mode 100644 docs/decisions/2027-01-01-walkthrough-cards.md
+ create mode 100644 packages/app/src/components/WalkPictures.tsx
+
+diff --git a/docs/areas/hub.md b/docs/areas/hub.md
+index f875b98ac..3d214e129 100644
+--- a/docs/areas/hub.md
++++ b/docs/areas/hub.md
+@@ -73,10 +73,12 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
+   most one opens by itself per home visit (each mount of home); the others stay due for a later visit. The reward of a 50 v 50 you were cut from and left (Dec 26, [crowd.md](crowd.md)) takes its turn too. Taps (the Quests button, the
+   Events card) always open theirs. e2e starts every context past the first games (`newPlayer: false`). Guard: `e2e/quests.spec.ts`,
+   "a new player's first visits".
+-- **The first-time walkthrough** (`components/Walkthrough.tsx`, slides in `tutorial.ts`): 13 slides; each lights every visible
++- **The first-time walkthrough** (`components/Walkthrough.tsx`, slides in `tutorial.ts`): 12 slides; each lights every visible
+   `data-tour` element (a computer's side menu and home button both; PLAY's slide only PLAY since the side menu's Play became Home, Nov 22). A tap anywhere goes on, the box too (Dec 26). Only the last slide has OK and "Don't show me this again",
+   ticked from the start since Dec 3, so OK closes it for good unless you untick it; Skip closes it for good too (the first-hour review;
+-  Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. Its last slide's crates: "Level 5" and "25 games", a guest's both "Sign in". While it's open, the Welcome Crate's
++  Settings' "Show the walkthrough again" brings it back). `?tour=1` reopens it. The last two slides (Jan 1) are cards
++  in the middle, each with a picture (`components/WalkPictures.tsx`, no words in them): the Handbook, which lights the side menu's Handbook or, on a phone,
++  Settings, and Play anywhere ([2027-01-01-walkthrough-cards.md](../decisions/2027-01-01-walkthrough-cards.md)). While it's open, the Welcome Crate's
+   notice waits under it (`onOpenChange`, Nov 27). Decision: [2026-11-07-walkthrough-v2.md](../decisions/2026-11-07-walkthrough-v2.md).
+   The light is measured in the walkthrough's own px (a tablet's page is moved or zoomed), and "Tap anywhere to continue" goes under the box when it's at the top ([2026-12-22-layout-windows.md](../decisions/2026-12-22-layout-windows.md)).
+   As it closes, a new account has the tutorials' list by itself (tutorial.md, "New accounts", Jan 1).
+diff --git a/docs/decisions/2027-01-01-walkthrough-cards.md b/docs/decisions/2027-01-01-walkthrough-cards.md
+new file mode 100644
+index 000000000..e0fa02368
+--- /dev/null
++++ b/docs/decisions/2027-01-01-walkthrough-cards.md
+@@ -0,0 +1,12 @@
++# The walkthrough's last two cards (Jan 1, 2027)
++
++Eric, on the walkthrough: the Handbook's step "doesn't highlight the handbook"; Play anywhere "should be a middle popup with like a phone and desktop image",
++"the handbook same thing, maybe a handbook img"; the crates step "is old".
++
++- The Handbook and Play anywhere are cards in the middle of the screen, each with a picture. The Handbook's step lights the side menu's Handbook, or Settings on
++  a phone, where the Handbook is.
++- The pictures are drawn in CSS with no words but the game's name. Play anywhere's (Eric: "a little more simple … an animated little thing … a tablet in there
++  too") is a computer, a tablet and a phone that each say HunChess; they float a little and a pawn hops on each. The cards are small, 340 px wide at most.
++- The crates step is gone, so there are 12 steps. The Welcome Crates themselves are unchanged.
++
++**My call:** on the two cards "Tap anywhere to continue" is inside the card. Above it, the line lay over home's own words.
+diff --git a/e2e/areas.json b/e2e/areas.json
+index 0367880e6..822319922 100644
+--- a/e2e/areas.json
++++ b/e2e/areas.json
+@@ -867,7 +867,7 @@
+         "packages/app/src/first-games.ts",
+         "packages/app/src/cut-reward.ts",
+         "packages/app/src/components/BotLevelBox.tsx",
+-        "packages/app/src/components/Walkthrough.tsx",
++        "packages/app/src/components/Walkthrough.tsx", "packages/app/src/components/WalkPictures.tsx",
+         "packages/app/src/components/SpotLight.tsx",
+         "packages/app/src/tutorial.ts",
+         "packages/app/src/components/FrontDoor.tsx",
+diff --git a/e2e/walkthrough.spec.ts b/e2e/walkthrough.spec.ts
+index 62f84ec24..480d1ee4d 100644
+--- a/e2e/walkthrough.spec.ts
++++ b/e2e/walkthrough.spec.ts
+@@ -4,8 +4,8 @@ import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "j
+ import { asSignedIn, pageAccountId, test } from "./helpers.ts";
+ 
+ /**
+- * The first-time walkthrough over the home screen (13 slides: PLAY, the three RANKED modes, the rest of the home spots, the
+- * Handbook, Play anywhere, then the crates slide last). Each slide lights every visible element with its `data-tour` id: a
++ * The first-time walkthrough over the home screen (12 slides: PLAY, the three RANKED modes, the rest of the home spots, then
++ * two cards in the middle with a picture each, the Handbook and Play anywhere). Each slide lights every visible element with its `data-tour` id: a
+  * computer has some of them twice (its side menu and the home screen's button), so those light two. Only the last slide has
+  * OK and "Don't show me this again" (ticked from the start, Dec 3); Skip and OK close it for good; taps never go past it. `?tour=1` opens it from the first slide whatever the flag says.
+  * With TOUR_STILLS_DIR=<dir> it saves the stills (phone and computer) to that folder.
+@@ -28,9 +28,8 @@ const SLIDES: [title: string, desktop: number, phone: number][] = [
+   // (Two on a computer since Nov 11: the side menu's Profile and the card's "View profile", Eric's bottom-right link.)
+   ["Profile", 2, 1],
+   ["Settings", 1, 1],
+-  ["HunChess Handbook", 0, 0],
++  ["HunChess Handbook", 1, 1],
+   ["Play anywhere", 0, 0],
+-  ["Your welcome crates", 1, 1],
+ ];
+ const LAST = SLIDES.length - 1;
+ const STILLS = process.env.TOUR_STILLS_DIR;
+@@ -69,9 +68,13 @@ async function expectSlide(page: Page, testInfo: TestInfo, i: number) {
+       const cut = lits.every((l) => holes.some((h) => Math.abs(h.x - l.left) <= 1.5 && Math.abs(h.y - l.top) <= 1.5 && Math.abs(h.w - l.width) <= 1.5 && Math.abs(h.h - l.height) <= 1.5));
+       const top = spots.length ? Math.min(...spots.map((s) => s.top)) : 0;
+       const bottom = spots.length ? Math.max(...spots.map((s) => s.bottom)) : 0;
++      const card = document.querySelector<HTMLElement>(".wt-dock-middle .wt-card")?.getBoundingClientRect();
+       const topHalf = spots.length > 0 && (top + bottom) / 2 < innerHeight / 2;
+       return {
+-        inside, cut, bubbleOk: spots.length === 0 ? true : topHalf
++        inside, cut, bubbleOk: card
++          // (A card: in the middle of the screen, clear of what's lit.)
++          ? Math.abs((b.top + b.bottom) / 2 - innerHeight / 2) <= 1 && spots.every((s) => s.right <= card.left || s.left >= card.right || s.bottom <= card.top || s.top >= card.bottom)
++          : topHalf
+           ? Math.abs(innerHeight - b.bottom - 16) <= 1
+           : Math.abs(b.top - 16) <= 1,
+       };
+@@ -81,18 +84,15 @@ async function expectSlide(page: Page, testInfo: TestInfo, i: number) {
+ }
+ 
+ // The compact box (Eric, Nov 7: "make it way less wide … a lot less height … measure the space"). Today's heights on main, at the
+-// box's own size (1280 × 800 and 390 × 844): 135 px for a spot slide (PLAY, the modes, the Handbook), 167 px for "Play anywhere",
+-// 323 px for the crates slide. The limit is half of each. Exception: on a phone the two centered slides' copy is long (the
+-// Handbook's 68 characters, "Play anywhere"'s 130), so they run 97 and 115 px there, about 70% of today's; their limits are
+-// the measured heights, with a little room. (Cutting the copy would bring them under half: Eric's call.)
++// box's own size (1280 × 800 and 390 × 844): 135 px for a spot slide. The limit is half of it. The two cards (Jan 1) carry a picture each.
+ const MAX_HEIGHT = {
+-  computer: { spot: 67, handbook: 67, anywhere: 83, crates: 161 },
+-  phone: { spot: 67, handbook: 100, anywhere: 120, crates: 161 },
++  computer: { spot: 67, card: 300 },
++  phone: { spot: 67, card: 300 },
+ };
+ const MAX_WIDTH_DESKTOP = 520;
+-const slideKind = (i: number) => (i <= 9 ? "spot" : i === 10 ? "handbook" : i === 11 ? "anywhere" : "crates");
++const slideKind = (i: number) => (i <= 9 ? "spot" : "card");
+ 
+-test("the box is compact: at most half today's height (the phone's two centered slides about 70%), 520 px wide on a computer, no overflow; Tap anywhere sits above it (under it when the box is at the top, Dec 22: it was over the logo), centered, with no glow; the last slide has none", async ({ page }, testInfo) => {
++test("the box is compact: at most half today's height (the two cards with a picture aside), 520 px wide on a computer, no overflow; Tap anywhere sits above it (under it when the box is at the top, Dec 22: it was over the logo), centered, with no glow; the last slide has none", async ({ page }, testInfo) => {
+   await page.goto("/");
+   const desktop = testInfo.project.name === "desktop";
+   for (let i = 0; i <= LAST; i++) {
+@@ -129,11 +129,15 @@ test("the box is compact: at most half today's height (the phone's two centered
+     if (i < LAST) {
+       // The gold line: outside the box, just above it (under a box at the top), centered over the box, plain text (no glow) in PLAY's gold.
+       expect(m.tapText).toBe("Tap anywhere to continue");
+-      if (m.atTop) expect(m.tapTop!).toBeGreaterThanOrEqual(m.boxBottom - 0.5);
++      if (slideKind(i) === "card") {
++        // (On a card, in the box: outside it the line lay over home's own words.)
++        expect(m.tapTop!).toBeGreaterThan(m.boxTop);
++        expect(m.tapBottom!).toBeLessThanOrEqual(m.boxBottom);
++      } else if (m.atTop) expect(m.tapTop!).toBeGreaterThanOrEqual(m.boxBottom - 0.5);
+       else expect(m.tapBottom!).toBeLessThanOrEqual(m.boxTop + 0.5);
+       expect(Math.abs(m.tapCenter! - m.boxCenter)).toBeLessThanOrEqual(2);
+       expect(m.tapShadow).toBe("none");
+-      expect(m.tapColor).toBe("rgb(242, 193, 78)");
++      expect(m.tapColor).toBe(slideKind(i) === "card" ? "rgb(138, 90, 0)" : "rgb(242, 193, 78)");
+     } else {
+       expect(m.tapText).toBeNull();
+       await expect(dialogOf(page).getByText("Tap anywhere to continue")).toHaveCount(0);
+@@ -165,14 +169,6 @@ test("every slide in order lights its elements (a computer lights two where two
+     await tapOn(page);
+   }
+   await expectSlide(page, testInfo, LAST);
+-  await expect(dialogOf(page).getByRole("button", { name: "Go to your inventory" })).toBeVisible();
+-  // Both Welcome Crates, each with its picture, its goal and its progress.
+-  const crates = dialogOf(page).locator(".wt-crate");
+-  await expect(crates).toHaveCount(2);
+-  await expect(crates.nth(0)).toContainText("Level 5");
+-  await expect(crates.nth(1)).toContainText("25 games");
+-  // (A guest has neither yet: review of #1012, N5.)
+-  await expect(crates.locator(".wt-progress")).toHaveText(["Sign in", "Sign in"]);
+ });
+ 
+ // (Dec 22: on a tablet on its side the light was 128 px too low, so PLAY's words lit Chess Town; upright, up to 23 px off.)
+@@ -203,6 +199,21 @@ for (const v of KEY_SIZES)
+             return Math.max(off([...document.querySelectorAll(".wt-spot")].map(edges)), off([...document.querySelectorAll(".wt-hole")].map(hole)));
+           }), { message: `slide ${i + 1}, ${SLIDES[i]![0]}`, timeout: 3000 })
+         .toBeLessThanOrEqual(1.5);
++      if (i >= 10) {
++        // The two cards: whole on the screen and clear of what's lit.
++        const card = (await dialogOf(page).locator(".wt-card").boundingBox())!;
++        expect(card.y, `slide ${i + 1}: the card's top`).toBeGreaterThanOrEqual(0);
++        expect(card.y + card.height, `slide ${i + 1}: the card's foot`).toBeLessThanOrEqual(v.height);
++        for (const l of await page.locator(".wt-lit").all()) {
++          const b = (await l.boundingBox())!;
++          expect(b.x + b.width <= card.x || b.x >= card.x + card.width || b.y + b.height <= card.y || b.y >= card.y + card.height, `slide ${i + 1}: clear of the card`).toBe(true);
++        }
++        if (STILLS) {
++          mkdirSync(STILLS, { recursive: true });
++          await page.waitForTimeout(400);
++          await page.screenshot({ path: `${STILLS}/${v.width}x${v.height}-${i + 1}.png` });
++        }
++      }
+       if (i < LAST) await tapOn(page);
+     }
+     await ctx.close();
+@@ -278,15 +289,6 @@ test("Settings' Show the walkthrough again starts it over", async ({ page }) =>
+   await expect(dialogOf(page).getByRole("heading", { level: 2 })).toHaveText("PLAY");
+ });
+ 
+-test("Go to your inventory closes it and opens the shop's Crates tab with the Welcome Crates", async ({ page }, testInfo) => {
+-  await page.goto("/");
+-  await toLastSlide(page, testInfo);
+-  await dialogOf(page).getByRole("button", { name: "Go to your inventory" }).click();
+-  await expect(dialogOf(page)).toHaveCount(0);
+-  await expect(page).toHaveURL(/\/shop\?crates$/);
+-  await expect(page.getByText(/Welcome Crate 1/).first()).toBeVisible();
+-});
+-
+ test.describe("one overlay at a time (Eric, Dec 8: the walkthrough and Daily Quests opened together)", () => {
+   test.use({ questsSeen: false });
+ 
+@@ -340,11 +342,11 @@ test.describe("one overlay at a time (Eric, Dec 8: the walkthrough and Daily Que
+   });
+ });
+ 
+-test("stills: PLAY, a mode, Play anywhere and the last slide", async ({ page }, testInfo) => {
++test("stills: PLAY, a mode and the two cards", async ({ page }, testInfo) => {
+   test.skip(!STILLS, "stills only (TOUR_STILLS_DIR=<folder>)");
+   mkdirSync(STILLS!, { recursive: true });
+   await page.goto("/");
+-  const shots: [number, string][] = [[0, "play"], [1, "mode-50v50"], [11, "play-anywhere"], [LAST, "last-ok"]];
++  const shots: [number, string][] = [[0, "play"], [1, "mode-50v50"], [10, "handbook"], [LAST, "play-anywhere"]];
+   for (const [i, name] of shots) {
+     while (true) {
+       const n = await dialogOf(page).locator(".wt-count").textContent();
+diff --git a/packages/app/src/components/FrontMenu.tsx b/packages/app/src/components/FrontMenu.tsx
+index 1f2985f6c..59cff4f43 100644
+--- a/packages/app/src/components/FrontMenu.tsx
++++ b/packages/app/src/components/FrontMenu.tsx
+@@ -106,6 +106,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
+         {/* (The HunChess Handbook, near the top: Eric, Dec 1.) */}
+         <Item
+           tip={tip}
++          tour="handbook"
+           k="menu.handbook"
+           on={page === "handbook"}
+           onClick={() => nav.handbook()}
+diff --git a/packages/app/src/components/WalkPictures.tsx b/packages/app/src/components/WalkPictures.tsx
+new file mode 100644
+index 000000000..ea124f68c
+--- /dev/null
++++ b/packages/app/src/components/WalkPictures.tsx
+@@ -0,0 +1,54 @@
++/**
++ * The pictures of the walkthrough's two cards (Eric, Jan 1: "a middle popup with like a phone and desktop image … maybe a handbook img"), drawn in CSS. No
++ * words in either but the game's name, so they're the same in every language. Each has its shape from the first frame (styles.css, `.wt-pic`), so nothing shifts.
++ */
++
++/** The game on a computer, a tablet and a phone, side by side: each floats a little and its pawn hops, one after the other (still with reduced motion). */
++export function AnywherePicture() {
++  return (
++    <div class="wt-pic wt-devices" aria-hidden="true">
++      {["computer", "tablet", "phone"].map((k) => (
++        <span key={k} class={`wt-device wt-${k}`}>
++          <span class="wt-screen hb-pieces">
++            <b>
++              Hun<i>Chess</i>
++            </b>
++            <piece class="white pawn" />
++          </span>
++        </span>
++      ))}
++    </div>
++  );
++}
++
++/** A knight in the middle of a five by five board, and the eight squares it reaches. */
++const REACH = [1, 3, 5, 9, 15, 19, 21, 23];
++export function HandbookPicture() {
++  return (
++    <div class="wt-pic wt-book" aria-hidden="true">
++      <span class="wt-cover">
++        <span class="wt-page">
++          <span class="wt-diagram hb-pieces">
++            {Array.from({ length: 25 }, (_, i) => (
++              <i key={i} class={REACH.includes(i) ? "to" : undefined} />
++            ))}
++            <piece class="white knight" />
++          </span>
++        </span>
++        <span class="wt-page">
++          <span class="wt-lines">
++            <b />
++            {[100, 92, 97, 64].map((w) => (
++              <i key={w} style={{ width: `${w}%` }} />
++            ))}
++            <b />
++            {[96, 88, 52].map((w) => (
++              <i key={w} style={{ width: `${w}%` }} />
++            ))}
++          </span>
++        </span>
++        <span class="wt-ribbon" />
++      </span>
++    </div>
++  );
++}
+diff --git a/packages/app/src/components/Walkthrough.tsx b/packages/app/src/components/Walkthrough.tsx
+index 86124fe4d..05f17f2f6 100644
+--- a/packages/app/src/components/Walkthrough.tsx
++++ b/packages/app/src/components/Walkthrough.tsx
+@@ -1,22 +1,19 @@
+ import { Fit } from "./Fit.tsx";
+ import { t } from "../i18n/index.ts";
+ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+-import { HunchessCrateArt } from "./Items.tsx";
++import { AnywherePicture, HandbookPicture } from "./WalkPictures.tsx";
+ import { Dim, boxOf, holeOf, type SpotBox } from "./SpotLight.tsx";
+-import { levelOf } from "@chessroyale/core";
+ import {
+-  TUTORIAL_ANYWHERE_SLIDE,
+-  tutorialCrateRows,
+-  TUTORIAL_HANDBOOK_SLIDE,
++  anywhereWords,
++  handbookWords,
+   TUTORIAL_SEEN_KEY,
+   shouldSaveSeen,
+   shouldShowTutorial,
+-  slideSpotId,
++  slideSpotIds,
+   tourRequested,
+   tutorialSlides,
+   type TutorialSlide,
+ } from "../tutorial.ts";
+-import { account } from "../account.ts";
+ 
+ /**
+  * The first-time walkthrough over the home screen. A slide's spots (every visible `data-tour` element for it: a computer has
+@@ -24,7 +21,7 @@ import { account } from "../account.ts";
+  * radius (a mask over the dim, so no page colour shows round it and the dim never covers a spot). A soft gold glow starts at each
+  * element's edge and pulses; each element is lifted slightly (scaled from its centre). The highlights glide to the next slide's
+  * spots; the bubble is docked at the bottom of the screen while the spots' centre is in the top half, and at the top once it is
+- * past halfway, fading when it moves. A slide with no spot (the Handbook, Play anywhere) dims the whole screen. Tap anywhere to go on,
++ * past halfway, fading when it moves. The Handbook and Play anywhere are cards in the middle of the screen, each with its picture. Tap anywhere to go on,
+  * except on the last slide: there only the OK button finishes it, with "Don't show me this again" under it, ticked from the start
+  * (OK saves the flag; unticked, it closes for now). Skip (on the other slides) saves it too, and Escape follows the box (Dec 3, the
+  * first-hour review: OK and Skip close it for good; Settings' "Show the walkthrough again" brings it back). `?tour=1` opens it from
+@@ -38,6 +35,9 @@ export const WALKTHROUGH_REPLAY_EVENT = "hunchess:walkthrough";
+ const DOCK_MOVE_MS = 180;
+ const GLIDE_MS = 250;
+ 
++/** Where the box is: at the screen's foot or head, clear of what's lit, or a card in the middle. */
++type Dock = "top" | "bottom" | "middle";
++
+ function readSeen(): string | null {
+   try {
+     return localStorage.getItem(TUTORIAL_SEEN_KEY);
+@@ -104,12 +104,14 @@ function reducedMotion(): boolean {
+ 
+ /** The elements a slide lights up: every one on screen with its `data-tour` id (a computer has some twice). */
+ function spotElements(slide: TutorialSlide): HTMLElement[] {
+-  const id = slideSpotId(slide);
+-  if (!id) return [];
+-  return [...document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)].filter((el) => {
+-    const r = el.getBoundingClientRect();
+-    return r.width > 0 && r.height > 0;
+-  });
++  for (const id of slideSpotIds(slide)) {
++    const els = [...document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)].filter((el) => {
++      const r = el.getBoundingClientRect();
++      return r.width > 0 && r.height > 0;
++    });
++    if (els.length) return els;
++  }
++  return [];
+ }
+ 
+ /** How much a lit spot grows: a little more for the small top-bar icons. */
+@@ -117,16 +119,11 @@ function litScale(el: HTMLElement): number {
+   return el.classList.contains("fd-icon-btn") || el.closest(".fd-top") ? 1.12 : 1.05;
+ }
+ 
+-/** Opens the shop on its Crates tab (its page's own step in the history: App.tsx, front-steps.ts). */
+-function goToCrates(onShop: (tab?: "crates") => void): void {
+-  onShop("crates");
+-}
+-
+ /**
+  * `onOpenChange`: told whenever it opens or closes (home holds its pop-ups while it's open). `held`: one of home's pop-ups is already up
+  * (one you tapped open); it stays open but unseen, and shows once that closes, so it's never over one (Dec 9).
+  */
+-export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (tab?: "crates") => void; onOpenChange?: (open: boolean) => void; held?: boolean }) {
++export function Walkthrough({ onOpenChange, held = false }: { onOpenChange?: (open: boolean) => void; held?: boolean }) {
+   const [due, setDue] = useState<boolean>(() => {
+     const on = walkthroughDue();
+     takeReplay();
+@@ -137,7 +134,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+   const [dontShow, setDontShow] = useState(true);
+   const [spots, setSpots] = useState<SpotBox[]>([]);
+   const [gliding, setGliding] = useState(false);
+-  const [dock, setDock] = useState<"top" | "bottom">("bottom");
++  const [dock, setDock] = useState<Dock>("bottom");
+   const [moving, setMoving] = useState(false);
+   const targets = useRef<HTMLElement[]>([]);
+   const root = useRef<HTMLDivElement>(null);
+@@ -204,7 +201,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+   // only when it has to move.
+   const top = spots.length ? Math.min(...spots.map((s) => s.top)) : 0;
+   const bottom = spots.length ? Math.max(...spots.map((s) => s.top + s.height)) : 0;
+-  const wantDock: "top" | "bottom" = spots.length && (top + bottom) / 2 >= (root.current?.offsetHeight ?? innerHeight) / 2 ? "top" : "bottom";
++  const wantDock: Dock = slide && slide.kind !== "spot" ? "middle" : spots.length && (top + bottom) / 2 >= (root.current?.offsetHeight ?? innerHeight) / 2 ? "top" : "bottom";
+   useEffect(() => {
+     if (wantDock === dock) {
+       setMoving(false);
+@@ -218,7 +215,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+     return () => clearTimeout(t);
+   }, [wantDock, dock]);
+ 
+-  /** Closes it. It's saved as seen when the box is ticked, as it starts (the last slide's OK, Escape, Go to your inventory), and by Skip. */
++  /** Closes it. It's saved as seen when the box is ticked, as it starts (the last slide's OK, Escape), and by Skip. */
+   const close = (dontShowAgain: boolean) => {
+     if (shouldSaveSeen(dontShowAgain)) saveSeen();
+     setDue(false);
+@@ -241,18 +238,11 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+ 
+   if (!open || !slide) return null;
+ 
+-  const title =
+-    slide.kind === "spot" ? slide.spot.title
+-    : slide.kind === "handbook" ? TUTORIAL_HANDBOOK_SLIDE.title
+-    : slide.kind === "anywhere" ? TUTORIAL_ANYWHERE_SLIDE.title
+-    : t("tutorials.tour.crates");
+-  const body =
+-    slide.kind === "spot" ? slide.spot.body
+-    : slide.kind === "handbook" ? TUTORIAL_HANDBOOK_SLIDE.body
+-    : slide.kind === "anywhere" ? TUTORIAL_ANYWHERE_SLIDE.body
+-    : null;
+-  const isCrates = slide.kind === "crates";
+-  const bars = isCrates ? tutorialCrateRows(levelOf(account().profile?.xp ?? 0), account().profile?.locker?.welcome?.games ?? 0, !!account().profile?.user.signedIn) : null;
++  const { title, body } =
++    slide.kind === "spot" ? slide.spot
++    : slide.kind === "handbook" ? handbookWords(spotElements(slide)[0]?.dataset.tour === "handbook" ? "menu" : "settings")
++    : anywhereWords();
++  const card = slide.kind !== "spot";
+   const holes = spots.map(holeOf);
+   const spotClass = (s: SpotBox) => ["wt-spot", s.scale !== 1 ? "wt-spot-lit" : "", gliding ? "wt-glide" : ""].join(" ").trim();
+ 
+@@ -277,40 +267,24 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+         />
+       ))}
+       <div class={`wt-dock wt-dock-${dock}${moving ? " wt-moving" : ""}`}>
+-        {!isLast && <p class="wt-tap">{t("tutorials.tour.tap")}</p>}
++        {!isLast && !card && <p class="wt-tap">{t("tutorials.tour.tap")}</p>}
+         {/* (A tap on the box goes on like a tap anywhere else, except on its own controls.) */}
+-        <div class={`wt-bubble${isLast ? "" : " wt-goes"}`} onClick={(e) => (e.target as Element).closest("button, a, label, input") && e.stopPropagation()}>
++        <div class={`wt-bubble${isLast ? "" : " wt-goes"}${card ? " wt-card" : ""}`} onClick={(e) => (e.target as Element).closest("button, a, label, input") && e.stopPropagation()}>
+           <div class="wt-text" key={step}>
+-            <div class={`wt-row${slide.kind === "handbook" || slide.kind === "anywhere" ? " wt-prose" : ""}`}>
++            {card && (slide.kind === "handbook" ? <HandbookPicture /> : <AnywherePicture />)}
++            <div class="wt-row">
+               <div class="wt-lead">
+                 <h2 class="wt-title">{title}</h2>
+                 <p class="wt-count">{t("tutorials.tour.of", { n: step + 1, max: slides.length })}</p>
+               </div>
+-              {body && <p class="wt-body">{body}</p>}
+-              {isCrates && (
+-                <button type="button" class="wt-inventory" onClick={(e) => { e.stopPropagation(); close(dontShow); goToCrates(onShop); }}>
+-                  <Fit k="tutorials.tour.inventory" />
+-                </button>
+-              )}
++              <p class="wt-body">{body}</p>
+               {!isLast && (
+                 <button type="button" class="wt-skip" onClick={(e) => { e.stopPropagation(); close(true); }}><Fit k="tutorials.tour.skip" /></button>
+               )}
+             </div>
+-            {bars && (
+-              <ul class="wt-crates">
+-                {bars.map((b) => (
+-                  <li key={b.goal} class="wt-crate">
+-                    <span class="wt-art"><HunchessCrateArt /></span>
+-                    <span class="wt-crate-text">
+-                      <strong>{b.label}</strong>
+-                      <span class="wt-bar"><span style={{ width: `${b.fraction * 100}%` }} /></span>
+-                      <span class="wt-progress">{b.progress}</span>
+-                    </span>
+-                  </li>
+-                ))}
+-              </ul>
+-            )}
+           </div>
++          {/* (A card covers the page's middle, where the line would lie over home's words: it's in the card.) */}
++          {!isLast && card && <p class="wt-tap">{t("tutorials.tour.tap")}</p>}
+           {isLast && (
+             <div class="wt-finish">
+               <label class="wt-check" onClick={(e) => e.stopPropagation()}>
+diff --git a/packages/app/src/i18n/tutorials/de.json b/packages/app/src/i18n/tutorials/de.json
+index b32f7d57b..b3bed34eb 100644
+--- a/packages/app/src/i18n/tutorials/de.json
++++ b/packages/app/src/i18n/tutorials/de.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Optionen",
+   "tutorials.tour.settingsAbout": "Hier findest du Ton, Anmeldung und Hilfe.",
+   "tutorials.tour.handbook": "HunChess-Handbuch",
+-  "tutorials.tour.handbookAbout": "Alle Regeln an einem Ort. Du findest es jederzeit in den Optionen.",
++  "tutorials.tour.handbookAbout": "Schlag jede Regel nach, wann du willst, in den Optionen.",
++  "tutorials.tour.handbookMenu": "Schlag jede Regel nach, wann du willst, im Menü.",
+   "tutorials.tour.anywhere": "Spiel überall",
+-  "tutorials.tour.anywhereAbout": "HunChess läuft direkt auf der Website, am Computer und am Handy, ganz ohne Download. Du kannst es auch zu deinem Startbildschirm hinzufügen.",
+-  "tutorials.tour.games": "{n} {n|Partie|Partien}",
++  "tutorials.tour.anywhereAbout": "HunChess läuft direkt im Browser, am Handy und am Computer.",
+   "tutorials.tour.of": "{n} von {max}",
+-  "tutorials.tour.crates": "Deine Welcome Crates",
+   "tutorials.tour.label": "Einführung für Neue",
+   "tutorials.tour.tap": "Zum Fortfahren tippen",
+-  "tutorials.tour.inventory": "Zu deinem Inventar",
+   "tutorials.tour.skip": "Überspringen",
+   "tutorials.tour.dontShow": "Nicht mehr anzeigen",
+   "tutorials.goBack": "Zurück"
+diff --git a/packages/app/src/i18n/tutorials/en.json b/packages/app/src/i18n/tutorials/en.json
+index 60b359a00..848e13ed4 100644
+--- a/packages/app/src/i18n/tutorials/en.json
++++ b/packages/app/src/i18n/tutorials/en.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Settings",
+   "tutorials.tour.settingsAbout": "Sound, sign-in and help live here.",
+   "tutorials.tour.handbook": "HunChess Handbook",
+-  "tutorials.tour.handbookAbout": "The rules, in one place. Open it any time from Settings.",
++  "tutorials.tour.handbookAbout": "Look up any rule, any time, from Settings.",
++  "tutorials.tour.handbookMenu": "Look up any rule, any time, from the menu.",
+   "tutorials.tour.anywhere": "Play anywhere",
+-  "tutorials.tour.anywhereAbout": "HunChess runs right from the website, on both computer and phone. No download needed. You can also add it to your home screen.",
+-  "tutorials.tour.games": "{n} {n|game|games}",
++  "tutorials.tour.anywhereAbout": "HunChess plays right in your browser, on your phone or your computer.",
+   "tutorials.tour.of": "{n} of {max}",
+-  "tutorials.tour.crates": "Your welcome crates",
+   "tutorials.tour.label": "Welcome walkthrough",
+   "tutorials.tour.tap": "Tap anywhere to continue",
+-  "tutorials.tour.inventory": "Go to your inventory",
+   "tutorials.tour.skip": "Skip",
+   "tutorials.tour.dontShow": "Don't show me this again",
+   "tutorials.goBack": "Go back"
+diff --git a/packages/app/src/i18n/tutorials/es.json b/packages/app/src/i18n/tutorials/es.json
+index 50ce77d78..f4cbc2d40 100644
+--- a/packages/app/src/i18n/tutorials/es.json
++++ b/packages/app/src/i18n/tutorials/es.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Ajustes",
+   "tutorials.tour.settingsAbout": "Audio, tu cuenta y ayuda.",
+   "tutorials.tour.handbook": "Manual HunChess",
+-  "tutorials.tour.handbookAbout": "Las reglas en un solo lugar. Ábrelo cuando quieras desde Ajustes.",
++  "tutorials.tour.handbookAbout": "Consulta cualquier regla cuando quieras desde Ajustes.",
++  "tutorials.tour.handbookMenu": "Consulta cualquier regla cuando quieras desde el menú.",
+   "tutorials.tour.anywhere": "Juega donde quieras",
+-  "tutorials.tour.anywhereAbout": "HunChess funciona en la web, en PC y en teléfono, sin descargar nada. También puedes añadirlo a tu pantalla de inicio.",
+-  "tutorials.tour.games": "{n} {n|partida|partidas}",
++  "tutorials.tour.anywhereAbout": "HunChess se juega en el navegador, en tu teléfono o en tu PC.",
+   "tutorials.tour.of": "{n} de {max}",
+-  "tutorials.tour.crates": "Tus cajas de bienvenida",
+   "tutorials.tour.label": "Visita de bienvenida",
+   "tutorials.tour.tap": "Toca para continuar",
+-  "tutorials.tour.inventory": "Ir a tu inventario",
+   "tutorials.tour.skip": "Saltar",
+   "tutorials.tour.dontShow": "No volver a mostrar",
+   "tutorials.goBack": "Volver"
+diff --git a/packages/app/src/i18n/tutorials/fr.json b/packages/app/src/i18n/tutorials/fr.json
+index becf92b3b..2cb206d95 100644
+--- a/packages/app/src/i18n/tutorials/fr.json
++++ b/packages/app/src/i18n/tutorials/fr.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Options",
+   "tutorials.tour.settingsAbout": "Le son, la connexion et l'aide.",
+   "tutorials.tour.handbook": "Manuel HunChess",
+-  "tutorials.tour.handbookAbout": "Les règles, réunies. Ouvrez-le quand vous voulez depuis les Options.",
++  "tutorials.tour.handbookAbout": "Consultez chaque règle quand vous voulez depuis les Options.",
++  "tutorials.tour.handbookMenu": "Consultez chaque règle quand vous voulez depuis le menu.",
+   "tutorials.tour.anywhere": "Jouez partout",
+-  "tutorials.tour.anywhereAbout": "HunChess marche directement sur le site, sur ordinateur et téléphone, sans téléchargement. Vous pouvez aussi l'ajouter à votre écran d'accueil.",
+-  "tutorials.tour.games": "{n} {n|partie|parties}",
++  "tutorials.tour.anywhereAbout": "HunChess se joue dans votre navigateur, sur téléphone ou sur ordinateur.",
+   "tutorials.tour.of": "{n} sur {max}",
+-  "tutorials.tour.crates": "Vos caisses d'accueil",
+   "tutorials.tour.label": "Visite d'accueil",
+   "tutorials.tour.tap": "Touchez pour continuer",
+-  "tutorials.tour.inventory": "Voir votre inventaire",
+   "tutorials.tour.skip": "Passer",
+   "tutorials.tour.dontShow": "Ne plus afficher",
+   "tutorials.goBack": "Retour"
+diff --git a/packages/app/src/i18n/tutorials/pt-BR.json b/packages/app/src/i18n/tutorials/pt-BR.json
+index eb5f48cc2..cce49b0b1 100644
+--- a/packages/app/src/i18n/tutorials/pt-BR.json
++++ b/packages/app/src/i18n/tutorials/pt-BR.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Ajustes",
+   "tutorials.tour.settingsAbout": "Som, conta e ajuda ficam aqui.",
+   "tutorials.tour.handbook": "Manual HunChess",
+-  "tutorials.tour.handbookAbout": "As regras em um só lugar. Abra quando quiser nos Ajustes.",
++  "tutorials.tour.handbookAbout": "Consulte qualquer regra quando quiser nos Ajustes.",
++  "tutorials.tour.handbookMenu": "Consulte qualquer regra quando quiser no menu.",
+   "tutorials.tour.anywhere": "Jogue onde quiser",
+-  "tutorials.tour.anywhereAbout": "O HunChess roda direto no site, no computador e no celular. Não precisa baixar nada. Você também pode colocá-lo na sua tela de início.",
+-  "tutorials.tour.games": "{n} {n|partida|partidas}",
++  "tutorials.tour.anywhereAbout": "O HunChess roda no navegador, no seu celular ou no seu computador.",
+   "tutorials.tour.of": "{n} de {max}",
+-  "tutorials.tour.crates": "Suas caixas de boas-vindas",
+   "tutorials.tour.label": "Apresentação do jogo",
+   "tutorials.tour.tap": "Toque em qualquer lugar para seguir",
+-  "tutorials.tour.inventory": "Ir ao seu inventário",
+   "tutorials.tour.skip": "Pular",
+   "tutorials.tour.dontShow": "Não mostrar isto de novo",
+   "tutorials.goBack": "Voltar"
+diff --git a/packages/app/src/i18n/tutorials/ru.json b/packages/app/src/i18n/tutorials/ru.json
+index 77747e824..9913ac958 100644
+--- a/packages/app/src/i18n/tutorials/ru.json
++++ b/packages/app/src/i18n/tutorials/ru.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Настройки",
+   "tutorials.tour.settingsAbout": "Здесь звук, вход и помощь.",
+   "tutorials.tour.handbook": "Справка HunChess",
+-  "tutorials.tour.handbookAbout": "Правила в одном месте. Открыть можно в любой момент из Настроек.",
++  "tutorials.tour.handbookAbout": "Любое правило можно посмотреть в любой момент в Настройках.",
++  "tutorials.tour.handbookMenu": "Любое правило можно посмотреть в любой момент в меню.",
+   "tutorials.tour.anywhere": "Играй где угодно",
+-  "tutorials.tour.anywhereAbout": "HunChess работает прямо на сайте, на компьютере и телефоне. Скачивать ничего не нужно. Ещё игру можно добавить на главный экран.",
+-  "tutorials.tour.games": "{n} {n|партия|партии|партий}",
++  "tutorials.tour.anywhereAbout": "HunChess работает прямо в браузере, на телефоне и на компьютере.",
+   "tutorials.tour.of": "{n} из {max}",
+-  "tutorials.tour.crates": "Твои первые кейсы",
+   "tutorials.tour.label": "Знакомство с игрой",
+   "tutorials.tour.tap": "Нажми где угодно, чтобы продолжить",
+-  "tutorials.tour.inventory": "В инвентарь",
+   "tutorials.tour.skip": "Пропустить",
+   "tutorials.tour.dontShow": "Больше не показывать",
+   "tutorials.goBack": "Назад"
+diff --git a/packages/app/src/screens/Home.tsx b/packages/app/src/screens/Home.tsx
+index 97396c305..2b52d1584 100644
+--- a/packages/app/src/screens/Home.tsx
++++ b/packages/app/src/screens/Home.tsx
+@@ -1468,7 +1468,7 @@ export function HomeScreen({
+        * friends and Settings in its side menu, your pawn top right, and friends in its live panel.)
+        */}
+       {/* (Never over a pop-up already up, one you tapped open, nor over an invite: it shows once that closes.) */}
+-      <Walkthrough onShop={onShop} onOpenChange={setTourUp} held={quests.open || eventsOpen || inHand} />
++      <Walkthrough onOpenChange={setTourUp} held={quests.open || eventsOpen || inHand} />
+       <header class="fd-top">
+         {/* (A phone's "Chess first ⓘ" under the wordmark, Eric, Dec 1: in the bar's left column, so the bar keeps its height. A computer's is
+             under the side menu's logo.) */}
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+index acee424cd..acd91470a 100644
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -32565,13 +32565,55 @@ body.mo-on .mm-scrim {
+ /* A disabled control the walkthrough highlights (PLAY waits for a mode pick) shows at its normal brightness, not the disabled dim. */
+ .wt-lit:disabled,
+ .wt-lit[aria-disabled="true"] { opacity: 1; }
+-/* The box: one row (title and "1 of 13" on the left, the explanation beside it, Skip at the far right). It's as wide as its content
++/* The box: one row (title and "1 of 12" on the left, the explanation beside it, Skip at the far right). It's as wide as its content
+    allows (520 px at most, the phone's width less 12 px a side) and no taller than the row. The "Tap anywhere" line sits outside
+    the box, centered over it, in plain PLAY gold with a soft fade (no glow); under the box when that's at the top, so it's never over the
+    logo and the icons (Dec 22). */
+ .wt-dock { position: absolute; left: 0; right: 0; margin: 0 auto; width: min(520px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; cursor: default; transition: opacity 220ms ease; }
+ .wt-dock-bottom { bottom: max(16px, env(safe-area-inset-bottom)); }
+ .wt-dock-top { top: max(16px, env(safe-area-inset-top)); flex-direction: column-reverse; }
++/* A card in the middle of the screen (the Handbook, Play anywhere), its picture over its words. */
++.wt-dock-middle { top: 50%; transform: translateY(-50%); width: min(340px, calc(100% - 24px)); }
++.wt-card .wt-row { margin-top: 12px; flex-wrap: wrap; gap: 6px 12px; }
++.wt-card .wt-body { flex: 1 0 100%; order: 2; }
++.wt-card .wt-tap { margin: 10px 0 0; text-align: center; color: #8a5a00; }
++.wt-card .wt-title { font-size: 18px; }
++.wt-pic { position: relative; display: block; width: 100%; height: 150px; border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, #2a3350, #141826); }
++.wt-devices { height: 132px; }
++.wt-device { position: absolute; animation: wt-float 4.8s ease-in-out infinite; }
++.wt-screen { position: absolute; inset: 0; box-sizing: border-box; border: 4px solid #0b0d13; border-radius: 8px; overflow: hidden; background: #fbf4e2; box-shadow: 0 0 0 1px #6b7596, 0 6px 14px rgba(0, 0, 0, 0.5); }
++.wt-screen::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--sq) * 2); background: conic-gradient(#b58863 25%, #f0d9b5 0 50%, #b58863 0 75%, #f0d9b5 0) 0 0 / calc(var(--sq) * 2) calc(var(--sq) * 2); }
++.wt-screen b { position: absolute; inset: 20% 0 auto; text-align: center; font: 400 10px/1 "Archivo Black", Archivo, sans-serif; letter-spacing: -0.03em; color: #1d2230; }
++.wt-screen i { font-style: normal; color: #b07a1c; }
++.wt-screen piece { z-index: 1; width: 30px; height: 30px; left: calc(50% - 15px); top: auto; bottom: calc(var(--sq) * 0.85); transform-origin: 50% 100%; animation: wt-hop 2.4s infinite; }
++.wt-computer { --sq: 15px; left: calc(50% - 150px); top: 13px; width: 150px; height: 92px; }
++.wt-computer::before { content: ""; position: absolute; inset: 100% 38% auto; height: 11px; background: #8b93ab; }
++.wt-computer::after { content: ""; position: absolute; inset: calc(100% + 11px) 27% auto; height: 4px; border-radius: 3px; background: #aab1c6; }
++.wt-computer b { font-size: 22px; }
++.wt-tablet { --sq: 14.5px; left: calc(50% + 9px); top: 27px; width: 66px; height: 88px; }
++.wt-phone { --sq: 9px; left: calc(50% + 83px); top: 31px; width: 42px; height: 84px; }
++.wt-phone .wt-screen { border-width: 3px; border-radius: 10px; }
++.wt-phone .wt-screen::after { height: 27px; }
++.wt-phone .wt-screen::before { content: ""; position: absolute; inset: 3px 33% auto; height: 4px; border-radius: 9px; background: #0b0d13; }
++.wt-phone b { font-size: 6.2px; }
++.wt-phone piece { width: 25px; height: 25px; left: calc(50% - 12.5px); bottom: 11px; }
++.wt-tablet, .wt-tablet piece { animation-delay: 0.3s; }
++.wt-phone, .wt-phone piece { animation-delay: 0.6s; }
++@keyframes wt-float { 50% { transform: translateY(-3px); } }
++@keyframes wt-hop { 0%, 45%, 100% { transform: none; } 8% { transform: scale(1.08, 0.88); } 22% { transform: translateY(-24%); } 36% { transform: scale(1.06, 0.92); } }
++.wt-cover { position: absolute; top: 10px; bottom: 10px; left: calc(50% - 115px); width: 230px; display: flex; padding: 6px; box-sizing: border-box; border-radius: 8px; background: #8a5a24; box-shadow: inset 0 0 0 2px #c9962e, 0 8px 20px rgba(0, 0, 0, 0.5); }
++.wt-page { position: relative; flex: 1 1 0; display: grid; place-items: center; background: linear-gradient(90deg, #fbf4e2 80%, #dccfae); }
++.wt-page + .wt-page { background: linear-gradient(270deg, #fbf4e2 80%, #dccfae); }
++.wt-diagram { width: 76%; aspect-ratio: 1; display: grid; grid-template-columns: repeat(5, 1fr); box-shadow: 0 0 0 2px #5a4a30; }
++.wt-diagram i { position: relative; aspect-ratio: 1; background: #f0d9b5; }
++.wt-diagram i:nth-child(even) { background: #b9a888; }
++.wt-diagram .to::after { content: ""; position: absolute; inset: 32%; border-radius: 50%; background: #2f9e44; }
++.wt-diagram piece { width: 20%; height: 20%; left: 40%; top: 40%; }
++.wt-lines { width: 74%; display: grid; gap: 7px; }
++.wt-lines i { display: block; height: 4px; border-radius: 2px; background: #b9ab8b; }
++.wt-lines b { display: block; width: 58%; height: 8px; border-radius: 3px; background: #b07a1c; }
++.wt-lines b:not(:first-child) { margin-top: 6px; width: 44%; }
++.wt-ribbon { position: absolute; right: 4.5%; top: 0; width: 4%; height: 34%; background: #c0392b; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
+ /* (A small phone: closer, so the line is clear of your level under it.) */
+ @media (max-width: 374px) {
+   .wt-dock-top { gap: 1px; }
+@@ -32587,32 +32629,18 @@ body.mo-on .mm-scrim {
+ .wt-body { flex: 1 1 0; min-width: 0; margin: 0; font-size: 14px; line-height: 1.3; }
+ .wt-skip { flex: 0 0 auto; margin-left: auto; background: none; border: 0; color: inherit; opacity: 0.7; font: inherit; font-size: 13px; padding: 4px 2px; cursor: pointer; text-decoration: underline; }
+ .wt-tap { align-self: center; padding: 0 2px; font-size: 14px; font-weight: 700; line-height: 1.2; color: var(--fd-gold); animation: wt-tap-pulse 2s ease-in-out infinite; }
+-.wt-crates { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+-.wt-crate { display: flex; gap: 8px; align-items: center; min-width: 0; }
+-.wt-art { width: 40px; height: 40px; flex: 0 0 auto; display: block; }
+-.wt-art svg { width: 100%; height: 100%; display: block; }
+-.wt-crate-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; font-size: 13px; line-height: 1.2; }
+-.wt-bar { display: block; height: 6px; border-radius: 3px; background: #e2e2e8; overflow: hidden; }
+-.wt-bar > span { display: block; height: 100%; background: #f5c542; transition: width 260ms ease; }
+-.wt-progress { font-size: 12px; opacity: 0.8; }
+-.wt-inventory { flex: 0 0 auto; max-width: 96px; background: none; border: 0; color: inherit; opacity: 0.8; font: inherit; font-size: 12px; line-height: 1.2; text-align: right; padding: 4px 2px; cursor: pointer; text-decoration: underline; }
+ .wt-finish { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+ .wt-check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+ .wt-ok { flex: 0 0 auto; padding: 7px 18px; border: 0; border-radius: 10px; background: #1d2230; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+ @keyframes wt-tap-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+-/* On a phone, the centered slides' long explanation takes the full width under the title (the title row keeps Skip). */
+-@media (max-width: 600px) {
+-  .wt-row.wt-prose { flex-wrap: wrap; row-gap: 2px; }
+-  .wt-row.wt-prose .wt-body { flex: 1 0 100%; order: 2; }
+-}
+ @keyframes wt-glow { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+ @keyframes wt-fade-in { from { opacity: 0; } to { opacity: 1; } }
+ @media (prefers-reduced-motion: reduce) {
+   .wt-spot { animation: wt-fade-in 250ms ease; }
+   .wt-spot::after { animation: none; opacity: 1; }
+   .wt-lit { transform: none; }
+-  .wt-tap { animation: none; opacity: 1; }
+-  .wt-spot.wt-glide, .wt-hole.wt-glide, .wt-track, .wt-bar > span { transition: none; }
++  .wt-tap, .wt-device, .wt-screen piece { animation: none; opacity: 1; }
++  .wt-spot.wt-glide, .wt-hole.wt-glide, .wt-track { transition: none; }
+ }
+ 
+ /* -- Typing in a match's or a lobby's chat (QuickChat.tsx TypeBar; Nov 7, CHAT_TYPED): in the quick lines' place, or in a phone tab's
+diff --git a/packages/app/src/tutorial.ts b/packages/app/src/tutorial.ts
+index 4ea9d580e..5c05f39c2 100644
+--- a/packages/app/src/tutorial.ts
++++ b/packages/app/src/tutorial.ts
+@@ -1,12 +1,10 @@
+ import { t, type Key } from "./i18n/index.ts";
+-import { WELCOME_GIFT } from "@chessroyale/core";
+ 
+ /**
+  * The first-time walkthrough's words and order, as pure data (no UI, no storage in here).
+  *
+- * Slides run in this order: PLAY, the three RANKED modes, the rest of the home spots, the Handbook, "Play anywhere" (no spot),
+- * then the crates slide with the welcome progress (the 5-game and 25-game Welcome Crates), which is the last slide: only it has
+- * the OK button and the "Don't show me this again" box.
++ * Slides run in this order: PLAY, the three RANKED modes, the rest of the home spots, then two cards in the middle of the screen, each with
++ * its picture (Eric, Jan 1): the Handbook and "Play anywhere", the last: only it has the OK button and the "Don't show me this again" box.
+  */
+ 
+ export interface TutorialSpot {
+@@ -43,46 +41,20 @@ export const TUTORIAL_SPOTS: readonly TutorialSpot[] = [
+   spot("settings", "tutorials.tour.settings", "tutorials.tour.settingsAbout"),
+ ];
+ 
+-export const TUTORIAL_HANDBOOK_SLIDE = spot("handbook", "tutorials.tour.handbook", "tutorials.tour.handbookAbout");
+-
+-/** The no-spot slide: the game runs in a browser, and the app can also go on the home screen (the install card). */
+-export const TUTORIAL_ANYWHERE_SLIDE = spot("anywhere", "tutorials.tour.anywhere", "tutorials.tour.anywhereAbout");
+-
+-/** The Welcome Crates' stored keys (the first given on your first visit, the second at 25 games): the crates slide shows both, as the Crates tab does. */
+-export const TUTORIAL_CRATE_GOALS: readonly number[] = WELCOME_GIFT.milestones;
+-
+-export interface TutorialCrateBar {
+-  goal: number;
+-  /** Games played so far, capped at the goal. */
+-  done: number;
+-  /** 0 to 1, for the bar's width. */
+-  fraction: number;
+-  reached: boolean;
+-}
++/** The Handbook's card. It lights what opens the Handbook: a computer's menu item, a phone's Settings button (`where`). */
++export const handbookWords = (where: "menu" | "settings") => ({
++  title: t("tutorials.tour.handbook"),
++  body: t(where === "menu" ? "tutorials.tour.handbookMenu" : "tutorials.tour.handbookAbout"),
++});
+ 
+-/** The welcome crate bars for a games count (never negative, never above the goal). */
+-export function crateBars(games: number, goals: readonly number[] = TUTORIAL_CRATE_GOALS): TutorialCrateBar[] {
+-  const played = Number.isFinite(games) ? Math.max(0, Math.floor(games)) : 0;
+-  return goals.map((goal) => {
+-    const done = Math.min(played, goal);
+-    return { goal, done, fraction: goal > 0 ? done / goal : 0, reached: played >= goal };
+-  });
+-}
++/** The last card: the game runs in a browser, on a phone and a computer. */
++export const anywhereWords = () => ({ title: t("tutorials.tour.anywhere"), body: t("tutorials.tour.anywhereAbout") });
+ 
+-/** Every slide in order, with the crates slide last. */
+-export type TutorialSlide =
+-  | { kind: "spot"; spot: TutorialSpot }
+-  | { kind: "handbook" }
+-  | { kind: "anywhere" }
+-  | { kind: "crates" };
++/** Every slide in order, with Play anywhere last. */
++export type TutorialSlide = { kind: "spot"; spot: TutorialSpot } | { kind: "handbook" } | { kind: "anywhere" };
+ 
+ export function tutorialSlides(): TutorialSlide[] {
+-  return [
+-    ...TUTORIAL_SPOTS.map((spot) => ({ kind: "spot" as const, spot })),
+-    { kind: "handbook" as const },
+-    { kind: "anywhere" as const },
+-    { kind: "crates" as const },
+-  ];
++  return [...TUTORIAL_SPOTS.map((spot) => ({ kind: "spot" as const, spot })), { kind: "handbook" as const }, { kind: "anywhere" as const }];
+ }
+ 
+ /** The storage key for "Don't show this tutorial again". Read and written in try/catch by the caller. */
+@@ -98,11 +70,10 @@ export function tourRequested(search: string): boolean {
+   return new URLSearchParams(search).get("tour") === "1";
+ }
+ 
+-/** The `data-tour` spot a slide lights up: its own spot, the shop on the crates slide, none on the Handbook or Play anywhere. */
+-export function slideSpotId(slide: TutorialSlide): TutorialSpot["id"] | null {
+-  if (slide.kind === "spot") return slide.spot.id;
+-  if (slide.kind === "crates") return "shop";
+-  return null;
++/** The `data-tour` spots a slide can light, the first one on screen winning: its own; the Handbook's menu item or, on a phone, Settings. */
++export function slideSpotIds(slide: TutorialSlide): string[] {
++  if (slide.kind === "spot") return [slide.spot.id];
++  return slide.kind === "handbook" ? ["handbook", "settings"] : [];
+ }
+ 
+ /**
+@@ -112,18 +83,3 @@ export function slideSpotId(slide: TutorialSlide): TutorialSpot["id"] | null {
+ export function shouldSaveSeen(dontShowAgain: boolean): boolean {
+   return dontShowAgain;
+ }
+-
+-/** The crate rows on the last slide: each Welcome Crate's goal, with its label. */
+-export const TUTORIAL_CRATE_LABEL = (goal: number) => t("tutorials.tour.games", { n: goal });
+-
+-/**
+- * The last slide's two Welcome Crates (Nov 27): the first is given on the first visit and opens at level 5, so its bar is your level
+- * ("Level 5", "2 of 5"); the second's is your games toward 25 ("25 games"). A guest has neither (they come with an account): empty bars
+- * and "Sign in" (review of #1012, N5).
+- */
+-export function tutorialCrateRows(level: number, games: number, signedIn = true): (TutorialCrateBar & { label: string; progress: string })[] {
+-  const open = WELCOME_GIFT.openLevel;
+-  const second = WELCOME_GIFT.milestones[1];
+-  const row = (bar: TutorialCrateBar, label: string) => (signedIn ? { ...bar, label, progress: t("tutorials.tour.of", { n: bar.done, max: bar.goal }) } : { ...bar, done: 0, fraction: 0, label, progress: t("common.signIn") });
+-  return [row(crateBars(level, [open])[0]!, t("common.level", { n: open })), row(crateBars(games, [second])[0]!, TUTORIAL_CRATE_LABEL(second))];
+-}
+diff --git a/packages/app/test/tutorial.test.ts b/packages/app/test/tutorial.test.ts
+index d5a565f77..4099c694c 100644
+--- a/packages/app/test/tutorial.test.ts
++++ b/packages/app/test/tutorial.test.ts
+@@ -1,27 +1,24 @@
+ import { describe, expect, it } from "vitest";
+ import {
+-  TUTORIAL_CRATE_GOALS,
+   TUTORIAL_SPOTS,
+-  crateBars,
+-  tutorialCrateRows,
+-  TUTORIAL_ANYWHERE_SLIDE,
++  anywhereWords,
++  handbookWords,
+   shouldSaveSeen,
+   shouldShowTutorial,
+-  slideSpotId,
++  slideSpotIds,
+   tourRequested,
+   tutorialSlides,
+-  TUTORIAL_CRATE_LABEL,
+ } from "../src/tutorial.ts";
+ 
+ describe("tutorial slides", () => {
+-  it("runs PLAY, then the three modes, then the rest of the home spots, the Handbook, Play anywhere, and the crates slide last", () => {
++  it("runs PLAY, then the three modes, then the rest of the home spots, the Handbook, and Play anywhere last", () => {
+     const slides = tutorialSlides();
+     expect(slides.map((s) => (s.kind === "spot" ? s.spot.id : s.kind))).toEqual([
+       "play", "mode-crowd", "mode-1v1", "mode-squads",
+       "chess-town", "boss-battle", "play-with-friends", "shop", "profile", "settings",
+-      "handbook", "anywhere", "crates",
++      "handbook", "anywhere",
+     ]);
+-    expect(slides).toHaveLength(13);
++    expect(slides).toHaveLength(12);
+     expect(TUTORIAL_SPOTS).toHaveLength(10);
+   });
+ 
+@@ -33,36 +30,10 @@ describe("tutorial slides", () => {
+     ]);
+   });
+ 
+-  it("has a Play anywhere slide with no spot, after the Handbook", () => {
+-    expect(TUTORIAL_ANYWHERE_SLIDE.title).toBe("Play anywhere");
+-    expect(TUTORIAL_ANYWHERE_SLIDE.body).toBe(
+-      "HunChess runs right from the website, on both computer and phone. No download needed. You can also add it to your home screen.",
+-    );
+-    const slides = tutorialSlides();
+-    expect(slides[slides.length - 2]).toEqual({ kind: "anywhere" });
+-    expect(slideSpotId({ kind: "anywhere" })).toBeNull();
+-  });
+-});
+-
+-describe("crate progress", () => {
+-  it("shows both Welcome Crates, 5 games and 25", () => {
+-    expect(TUTORIAL_CRATE_GOALS).toEqual([5, 25]);
+-    expect(crateBars(0).map((b) => b.goal)).toEqual([5, 25]);
+-  });
+-
+-  it("counts games, caps at the goal, and marks it reached", () => {
+-    expect(crateBars(2)[0]).toEqual({ goal: 5, done: 2, fraction: 0.4, reached: false });
+-    expect(crateBars(9)[0]).toEqual({ goal: 5, done: 5, fraction: 1, reached: true });
+-  });
+-
+-  it("treats bad counts as zero", () => {
+-    expect(crateBars(-3)[0].done).toBe(0);
+-    expect(crateBars(Number.NaN)[0].done).toBe(0);
+-  });
+-
+-  it("shows 7 of 25 once the first crate is earned", () => {
+-    const bars = crateBars(7);
+-    expect(bars.map((b) => [b.done, b.reached])).toEqual([[5, true], [7, false]]);
++  it("says the Handbook is in the menu on a computer and in Settings on a phone, and that the game plays in the browser", () => {
++    expect(handbookWords("menu").body).toBe("Look up any rule, any time, from the menu.");
++    expect(handbookWords("settings").body).toBe("Look up any rule, any time, from Settings.");
++    expect(anywhereWords()).toEqual({ title: "Play anywhere", body: "HunChess plays right in your browser, on your phone or your computer." });
+   });
+ });
+ 
+@@ -83,40 +54,17 @@ describe("stored dismissal", () => {
+   });
+ });
+ 
+-describe("the crates slide and finishing", () => {
+-  it("lights up the mode tab on a mode slide, the shop on the crates slide, and nothing on the Handbook slide", () => {
++describe("what a slide lights, and finishing", () => {
++  it("lights the slide's own spot; on the Handbook's card its menu item, or Settings where there's no menu; nothing on Play anywhere's", () => {
+     const slides = tutorialSlides();
+-    expect(slideSpotId(slides[0])).toBe("play");
+-    expect(slideSpotId(slides[1])).toBe("mode-crowd");
+-    expect(slideSpotId(slides[10])).toBeNull();
+-    expect(slideSpotId(slides[12])).toBe("shop");
++    expect(slideSpotIds(slides[0]!)).toEqual(["play"]);
++    expect(slideSpotIds(slides[1]!)).toEqual(["mode-crowd"]);
++    expect(slideSpotIds(slides[10]!)).toEqual(["handbook", "settings"]);
++    expect(slideSpotIds(slides[11]!)).toEqual([]);
+   });
+ 
+   it("saves the flag when the OK's box is ticked (it starts ticked, Dec 3)", () => {
+     expect(shouldSaveSeen(true)).toBe(true);
+     expect(shouldSaveSeen(false)).toBe(false);
+   });
+-
+-  it("labels each crate by its goal", () => {
+-    expect(TUTORIAL_CRATE_LABEL(5)).toBe("5 games");
+-    expect(TUTORIAL_CRATE_LABEL(25)).toBe("25 games");
+-  });
+-});
+-
+-describe("the last slide's Welcome Crates (Nov 27)", () => {
+-  it("the first is yours and opens at level 5 (its bar your level); the second, 25 games (its bar your games)", () => {
+-    expect(tutorialCrateRows(2, 7).map((b) => [b.label, b.done, b.goal, b.reached])).toEqual([
+-      ["Level 5", 2, 5, false],
+-      ["25 games", 7, 25, false],
+-    ]);
+-    expect(tutorialCrateRows(9, 30).map((b) => [b.done, b.reached, b.progress])).toEqual([
+-      [5, true, "5 of 5"],
+-      [25, true, "25 of 25"],
+-    ]);
+-    // A guest has neither yet: empty bars, "Sign in" (review of #1012, N5).
+-    expect(tutorialCrateRows(1, 0, false).map((b) => [b.label, b.fraction, b.progress])).toEqual([
+-      ["Level 5", 0, "Sign in"],
+-      ["25 games", 0, "Sign in"],
+-    ]);
+-  });
+ });
+-- 
+2.43.0
+

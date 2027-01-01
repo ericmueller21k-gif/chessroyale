@@ -1,0 +1,556 @@
+diff --git a/docs/areas/hub.md b/docs/areas/hub.md
+index f875b98ac..2ed404af5 100644
+--- a/docs/areas/hub.md
++++ b/docs/areas/hub.md
+@@ -403,6 +403,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
+   the rank's label from the profile, null until it loads). The first-time pawn-vote hint is `VoteHint`
+   (`components/VoteHint.tsx`, once per device: `brc.voteHintSeen`), for every pawn vote to use.
+ - **Friends** (Oct 15; [docs/decisions/2026-10-15-friends-and-invites.md](../decisions/2026-10-15-friends-and-invites.md); the rules and data on [accounts.md](accounts.md)):
++  - **Visit** (Jan 1, [decision](../decisions/2027-01-01-visit-a-friend.md)): by Invite on an online friend's row on the friends page, greyed
++    until they're in Chess Town and you're free (`InviteHost.canVisit`). It asks where they are as you tap (`/api/friends/online`'s `at`, from the town's beats) and
++    opens the town with you beside them (`Stand.beside`, `besideStand` in `town/world.ts`); from the town (a computer's "FRIENDS ›" beside it), the town opens again there. Guard: `e2e/friends.spec.ts`, "Visit".
+   - **The friends page** (`/friends`, `screens/Friends.tsx`; Eric, Nov 11, [decision](../decisions/2026-11-11-friends-page.md): it replaced the Nov 9
+     pop-up): Back, a search box (names starting with what's typed, any case, from 2 characters, 250 ms after typing stops: `GET /api/friends/search`,
+     public fields only, banned, test accounts, closed accounts (seen as deleted ones, Dec 2) and, where sign-in is set up, guests left out; its own rate limit), the results in a fixed-size box over
+diff --git a/docs/decisions/2027-01-01-visit-a-friend.md b/docs/decisions/2027-01-01-visit-a-friend.md
+new file mode 100644
+index 000000000..ff96b13b2
+--- /dev/null
++++ b/docs/decisions/2027-01-01-visit-a-friend.md
+@@ -0,0 +1,13 @@
++# Visit: to a friend in Chess Town (Jan 1, 2027)
++
++Eric: "when your friends are online … if they're like in Chess Town, you should be able to go to the town they're in … where we could just run around in it
++together."
++
++There is one Chess Town for everyone, so friends were already in the same one; finding each other was the hard part.
++
++- An online friend's row has a Visit button by Invite. It is greyed until they are in Chess Town, and while a game, a search, a party or the dungeon has you.
++- A tap asks the server where they are now and opens the town with you beside them, turned to them. If they are in a shop, you come to its door.
++- If they have left, a line says so and you stay where you are.
++
++**My calls:** coming from the town, the town opens again at the new spot, with its usual loading card. That reuses the way back from a battle, and nothing new has
++to load the far side of the town while you stand in it. A friend who hides their online status can't be visited.
+diff --git a/e2e/friends.spec.ts b/e2e/friends.spec.ts
+index 1b880a835..33996330b 100644
+--- a/e2e/friends.spec.ts
++++ b/e2e/friends.spec.ts
+@@ -7,7 +7,7 @@ import { plainTag } from "./plain-tag.ts";
+  * Friends and invites (docs/decisions/2026-10-15-friends-and-invites.md; the friends page, docs/decisions/2026-11-11-friends-page.md),
+  * with two players through the real server: a request from a profile, accepted from the friends page; each sees the other online, with
+  * what they're doing; the invites setting (no one, then friends);
+- * an invite from the list makes a lobby and shows on the other's home as a toast, and Join puts them in it; a block
++ * Visit puts you beside a friend in Chess Town; an invite from the list makes a lobby and shows on the other's home as a toast, and Join puts them in it; a block
+  * ends the friendship, refuses invites and keeps requests from reaching the blocker. FRIENDS_SHOTS=<dir> saves the
+  * screenshots Eric reviews (a profile's buttons, the list, a request, the invite toast, the settings).
+  */
+@@ -16,10 +16,10 @@ const isComputer = () => test.info().project.name === "desktop";
+ /** New things for you reach the app with the live line (every 5 s on a front-door page) and a presence batch (5 s). */
+ const NEWS = { timeout: 25_000 };
+ 
+-async function player(browser: Browser, name: string): Promise<{ page: Page; id: string }> {
++async function player(browser: Browser, name: string, query = "?nolanding"): Promise<{ page: Page; id: string }> {
+   const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
+   await named(page, name);
+-  await page.goto("/?nolanding");
++  await page.goto(`/${query}`);
+   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
+   const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
+   return { page, id };
+@@ -163,6 +163,77 @@ test("two players: a request accepted, online in each other's list, the invites
+ });
+ 
+ 
++test("Visit (Eric, Jan 1: \"you should be able to go to the town they're in\"): greyed until a friend is in Chess Town; then it puts you beside them, from the friends page and from the town itself", async ({ browser }) => {
++  test.setTimeout(3 * 60_000);
++  const room = `visit-${test.info().project.name}-${Date.now().toString(36)}`;
++  const ann = await player(browser, "Ann Visit", `?nolanding&townroom=${room}`);
++  const bo = await player(browser, "Bo Visit");
++  // (Only a signed-in player has a pawn in the town.)
++  await asSignedIn(ann.page, `annvisit${test.info().project.name}`);
++  await asSignedIn(bo.page, `bovisit${test.info().project.name}`);
++  for (const p of [ann, bo]) p.id = await p.page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((x) => x.user.id as string));
++  await ann.page.goto(`/?nolanding&townroom=${room}`);
++  const post = (page: Page, path: string, data: object) => page.evaluate(([p, d]) => fetch(p as string, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(d) }).then((r) => r.status), [path, data] as const);
++  expect(await post(ann.page, "/api/friends/request", { id: bo.id })).toBe(200);
++  expect(await post(bo.page, "/api/friends/answer", { id: ann.id, accept: true })).toBe(200);
++
++  const openList = async () => {
++    if (isComputer()) await ann.page.locator(".rc-friends").click();
++    else await ann.page.locator(".fd-top").getByRole("button", { name: /^Friends/ }).click();
++  };
++  await openList();
++  const row = ann.page.locator(".fr-page .fr-row", { hasText: "Bo Visit" });
++  await expect(row).toContainText("On the home screen", NEWS);
++  const visit = row.getByRole("button", { name: "Visit", exact: true });
++  await expect(visit).toBeDisabled();
++  const greyed = await visit.boundingBox();
++
++  // Bo walks into the town, by the tables far from where you come in: Visit lights in its place.
++  await bo.page.goto(`/town?townroom=${room}&townat=16,24`);
++  await expect(row).toContainText("In Chess Town", { timeout: 60_000 });
++  await expect(visit).toBeEnabled();
++  expectSameBoxes(await visit.boundingBox(), greyed);
++  await shot(ann.page, "visit");
++  type Here = { uid?: string; name: string; c: number; r: number }[];
++  const here = () => ann.page.evaluate(() => (window as unknown as { __townHere?: () => unknown }).__townHere?.() ?? null) as Promise<Here | null>;
++  const beside = async (c: number, r: number) => {
++    await expect
++      .poll(async () => {
++        const you = await ann.page.locator("canvas.town-canvas").getAttribute("data-you").catch(() => null);
++        const [yc, yr] = (you ?? "-9,-9").split(",").map(Number) as [number, number];
++        return Math.max(Math.abs(yc - c), Math.abs(yr - r));
++      }, { timeout: 60_000 })
++      .toBe(1);
++    await expect.poll(async () => JSON.stringify(await here()), { timeout: 30_000 }).toContain("Bo Visit");
++  };
++  await visit.click();
++  await beside(16, 24);
++  await expect(ann.page).toHaveURL(/\/town/);
++
++  // In the town already (a computer's "FRIENDS ›" beside it): Bo somewhere else, and Visit again takes you there.
++  if (isComputer()) {
++    await bo.page.goto(`/town?townroom=${room}&townat=30,28`);
++    await expect(bo.page.locator("canvas.town-canvas")).toHaveAttribute("data-you", "30,28", { timeout: 60_000 });
++    await bo.page.waitForTimeout(1500);
++    await openList();
++    await expect(visit).toBeEnabled({ timeout: 25_000 });
++    await visit.click();
++    await beside(30, 28);
++  }
++
++  // Bo gone home since the list last looked: a word, and you stay where you are.
++  await ann.page.goto("/friends?nolanding");
++  await expect(visit).toBeEnabled({ timeout: 25_000 });
++  await ann.page.route("**/api/friends/online", async (route) => {
++    const body = (await (await route.fetch()).json()) as { online: Record<string, { at?: unknown }> };
++    for (const p of Object.values(body.online)) delete p.at;
++    await route.fulfill({ json: body });
++  });
++  await visit.click();
++  await expect(ann.page.locator(".fr-page .fd-error")).toHaveText("Bo Visit isn't in Chess Town anymore.");
++  await expect(ann.page).toHaveURL(/\/friends/);
++});
++
+ test("the friends page (Eric, Nov 11): home's Friends opens a page, not a pop-up; a search finds a player by name as you type, nothing moving; their profile's Add Friend; accepted, each sees the other online with what they're doing; Private lobby opens the code sheet", async ({ browser }) => {
+   test.setTimeout(3 * 60_000);
+   // (Names of this run's own: both projects share the server, and D1 lasts the whole run, so a retry or a rerun makes another "Bo
+diff --git a/packages/app/src/App.tsx b/packages/app/src/App.tsx
+index d0bc26a39..526803571 100644
+--- a/packages/app/src/App.tsx
++++ b/packages/app/src/App.tsx
+@@ -805,6 +805,8 @@ export function App() {
+   const [townSeat, setTownSeat] = useState<string | null>(() => (location.pathname === "/town" ? new URLSearchParams(location.search).get("at") : null));
+   /** Where the town opens you, back from a boss's challenge (Pokémon-gym style): where you stood as you challenged it. */
+   const [townStand, setTownStand] = useState<Stand | null>(null);
++  /** Visits to a friend in the town (the friends list's Visit): each opens the town anew, beside them. */
++  const [townVisits, setTownVisits] = useState(0);
+   // A computer's side menu on a match's screen (Nov 1): its item asks Resign or Leave first (the gear's own confirm), then
+   // goes there. `sideAsk`: the game the confirm on screen is about, and the item behind it (or an invite's joining, over Auto chess); `sideNext`: the page to go to once the match is
+   // out (`maze`: a dungeon's fight, whose result goes back in first; "maze": it's back in, and the page opens once the maze has settled it).
+@@ -3452,6 +3454,21 @@ export function App() {
+       void joinParty(r.code);
+       return { kind: "squads", code: r.code };
+     },
++    canVisit: () => !match && !squads && !party && !crowdParty && !towerParty() && !duel && !duelQueue && !townSearch && !showingMaze && !(showAutoChess && (autoExit.playing || autoExit.on)),
++    visit: (at) => {
++      // (The address keeps its query, as the other ways in do; a table's seat, `at`, is left.)
++      const search = location.search.replace(/([?&])at=[^&]*&?/, "$1").replace(/[?&]$/, "");
++      closeProfile();
++      // (In the town already, in a building or out: its pages close, and it opens again beside them.)
++      if (showTown) {
++        setTownLayer(null);
++        setTownSeat(null);
++        setTowerBack(null);
++      } else nav.chessTown();
++      history.replaceState(history.state, "", `/town${search}`);
++      setTownStand({ ...at, facing: 1, view: 0, beside: true });
++      setTownVisits((n) => n + 1);
++    },
+     // (The invite toast's Join, over the town on a computer: "Leave Chess Town?" first, as every way out (Eric, Nov 13).)
+     join: (kind, code, taken, from) => {
+       // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
+@@ -3981,6 +3998,7 @@ export function App() {
+         <WorldFrame framed={townFramed} nav={match ? { ...matchNav, chessTown: () => {} } : townNav} layer={layer} slot={maze ? t("home.dungeonHead") : undefined}>
+           {maze || (
+             <TownPage
++              key={townVisits}
+               framed={townFramed}
+               layer={layer}
+               pages={{ inventory: townNav.inventory!, quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
+diff --git a/packages/app/src/components/Friends.tsx b/packages/app/src/components/Friends.tsx
+index 552a062a4..3cc9bf8c9 100644
+--- a/packages/app/src/components/Friends.tsx
++++ b/packages/app/src/components/Friends.tsx
+@@ -13,7 +13,9 @@ import {
+   dismissInvite,
+   friendsBadge,
+   hideToast,
++  canVisit,
+   inviteMode,
++  visitFriend,
+   invitePlayer,
+   friendToast,
+   joinInvite,
+@@ -115,6 +117,26 @@ export function InviteButton({
+   );
+ }
+ 
++/** "Visit" (Jan 1): to a friend in Chess Town, beside them. Greyed while they aren't there, or while a game or a search has you. */
++export function VisitButton({ f, onNote }: { f: FriendEntry; onNote: (text: string, error?: boolean) => void }) {
++  const [busy, setBusy] = useState(false);
++  return (
++    <FdButton
++      class="small fr-visit"
++      title={t("friends.visitAbout")}
++      disabled={busy || !canVisit(f)}
++      onClick={() => {
++        setBusy(true);
++        visitFriend(f.id)
++          .catch((e: Error) => onNote(e.message, true))
++          .finally(() => setBusy(false));
++      }}
++    >
++      {t("friends.visit")}
++    </FdButton>
++  );
++}
++
+ /** A friend: their dot, name (it opens their profile), whether they're online, and the buttons given. */
+ export function FriendRow({ f, children }: { f: FriendEntry; children?: ComponentChildren }) {
+   // (A trade of theirs waiting for you (trades.ts, Dec 16): its count by their name, as on Friends; their profile's Trade opens it.)
+diff --git a/packages/app/src/friends.ts b/packages/app/src/friends.ts
+index 79d1b5402..bd405d432 100644
+--- a/packages/app/src/friends.ts
++++ b/packages/app/src/friends.ts
+@@ -2,7 +2,7 @@ import { t } from "./i18n/index.ts";
+ import { fromServer } from "./i18n/server-line.ts";
+ import { deviceNow } from "./device-time.ts";
+ import { useLayoutEffect, useState } from "preact/hooks";
+-import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
++import { FRIENDS, type Activity, type FriendEntry, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
+ import { account, api, badAnswer, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
+ import { liveNow, onLive } from "./live.ts";
+ import { onTradesChange, tradesWaiting } from "./trades.ts";
+@@ -279,11 +279,11 @@ async function refreshOnline(): Promise<void> {
+   if (!state || inFlight || !state.friends.some((f) => !f.hidden)) return;
+   try {
+     const res = await fetch("/api/friends/online", { credentials: "same-origin" });
+-    const body = res.ok ? ((await res.json()) as { online?: Record<string, { online: boolean; busy: boolean; doing?: Activity }> }) : null;
++    const body = res.ok ? ((await res.json()) as { online?: Record<string, { online: boolean; busy: boolean; doing?: Activity; at?: TownSquare }> }) : null;
+     if (!body?.online || !state) return;
+     const live = body.online;
+     const now = deviceNow();
+-    const friends = state.friends.map(({ doing: _was, ...f }) => {
++    const friends = state.friends.map(({ doing: _was, at: _at, ...f }) => {
+       // (What they're doing is the latest answer's alone: none in it, none now.)
+       const next = { ...f, ...(live[f.id] ?? { online: false, busy: false }) };
+       // (Online at the last look and not now: they left about now, which beats D1's last-seen from the list's load.)
+@@ -386,7 +386,13 @@ export interface InviteHost {
+   create(): Promise<InviteTarget | null | "stayed">;
+   /** Joins an invite's lobby, party or game (`from`: who sent it); `taken` once it goes (in Chess Town only after "Leave": Stay keeps the invite). */
+   join(kind: InviteKind, code: string, taken: () => void, from: string): void;
++  /** Whether you're free to go to a friend in Chess Town (no game, search or party, not in the dungeon). */
++  canVisit(): boolean;
++  /** Into Chess Town beside the friend on this square (in the town already: moved there). */
++  visit(at: TownSquare): void;
+ }
++/** A square of Chess Town. */
++type TownSquare = { c: number; r: number };
+ let host: InviteHost | null = null;
+ export function setInviteHost(h: InviteHost | null) {
+   host = h;
+@@ -399,6 +405,17 @@ export function inviteMode(): "game" | "new" | null {
+   return host.canCreate() ? "new" : null;
+ }
+ 
++/** Whether Visit takes you to this friend now: they're in Chess Town, and you're free to go (at the front door or in the town). */
++export const canVisit = (f: FriendEntry): boolean => !!host?.canVisit() && f.online && f.doing === "town";
++
++/** To a friend in Chess Town (Eric, Jan 1: "you should be able to go to the town they're in"): where they are now, asked as you tap. */
++export async function visitFriend(uid: string): Promise<void> {
++  await refreshOnline();
++  const f = state?.friends.find((x) => x.id === uid);
++  if (!f?.at) throw new Error(t("friends.leftTown", { name: f?.name ?? "" }));
++  if (host?.canVisit()) host.visit(f.at);
++}
++
+ /** Invites a player to your game, making one first at the front door. Null: you stayed in Chess Town, and nothing was sent. */
+ export async function invitePlayer(uid: string): Promise<InviteTarget | null> {
+   if (!host) throw new Error(t("friends.invitesOff"));
+diff --git a/packages/app/src/i18n/friends/de.json b/packages/app/src/i18n/friends/de.json
+index 7fa343690..9edfc4fc6 100644
+--- a/packages/app/src/i18n/friends/de.json
++++ b/packages/app/src/i18n/friends/de.json
+@@ -8,6 +8,9 @@
+   "friends.doing.squads": "In einem Trupps-Match",
+   "friends.doing.classic": "In einem Match",
+   "friends.doing.autochess": "Spielt Autochess",
++  "friends.visit": "Besuchen",
++  "friends.visitAbout": "Ins Schachdorf zu ihnen gehen",
++  "friends.leftTown": "{name} ist nicht mehr im Schachdorf.",
+   "friends.statusHidden": "Online-Status verborgen",
+   "friends.online": "Online",
+   "friends.offline": "Offline",
+diff --git a/packages/app/src/i18n/friends/en.json b/packages/app/src/i18n/friends/en.json
+index de8bc420a..6f8a51ae6 100644
+--- a/packages/app/src/i18n/friends/en.json
++++ b/packages/app/src/i18n/friends/en.json
+@@ -8,6 +8,9 @@
+   "friends.doing.squads": "In a Squads match",
+   "friends.doing.classic": "In a match",
+   "friends.doing.autochess": "Playing Auto chess",
++  "friends.visit": "Visit",
++  "friends.visitAbout": "Go to them in Chess Town",
++  "friends.leftTown": "{name} isn't in Chess Town anymore.",
+   "friends.statusHidden": "Online status hidden",
+   "friends.online": "Online",
+   "friends.offline": "Offline",
+diff --git a/packages/app/src/i18n/friends/es.json b/packages/app/src/i18n/friends/es.json
+index 82a9774b4..ad1d15bf3 100644
+--- a/packages/app/src/i18n/friends/es.json
++++ b/packages/app/src/i18n/friends/es.json
+@@ -8,6 +8,9 @@
+   "friends.doing.squads": "En una partida de Squads",
+   "friends.doing.classic": "En una partida",
+   "friends.doing.autochess": "En Auto chess",
++  "friends.visit": "Visitar",
++  "friends.visitAbout": "Ir a su lado en Villa Peón",
++  "friends.leftTown": "{name} ya no está en Villa Peón.",
+   "friends.statusHidden": "Estado oculto",
+   "friends.online": "En línea",
+   "friends.offline": "Sin conexión",
+diff --git a/packages/app/src/i18n/friends/fr.json b/packages/app/src/i18n/friends/fr.json
+index 2e38b041e..756479101 100644
+--- a/packages/app/src/i18n/friends/fr.json
++++ b/packages/app/src/i18n/friends/fr.json
+@@ -8,6 +8,9 @@
+   "friends.doing.squads": "En Escouades",
+   "friends.doing.classic": "En partie",
+   "friends.doing.autochess": "Joue à Auto chess",
++  "friends.visit": "Visiter",
++  "friends.visitAbout": "Aller à ses côtés à Échecville",
++  "friends.leftTown": "{name} n'est plus à Échecville.",
+   "friends.statusHidden": "Statut masqué",
+   "friends.online": "En ligne",
+   "friends.offline": "Hors ligne",
+diff --git a/packages/app/src/i18n/friends/pt-BR.json b/packages/app/src/i18n/friends/pt-BR.json
+index 1dfa8be02..c3dd62043 100644
+--- a/packages/app/src/i18n/friends/pt-BR.json
++++ b/packages/app/src/i18n/friends/pt-BR.json
+@@ -8,6 +8,9 @@
+   "friends.doing.squads": "Em partida de Times",
+   "friends.doing.classic": "Em partida",
+   "friends.doing.autochess": "No Auto chess",
++  "friends.visit": "Visitar",
++  "friends.visitAbout": "Ir até lá na Vila Peão",
++  "friends.leftTown": "{name} não está mais na Vila Peão.",
+   "friends.statusHidden": "Status oculto",
+   "friends.online": "Online",
+   "friends.offline": "Offline",
+diff --git a/packages/app/src/i18n/friends/ru.json b/packages/app/src/i18n/friends/ru.json
+index cf04a5dfe..f61c1f57a 100644
+--- a/packages/app/src/i18n/friends/ru.json
++++ b/packages/app/src/i18n/friends/ru.json
+@@ -8,6 +8,9 @@
+   "friends.doing.squads": "В матче Отрядов",
+   "friends.doing.classic": "В матче",
+   "friends.doing.autochess": "Играет в Авточесс",
++  "friends.visit": "К другу",
++  "friends.visitAbout": "Перейти к другу в Шахграде",
++  "friends.leftTown": "{name} уже не в Шахграде.",
+   "friends.statusHidden": "Статус скрыт",
+   "friends.online": "Онлайн",
+   "friends.offline": "Не в сети",
+diff --git a/packages/app/src/screens/Friends.tsx b/packages/app/src/screens/Friends.tsx
+index 3d96f9a56..1b0a76a4a 100644
+--- a/packages/app/src/screens/Friends.tsx
++++ b/packages/app/src/screens/Friends.tsx
+@@ -6,7 +6,7 @@ import { PageLoading } from "../components/PageLoading.tsx";
+ import { AccountTrouble, FRIENDS_TROUBLE } from "../components/AccountTrouble.tsx";
+ import { FRIENDS, type FriendEntry, type FriendRequestEntry, type PlayerSearchEntry } from "@chessroyale/core";
+ import { FdButton, BackButton } from "../components/FrontDoor.tsx";
+-import { FriendRow, InviteButton, InviteRow, friendStatus } from "../components/Friends.tsx";
++import { FriendRow, InviteButton, VisitButton, InviteRow, friendStatus } from "../components/Friends.tsx";
+ import { PlayerName } from "../components/PlayerName.tsx";
+ import { UserIcon } from "../components/PixelIcon.tsx";
+ import { answerFriend, cancelFriendRequest, findPlayers, friendsTrouble, inviteMode, loadFriends, keepSearch, keptSearch, noticesSeen, openInvites, unblockPlayer, useFriends } from "../friends.ts";
+@@ -115,6 +115,7 @@ export function FriendsScreen({
+             <div class="fr-list">
+               {online.map((f) => (
+                 <FriendRow key={f.id} f={f}>
++                  <VisitButton f={f} onNote={setNote} />
+                   <InviteButton uid={f.id} onNote={setNote} greyed />
+                 </FriendRow>
+               ))}
+diff --git a/packages/app/src/town/town-chat.css b/packages/app/src/town/town-chat.css
+index ed4ac73bf..a2fe64ded 100644
+--- a/packages/app/src/town/town-chat.css
++++ b/packages/app/src/town/town-chat.css
+@@ -450,11 +450,6 @@
+   font: 600 12px/1.35 Archivo, sans-serif;
+   color: #6b6455;
+ }
+-/* Your pawn, dressed (the town's first button, your inventory; TownChatTools.tsx). A little smaller than the side menu's, whole in its button. */
+-.town-pawn .fd-pawn-ring {
+-  width: 30px;
+-  height: 30px;
+-}
+ /* The dungeon's map button (TownChatTools.tsx DungeonTools): a folded map. */
+ .tm-btn-icon {
+   display: block;
+diff --git a/packages/app/src/town/world.ts b/packages/app/src/town/world.ts
+index cfc395146..fa0c5d0ec 100644
+--- a/packages/app/src/town/world.ts
++++ b/packages/app/src/town/world.ts
+@@ -665,6 +665,17 @@ export interface Stand {
+   r: number;
+   facing: 1 | -1;
+   view: 0 | 1 | 2;
++  /** Not on this square but beside it, turned to who's there (a friend's: the friends list's Visit, Jan 1). */
++  beside?: true;
++}
++/** The square beside a friend's you come to: free ground next to it (no stool, no way in), else theirs. */
++export function besideStand(s: Stand): Stand {
++  for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
++    const c = wrapI(s.c + dc);
++    const r = wrapI(s.r + dr);
++    if (walkable(c, r) && !stoolAt(c, r) && !onShop(c, r)) return { c, r, facing: dc > 0 ? -1 : 1, view: 0 };
++  }
++  return { c: s.c, r: s.r, facing: 1, view: 0 };
+ }
+ /** Where `w` stands now (the square it's on or stepping onto) and the way it faces. */
+ export const standOf = (w: Walker): Stand => ({ c: w.hereC(), r: w.hereR(), facing: w.facing, view: w.view });
+@@ -1058,6 +1069,7 @@ export function createTown(now: number, seed = 20261025, seat: Seat | null = nul
+   const rnd = lcg(seed);
+   const f = TOWN_FEEL;
+   const table = seat ? TABLES[seat.table]! : null;
++  if (stand?.beside) stand = besideStand(stand);
+   // (Back from a boss's challenge: where you stood as you challenged it, facing the way you faced: Pokémon-gym style.)
+   const yours = table ? table.stools[seat!.stool]! : stand ? { c: wrapI(stand.c), r: wrapI(stand.r) } : START;
+   const theirs = table && seat!.bot !== null ? table.stools[1 - seat!.stool]! : null;
+diff --git a/packages/app/test/town-visit.test.ts b/packages/app/test/town-visit.test.ts
+new file mode 100644
+index 000000000..ff1ec03fa
+--- /dev/null
++++ b/packages/app/test/town-visit.test.ts
+@@ -0,0 +1,24 @@
++import { describe, expect, it } from "vitest";
++import { createTown, onShop, stoolAt, walkable } from "../src/town/world.ts";
++
++/** A friend's Visit (Jan 1): you come into the town beside them, turned to them. */
++describe("the town opened beside a friend", () => {
++  it("puts you on free ground next to them, never on a stool or the shop's ground, wherever they stand", () => {
++    for (let c = 0; c < 54; c++)
++      for (let r = 0; r < 54; r++) {
++        if (!walkable(c, r)) continue;
++        const { you } = createTown(0, undefined, null, 0, { c, r, facing: 1, view: 0, beside: true });
++        const at = you.walker.here();
++        const apart = (a: number, b: number) => Math.min((a - b + 54) % 54, (b - a + 54) % 54);
++        expect(walkable(at.c, at.r)).toBe(true);
++        expect(Math.max(apart(at.c, c), apart(at.r, r))).toBeLessThanOrEqual(1);
++        if (at.c !== c || at.r !== r) expect(stoolAt(at.c, at.r) || onShop(at.c, at.r)).toBeFalsy();
++      }
++  });
++
++  it("turns you to them", () => {
++    const { you } = createTown(0, undefined, null, 0, { c: 22, r: 36, facing: 1, view: 0, beside: true });
++    expect(you.walker.here()).toEqual({ c: 21, r: 36 });
++    expect(you.walker.facing).toBe(1);
++  });
++});
+diff --git a/packages/core/src/friends.ts b/packages/core/src/friends.ts
+index 37e10fbeb..069b0d6c8 100644
+--- a/packages/core/src/friends.ts
++++ b/packages/core/src/friends.ts
+@@ -34,6 +34,8 @@ export interface FriendEntry {
+   busy: boolean;
+   /** What they're doing while online (their app says so with its live line); absent offline, while hidden, or from an older app. */
+   doing?: Activity;
++  /** In Chess Town: the square they're on (the friends list's Visit puts you beside them). */
++  at?: { c: number; r: number };
+   /** They hide when they're online (Settings → Friends): no dot either way. */
+   hidden: boolean;
+   /** When they were last seen (ms; `users.last_seen`), for "Last online 2h ago"; null while they hide it (older servers: absent). */
+diff --git a/packages/server/src/friends.ts b/packages/server/src/friends.ts
+index 87fb2a04e..16d9bb669 100644
+--- a/packages/server/src/friends.ts
++++ b/packages/server/src/friends.ts
+@@ -417,7 +417,7 @@ async function presenceRows(rows: FriendRow[], now: number, presenceOf?: Presenc
+       : isFriendBot(r.id)
+         ? botPresence(r.id, now)
+         : (live?.[r.id] ?? { online: !live && r.last_seen !== null && now - r.last_seen < FRONT_DOOR.onlineWindowMs + CAPACITY.presence.lastSeenWriteMs, busy: false });
+-    out[r.id] = { online: p.online, busy: p.online && p.busy, ...(p.online && p.doing ? { doing: p.doing } : {}) };
++    out[r.id] = { online: p.online, busy: p.online && p.busy, ...(p.online && p.doing ? { doing: p.doing } : {}), ...(p.online && p.at ? { at: p.at } : {}) };
+   }
+   return out;
+ }
+diff --git a/packages/server/src/live-hub.ts b/packages/server/src/live-hub.ts
+index 9d5e3856f..ed44c9e4b 100644
+--- a/packages/server/src/live-hub.ts
++++ b/packages/server/src/live-hub.ts
+@@ -120,7 +120,11 @@ export class LiveHub extends DurableObject<Env> {
+   /** A friends list: who's online, who's in a match and what they're doing (one call per list, however long). */
+   async presenceOf(ids: string[]): Promise<Record<string, Presence>> {
+     countCall("hub.friends");
+-    return this.board.presenceOf(ids.slice(0, FRIENDS.max), Date.now());
++    const now = Date.now();
++    const out: Record<string, Presence> = this.board.presenceOf(ids.slice(0, FRIENDS.max), now);
++    // (In Chess Town: where, for a friend's Visit.)
++    for (const [id, p] of Object.entries(out)) if (p.doing === "town") p.at = this.here.placeOf(id, now);
++    return out;
+   }
+ 
+   /** A lobby's report (a change, or its once-a-minute "still running"). */
+diff --git a/packages/server/src/live.ts b/packages/server/src/live.ts
+index 4e913c423..1def240b1 100644
+--- a/packages/server/src/live.ts
++++ b/packages/server/src/live.ts
+@@ -6,6 +6,8 @@ export interface Presence {
+   online: boolean;
+   busy: boolean;
+   doing?: Activity;
++  /** In Chess Town: the square they're on (live-hub.ts, from the town's beats). */
++  at?: { c: number; r: number };
+ }
+ import type { LiveMatchBoard } from "./lobby.ts";
+ 
+diff --git a/packages/server/src/town-here.ts b/packages/server/src/town-here.ts
+index 1d5701345..ef757437c 100644
+--- a/packages/server/src/town-here.ts
++++ b/packages/server/src/town-here.ts
+@@ -139,6 +139,12 @@ export class TownHere {
+     return this.here.has(id);
+   }
+ 
++  /** The square this account's pawn is on now (in a shop: its door's), or undefined: not in the town, or past its limit. */
++  placeOf(id: string, now: number): { c: number; r: number } | undefined {
++    const e = this.here.get(id);
++    return e && !TownHere.past(e, now) ? { c: e.c, r: e.r } : undefined;
++  }
++
+   /** Where this account sits in the town now (a park table and its stool, and which town), or null: not there, past its limit, or standing. */
+   seatOf(id: string, now: number): (HereSeat & { room: string }) | null {
+     const e = this.here.get(id);
+diff --git a/packages/server/test/town-here.test.ts b/packages/server/test/town-here.test.ts
+index f675b13c9..2efd8f923 100644
+--- a/packages/server/test/town-here.test.ts
++++ b/packages/server/test/town-here.test.ts
+@@ -274,5 +274,16 @@ describe("the town audit, S1 (Dec 4): a beat's square and seat are checked again
+     few.beat("a", "A", "town", at(1, 3), 5);
+     expect(few.view("town", 5, null).map((o) => o.id).sort()).toEqual(["a", "b"]);
+   });
+-});
+ 
++  it("where a friend's Visit goes: their square, a shop's door while they're in it; nowhere once they've left or are past their limit", () => {
++    const h = new TownHere();
++    h.beat("bo", "Bo", "town", at(12, 30), 0);
++    expect(h.placeOf("bo", 1000)).toEqual({ c: 12, r: 30 });
++    h.beat("bo", "Bo", "town", at(20, 9, 0, false, "ginger"), 2000);
++    expect(h.placeOf("bo", 2000)).toEqual({ c: 20, r: 9 });
++    expect(h.placeOf("bo", 2000 + TOWN_AFK.bootAfterSec * 1000)).toBeUndefined();
++    h.leave("bo");
++    expect(h.placeOf("bo", 2000)).toBeUndefined();
++    expect(h.placeOf("ann", 2000)).toBeUndefined();
++  });
++});

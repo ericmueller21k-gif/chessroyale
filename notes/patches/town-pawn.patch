@@ -1,0 +1,515 @@
+From 3295a0a3df67a340ecd5f3030ca7010ab14e48ac Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 21:03:30 +0000
+Subject: [PATCH] Your pawn in the town's bar opens your inventory
+
+Claude-Session: https://claude.ai/code/session_01JuCWRvS8s1R844zXALBNfq
+---
+ docs/areas/town-square.md                     |  6 +--
+ .../2027-01-01-town-inventory-button.md       | 10 ++++
+ e2e/global-chat.spec.ts                       | 16 +++---
+ e2e/town-controls.spec.ts                     | 19 ++++---
+ e2e/town-desktop.spec.ts                      | 25 ++++++----
+ packages/app/src/App.tsx                      |  2 +-
+ packages/app/src/i18n/town/de.json            |  2 -
+ packages/app/src/i18n/town/en.json            |  2 -
+ packages/app/src/i18n/town/es.json            |  2 -
+ packages/app/src/i18n/town/fr.json            |  2 -
+ packages/app/src/i18n/town/pt-BR.json         |  2 -
+ packages/app/src/i18n/town/ru.json            |  2 -
+ packages/app/src/town/Town.tsx                |  8 +--
+ packages/app/src/town/TownChatTools.tsx       | 50 ++++++++++++-------
+ packages/app/src/town/TownMap.tsx             |  2 +-
+ packages/app/src/town/town-chat.css           |  8 ++-
+ 16 files changed, 91 insertions(+), 67 deletions(-)
+ create mode 100644 docs/decisions/2027-01-01-town-inventory-button.md
+
+diff --git a/docs/areas/town-square.md b/docs/areas/town-square.md
+index 6ed15c4a5..dd6a65f5a 100644
+--- a/docs/areas/town-square.md
++++ b/docs/areas/town-square.md
+@@ -25,7 +25,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
+   while you walk round it (Eric's frame-rate rule, `docs/rules/eric.md`); a game with a bot loads it when it opens.
+ - **Layout.** A slim bar, then the world fills the rest of the screen. **A phone's bar (Nov 22, Eric: "I don't think we need the word
+   Chesstown here ... we should be adding more icons ... they should be the same as the main menu, so it's not confusing on mobile"):**
+-  the back button, then the map, the chat icon ("The chat log"), home's **Quests, Shop & crates and Friends** and the gear (Town
++  the back button, then your pawn (your inventory, Jan 1: [2027-01-01-town-inventory-button.md](../decisions/2027-01-01-town-inventory-button.md)), the chat icon ("The chat log"), home's **Quests, Shop & crates and Friends** and the gear (Town
+   settings), all in home's top bar's buttons (`.fd-icon-btn`, home's outline icons; `PageButtons` in `TownChatTools.tsx`, town.css); the
+   title ("Town square", a room's name) for screen readers only. Quests, Shop & crates and Friends (Play with friends' sheet) open over
+   the town as page layers (below), never leaving it. Home's sizes: 44 px buttons, 18 px margins, 10 px gaps (6 px below 430 px); seven
+@@ -1459,8 +1459,8 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
+     Colosseum): small at the box's top right (`mapShare` 26% on a phone, `mapShareComputer` 13% in a computer's frame, at most
+     `mapMaxPx`), `mapOpacity` 0.7, rounded; under the chat where the chat takes the whole top (a narrow frame). Drawn once a size to its
+     picture; each frame your dot is drawn over it on the map's own canvas, only when it moves (`MapDot`, `mapFrame`; Dec 6, round 3:
+-    until then an element moved by a transform). The map button (`TownChatTools`) turns it off and on,
+-    stored per device (`brc.townMap`, on by default), grayed inside a building. A tap opens it large in the middle (every boss home's
++    until then an element moved by a transform). Town settings' **Map** switch (`TownChatTools`; a button in the bar until Jan 1) turns it off and on,
++    stored per device (`brc.townMap`, on by default). A tap opens it large in the middle (every boss home's
+     chip portrait, the park (a small chessboard) and Colosseum icons, your dot, and since Dec 29 each one's name on a small dark plate
+     under it, the shop's over it: `town/map-names.ts` breaks a name onto two lines or moves its plate sideways where it would touch
+     another plate or face; [2026-12-29-town-map-names.md](../decisions/2026-12-29-town-map-names.md)); a tap anywhere closes it; a tap on the park's
+diff --git a/docs/decisions/2027-01-01-town-inventory-button.md b/docs/decisions/2027-01-01-town-inventory-button.md
+new file mode 100644
+index 000000000..2f138d861
+--- /dev/null
++++ b/docs/decisions/2027-01-01-town-inventory-button.md
+@@ -0,0 +1,10 @@
++# Your pawn in the town's bar opens your inventory (Jan 1, 2027)
++
++Eric: "I want to swap out this mini map … the mini map icon at the top for your inventory … maybe it's just a picture of your pawn … if you were running
++around town and you wanted to change equipment without leaving the town."
++
++- The bar's first button is your pawn as you wear it, on a phone and on a computer. It opens the inventory over the town, and its Back puts you where you
++  were. It works inside the shops too.
++- The small map stays in its corner.
++
++**My call:** the map can still be turned off, with a Map switch in Town settings.
+diff --git a/e2e/global-chat.spec.ts b/e2e/global-chat.spec.ts
+index 897b499e6..384512e28 100644
+--- a/e2e/global-chat.spec.ts
++++ b/e2e/global-chat.spec.ts
+@@ -326,13 +326,11 @@ for (const [w, h] of [
+     await expect(page.locator(".town-bar")).toHaveCount(0);
+     seen.town = await spots(page);
+     await shot("computer-town");
+-    // The tools work: the map turns off and on, the chat's mode moves on, Town settings opens and closes.
+-    const map = slot.getByRole("button", { name: "Map" });
+-    const shown = (await map.getAttribute("aria-pressed"))!;
+-    await map.click();
+-    await expect(map).toHaveAttribute("aria-pressed", shown === "true" ? "false" : "true");
+-    await map.click();
+-    await expect(map).toHaveAttribute("aria-pressed", shown);
++    // The tools work: your pawn opens your inventory over the town, the chat's mode moves on, Town settings opens and closes.
++    await slot.getByRole("button", { name: "Inventory" }).click();
++    await expect(page.getByTestId("town-layer")).toBeVisible();
++    await page.keyboard.press("Escape");
++    await expect(page.getByTestId("town-layer")).toHaveCount(0);
+     const mode = slot.locator(".tc-mode");
+     const was = (await mode.getAttribute("data-mode"))!;
+     await mode.click();
+@@ -344,10 +342,10 @@ for (const [w, h] of [
+     await expect(sheet.getByRole("radio").first()).toHaveAttribute("aria-checked", "true");
+     await sheet.getByRole("button", { name: "Close" }).click();
+     await expect(sheet).toBeHidden();
+-    // A room: the same column, TOWN in the slot, the map greyed (it's the town's).
++    // A room: the same column, TOWN in the slot, and your inventory there too.
+     await goIntoCircus(page);
+     await expect(slot.getByRole("heading", { name: "TOWN" })).toBeVisible();
+-    await expect(slot.getByRole("button", { name: "Map" })).toBeDisabled();
++    await expect(slot.getByRole("button", { name: "Inventory" })).toBeEnabled();
+     seen.room = await spots(page);
+     await shot("computer-room");
+     // Every screen: the column's box, FRIENDS, GLOBAL CHAT and the band, to the tenth of a pixel; the slot is one height.
+diff --git a/e2e/town-controls.spec.ts b/e2e/town-controls.spec.ts
+index 0070a4ad1..1ba85dbce 100644
+--- a/e2e/town-controls.spec.ts
++++ b/e2e/town-controls.spec.ts
+@@ -441,12 +441,19 @@ test("the minimap: on by default at the top right, your dot moving with you and
+   await expect.poll(async () => (await dot(page)).deg, { timeout: 3000 }).toBe(90);
+   expect((await cam(page)).base, "the arrow locked east in").toBe(90);
+ 
+-  // The button: off hides it (and its box goes, so the chips may use the corner), remembered on this device; on brings it back.
+-  const btn = page.getByRole("button", { name: "Map", exact: true });
+-  await expect(btn).toHaveAttribute("aria-pressed", "true");
+-  await btn.click();
++  // Town settings' switch: off hides it (and its box goes, so the chips may use the corner), remembered on this device; on brings it back.
++  const turn = async (from: boolean) => {
++    await page.getByRole("button", { name: "Town settings", exact: true }).click();
++    const sheet = page.getByRole("dialog", { name: "Town settings" });
++    const map = sheet.getByRole("switch", { name: "Map" });
++    await expect(map).toBeChecked({ checked: from });
++    await map.click();
++    await expect(map).toBeChecked({ checked: !from });
++    await sheet.getByRole("button", { name: "Close" }).click();
++    await expect(sheet).toHaveCount(0);
++  };
++  await turn(true);
+   await expect(small).toHaveCount(0);
+-  await expect(btn).toHaveAttribute("aria-pressed", "false");
+   // (Nov 25, round 2: the reload is a repeat visit, its pictures from whole pages, each empty until something reads it. Since Nov 28
+   // every visit's are: the build's baked files, town/baked.ts.)
+   type Kept = { __townPaint: () => { pictures: { baked: boolean } } };
+@@ -467,7 +474,7 @@ test("the minimap: on by default at the top right, your dot moving with you and
+       { timeout: 5000, message: "every chip shown has its face drawn" },
+     )
+     .toMatch(/^([1-9]\d*) of \1$/);
+-  await page.getByRole("button", { name: "Map", exact: true }).click();
++  await turn(false);
+   await expect(small).toBeVisible();
+ 
+   // A tap opens it large in the middle: the whole town, every boss home with its portrait, the Colosseum and the park, each with its name.
+diff --git a/e2e/town-desktop.spec.ts b/e2e/town-desktop.spec.ts
+index b5479470a..bf42a89c1 100644
+--- a/e2e/town-desktop.spec.ts
++++ b/e2e/town-desktop.spec.ts
+@@ -27,7 +27,7 @@ const ready = (p: Page) => townReady(p);
+ const onlyComputer = () => test.skip(test.info().project.name !== "desktop", "a computer's window: the desktop project");
+ 
+ /** The bar's parts and the box's, measured. */
+-const PARTS = { screen: ".town-screen", bar: ".town-bar", back: ".town-back", map: ".tm-toggle", chatBtn: ".tc-mode", quests: '.town-bar [aria-label="Quests"]', shop: '.town-bar [aria-label="Shop & crates"]', friends: ".town-bar .fd-top-friends", gear: '[aria-label="Town settings"]', box: ".town-box", canvas: "canvas.town-canvas", controls: ".town-controls", zoom: ".town-zoom", focus: ".town-recenter", chat: ".town-chat" } as const;
++const PARTS = { screen: ".town-screen", bar: ".town-bar", back: ".town-back", pawn: ".town-pawn", chatBtn: ".tc-mode", quests: '.town-bar [aria-label="Quests"]', shop: '.town-bar [aria-label="Shop & crates"]', friends: ".town-bar .fd-top-friends", gear: '[aria-label="Town settings"]', box: ".town-box", canvas: "canvas.town-canvas", controls: ".town-controls", zoom: ".town-zoom", focus: ".town-recenter", chat: ".town-chat" } as const;
+ async function parts(p: Page) {
+   // (One read of every box, as the page is now; a part that isn't there is null. Read one by one, each missing part waited the action
+   // timeout, 15 s: a computer has no bar, so 45 s a read.)
+@@ -75,7 +75,7 @@ for (const [w, h] of [[1280, 800], [1440, 900], [1920, 1080]] as const) {
+     await expect(page.getByRole("complementary", { name: "Live" })).toBeVisible();
+     await expect(page.getByRole("region", { name: "Global chat" })).toBeVisible();
+ 
+-    // No bar on a computer (Eric's mockup, Nov 7): "TOWN" and the town's tools (the chat icon, the gear and the map, everyone's since Nov 13) centered in the
++    // No bar on a computer (Eric's mockup, Nov 7): "TOWN" and the town's tools (your pawn, the chat icon and the gear, everyone's since Nov 13) centered in the
+     // right column's top slot, under it; the world fills the whole box.
+     await expect(page.locator(".town-bar")).toHaveCount(0);
+     const slot = (await box(page, ".rc-slot"))!;
+@@ -277,9 +277,9 @@ test("a phone's bar (Nov 22): back and home's six buttons fit a 320 px phone at
+   const bar = page.locator(".town-bar");
+   const boxes = (await bar.locator("button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }))) as Box[];
+   expect(boxes.length, "seven buttons").toBe(7);
+-  // (In home's order after back and the map: the chat (its label says its mode), Quests, Shop & crates, Friends (Play with friends), the gear.)
++  // (In home's order after back and your pawn (your inventory): the chat (its label says its mode), Quests, Shop & crates, Friends (Play with friends), the gear.)
+   const labels = await bar.locator("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
+-  expect([labels[0], labels[1], labels[3], labels[4], labels[6]]).toEqual(["Back", "Map", "Quests", "Shop & crates", "Town settings"]);
++  expect([labels[0], labels[1], labels[3], labels[4], labels[6]]).toEqual(["Back", "Inventory", "Quests", "Shop & crates", "Town settings"]);
+   expect(labels[2]).toMatch(/chat/i);
+   expect(labels[5]).toMatch(/^Play with friends/);
+   for (const [i, b] of boxes.entries()) {
+@@ -306,6 +306,11 @@ test("a phone's bar (Nov 22): back and home's six buttons fit a 320 px phone at
+   nearBox(await box(page, '[data-testid="town-layer"]'), [0, 0, 320, 568], 1, "the whole screen");
+   await layer.getByRole("button", { name: "Back" }).first().click();
+   await same("the shop's Back");
++  // Your pawn: your inventory over the town (Eric, Jan 1), and back in the same spot.
++  await bar.getByRole("button", { name: "Inventory" }).click();
++  await expect(layer.getByRole("tab", { name: "Inventory" })).toHaveAttribute("aria-selected", "true");
++  await layer.getByRole("button", { name: "Back" }).first().click();
++  await same("the inventory's Back");
+   // Play with friends (home's sheet): the back gesture closes it, not the town's "Leave Chess Town?".
+   await bar.getByRole("button", { name: /^Play with friends/ }).click();
+   await expect(layer.getByRole("dialog", { name: "Play with friends" })).toBeVisible();
+@@ -315,7 +320,7 @@ test("a phone's bar (Nov 22): back and home's six buttons fit a 320 px phone at
+ });
+ 
+ /**
+- * Phones and tablets: the town's boxes, with the frame absent: each is the whole screen, the bar's back button, map, chat icon, Quests, Shop & crates, Friends and
++ * Phones and tablets: the town's boxes, with the frame absent: each is the whole screen, the bar's back button, your pawn, chat icon, Quests, Shop & crates, Friends and
+  * gear, the world, the arrow keys over the zoom pair and the focus button (Eric, Nov 4: the pair and the focus button 27 px and 57 px
+  * wide, 87 px together with the keys' width, right-aligned: town-arrow-keys-v3), and the chat box. The bar, the world and the chat box
+  * are main's (5e70aeed), to the pixel (the bar's buttons since Nov 22: back and home's six, measured then); the controls' boxes are the arrow keys' layout at a touch screen's 44 px (Dec 4: 140 × 142, the same corner; they were 87 × 90). Measured the same way (`devices["iPhone 13"]`
+@@ -326,7 +331,7 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
+     screen: [0, 0, 390, 844],
+     bar: [0, 0, 390, 52],
+     back: [18, 3.5, 44, 44],
+-    map: [78, 3.5, 44, 44],
++    pawn: [78, 3.5, 44, 44],
+     chatBtn: [128, 3.5, 44, 44],
+     quests: [178, 3.5, 44, 44],
+     shop: [228, 3.5, 44, 44],
+@@ -343,7 +348,7 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
+     screen: [0, 0, 430, 932],
+     bar: [0, 0, 430, 52],
+     back: [18, 3.5, 44, 44],
+-    map: [98, 3.5, 44, 44],
++    pawn: [98, 3.5, 44, 44],
+     chatBtn: [152, 3.5, 44, 44],
+     quests: [206, 3.5, 44, 44],
+     shop: [260, 3.5, 44, 44],
+@@ -360,7 +365,7 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
+     screen: [0, 0, 768, 1024],
+     bar: [0, 0, 768, 52],
+     back: [18, 3.5, 44, 44],
+-    map: [436, 3.5, 44, 44],
++    pawn: [436, 3.5, 44, 44],
+     chatBtn: [490, 3.5, 44, 44],
+     quests: [544, 3.5, 44, 44],
+     shop: [598, 3.5, 44, 44],
+@@ -377,7 +382,7 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
+     screen: [0, 0, 1024, 768],
+     bar: [0, 0, 1024, 52],
+     back: [18, 3.5, 44, 44],
+-    map: [692, 3.5, 44, 44],
++    pawn: [692, 3.5, 44, 44],
+     chatBtn: [746, 3.5, 44, 44],
+     quests: [800, 3.5, 44, 44],
+     shop: [854, 3.5, 44, 44],
+@@ -403,7 +408,7 @@ test("phones and tablets: the town's boxes are main's at 390 × 844, 430 × 932,
+     await expect(page.locator(".fd-root, .fd-side, .fd-right"), `${size}: no frame`).toHaveCount(0);
+     const t = await parts(page);
+     for (const k of Object.keys(PARTS) as (keyof typeof PARTS)[]) nearBox(t[k], MAIN[size]![k], 0.6, `${size}: ${k}`);
+-    // (Since Nov 22 the bar is back, then home's buttons: the map, the chat, Quests, Shop & crates, Friends and the gear, together at the right.)
++    // (Since Nov 22 the bar is back, then your pawn and home's buttons: the chat, Quests, Shop & crates, Friends and the gear, together at the right.)
+     await expect(page.locator(".town-bar h1"), `${size}: the title for screen readers only`).toHaveClass(/town-sr-title/);
+     expect(Math.abs(t.gear[0] + t.gear[2] - (w - 18)), `${size}: the gear at the right end`).toBeLessThanOrEqual(1);
+     await ctx.close();
+diff --git a/packages/app/src/App.tsx b/packages/app/src/App.tsx
+index 862424eb6..d0bc26a39 100644
+--- a/packages/app/src/App.tsx
++++ b/packages/app/src/App.tsx
+@@ -3983,7 +3983,7 @@ export function App() {
+             <TownPage
+               framed={townFramed}
+               layer={layer}
+-              pages={{ quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
++              pages={{ inventory: townNav.inventory!, quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
+               // (Out of the town while your party's floor is on its way in: out of the floor too.)
+               askLeave={match ? (dest, go) => askLeave(dest, () => (leave(), go())) : askLeave}
+               seat={townSeat}
+diff --git a/packages/app/src/i18n/town/de.json b/packages/app/src/i18n/town/de.json
+index 3b38905da..3973672fd 100644
+--- a/packages/app/src/i18n/town/de.json
++++ b/packages/app/src/i18n/town/de.json
+@@ -180,8 +180,6 @@
+   "town.quests": "Ziele",
+   "town.friendsNew": "Mit Freunden spielen, {n} neu",
+   "town.map": "Karte",
+-  "town.hideMap": "Karte ausblenden",
+-  "town.showMap": "Karte zeigen",
+   "town.settings": "Dorf-Optionen",
+   "town.chat": "Chat",
+   "town.openMap": "Karte öffnen",
+diff --git a/packages/app/src/i18n/town/en.json b/packages/app/src/i18n/town/en.json
+index 65192ad06..c7d373f66 100644
+--- a/packages/app/src/i18n/town/en.json
++++ b/packages/app/src/i18n/town/en.json
+@@ -180,8 +180,6 @@
+   "town.quests": "Quests",
+   "town.friendsNew": "Play with friends, {n} new",
+   "town.map": "Map",
+-  "town.hideMap": "Hide the map",
+-  "town.showMap": "Show the map",
+   "town.settings": "Town settings",
+   "town.chat": "Chat",
+   "town.openMap": "Open the map",
+diff --git a/packages/app/src/i18n/town/es.json b/packages/app/src/i18n/town/es.json
+index fdb54fffb..c326b54a0 100644
+--- a/packages/app/src/i18n/town/es.json
++++ b/packages/app/src/i18n/town/es.json
+@@ -180,8 +180,6 @@
+   "town.quests": "Misiones",
+   "town.friendsNew": "Con amigos, {n} sin ver",
+   "town.map": "Mapa",
+-  "town.hideMap": "Ocultar el mapa",
+-  "town.showMap": "Mostrar el mapa",
+   "town.settings": "Ajustes de la villa",
+   "town.chat": "Chat",
+   "town.openMap": "Abrir el mapa",
+diff --git a/packages/app/src/i18n/town/fr.json b/packages/app/src/i18n/town/fr.json
+index 8a9a4c1f7..ff5ce837f 100644
+--- a/packages/app/src/i18n/town/fr.json
++++ b/packages/app/src/i18n/town/fr.json
+@@ -180,8 +180,6 @@
+   "town.quests": "Quêtes",
+   "town.friendsNew": "Entre amis, {n} en attente",
+   "town.map": "Carte",
+-  "town.hideMap": "Masquer la carte",
+-  "town.showMap": "Afficher la carte",
+   "town.settings": "Options de la ville",
+   "town.chat": "Chat",
+   "town.openMap": "Ouvrir la carte",
+diff --git a/packages/app/src/i18n/town/pt-BR.json b/packages/app/src/i18n/town/pt-BR.json
+index cf7b7104d..9108f5ef3 100644
+--- a/packages/app/src/i18n/town/pt-BR.json
++++ b/packages/app/src/i18n/town/pt-BR.json
+@@ -180,8 +180,6 @@
+   "town.quests": "Missões",
+   "town.friendsNew": "Jogar com amigos, {n} novos",
+   "town.map": "Mapa",
+-  "town.hideMap": "Esconder o mapa",
+-  "town.showMap": "Mostrar o mapa",
+   "town.settings": "Ajustes da vila",
+   "town.chat": "Chat",
+   "town.openMap": "Abrir o mapa",
+diff --git a/packages/app/src/i18n/town/ru.json b/packages/app/src/i18n/town/ru.json
+index b761e5964..ce2edd413 100644
+--- a/packages/app/src/i18n/town/ru.json
++++ b/packages/app/src/i18n/town/ru.json
+@@ -180,8 +180,6 @@
+   "town.quests": "Задания",
+   "town.friendsNew": "Играть с друзьями, новых: {n}",
+   "town.map": "Карта",
+-  "town.hideMap": "Скрыть карту",
+-  "town.showMap": "Показать карту",
+   "town.settings": "Настройки города",
+   "town.chat": "Чат",
+   "town.openMap": "Открыть карту",
+diff --git a/packages/app/src/town/Town.tsx b/packages/app/src/town/Town.tsx
+index af81d7168..60a44c691 100644
+--- a/packages/app/src/town/Town.tsx
++++ b/packages/app/src/town/Town.tsx
+@@ -1514,17 +1514,17 @@ export function TownScreen({
+ 
+   return (
+     <div class={framed ? "town-screen in-frame" : "town-screen"}>
+-      {/* On a computer (in the frame) the bar is gone (Eric, Nov 7): the map, chat and settings buttons are in the right column's top slot,
++      {/* On a computer (in the frame) the bar is gone (Eric, Nov 7): your pawn, chat and settings buttons are in the right column's top slot,
+           under "TOWN" (FrontMenu.tsx RightPanel), in the town and in its rooms; a room's door card (Go out) and the side menu lead out. */}
+       {framed ? (
+         <>
+           {/* (The page's title stays for screen readers.) */}
+           <h1 class="town-sr-title">{inside ? placeName(inside.room.def.home) : t("town.square")}</h1>
+-          {slot && createPortal(<TownChatTools map mapDisabled={!!inside} />, slot)}
++          {slot && createPortal(<TownChatTools pages={pages} />, slot)}
+         </>
+       ) : (
+         // A phone's bar (Eric, Nov 22: "I don't think we need the word Chesstown here ... we should be adding more icons ... they should be the
+-        // same as the main menu"): back, then the map, the chat, home's Quests, Shop & crates and Friends, and the gear, in home's top bar's
++        // same as the main menu"): back, then your pawn (your inventory, Jan 1), the chat, home's Quests, Shop & crates and Friends, and the gear, in home's top bar's
+         // buttons. The title is gone from sight (kept for screen readers). Inside a room too.
+         <header class="town-bar">
+           {/* (Inside a shop, back takes you out to the town square.) */}
+@@ -1536,7 +1536,7 @@ export function TownScreen({
+           </button>
+           {/* (Inside a shop, the shop's name: "Babur's Circus"; Nov 2.) */}
+           <h1 class="town-sr-title">{inside ? placeName(inside.room.def.home) : t("town.square")}</h1>
+-          <TownChatTools map mapDisabled={!!inside} pages={pages} />
++          <TownChatTools bar pages={pages} />
+         </header>
+       )}
+       <div class={inside ? "town-box town-inside" : "town-box"} ref={box}>
+diff --git a/packages/app/src/town/TownChatTools.tsx b/packages/app/src/town/TownChatTools.tsx
+index 6f83fa7a3..2e00c1974 100644
+--- a/packages/app/src/town/TownChatTools.tsx
++++ b/packages/app/src/town/TownChatTools.tsx
+@@ -15,9 +15,11 @@ import { t, told } from "../i18n/index.ts";
+ import { CHAT_BACKGROUND_LABEL, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, chatBackground, chatMode, nextChatMode, onChatBackground, onChatMode, setChatBackground, setChatMode, type ChatMode } from "./chat.ts";
+ import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, namesNote, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
+ import { mapOn, onMapOn, setMapOn } from "./minimap.ts";
+-import { FriendsIcon, GearIcon as HomeGearIcon, ShopIcon } from "../components/FrontDoor.tsx";
++import { DressedPawn, FriendsIcon, GearIcon as HomeGearIcon, ShopIcon } from "../components/FrontDoor.tsx";
+ import { QuestsBarIcon, QuestsDot } from "../components/QuestsOverlay.tsx";
+ import { questsForYou } from "../quests.ts";
++import { account } from "../account.ts";
++import { useAccount } from "../screens/Profile.tsx";
+ import { friendsBadge, useFriends } from "../friends.ts";
+ import "./town-chat.css";
+ 
+@@ -73,14 +75,10 @@ function ChatIcon({ mode }: { mode: ChatMode }) {
+   );
+ }
+ 
+-/**
+- * The map button (the street town, Nov 5; Eric: "Another icon [with our other icons] … click it, it turns it off"): a folded map, lit (green)
+- * while the minimap shows, gray while it's off; a tap turns it. Remembered per device (minimap.ts), on by default. Grayed inside a building
+- * (the map is the town's), never hidden.
+- */
+-function MapIcon({ on }: { on: boolean }) {
++/** The dungeon's map button: a folded map. (The town's turns off in Town settings since Jan 1.) */
++function MapIcon() {
+   return (
+-    <svg class={`tm-btn-icon${on ? " lit" : ""}`} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
++    <svg class="tm-btn-icon lit" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+       <path class="tm-btn-sheet" d="M3 6.2 8.6 4l6.8 2.4L21 4.3v13.5l-5.6 2.2-6.8-2.4L3 19.7z" />
+       <path class="tm-btn-fold" d="M8.6 4v13.6M15.4 6.4V20" />
+       <circle class="tm-btn-dot" cx="12" cy="11.6" r="1.9" />
+@@ -90,6 +88,8 @@ function MapIcon({ on }: { on: boolean }) {
+ 
+ /** A phone's town bar's pages (Nov 22): each opens over the town (App.tsx's town layer). */
+ export interface TownPages {
++  /** Your inventory: the first button, in the town and its buildings, on every device (Eric, Jan 1: "change equipment without leaving the town"). */
++  inventory: () => void;
+   quests: () => void;
+   shop: () => void;
+   friends: () => void;
+@@ -132,7 +132,7 @@ export function DungeonTools({ onMap, mapDisabled }: { onMap: () => void; mapDis
+   return (
+     <div class="town-tools">
+       <button type="button" class="town-tool tm-toggle" aria-label={t("dungeon.mapOfDungeon")} title={t("dungeon.openMap")} disabled={mapDisabled} onClick={onMap}>
+-        <MapIcon on />
++        <MapIcon />
+       </button>
+       <button type="button" class="town-tool tc-mode" aria-label={t("dungeon.townChat")} title={t("dungeon.townChatThere")} disabled>
+         <ChatIcon mode="off" />
+@@ -144,25 +144,26 @@ export function DungeonTools({ onMap, mapDisabled }: { onMap: () => void; mapDis
+   );
+ }
+ 
+-export function TownChatTools({ map = false, mapDisabled = false, pages }: { map?: boolean; mapDisabled?: boolean; pages?: TownPages }) {
++/** `bar`: a phone's bar, in home's buttons and with home's Quests, Shop & crates and Friends. */
++export function TownChatTools({ bar = false, pages }: { bar?: boolean; pages?: TownPages }) {
+   const mode = useChatMode();
++  useAccount();
+   const [open, setOpen] = useState(false);
+-  const [mapShown, setMapShown] = useState(mapOn);
+-  useLayoutEffect(() => onMapOn(() => setMapShown(mapOn())), []);
++  const btn = `town-tool${bar ? " fd-icon-btn" : ""}`;
+   return (
+     <div class="town-tools">
+-      {map && (
+-        <button type="button" class={`town-tool tm-toggle${pages ? " fd-icon-btn" : ""}`} aria-label={t("town.map")} aria-pressed={mapShown} title={mapShown ? t("town.hideMap") : t("town.showMap")} disabled={mapDisabled} onClick={() => setMapOn(!mapShown)}>
+-          <MapIcon on={mapShown} />
++      {pages && (
++        <button type="button" class={`${btn} town-pawn`} aria-label={t("menu.inventory")} title={t("menu.inventory")} onClick={pages.inventory}>
++          <DressedPawn size="ring" look={account().profile?.locker?.look} own />
+         </button>
+       )}
+-      <button type="button" class={`town-tool tc-mode${pages ? " fd-icon-btn" : ""}`} data-mode={mode} aria-label={told("town", CHAT_MODE_LABEL[mode])} title={told("town", CHAT_MODE_LABEL[mode])} onClick={() => setChatMode(nextChatMode(mode))}>
++      <button type="button" class={`${btn} tc-mode`} data-mode={mode} aria-label={told("town", CHAT_MODE_LABEL[mode])} title={told("town", CHAT_MODE_LABEL[mode])} onClick={() => setChatMode(nextChatMode(mode))}>
+         <ChatIcon mode={mode} />
+       </button>
+-      {pages && <PageButtons pages={pages} />}
++      {bar && pages && <PageButtons pages={pages} />}
+       {/* (A phone's bar: home's gear, as its other buttons are home's.) */}
+-      <button type="button" class={`town-tool${pages ? " fd-icon-btn" : ""}`} aria-label={t("town.settings")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+-        {pages ? <HomeGearIcon /> : <GearIcon size={22} />}
++      <button type="button" class={btn} aria-label={t("town.settings")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
++        {bar ? <HomeGearIcon /> : <GearIcon size={22} />}
+       </button>
+       {/* (Over everything: on a computer the tools sit in the right column's slot, so the sheet goes to the page's top.) */}
+       {open && createPortal(<Settings mode={mode} onClose={() => setOpen(false)} />, document.body)}
+@@ -174,6 +175,8 @@ export function TownChatTools({ map = false, mapDisabled = false, pages }: { map
+ function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
+   const background = useChatBackground();
+   const names = useNamesMode();
++  const [map, setMap] = useState(mapOn);
++  useLayoutEffect(() => onMapOn(() => setMap(mapOn())), []);
+   // (A layout effect: an Escape pressed straight after the open is heard.)
+   useLayoutEffect(() => {
+     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+@@ -209,6 +212,15 @@ function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
+             </span>
+           </button>
+         </div>
++        {/* The small map in the corner (its button was in the bar until Jan 1). */}
++        <div class="mm-list">
++          <button type="button" class="mm-item" role="switch" aria-checked={map} onClick={() => setMapOn(!map)}>
++            <span class="mm-item-label">{t("town.map")}</span>
++            <span class={`mm-switch${map ? " on" : ""}`} aria-hidden="true">
++              {t(map ? "town.on" : "town.modeOff")}
++            </span>
++          </button>
++        </div>
+         {/* Names (Oct 28): who shows a name tag, under Chat. */}
+         <div class="mm-list" role="radiogroup" aria-label={told("town", NAMES_LABEL)} aria-describedby="town-names-note">
+           <p class="town-set-head" aria-hidden="true">
+diff --git a/packages/app/src/town/TownMap.tsx b/packages/app/src/town/TownMap.tsx
+index e587945da..8b63dc3bb 100644
+--- a/packages/app/src/town/TownMap.tsx
++++ b/packages/app/src/town/TownMap.tsx
+@@ -8,7 +8,7 @@
+  * the park's icon walks you to the park (Nov 27); the shop (Dec 17) is a block as the homes are, and on the large map the bar's shop bag
+  * in a ring, a tap on it walking you to the shop's door (`onHome("shop")`). While the Holiday Dungeon is open (Dec 18, `dungeon`:
+  * dungeon-gate.ts) the large map marks its gate with a wreath in a ring, a tap on it walking you to the gate (`onHome("dungeon")`).
+- * The map button in the town's icon row (TownChatTools) turns it off and on (per device; on by default). Street town only.
++ * Town settings' Map switch (TownChatTools) turns it off and on (per device; on by default). Street town only.
+  */
+ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+ import { OnTop } from "../back-steps.ts";
+diff --git a/packages/app/src/town/town-chat.css b/packages/app/src/town/town-chat.css
+index 043d64ca2..ed4ac73bf 100644
+--- a/packages/app/src/town/town-chat.css
++++ b/packages/app/src/town/town-chat.css
+@@ -450,8 +450,12 @@
+   font: 600 12px/1.35 Archivo, sans-serif;
+   color: #6b6455;
+ }
+-/* The map button (the street town; TownChatTools.tsx): a folded map, its sheet green while the minimap shows, gray while it's off; greyed
+-   inside a building. */
++/* Your pawn, dressed (the town's first button, your inventory; TownChatTools.tsx). A little smaller than the side menu's, whole in its button. */
++.town-pawn .fd-pawn-ring {
++  width: 30px;
++  height: 30px;
++}
++/* The dungeon's map button (TownChatTools.tsx DungeonTools): a folded map. */
+ .tm-btn-icon {
+   display: block;
+ }
+-- 
+2.43.0
+

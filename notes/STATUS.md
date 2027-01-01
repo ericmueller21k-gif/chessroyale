@@ -18,6 +18,19 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+### Jan 1, 22:10Z: the tutorials for everyone, the town's pawn button, Visit, the walkthrough's new cards
+
+- **Main** e589a9334 (#2030: Rush as admins' 4th home card, sign-out ends at Sign in): live, whole run green.
+- **#2031** the tutorials on for everyone, head 1920179ec (whole run on). First whole run (c6684c35a): 2,628 passed, 2 failed (admin-tools.spec:55, which
+  still expected the tutorials to be an admin tool: fixed), 1 flaky (languages-shop at languages-guard:199: ran out of its 444 s). Merge, look live as a new
+  account, then **tell Eric his friend can come in** and that this replaces the straight-in start.
+- **Town PR, next:** pawn button (inventory) in place of the map icon + Visit on the friends page. `patches/town-pawn.patch`, then `patches/town-visit.patch`, both
+  on c6684c35a. Sign in both players in any town e2e: a guest only watches, and nobody sees them.
+- **Walkthrough cards** (`patches/walkthrough-cards.patch`, on c6684c35a): Handbook and Play anywhere as middle cards, the crates step out. Tests passed.
+- **Then** the brand-new-account playthrough on phone and computer.
+- **Waiting for Eric:** turn on for everyone the six bosses, the Holiday Dungeon, Auto chess against people, the blacksmith (not before his yes); the
+  anti-cheat input, with #2029 held until then.
+
 - **Jan 1, 20:28Z. #2030 merged** (e589a9334; 534 passed, 0 failed, 0 retries). Next: live look, main's whole run, tell Eric with a picture. He's adding a friend as a tester: email in the Access policy, One-time PIN turned on as a login method (it was Cloudflare-account only), and the same email on /admin/testers for 50,000 coins; a password account's coins wait for the emailed code.
 
 - **Jan 1, 20:10Z. Eric's three asks (messages 304 to 306).**
