@@ -459,6 +459,10 @@ describe("squads lobby: the final, Armageddon and visibility", () => {
     const arm = L.last(solo, "match")!.match as NetSquadsMatch;
     expect(arm.state).toBe("armageddon");
     expect(arm.drawnFinal).toBeDefined();
+    // The time to pick a color begins once the last half has been shown (Dec 31).
+    const shown = L.last(solo, "half")!.match.startsAt! - L.now;
+    expect(shown).toBeGreaterThan(4000);
+    expect(arm.armageddonChoice!.until - L.now).toBe(shown + SQUADS.armageddonIntroSeconds * 1000);
     const chooser = arm.armageddonChoice!.chooser;
     const chooserSquad = fin.m.sides[chooser].seats.includes(red[0]!) ? red : blue;
     const otherSquad = chooserSquad === red ? blue : red;
@@ -467,7 +471,7 @@ describe("squads lobby: the final, Armageddon and visibility", () => {
     expect(L.core.match("r2m0")!.arm!.colour).toBeNull();
     L.core.message(chooserSquad[0]!, { t: "armageddon", key: "r2m0", colour: "w" });
     expect(L.core.match("r2m0")!.arm!.colour).toBe("w");
-    L.advance(SQUADS.armageddonIntroSeconds * 1000 + 10);
+    L.advance(shown + SQUADS.armageddonIntroSeconds * 1000 + 10);
     const a = L.core.match("r2m0")!;
     expect(a.m.armageddon).toBe(true);
     expect(a.m.boards[0]!.white).toBe(chooser);
