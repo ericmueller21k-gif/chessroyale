@@ -33,3 +33,8 @@ Branch `claude/case-reader`. Code: `packages/anticheat/src/case-reader/` (the re
 - Learning the numbers, the bar, and switching each story on alone: waits for the learn and choose players.
 - The first gate that decides who gets Maia's two extra levels, and how many engine users it loses.
 - The crowd's modes: the input has a place for the room's picks, the reader doesn't read them yet.
+
+## First reading of real games (Jan 1, 02:16Z): honest side only
+Part 1: 100 unmarked learn players, up to 30 games each, 323 counted moves a player. Hand-set numbers, nothing fitted. No engine users yet, so nothing here says it catches anyone, and 100 players are too few for an honest rate.
+- **Maia alone holds up as the person.** Over 32,291 moves, mistakes seen / expected: 31.5% / 33.4%. At hard moments (a mistake expected 60 to 90% of the time) people err about 3 points less than it says, so the gap found in today's rule isn't in this reader. Furthest off for strong players (2400+: 22.2% / 26.9%) and the prepared tag (22.9% / 26.7%).
+- **Evidence on honest players** (log odds, highest of 100): plain sum 8.9, the full reader 0.9. Prepared tag 7.5 against 0.0 (only 4 players); strong 8.9 against 0.8 (16 players). The plain sum's false alarms come from strong players; averaging over strength removes them. The full reader halves its log odds (trust 0.5) and the plain sum doesn't, so part of the difference is scale. The fair comparison is how many it catches at the same honest count, and that needs the planted players.
