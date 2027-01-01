@@ -7,6 +7,7 @@
  *     honest sets. A marked one is kept as a player of its own set, "marked", in learn and choose alone.
  *   - `cut <name> <sets> <from> <to> <shards>` (exam1, exam2: its two parts): games `from` to `to` of those sets' players as a plan (score.ts reads it): places in the
  *     public file and random numbers, never a name, a mark or a set.
+ *     `kept`: the part of choose kept for one test alone (KEPT).
  *   - `marks <sets>`: the numbers of those sets' marked players and the days they were looked up.
  *   - `table <sets>`: those sets' player table (random number, set, band, clock, rows, weight; never a mark), sealed to each key in PEOPLE_PUB.
  */
@@ -29,6 +30,8 @@ const GAMES = 30;
 /** Shorter games have next to nothing to judge. */
 const MIN_PLIES = 24;
 export const BANDS = [0, 1000, 1200, 1500, 1800, 2100, 2400, 4000];
+/** Unmarked choose players kept for one clean test of the 50 v 50 rule (the set "kept"): the lowest random numbers, left out of every other part and table. */
+export const KEPT = 250;
 const CLOCKS = ["1+1", "bullet", "blitz", "rapid"] as const;
 type Clock = (typeof CLOCKS)[number];
 type Tag = "new" | "improver" | "prepared" | "strong" | "titled";
@@ -215,19 +218,27 @@ async function labels(): Promise<void> {
   console.log((["clean", "marked", "closed", "missing"] as const).map((m) => `${m} ${v.filter((x) => x.mark === m).length}`).join(", "));
 }
 
+/** `choose` as two sets that never share a player: "kept", its KEPT unmarked players with the lowest random numbers, and "choose", the rest. */
+export function keepBack<T extends { p: number; set: string; mark: { mark: string } }>(all: T[], sets: string[]): T[] {
+  const kept = new Set(all.filter((x) => x.set === "choose" && x.mark.mark !== "marked").map((x) => x.p).sort((a, b) => a - b).slice(0, KEPT));
+  return all.filter((x) => sets.includes(kept.has(x.p) ? "kept" : x.set));
+}
+
 /** The players a set really has: honest rows without the marked, closed or missing; a new account's row only when Lichess says it is one. */
-function chosen(sets: string[]): (Person & { mark: Mark; isNew: boolean })[] {
+function chosen(asked: string[]): (Person & { mark: Mark; isNew: boolean })[] {
+  const sets = asked.map((s) => (s === "kept" ? "choose" : s));
   const marks = load_<Record<string, Mark>>("marks.json");
   const start = Date.parse(`${MONTH}-01T00:00:00Z`);
   // (A player another helper listed after the draw leaves the exam too; learn and choose stay as their first plans had them.)
   const used = usedTags();
-  return load_<Person[]>("people.json").flatMap((x) => {
+  const all = load_<Person[]>("people.json").flatMap((x) => {
     const mark = marks[x.key];
     if (!mark || !(sets.includes(x.set) || sets.includes(x.set + x.part)) || mark.mark === "closed" || mark.mark === "missing" || (x.set === "exam" && (mark.mark === "marked" || used.has(usedTag(x.key))))) return [];
     const isNew = (mark.created ?? 0) >= start;
     if (x.extra === "new" && !isNew) return [];
     return [{ ...x, mark, isNew, tags: x.tags.filter((t) => t !== "new" || isNew) }];
   });
+  return keepBack(all, [...asked, ...(sets.some((s) => s.startsWith("exam")) ? ["exam"] : [])]);
 }
 
 export function sides(x: Pick<Person, "p" | "rows" | "from"> & { isNew: boolean }, from: number, to: number): { r: Row; s: Planned }[] {
@@ -255,6 +266,8 @@ export function sides(x: Pick<Person, "p" | "rows" | "from"> & { isNew: boolean 
 function writePlan(name: string, sets: string[], from: number, to: number, shards: number): void {
   // (ALT_ONLY: those with the second engine's read, who go on past the first games. PLAYERS, SKIP: a part of them, in the order of their random numbers, so it's as mixed as the whole.)
   // (A plan never says who is marked: they go in one mixed part, MIXED=1, with the last HOLD unmarked players; every other part has none.)
+  // (LEVELS: Maia at these strengths instead of around the game's; NO_ALT: no second engine.)
+  const levels = process.env.LEVELS?.split(",").map(Number);
   const able = chosen(sets).filter((x) => x.rows.length - x.from >= to && (!process.env.ALT_ONLY || x.alt)).sort((x, y) => x.p - y.p);
   const marked = able.filter((x) => x.mark.mark === "marked");
   const honest = able.filter((x) => x.mark.mark !== "marked");
@@ -262,10 +275,10 @@ function writePlan(name: string, sets: string[], from: number, to: number, shard
   if (marked.length > hold / 5) throw new Error(`${marked.length} marked players need a HOLD of ${marked.length * 5} or more`);
   const cut = marked.length ? honest.length - hold : honest.length;
   const who = process.env.MIXED ? [...marked, ...honest.slice(cut)] : honest.slice(0, cut).slice(num("SKIP", 0), num("SKIP", 0) + num("PLAYERS", 1e9));
-  const list = who.flatMap((x) => sides(x, from, to)).sort((a, b) => a.r[6] - b.r[6] || a.r[7] - b.r[7]);
+  const list = who.flatMap((x) => sides(x, from, to)).map(({ r, s }) => ({ r, s: levels ? { ...s, lv: levels } : s })).sort((a, b) => a.r[6] - b.r[6] || a.r[7] - b.r[7]);
   const cost = (x: { r: Row }) => 10 + Math.min(80, x.r[9]);
   const total = list.reduce((t, x) => t + cost(x), 0);
-  const alt = new Set(who.filter((x) => x.alt).map((x) => x.p));
+  const alt = new Set(who.filter((x) => x.alt && !process.env.NO_ALT).map((x) => x.p));
   let at = 0;
   const rows: PlanRow[] = list.map((x) => {
     const shard = Math.min(shards - 1, Math.floor((at / total) * shards));
