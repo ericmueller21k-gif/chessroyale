@@ -37,5 +37,14 @@ Two at a time from here on, what ships soonest first. Bring one back with a mess
 ## Weekly Cup: session_01JuCWRvVwKi8PHCK3Q5ZajN
 Approved at 0ef11a7e3. When #2006 and #2004 are in main: merge main once, suites, push, then the PR (notes/pr-body-anticheat-modes.md, full-e2e).
 
+## Ideas: session_01JuCWRsQqeitAY9iJ8E9GAB
+1. Read July (duel helper, `STORED=1 SEAT=flat`, once) and June at 12 games against the rule in the handoff above. If either fails, drop it. If both pass, build it logged only after the duel helper's PR, by the design already sent.
+2. Before it ever counts for anything: price the 340 as if their rating deviation were 200. The checker found that reading somebody 400 too high raises the "which move" part (highest honest game 2.8 → 7.0 against a bar of 9; 38 people). New accounts are read that way, and nobody has tested them. Needs Maia only, no judging; about 52,000 positions at roughly 80 ms, so a good hour on one core.
+3. Rerun both Readers from move 15 on all of the people helper's learn players (their lines, `SAMPLE=people`, then `finds.ts`), for the joint count.
+4. The pattern of odd openings (number 4 of the opening section), once, on the same players.
+5. Ask why the live check judges only about 4.7 moves a game from move 15: it limits every reading that starts there.
+6. Helper A's rerun when my 45 players near 2200 have 25 games or more. 1,000 of 2,250 games are judged, and it runs on by itself. That cache has player names, so it can't go on GitHub: a container restart loses it, and `data.ts` with IDEAS_SET=2200 makes it again in about 4 hours.
+(Director: step 5 goes ahead of step 4.)
+
 ## Done and archived
 O1, O2 (the opening check's numbers), the Cup's reviewer, the full file's reviewer.

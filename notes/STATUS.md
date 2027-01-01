@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:32Z.** The exam helper (session_01JuCWRsb82UXtJx5iJxaQgE) is back with a new key (7636b895ef66; confirmed to the people helper for part 1, learn and choose, never the exam). Sealed copies here of the people, Cup and exam helpers' keys: all three open. They sit in my scratchpad only.
+  - **Squads: flat positions count as good finds** (11 of 207 honest matches at watch, 1 of 161 without them): its own PR by the Squads lane after #2007, crowd modes only, reviewed.
+  - Ideas: the joint count is 143 honest people, nobody over 20 to 1 on either Reader.
 - **Jan 1, 02:30Z.** #2000's Portuguese line fixed: 81987cd90, its whole run is queued (watcher bain8dsjq). Crowd watch abaa8a831: reviewer says SHIP; PR after the full file merges.
   - **Keys:** case reader B's and the exam helper's private keys went with their archived machines. Choose: B's share is sealed again to a new key when needed. The exam: my key still opens it, so I run it (or a fresh helper with a new key). The people, crowd, J4 and Cup helpers each send me their key sealed to my public key before 02:45Z. **Rule from now on: before archiving a helper that reads sealed files, get its key sealed first.**
   - People part 1: 3,000 sides, 48 unreadable (1.6%), 16.9 s a side; the rest about 135 runner-hours after the last cut: starts only on my word. `choice.ts` still has the clock error (branches duel, honest-edge, sum).
