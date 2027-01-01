@@ -41,10 +41,10 @@ const over = (window: number, o: Option): Option => ({ ...o, window });
 const bar = (least: number): Option => ({ rule: (v) => { const t = v.today(); return t.games >= s.release.games && t.moves >= s.release.moves && t.person >= least; } });
 const sum = (far: number, games: number, counted: number, hottest = Infinity): Option => ({ rule: ({ x }) => x.games >= games && x.counted >= counted && x.every <= -far && x.hottest <= hottest });
 /** A person likelier by `least` than each of three engine users, as today's rule: on every move, on 3 in 10, and on every move of a third (or half) of the games. */
-const three = (least: number, games: number, counted: number, some: "third" | "half", hottest = Infinity, late = -Infinity): Option => ({
-  rule: (v) => v.x.games >= games && v.x.counted >= counted && Math.max(v.x.every, v.x.part, v.x[some]) <= -least && v.x.hottest <= hottest && (late === -Infinity || Math.max(v.late().every, v.late().part) <= -late),
+const three = (least: number, games: number, counted: number, some: "third" | "half", hottest = Infinity, late = -Infinity, part = least): Option => ({
+  rule: (v) => v.x.games >= games && v.x.counted >= counted && Math.max(v.x.every, v.x[some]) <= -least && v.x.part <= -part && v.x.hottest <= hottest && (late === -Infinity || Math.max(v.late().every, v.late().part) <= -late),
 });
-export const OPTIONS: [string, Option][] = [
+const ALL: [string, Option][] = [
   ["today's rule", { rule: () => false }],
   ["a: today's rule at 4 to 1", bar(1.4)],
   ["a: today's rule at 2 to 1", bar(0.7)],
@@ -65,19 +65,23 @@ export const OPTIONS: [string, Option][] = [
   ["b4: 7 to 1 over three users, no game over -1", three(2, 4, 15, "third", -1)],
   ["b5: 7 to 1 over three users, 4 to 1 past each game's first 8", three(2, 4, 15, "third", Infinity, 1.4)],
   ["b6: b4 and b5 together", three(2, 4, 15, "third", -1, 1.4)],
+  ["b7: b4 at 20 to 1 against 3 moves in 10", three(2, 4, 15, "third", -1, -Infinity, 3)],
+  ["b8: b4 at 50 to 1 against 3 moves in 10", three(2, 4, 15, "third", -1, -Infinity, 3.9)],
 ];
+/** (RULES="b4;b7": those alone, by the start of their names, beside today's.) */
+export const OPTIONS = ALL.filter(([name], i) => i === 0 || !process.env.RULES || process.env.RULES.split(";").some((r) => name.startsWith(r)));
 
 /** A pool game as it's read: the devices' (or our program's) numbers, and the deep check's. */
 export type PoolGame = { moves: DuelMove[]; deep: DuelMove[] };
 /** When each option lets a stay out (a game number, Infinity never), and whether the lock came first. Once locked, nobody gets out. */
-export function stay(drawn: readonly PoolGame[], rating = 1500, level = 1620): { out: number[]; locked: boolean } {
+export function stay(drawn: readonly PoolGame[], rating = 1500, level: number | readonly number[] = 1620): { out: number[]; locked: boolean } {
   const out = OPTIONS.map(() => Infinity);
   const inputs: DuelGameInput[] = [];
   const games: Game[] = [];
   for (let n = 1; n <= drawn.length; n++) {
     const { moves, deep } = drawn[n - 1]!;
     const at = n * 3_600_000;
-    inputs.unshift({ id: String(n), at, moves, deep, source: "devices", score: 0.5, rating, opp: rating, rd: 60, level, above: false });
+    inputs.unshift({ id: String(n), at, moves, deep, source: "devices", score: 0.5, rating, opp: rating, rd: 60, level: typeof level === "number" ? level : level[n - 1]!, above: false });
     games.push(game(moves));
     const pool = { again: false, locked: false, mode: "1v1" as const };
     const today = poolRead(inputs, rating, at + 1, pool, 0, s, d);
@@ -104,6 +108,23 @@ export function stay(drawn: readonly PoolGame[], rating = 1500, level = 1620): {
     if (out.every((t) => t < Infinity)) break;
   }
   return { out, locked: false };
+}
+/** Ordinary ranked games after a release, read from nothing as the live check reads them: the game that puts them in the pool again (Infinity: none of these). Even results, so no lift of the bars. */
+export function backIn(drawn: readonly PoolGame[], rating = 1500, level = 1620): number {
+  const inputs: DuelGameInput[] = [];
+  for (let n = 1; n <= drawn.length; n++) {
+    const at = n * 3_600_000;
+    inputs.unshift({ id: String(n), at, ...drawn[n - 1]!, source: "devices", score: 0.5, rating, opp: rating, rd: 60, level, above: false });
+    if (duelLevel(inputs, rating, at + 1, d).level === "review") return n;
+  }
+  return Infinity;
+}
+/** What came of a release: of those let out within 20 pool games, back in within 10 and 20 ordinary games; and of everybody pooled, out then and still out 20 games on. */
+export function afterTable(title: string, groups: [string, { out: number[]; locked: boolean; back: number }[]][]): void {
+  table(title, groups, [5, 10, 20]);
+  console.log(`\n${title}: of those let out within 20 pool games, pooled again within 10 / 20 ordinary games; and of all of them, out within 20 and still out 20 ordinary games later\n| Rule | ${groups.map((g) => g[0]).join(" | ")} |\n|---|${groups.map(() => "---|").join("")}`);
+  OPTIONS.forEach(([name], i) => console.log(`| ${name} | ${groups.map(([, v]) => { const freed = v.filter((x) => x.out[i]! <= 20); return `${freed.length ? [10, 20].map((n) => pc(freed.filter((x) => x.back <= n).length, freed.length)).join(" / ") : "nobody out"}; ${pc(freed.filter((x) => x.back > 20).length, v.length)}`; }).join(" | ")} |`));
+  console.log(`| (anybody, from their first ordinary game) | ${groups.map(([, v]) => [10, 20].map((n) => pc(v.filter((x) => x.back <= n).length, v.length)).join(" / ")).join(" | ")} |`);
 }
 const pc = (n: number, of: number) => { const v = (100 * n) / Math.max(1, of); return `${v.toFixed(v && v < 10 ? 1 : 0)}%`; };
 /** A table: an option a row, a column a group of stays, each "out within" these numbers of games. */

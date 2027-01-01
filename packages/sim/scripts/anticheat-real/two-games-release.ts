@@ -5,12 +5,13 @@
  * tenth and the twentieth of them with a pair of games nearest either reading's bar, that pair left out of what they play in the pool).
  * Cheaters are two-games-mixed.ts's people with an engine's choices put in, already in the pool. Each plays 40 games drawn from their own.
  *   DATA=<J5's files> EDGE=<J4's even half> ASKED=<two-games-mixed-ask.ts's folder> npx tsx packages/sim/scripts/anticheat-real/two-games-release.ts
- * PART=honest, cheats or engines: that table alone (run them side by side). DRAWS (6): stays a person. HALF=0 or HALF=1: every other person, so an
+ * PART=honest, cheats or engines: that table alone (run them side by side). PART=cheats or honest with AFTER=1: what comes of a release
+ * instead, 20 ordinary games more by the same habit. RULES="b4;b7": those options alone. DRAWS (6): stays a person. HALF=0 or HALF=1: every other person, so an
  * option picked on one half can be checked on the other. ENGINE=19 or ENGINE=16: that engine alone.
  */
 import { readFileSync } from "node:fs";
 import type { DuelMove } from "@chessroyale/anticheat";
-import { d, game, stay, table } from "./release-options.ts";
+import { afterTable, backIn, d, game, stay, table } from "./release-options.ts";
 import { HABITS, whole as asked } from "./two-games-mixed.ts";
 import { hardAt, users } from "./two-games-raw.ts";
 
@@ -44,6 +45,10 @@ function honest(): void {
   const top = (share: number) => people.slice(0, Math.max(1, Math.round(people.length * share)));
   console.log(`${people.length} honest people; their likeliest pairs against the bar: the tenth ${top(0.1).at(-1)!.near.toFixed(1)} or nearer, the twentieth ${top(0.05).at(-1)!.near.toFixed(1)}, the nearest ${people[0]!.near.toFixed(1)}`);
   const play = (set: readonly DuelMove[][][], n: number, change: (m: DuelMove[]) => DuelMove[] = (m) => m) => set.flatMap((v) => Array.from({ length: n }, () => stay(Array.from({ length: GAMES }, () => same(change(one(v)))))));
+  if (process.env.AFTER) {
+    const after = (set: readonly { all: DuelMove[][]; rest: DuelMove[][] }[], n: number) => set.flatMap((v) => Array.from({ length: n }, () => ({ ...stay(Array.from({ length: 20 }, () => same(one(v.rest)))), back: backIn(Array.from({ length: 20 }, () => same(one(v.all)))) })));
+    return afterTable("Honest people", [["everybody", after(people.map((p) => ({ all: p.all, rest: p.all })), DRAWS / 3)], ["the likeliest tenth", after(top(0.1), DRAWS * 3)]]);
+  }
   const short = (m: DuelMove[]) => m.slice(0, Math.max(1, Math.ceil(m.length / 2)));
   const low = (m: DuelMove[]) => m.map((x) => ({ ...x, ...(x.human ? { human: [x.human[0] / 1.5, x.human[1]] } : {}), ...(x.humanPlayed === undefined ? {} : { humanPlayed: x.humanPlayed / 1.5 }) }) as DuelMove);
   const tenth = top(0.1).map((p) => p.rest);
@@ -75,10 +80,12 @@ function cheats(): void {
   ];
   const people = half(asked);
   console.log(`${people.length} people with an engine's choices put in`);
-  for (const engine of ["Stockfish 19, full network", "Stockfish 16, phone"].filter((x) => x.includes(process.env.ENGINE ?? "")))
-    table(`Cheaters, ${engine}`, kinds.map(([name, kind]) => [name, people.flatMap((p) => Array.from({ length: DRAWS }, () => stay(Array.from({ length: GAMES }, (_, n) => {
-      return same(p.games.get(Math.floor(rnd() * 6))!.flatMap((x, i) => x.play(kind(n, i)?.(x.choices[engine]!) ?? x.own) ?? []));
-    }))))]), [10, 20, 40]);
+  for (const engine of ["Stockfish 19, full network", "Stockfish 16, phone"].filter((x) => x.includes(process.env.ENGINE ?? ""))) {
+    const games = (p: (typeof people)[number], kind: Play, of: number) => Array.from({ length: of }, (_, n) => same(p.games.get(Math.floor(rnd() * 6))!.flatMap((x, i) => x.play(kind(n, i)?.(x.choices[engine]!) ?? x.own) ?? [])));
+    const every = <T>(of: (p: (typeof people)[number], kind: Play) => T, only = kinds) => only.map(([name, kind]): [string, T[]] => [name, people.flatMap((p) => Array.from({ length: DRAWS }, () => of(p, kind)))]);
+    if (process.env.AFTER) afterTable(`Cheaters, ${engine}`, every((p, kind) => ({ ...stay(games(p, kind, 20)), back: backIn(games(p, kind, 20)) }), kinds.slice(3)));
+    else table(`Cheaters, ${engine}`, every((p, kind) => stay(games(p, kind, GAMES))), [10, 20, 40]);
+  }
 }
 
 /** Every engine J5's files have, on its first choice every move (the weaker ones' moves read more like a person's). */
