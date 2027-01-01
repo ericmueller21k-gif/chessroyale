@@ -19,6 +19,8 @@ const byId = <T extends { key: string; g: string }>(v: T[]) => new Map(v.map((x)
 const judged = byId(rows<{ key: string; g: string; plies: Judged[] }>(/^judged-\d+\.jsonl$/));
 const asked = byId(rows<Asked>(/^engines-\d+\.jsonl$/));
 const won = byId(rows<{ key: string; g: string; plies: WonPly[] }>(new RegExp(`^${process.argv[2]}-\\d+\\.jsonl$`)));
+// (A later game with every engine's moves is in `won`: `own` leaves it out.)
+if (process.argv[2] === "own") for (const x of rows<{ key: string; g: string }>(/^won-\d+\.jsonl$/)) won.delete(x.key + ":" + x.g);
 const labels = JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed: boolean } | undefined>;
 const sides = rows<Side & { set: string }>(/^sides\.jsonl$/).filter((s) => s.split === 1 && !s.above && labels[s.key] && !labels[s.key]!.tos && !labels[s.key]!.closed);
 // (Who has which number stays in the cache, so both files agree.)

@@ -139,10 +139,11 @@ interface J4 {
   plies: { ply: number; decided?: boolean; m?: { move: string; legal: number; bestExp: number; gap: number }; scores?: Score[]; maia?: [string, number][][] }[];
 }
 export type Honest = Game & { kind: string };
-export function edgeGames(dir: string): Honest[] {
+/** `other`: only the people with two levels, at the other one (one-speed people at their weaker speed's rating; back after a break, as if never away). */
+export function edgeGames(dir: string, other = false): Honest[] {
   const won = new Map(lines<J4>(`${dir}/won-even.jsonl`).map((x) => [`${x.p}|${x.n}`, x]));
-  return lines<J4>(`${dir}/older.jsonl`).filter((g) => !g.above).map((g) => {
-    const at = g.lv.length - 1;
+  return lines<J4>(`${dir}/older.jsonl`).filter((g) => !g.above && (!other || g.lv.length > 1)).map((g) => {
+    const at = other ? 0 : g.lv.length - 1;
     const w = won.get(`${g.p}|${g.n}`);
     const more = new Map((w?.plies ?? []).map((x) => [x.ply, x]));
     const own: Move[] = [];
@@ -154,7 +155,7 @@ export function edgeGames(dir: string): Honest[] {
       own.push(read(x.ply, why, y.scores, y.maia[at] ?? y.maia[0]!, y.m.move));
       best.push(read(x.ply, why, y.scores, y.maia[at] ?? y.maia[0]!, null));
     }
-    return { who: `j4:${g.p}`, p: g.p, n: g.n, level: g.lv[at]!, rating: g.rating, by: { own, best }, full: !!w, kind: g.kind };
+    return { who: `j4:${g.p}`, p: g.p, n: g.n, level: g.lv[at]!, rating: g.rating, by: { own, best }, full: won.size > 0, kind: other ? `${g.kind}, at the other level` : g.kind };
   });
 }
 
