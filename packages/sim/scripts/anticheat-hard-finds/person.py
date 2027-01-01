@@ -3,7 +3,7 @@ import numpy as np, sys, json, glob, os
 z=np.load('fit.npz'); R,p,pu,y,half=z['R'],z['p'],z['pu'],z['y'],z['half']; C={n:i for i,n in enumerate(z['cols'])}; c=lambda n:R[:,C[n]]
 P=json.load(open('people2.json')); more=json.load(open('more.json')); FRESH='FRESH' in os.environ
 CLEAN=[a for a,b in more if not b] if FRESH else json.load(open('clean.json')); MARK=[a for a,b in more if b] if FRESH else json.load(open('marked.json'))
-HARD=float(os.environ.get('HARD',.2)); NS=[int(x) for x in os.environ.get('NS','10,25,50,100').split(',')]; UP='UP' in os.environ; TH=float(os.environ.get('TH',.01)); DR=int(os.environ.get('DR',3))
+HARD=float(os.environ.get('HARD',.2)); NS=[int(x) for x in os.environ.get('NS','10,25,50,100').split(',')]; UP='UP' in os.environ; TH=float(os.environ.get('TH',.01)); ELOW=float(os.environ.get('ELOW',1)); DR=int(os.environ.get('DR',3))
 k=c('k').astype(int); g=c('g').astype(int); g3=c('g3'); p=np.clip(p,.004,.996); lo=np.log(p/(1-p)); hardq=p<=HARD
 if UP: pu=np.clip(pu,.004,.996); lu=np.log(pu/(1-pu))
 # how often another engine's move (the full network, 150,000 nodes) is in the small search's near-best set, by Maia's chance (other.py)
@@ -22,6 +22,7 @@ for f in glob.glob('pos-*.jsonl'):
             mm=dict(map(tuple,w['top'])); good=[v[0] for v,x in zip(w['sf'],d) if x<=TH]; hit[np.digitize(sum(mm.get(v,0) for v in good),bins)-1].append(o in good)
 eng=np.array([(sum(h)+1.5)/(len(h)+2) for h in hit]); e=eng[np.digitize(g3,bins)-1]
 print('another engine finds it, by chance bin',[(round(float(x),2),len(h)) for x,h in zip(eng,hit)])
+START=int(os.environ.get('START',20)); late=c('ply')>=START  # (the first ply read: 20 is move 11)
 idx={i:np.where(k==i)[0] for i in CLEAN}; ng={i:0 for i in range(len(P))}
 for a in set(map(tuple,z['meta'])): ng[int(a[0])]+=1
 H={i:((i*2654435761)%2**32)>>31 for i in range(len(P))}; band=[x['band'] for x in P]; BN=['<1200','1200-1499','1500-1799','1800-2099','2100-2399','2400+']
@@ -50,7 +51,7 @@ def fitspread(I,N):
             best=max(best,(v,B,t))
     return best[1:]
 def reads(i,N,yy,L=lo):
-    j=idx[i]; m=g[j]<N; j=j[m]; yy=yy[m]; h=hardq[j] if L is lo else sig(L[j])<=HARD; l=L[j]; q=sig(l); O=yy[h].sum(); X=q[h].sum(); V=(q[h]*(1-q[h])).sum()+1e-9; d=shift(l[~h],yy[~h]); B,t=SP[H[i]]
+    j=idx[i]; m=(g[j]<N)&late[j]; j=j[m]; yy=yy[m]; h=hardq[j] if L is lo else sig(L[j])<=HARD; l=L[j]; q=sig(l); O=yy[h].sum(); X=q[h].sum(); V=(q[h]*(1-q[h])).sum()+1e-9; d=shift(l[~h],yy[~h]); B,t=SP[H[i]]
     return dict(n=int(h.sum()),O=O,X=X,V=V,d=d,z=(O-X)/V**.5,hard=bf(l[h],e[j][h],yy[h],B*d,t) if h.any() else 0.,all=bf(l,e[j],yy,0,SA[H[i]]))
 def plant(i,kind,s,sd):
     r=np.random.default_rng(sd*100003+i); j=idx[i]; yy=y[j].copy()
@@ -60,13 +61,13 @@ def plant(i,kind,s,sd):
     elif kind=='random': w=r.random(len(j))<s
     else:
         w=np.zeros(len(j),bool)
-        for G in np.unique(g[j]): a=np.where(g[j]==G)[0]; w[a[np.argsort(p[j][a])[:int(len(a)*s+r.random())]]]=True
-    yy[w]=r.random(w.sum())<e[j][w]; return yy
+        for G in np.unique(g[j]): a=np.where(g[j]==G)[0]; w[a[np.argsort(p[j][a] if kind=='hard' else -c('d2')[j][a])[:int(len(a)*s+r.random())]]]=True
+    yy[w]=r.random(w.sum())<e[j][w]*(1 if kind.startswith('prep') else ELOW); return yy
 print('few find (chance at most',HARD,'):')
 for a in range(6):
     I=[i for i in idx if band[i]==a and ng[i]]
     if I: j=np.concatenate([idx[i] for i in I]); h=hardq[j]; G=sum(ng[i] for i in I); print('  ',BN[a],len(I),'people',G,'games:',round(h.sum()/G,2),'hard positions a game, found',f'{y[j][h].mean():.3f}','expected',f'{p[j][h].mean():.3f}','| easier ones found',f'{y[j][~h].mean():.3f}','expected',f'{p[j][~h].mean():.3f}')
-USERS=(('20% random','random',.2),('25% random','random',.25),('30% random','random',.3),('40% random','random',.4),('20% hardest','hard',.2))
+USERS=(('15% random','random',.15),('20% random','random',.2),('25% random','random',.25),('30% random','random',.3),('40% random','random',.4),('20% largest gap','gap',.2),('20% hardest (best case)','hard',.2))
 for N in NS:
     I=[i for i in idx if ng[i]>=N*.96 and len(idx[i])]
     if len(I)<40: continue
