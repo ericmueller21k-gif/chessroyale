@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { LEAVING, NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMAIL_LINE, SIGN_UP_LINES, SUPPORT_CODE_LINE, ageClosedLine } from "@chessroyale/core";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { localSql, named, pageAccountId, pickMode, test } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
 import { noteFrames } from "./tutorial-walk.ts";
@@ -323,6 +324,37 @@ test("an account from before that shares its name sets its first password: signe
   expect(now.nameUsed).toBeUndefined();
 });
 
+test("signing out on a device that once chose Play as a guest ends at Sign in, and a guest's home has its own Sign in button (Eric, Jan 1)", async ({ page }) => {
+  await signInOn(page);
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("once")) localStorage.setItem("brc.guest", "1");
+    sessionStorage.setItem("once", "1");
+  });
+  await page.goto("/");
+  const tab = page.getByTestId("home-signin");
+  await expect(tab).toBeVisible();
+  for (const { width, height } of KEY_SIZES) {
+    await page.setViewportSize({ width, height });
+    const card = (await page.locator(".fd-hero").boundingBox())!;
+    const b = (await tab.boundingBox())!;
+    expect(b.x >= card.x && b.y >= card.y && b.x + b.width <= card.x + card.width + 1 && b.y + b.height <= card.y + card.height + 1, `${width} x ${height}: inside the card`).toBe(true);
+    const link = (await page.locator(".fd-hero-profile").boundingBox())!;
+    expect(b.x >= link.x + link.width || b.y >= link.y + link.height, `${width} x ${height}: clear of View profile`).toBe(true);
+  }
+  await tab.click();
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await page.goto("/");
+  await signUp(page, `Gus${tag()}`);
+  await closeWelcome(page);
+  await expect(play(page)).toBeVisible();
+  await expect(tab).toHaveCount(0);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: /^Sign out everywhere/ }).click();
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Create your account" })).toBeVisible();
+});
+
 test("Settings' Sign out everywhere, in a browser: every browser of the account is signed out, and this one is back at the front door", async ({ page, browser }) => {
   await signInOn(page);
   const name = `Eve${tag()}`;
@@ -634,7 +666,7 @@ test("signing out with your 50 v 50 party up, searching or not, leaves it first:
     expect(said.filter((m) => m === '{"t":"leave"}'), "the party is told, once, and so is the lobby").toHaveLength(searching ? 2 : 1);
     // (Past the lobby's fill: its match begins without this page.)
     if (searching) await page.waitForTimeout(30_000);
-    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     if (searching) break;
     // (Signed in with no page up: a guest page's answer still on its way would put its guest's cookie over the account's.)
     await page.goto("about:blank");
@@ -667,8 +699,8 @@ test("signing out while your Squads party's lobby waits leaves the lobby too: it
   expect(said.filter((m) => m === '{"t":"leave"}'), "the lobby is told, once").toHaveLength(1);
   // (Past the lobby's fill, 8 s here.)
   await page.waitForTimeout(15_000);
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe("/settings");
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/");
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /^brc\.(squads\.|party\.)/.test(k)))).toEqual([]);
   await page.context().close();
 });

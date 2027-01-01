@@ -48,7 +48,7 @@ import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
 import { account, askForEmailCode, limitedGuest, mustSignInToPlayOnline, needsEmailForRanked } from "../account.ts";
 import { guestMayMeet } from "@chessroyale/core";
-import { guestTap } from "../signup-prompt.ts";
+import { goSignUp, guestTap } from "../signup-prompt.ts";
 
 /** A boss a guest can't play (Dec 2, guest.ts): greyed in the boss menus, START greyed with its line, a tap the sign-up prompt. */
 export const guestBossLocked = (id: string): boolean => !!id && limitedGuest() && !guestMayMeet(id);
@@ -701,7 +701,7 @@ export function HomeScreen({
   onChessTown: () => void;
   /** Auto chess's card beside Boss Battle's, under Other modes: the screen, as /autochess opens it. */
   onAutoChess: () => void;
-  /** Rush's card in Auto chess's place, an admin's only (a prototype: rush/HomeCard.tsx). None: home as every player sees it. */
+  /** Rush's card beside Auto chess's, an admin's only (a prototype: rush/HomeCard.tsx). None: home as every player sees it. */
   onRush?: () => void;
   onProfile: () => void;
   /** Your pawn on the card: your inventory (the shop's Locker tab). */
@@ -1097,7 +1097,14 @@ export function HomeScreen({
         </div>
       </div>
       </div>
-      <TutorialsLink />
+      {/* (A guest's way in, always in sight: Eric, Jan 1. In the corner a player's tutorials have.) */}
+      {account().profile && onlineLocked ? (
+        <button type="button" class="tl-home" data-testid="home-signin" onClick={() => goSignUp(false)}>
+          <Fit k="common.signIn" />
+        </button>
+      ) : (
+        <TutorialsLink />
+      )}
     </section>
   );
   const closeFriends = () => {
@@ -1537,9 +1544,10 @@ export function HomeScreen({
           {panel}
           {go}
           {chessTownButton}
-          <div class={`rd-pair rd-trio${off}`} inert={searching}>
+          <div class={`rd-pair rd-trio${onRush ? " rd-four" : ""}${off}`} inert={searching}>
             {soloCard}
-            {onRush ? <RushHomeCard onClick={onRush} /> : autoCard}
+            {autoCard}
+            {onRush && <RushHomeCard onClick={onRush} />}
             {eventsCard}
           </div>
         </div>

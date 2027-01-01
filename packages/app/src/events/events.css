@@ -25,6 +25,21 @@
 .fd-root .rd-pair.rd-trio .rd-card.rd-half .rd-card-text strong {
   font-size: 13px;
 }
+/* (Four with Rush's, a quarter each: an admin's home, Jan 1. The words and the countdown go by the row's width, so "Boss Battle" keeps a little
+   room on both sides in a card 76 px wide.) */
+.fd-root .rd-pair.rd-trio.rd-four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  container-type: inline-size;
+}
+.fd-root .rd-pair.rd-trio.rd-four .rd-card.rd-half .rd-card-text strong,
+.fd-root .rd-four .ev-chip {
+  font-size: clamp(11px, 3.5cqw, 13px);
+}
+.fd-root .rd-four .ev-chip {
+  min-width: 0;
+  gap: 2px;
+}
 /* (The Events chip stands where the others' picture does: the same height, so the three names sit on one line.) */
 .ev-chip {
   flex: none;
