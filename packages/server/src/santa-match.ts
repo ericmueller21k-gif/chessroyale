@@ -120,7 +120,7 @@ export async function holdOf(k: PrizeKind, sql: Sql, userId: string): Promise<Cl
 export const clausHoldOf = (sql: Sql, userId: string): Promise<ClausHold | null> => holdOf(CLAUS, sql, userId);
 
 /** Why this win's crate is held, or null to grant it now. */
-async function holdReason(sql: Sql, userId: string, fair: SantaFair, powerSkips: number): Promise<string | null> {
+async function holdReason(sql: Sql, userId: string, fair: SantaFair, powerSkips: number, now: number): Promise<string | null> {
   if (fair === "failed") return "the fair-play check of this match didn't run";
   // (Fair play weighs a match only once FAIRPLAY.score.minCounted of the player's own moves count. A win with fewer has nothing behind
   // it to clear it, and the player can thin them out: every turn of his that their piece aims at the nice pawn is a skipped turn.)
@@ -133,16 +133,16 @@ async function holdReason(sql: Sql, userId: string, fair: SantaFair, powerSkips:
     if (fair.summary.score >= FAIRPLAY.levels.watch) return `this match's fair-play score is ${fair.summary.score} (the watch bar is ${FAIRPLAY.levels.watch})`;
   }
   // (Read after the check, which may have opened or raised it.)
-  return caseReason(sql, userId);
+  return caseReason(sql, userId, now);
 }
 
 /** Why the account's fair-play case holds a prize now, or null. */
-async function caseReason(sql: Sql, userId: string): Promise<string | null> {
+async function caseReason(sql: Sql, userId: string, now: number): Promise<string | null> {
   const c = await caseOf(sql, userId);
   if (c && (c.status === "review" || c.status === "pool" || c.status === "banned")) return `the account's fair-play case is open (${c.status})`;
   // (A watch that only an earlier held crate opened says nothing against this win: it's how a person finds that hold. A later clean win
   // earns the crate past it. Any other watch holds this win too. The review of #1542, N3.)
-  if (c?.status === "watch" && !(await prizesOwnWatch(sql, userId)) && !(await roomOnly(sql, userId))) return `the account's fair-play case is open (${c.status})`;
+  if (c?.status === "watch" && !(await prizesOwnWatch(sql, userId)) && !(await roomOnly(sql, userId, now))) return `the account's fair-play case is open (${c.status})`;
   return null;
 }
 
@@ -174,7 +174,7 @@ export async function settleWin(
   w: { userId: string; matchId: string; at: number; fair: SantaFair; powerSkips?: number; noRun?: { runAt: number | null } },
 ): Promise<"granted" | "held" | "waiting" | "had" | "gone"> {
   if (!(await sql.first("SELECT 1 AS n FROM users WHERE id = ?", w.userId))) return "gone";
-  const flag = await holdReason(sql, w.userId, w.fair, w.powerSkips ?? 0);
+  const flag = await holdReason(sql, w.userId, w.fair, w.powerSkips ?? 0, w.at);
   const why = flag && w.noRun ? `${flag}; ${NO_RUN}` : flag;
   if (!why && w.noRun && !(await k.won(sql, w.userId))) {
     // (One already waiting stays as it is: this save tried again, or another win. A flagged win's hold gives way, as to any later clean win.)
@@ -249,7 +249,7 @@ export async function settleSantaWin(sql: Sql, w: { userId: string; matchId: str
 export async function grantWaiting(sql: Sql, userId: string, now: number): Promise<boolean> {
   const hold = await clausHoldOf(sql, userId);
   if (hold?.status !== "waiting" || !(await runProves(sql, userId, { lives: null, at: hold.run_at ?? null }))) return false;
-  const why = await caseReason(sql, userId);
+  const why = await caseReason(sql, userId, now);
   if (why) {
     const held = await sql.first<{ user_id: string }>("UPDATE claus_crate_holds SET status = 'held', why = ? WHERE user_id = ? AND status = 'waiting' RETURNING user_id", why, userId);
     if (held) await logCase(sql, userId, "note", SANTA_SOURCE, `${cap(CLAUS.prize)} held (${CLAUS.match} ${hold.match_id}): ${why}`, now);
