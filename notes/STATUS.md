@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 04:13Z.** #2005 (extra checks and the bench) MERGED fcfc134ec, live and looked at; Eric has the way in: hunchess.com/bench, bottom, "Try an extra check". O3 (openings on the bench) is back on: joins main, then its PR. 1 v 1's fixes 6fbb8a612: SHIP; a 7-word cut of its note, then I open its PR (full-e2e; PR text is in the helper's message of 04:03Z). The climb's helper pushes its local join and stops. My branch #2009 is at b43c5f639: it also fixes boss-dock.spec.ts:745 (measured before the dock held still), which was #2000's only retry, so that one is a known fault.
+- **Waiting to be saved here:** 513 helper messages and two patches, in my scratchpad (`notes/notes/messages/`, `rescore/duel-rescore.patch`, `held/a.ts`). Add files by name in this worktree until then, never `git add -A`.
+
 - **Jan 1, 04:03Z: "treat the repo as private" is everywhere** (Eric's ask): `CLAUDE.md` and a decision note on my branch (fb92fab0a, **#2009**, its run started again; 2 shards), `notes/briefs/rules-common.md`, `notes/RULES.md`, `notes/anticheat/README.md`, `notes/PAUSED.md` (first line of every restart message), the old briefs, memory. Both running helpers told. Going private is on ROADMAP's "At launch" list (line ~501).
 - **#2000 (Battle Tower):** one retry, boss-dock.spec.ts:745 (360 × 640: the typing row 231 wide at x 47, then 212 at x 44). Cause not read yet: read it before merging.
 
