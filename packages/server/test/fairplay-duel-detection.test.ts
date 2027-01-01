@@ -1249,6 +1249,50 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
       expect(await run()).toMatchObject({ games: 2, bar: O.bars[0] });
     });
 
+    describe("the Weekly Cup's card reads the rule as the live check does", () => {
+      const O = FAIRPLAY.duel.odds;
+      /** Ann's ten games before the Cup, a person's moves, all won or all lost; then her `n` Cup games, an engine's moves, each played with chance `person` by a person. `skip`: one of them left unpriced. */
+      async function cup(how: "won" | "lost", person: number, n = 2, skip?: number) {
+        const s = await setup();
+        for (let k = 0; k < O.results.games; k++) await agreed(s, line(40 + k), T0 + k * 10 * MIN, { w: human, b: human });
+        await price(s.sql, { w: PLAIN, b: PLAIN }, T0 + 100 * MIN);
+        const ids: string[] = [];
+        for (let k = 0; k < n; k++) ids.push(await agreed(s, line(10 + k), T0 + (110 + k * 10) * MIN));
+        // (Evenly matched in every game, so ten wins are five points past what her rating expects. Only the results differ between the two.)
+        await s.sql.run("UPDATE ranked_1v1_games SET result = ? WHERE ended_at < ?", how === "won" ? "1-0" : "0-1", T0 + 105 * MIN);
+        await s.sql.run("UPDATE ranked_1v1_games SET pre = ?", JSON.stringify({ w: { r: 1500, rd: 60, g: 20 }, b: { r: 1500, rd: 60, g: 20 } }));
+        const now = T0 + 150 * MIN;
+        for (const x of (await residentsHumanList(s.sql, 20)).sides.filter((y) => skip === undefined || y.game !== ids[skip]))
+          await residentHuman(s.sql, { game: x.game, side: x.side, level: x.level, prices: Object.fromEntries(x.plies.map((p) => [p.ply, x.side === "w" ? [LIKE[0], LIKE[1], person] : [0.5, 0.3, 0.5]])) }, now);
+        const live = (await duelVerdict(s.sql, s.ann.id, now))!.signals.odds;
+        const card = await cupReading(s.sql, ids, s.ann.id);
+        return { live, card, row: card.reads.find((r) => r.what === "an engine's moves, games in a row") };
+      }
+
+      it("the same bar for the same player: lifted by ten wins before the Cup, as it was after ten losses", async () => {
+        for (const [how, bar] of [["won", O.bars[0]! + O.results.most], ["lost", O.bars[0]!]] as const) {
+          const { live, card, row } = await cup(how, 0.1);
+          expect(live, how).toMatchObject({ cross: true, run: { games: 2, bar } });
+          expect(row, how).toMatchObject({ bar: live.run!.bar, evidence: live.run!.evidence });
+          expect(card.mark, how).toBe("over");
+        }
+      });
+
+      it("never over the bar where the live rule isn't: the same two games, over it after ten losses and under it after ten wins", async () => {
+        const lost = await cup("lost", 0.535);
+        expect([lost.live.cross, lost.card.mark]).toEqual([true, "over"]);
+        const won = await cup("won", 0.535);
+        expect(won.live.run!.evidence).toBe(lost.live.run!.evidence);
+        expect(won.live.run!.evidence).toBeGreaterThan(O.bars[0]!);
+        expect([won.live.cross, won.row, won.card.mark === "over"]).toEqual([false, undefined, false]);
+      });
+
+      it("a Cup game still waiting for its prices breaks the row on the card too", async () => {
+        const { live, row } = await cup("lost", 0.2, 3, 1);
+        expect([live.cross, row]).toEqual([false, undefined]);
+      });
+    });
+
     it("the note to read their games first goes at a lock and at a ban, and doesn't come back", async () => {
       const s = await setup();
       const note = () => s.sql.run("INSERT INTO fairplay_duel_noticed (user_id, at) VALUES (?, ?)", s.ann.id, T0);

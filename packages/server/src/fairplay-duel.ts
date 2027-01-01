@@ -1256,6 +1256,9 @@ export async function checkDuelGames(sql: Sql, userId: string): Promise<{ games:
 
 // ---------------- The level ----------------
 
+/** Whether a side still waits for our residents' prices, at either of its levels (not one the program failed to price). */
+const waitsForPrices = (s: Stored | undefined): boolean => s !== undefined && s.hf === undefined && (unpriced(s).length > 0 || unpriced(s, true).length > 0);
+
 /**
  * A player's checked games as core's duelLevel reads them (a cleared one from its summary): the newest first, ended after `since` (the case's last decision weighed the
  * rest) and within the last `days` (the slow total's `slow.days` and `slow.games`, which hold 1 v 1's window: Fable's 1.1; the pool's release passes Infinity: every pool game since the pooling). `pricing`, when given, counts those whose own moves still wait for our residents' prices (S1: the level can't fall meanwhile);
@@ -1276,7 +1279,7 @@ export async function duelInputs(sql: Sql, userId: string, now: number, since = 
     const input = row.checked === null ? keptInput(row, c) : levelInput(row, c, checks);
     if (!input) continue;
     // (Its review level's prices too, for an anchored side: Fable's point 5.)
-    if (pricing && (unpriced(checks[c]).length || unpriced(checks[c], true).length) && checks[c]!.hf === undefined) pricing.n++, pricing.at?.push(row.ended_at);
+    if (pricing && waitsForPrices(checks[c])) pricing.n++, pricing.at?.push(row.ended_at);
     out.push(input);
     if (out.length >= max) break;
   }
@@ -1689,19 +1692,27 @@ export interface CupReading {
  * A prize winner's Cup games alone, read as the 1 v 1 check reads any games (duelLevel), for the person signing the event off. The check
  * itself weighs all their games together, and a few engine games can hide among many honest ones. `over`: these games alone reach a review.
  * `near`: they reach a watch, or read past what 999 in 1,000 honest players do (WEEKLY_CUP.honest). It changes nothing: no case, no hold.
+ * Their results from before the Cup only lift the two-game rule's bar, as the live rule's: a strong player whose rating is still too low.
  */
 export async function cupReading(sql: Sql, gameIds: readonly string[], userId: string): Promise<CupReading> {
   const rows = await sql.all<GameRow & { kept: string | null }>(`SELECT ${GAME_COLS}, kept FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?1)) AND (white_id = ?2 OR black_id = ?2)`, JSON.stringify(gameIds), userId);
+  const unpricedAt: number[] = [];
   const inputs = rows
     .map((row) => {
       const c: Color = row.white_id === userId ? "w" : "b";
-      return row.checked === null ? keptInput(row, c) : levelInput(row, c, parseJson<Checks>(row.checked) ?? {});
+      const checks = parseJson<Checks>(row.checked) ?? {};
+      if (waitsForPrices(checks[c])) unpricedAt.push(row.ended_at);
+      return row.checked === null ? keptInput(row, c) : levelInput(row, c, checks);
     })
     .filter((g): g is DuelGameInput => g !== null);
   const D = FAIRPLAY.duel;
   const honest = WEEKLY_CUP.honest;
   // (Read as of the last game, so a card opened weeks later reads the same.)
-  const v = duelLevel(inputs, null, Math.max(0, ...inputs.map((g) => g.at)), D);
+  const last = Math.max(0, ...inputs.map((g) => g.at));
+  // (Around them, what the live rule reads too: their results from before the Cup, which lift the two-game rule's bar, and the games still
+  // waiting, which break a row. No ranked game falls between: the server refuses a ranked search during an event.)
+  const around = await duelAround(sql, userId, last, Math.min(last, ...rows.map((r) => r.ended_at)) - 1);
+  const v = duelLevel(inputs, null, last, D, { ...around, waiting: [...around.waiting, ...unpricedAt] });
   const s = v.signals;
   const reads: CupRead[] = [
     ...(s.fast ? [{ what: s.fast.games === 1 ? ("one game" as const) : ("two games in a row" as const), evidence: s.fast.evidence, bar: s.fast.bar, honest: s.fast.games === 1 ? honest.one : honest.two }] : []),
