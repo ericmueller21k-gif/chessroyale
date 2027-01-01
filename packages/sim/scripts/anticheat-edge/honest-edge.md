@@ -3,8 +3,8 @@
 **Handoff**
 1. Done: the bank (12 kinds, 292 people), and every finished 1 v 1 reading on all of them at 24 to 30 games. The seconds readings are on 12,315 and 480 people.
 2. Today's 1 v 1 check flags 0 of 292. `refit+move late` and `refit+move after` flag the same 1 person. One game past Maia's range makes that flag.
-3. The passed-over moves (won positions, only moves, recaptures) are read again for the even half, and its helper has them. The odd half is read and saved too (run 53098601130: 4,303 games, 55,163 moves, all 16,023 moves judged before the same), and no new reading has been run on it. The 1 v 1 lane's new reading has no frozen numbers yet.
-4. The unseen half, as offered to the 1 v 1 lane: people with an even random number are for setting the new bar. Odd ones stay unseen by that reading until its final test. Every older reading has been run on everybody.
+3. The passed-over moves (won positions, only moves, recaptures) are read for everybody (runs 53093479826 and 53098601130).
+4. The 1 v 1 lane's two-game rule had its one final test on the unseen half (odd numbers) on Jan 1, 07:51Z, frozen at claude/anticheat-duel `df48284f0979`. It pools 0 of 145. **That half is now used: a changed rule needs new people.**
 5. The key that opens every sealed file is never on a branch: one copy is on this session's machine and a sealed one is with the director (`backup.ts open`).
 6. To read again: `backup.ts people <work dir> <edge-a> <edge-b> <edge-c>`, put the key in `<work dir>/key/key.pem`, then `FITS=packages/sim/scripts/anticheat-edge/frozen.json MIN=20 USERS=1 npx tsx packages/sim/scripts/anticheat-edge/read-edge.ts <work dir> packages/sim/data/anticheat-edge`. `IN_RANGE=1` keeps only the games inside Maia's range.
 7. What is saved, and how to rebuild what isn't: README.md, "What's saved". Each person's readings, by random number: `results/people-readings.tsv`.
@@ -76,7 +76,20 @@ Flagged means watch or review for today's check, and a review for the other two.
 | 20% | 1 | 15 | 24 | 58 | 89 |
 - The every-move Reader finds the most at every share, and it is also the one that most needs the right rating.
 
-## The new reading (won positions): what it needs from these people
+## The two-game rule on people it never saw
+The rule, its numbers and what counts were frozen before the run (`two-games-unseen.ts` on that commit). It was tried on the even half first and printed what its own lane had reported. Whole output: `results/two-games-unseen-odd.txt`.
+| Read how | People | Pairs of games | Pooled by two games | Pooled by three to six | Highest pair (bar 9.6) | Even half's highest |
+|---|---|---|---|---|---|---|
+| A. As the game reads them (this one decides) | 145 | 3,956 | **0** | **0** | -0.4 (theory) | 3.1 (improver) |
+| B. Games past Maia's range read too | 146 | 4,010 | 0 | 0 | -0.4 | 3.1 |
+| C. People with two ratings, at the lower one | 23 | 625 | 0 | 0 | -2.1 (one speed) | 5.2 (one speed) |
+- **It meets the condition written beforehand:** at most one person in all for two games, and nobody added by three to six.
+- 0 of 145 fits a true rate up to about 2 in 100 of these hard people, over about 30 games each. It can't show a rate like 1 in 1,000. The even half's 0 of 139 helped set the rule, so it doesn't count as a second test.
+- 0.4% of these games are noticed, which only sends the player's next games to be read first.
+- The one person `late` and `after` flag (747212) is in this half and isn't near the bar: their kind's highest pair is -1.5.
+- This says nothing about how many engine users the rule finds. That is the 1 v 1 and many-engines lanes' to measure.
+
+## The new reading (won positions): what it needed from these people
 - Of these players' own moves past the book, 33% are counted, 52% were passed over as already decided, and 15% are only moves, recaptures and the like. The middle game has 8 counted moves.
 - The decided moves were never searched or priced in the first read, and only moves and recaptures had scores without Maia's prices. `score-won.ts` reads them again in the 1 v 1 lane's form, leaving out lost positions. Even half: 4,301 games, 55,242 moves (42,186 won, 8,941 only moves, 3,987 recaptures, 128 that count after all). All 16,268 moves judged before came out the same. 38 have a score without its centipawns.
 - Even and odd numbers by kind: new and strong 16 and 13, back 12 and 9, improver 13 and 16, one speed 15 and 14, tactics 9 and 12, theory 13 and 16, one opening 10 and 11, premove 12 and 9, mouse-slow 12 and 9, very slow 8 and 13, very fast 11 and 10, control 15 and 14. That is 146 each.

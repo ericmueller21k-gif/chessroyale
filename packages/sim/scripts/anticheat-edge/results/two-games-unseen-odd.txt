@@ -1,0 +1,42 @@
+Bars for 2 to 6 games in a row: 9.6, 13.5, 13, 10, 8; past each game's first 8: 1.5; noticed at 0.5
+
+A. As the game reads them
+| Kind | People | Games | Pairs | People pooled by two games | By three to six only | Highest pair | Games noticed |
+|---|---|---|---|---|---|---|---|
+| all | 145 | 4255 | 3956 | 0 | 0 | -0.4 | 0.4% |
+| tactics | 12 | 338 | 312 | 0 | 0 | -5.0 | 1.5% |
+| theory | 15 | 445 | 422 | 0 | 0 | -0.4 | 0.9% |
+| very slow | 13 | 385 | 361 | 0 | 0 | -6.6 | 0.5% |
+| control | 14 | 416 | 373 | 0 | 0 | -2.8 | 0.0% |
+| one speed | 14 | 404 | 376 | 0 | 0 | -4.1 | 0.0% |
+| back | 9 | 266 | 249 | 0 | 0 | -3.2 | 0.0% |
+| premove | 9 | 267 | 253 | 0 | 0 | -8.6 | 0.7% |
+| new and strong | 13 | 364 | 343 | 0 | 0 | -1.5 | 0.5% |
+| improver | 16 | 479 | 441 | 0 | 0 | -4.0 | 0.4% |
+| one opening | 11 | 330 | 311 | 0 | 0 | -5.0 | 0.0% |
+| very fast | 10 | 300 | 274 | 0 | 0 | -9.6 | 0.0% |
+| mouse-slow | 9 | 261 | 241 | 0 | 0 | -4.5 | 0.4% |
+
+B. Games past Maia's range read too
+| Kind | People | Games | Pairs | People pooled by two games | By three to six only | Highest pair | Games noticed |
+|---|---|---|---|---|---|---|---|
+| all | 146 | 4310 | 4010 | 0 | 0 | -0.4 | 0.4% |
+| tactics | 12 | 338 | 312 | 0 | 0 | -5.0 | 1.5% |
+| theory | 16 | 480 | 456 | 0 | 0 | -0.4 | 0.8% |
+| very slow | 13 | 385 | 361 | 0 | 0 | -6.6 | 0.5% |
+| control | 14 | 416 | 373 | 0 | 0 | -2.8 | 0.0% |
+| one speed | 14 | 404 | 376 | 0 | 0 | -4.1 | 0.0% |
+| back | 9 | 266 | 249 | 0 | 0 | -3.2 | 0.0% |
+| premove | 9 | 267 | 253 | 0 | 0 | -8.6 | 0.7% |
+| new and strong | 13 | 384 | 363 | 0 | 0 | -1.5 | 0.5% |
+| improver | 16 | 479 | 441 | 0 | 0 | -4.0 | 0.4% |
+| one opening | 11 | 330 | 311 | 0 | 0 | -5.0 | 0.0% |
+| very fast | 10 | 300 | 274 | 0 | 0 | -9.6 | 0.0% |
+| mouse-slow | 9 | 261 | 241 | 0 | 0 | -4.5 | 0.4% |
+
+C. People with two ratings, at the lower one
+| Kind | People | Games | Pairs | People pooled by two games | By three to six only | Highest pair | Games noticed |
+|---|---|---|---|---|---|---|---|
+| all | 23 | 670 | 625 | 0 | 0 | -2.1 | 0.7% |
+| one speed | 14 | 404 | 376 | 0 | 0 | -2.1 | 1.2% |
+| back | 9 | 266 | 249 | 0 | 0 | -3.6 | 0.0% |
