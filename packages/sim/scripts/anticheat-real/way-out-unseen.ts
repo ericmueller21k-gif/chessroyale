@@ -54,11 +54,9 @@ function load() {
       const y = more.get(x.ply);
       if (y?.lost) return [];
       const [m, scores, maia] = [y?.m ?? x.m, y?.scores ?? x.scores, y?.maia ?? x.maia?.[g.lv.indexOf(g.level)]];
-      if (!m || !scores?.length || !maia?.length) {
-        // (Our judge's best at 0.03 or under is a lost position, which the rule never reads: no gap.)
-        if (!scores?.length || Math.max(...scores.map((s) => s[1])) > FAIRPLAY.signals.decided) bad.unread++;
-        return [];
-      }
+      // (Our judge's best at 0.03 or under is a lost position, which the rule never reads: passed over, and no gap. The engines weren't asked there.)
+      if (scores?.length && Math.max(...scores.map((v) => v[1])) <= FAIRPLAY.signals.decided) return [];
+      if (!m || !scores?.length || !maia?.length) { bad.unread++; return []; }
       return [{ ply: x.ply, m, scores, maia, ...(x.m && x.human ? { human: [x.human[0], x.human[1]] } : {}) }];
     });
     mine.push({ p: g.p, n: g.n, spots });
@@ -74,13 +72,15 @@ function played(x: Spot, move: string, list: readonly Score[]): DuelMove[] {
   return m ? [(x.human ? { ...x.m, ...m, near: (x.m as unknown as DuelMove).near, human: x.human } : { ...m, human: undefined }) as DuelMove] : [];
 }
 function gaps(data: ReturnType<typeof load>): number {
-  const places = data.cheats.flatMap((c) => c.games.flatMap((g) => g.spots.map((x) => data.asked.get(`${g.p}|${g.n}`)?.at[x.ply])));
-  const notAsked = places.filter((a) => !a || ENGINES.some((e) => !a[e]?.length)).length;
+  const places = data.cheats.flatMap((c) => c.games.flatMap((g) => g.spots.map((x) => ({ x, a: data.asked.get(`${g.p}|${g.n}`) }))));
+  const notAsked = places.filter(({ x, a }) => ENGINES.some((e) => !a?.at?.[x.ply]?.[e]?.length)).length;
+  // (A choice our judge has no score for would read as a blunder, and the cheater as a person.)
+  const noScore = places.filter(({ x, a }) => ENGINES.some((e) => good(a?.at?.[x.ply]?.[e] ?? []).some((v) => ![...x.scores, ...(a!.more?.[x.ply] ?? [])].some((y) => y[0] === v)))).length;
   const counted = data.people.flatMap((p) => p.games.flatMap((g) => g.spots.flatMap((x) => played(x, x.m.move, x.scores)))).filter((m) => m.human && duelSkip(m) === null).length;
   console.log(`${data.total} people: ${data.people.length} with 7 or more games inside Maia's range (the likeliest tenth of them is ${Math.round(data.people.length / 10)}), ${data.cheats.length} of them with an engine's choices to put in`);
   console.log(`${data.people.reduce((t, p) => t + p.games.length, 0)} of their games read, ${counted} counted moves; ${data.bad.past} games past Maia's range passed over, ${data.bad.errors} that couldn't be read at all`);
-  console.log(`Gaps (each must be 0): ${data.bad.unread} moves with nothing to read them by, ${notAsked} of ${places.length} positions without both engines' choices, ${data.noChoices} people without any${REHEARSAL ? " (left out of the cheaters: a rehearsal)" : ""}`);
-  return data.bad.unread + notAsked + (REHEARSAL ? 0 : data.noChoices);
+  console.log(`Gaps (each must be 0): ${data.bad.unread} moves with nothing to read them by, ${notAsked} of ${places.length} positions without both engines' choices, ${noScore} with a choice our judge has no score for, ${data.noChoices} people without any${REHEARSAL ? " (left out of the cheaters: a rehearsal)" : ""}`);
+  return data.bad.unread + notAsked + noScore + (REHEARSAL ? 0 : data.noChoices);
 }
 
 /** One stay: when each rule let them out (null: not within its games), whether the lock came first, and the ordinary game that pooled them again. */
