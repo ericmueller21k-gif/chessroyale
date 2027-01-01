@@ -696,7 +696,7 @@ for (const r of results) {
   if (process.env.DUMP) {
     // (Each career's reading after every game, in shares of today's bars: numbers only, for the equal-count comparison and its ranges.)
     const line = (x: Read) => x.pk.one.map((v, i) => +Math.max(v / D.fast.one, x.pk.run[i]! / D.levels.review).toFixed(3));
-    appendFileSync(process.env.DUMP, JSON.stringify({ name: r.name, add: r.add, who: people.map((p) => ({ set: p.set, level: p.games.flat()[0]!.s.level, half: p.half })), honest: Object.fromEntries(honest.map((h, k) => [h.name, own[k]!.map(line)])), kinds: Object.fromEntries(KINDS.map((k, i) => [k.name, users[i]!.map((x) => ({ i: people.indexOf(x.pl), v: line(x.read) }))])) }) + "\n");
+    appendFileSync(process.env.DUMP, JSON.stringify({ name: r.name, add: r.add, who: people.map((p) => ({ set: p.set, level: p.games.flat()[0]!.s.level, half: p.half })), honest: Object.fromEntries(honest.map((h, k) => [h.name, own[k]!.map(line)])), kinds: Object.fromEntries(KINDS.map((k, i) => [k.name, users[i]!.map((x) => ({ i: people.indexOf(x.pl), v: line(x.read), later: x.games.map((_, k) => +x.read.later(k).toFixed(3)) }))])) }) + "\n");
   }
   for (const how of HOW) {
     if (how === "frozen bars" && (r.add !== "run" || !frozen?.bars[r.name])) continue;

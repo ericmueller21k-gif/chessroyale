@@ -54,7 +54,7 @@ export class Plain {
     this.child.stdin.on("error", () => (this.dead = true));
     createInterface({ input: this.child.stdout }).on("line", (l) => this.wait?.(l));
   }
-  private ask(send: string, last: RegExp, ms: number): Promise<string[]> {
+  ask(send: string, last: RegExp, ms: number): Promise<string[]> {
     return new Promise((done, fail) => {
       const got: string[] = [];
       const t = setTimeout(() => fail(new Error(`${this.kind.name}: no answer`)), ms);
@@ -115,7 +115,7 @@ const lines = <T>(f: string): T[] =>
 const files = (re: RegExp) => readdirSync(DIR).filter((f) => re.test(f)).map((f) => DIR + f);
 export const askedSides = (): Asked[] => files(/^engines-\d+\.jsonl$/).flatMap((f) => lines<Asked>(f));
 
-async function engines(): Promise<Plain[]> {
+export async function engines(): Promise<Plain[]> {
   const all: Plain[] = [];
   for (const k of ENGINES) {
     const e = new Plain(k);
