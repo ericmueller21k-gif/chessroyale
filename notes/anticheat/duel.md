@@ -161,3 +161,13 @@ So 3 to 4 games is enough for most every-move users, but only a lock that also n
 **The tutorial's runs** (191 players, every planted move from another engine): every move, pooled at game 4; about half the moves, watch at game 12 and pooled at game 17.
 
 **The guard:** at 4 prepared moves a game 1 / 16 / 40% reviewed within 5 / 10 / 20 games become 0 / 1 / 3. At 12 it barely helps (42 / 86 / 94 to 42 / 84 / 93). Fresh June people agree: 289 per 1,000 to 0 of 45, honest 0 of 45.
+
+## The two-game rule, Eric's design (Jan 1, 05:08Z and 05:14Z). Built before anything finer
+1. **Trigger:** about 10 moves in a row after the opening that are 80 to 90% an engine's (first choice or one of the top 3). Any such run in the game counts, so an engine switched on later doesn't dodge it (director).
+2. **Watched from there:** every later move counts, for the rest of that game and all of the next, won and lost positions included. Our server's second look goes to these players first.
+3. **Everybody else:** moves stop counting once the game is decided, as today. That saves checking and keeps easy wins out.
+4. **Two games in a row like that:** into the silent pool automatically, before the third game.
+
+His words: "those players should immediately be getting checked more than players who aren't", "all of them should be getting caught as cheating within 2 games", "there should never be any issue or situations where someone does that and then they slip by the cracks".
+Before it goes live he gets: how many it catches after two games, engine by engine, and how many honest people it gets wrong.
+
