@@ -1,6 +1,6 @@
 # 1 v 1: the way into the pool, the way out, and a person after 20 games (Jan 1, 2027)
 
-Measured on real players' public games with an engine's moves planted in some, and in the pool simulation.
+Measured on real players' public games with planted engine moves, and in the pool simulation.
 
 - **The guard.** A review stands only if the moves past each game's first four counted ones point to an engine by themselves, at 55 to 1. Knowing a
   prepared line by heart isn't cheating.
@@ -13,7 +13,7 @@ Not met yet: "out in 3 to 4 games". 22 of 97 honest players were out within 10, 
 
 Lighter use than the simulation's 30% isn't measured yet.
 
-The lock's bars stay; the guard holds there too. A new lock waits for the deep check's numbers.
+The lock's bars stay; the guard holds there too. A new one waits for the deep check's numbers.
 
 The director approved each rule; new players have to confirm them. No honest real player was flagged with the guard or without it (0 of 576).
 
