@@ -201,3 +201,46 @@ describe("cases open from before Dec 31 that rest only on the rules that ended (
     for (const p of [target, ann, bo, cy]) expect(await status(sql, p.id), p.name).toBe("review");
   });
 });
+
+describe("the room record on stored matches (Jan 1, 2027)", () => {
+  /** A quiet match's picks in a room of 40 rated about 1500, a quarter of it on the best move: most of these the best, or few. */
+  const room = (engine: boolean): FairMove[] =>
+    (engine ? "bbsbbbbbs" : "bagsagbas").split("").map((c, i) => {
+      const [move, loss] = ({ b: ["f1b5", 0], s: ["d2d4", 2], g: ["b1c3", 4], a: ["a2a3", 12] } as const)[c as "b" | "s" | "g" | "a"];
+      return {
+        ply: 22 + 2 * i, fen: OPEN, move, best: "f1b5", loss, bestExp: 0.55, near: 2, gap: 2, crowd: 40, crowdFound: 22, thinkMs: 6000, away: 0, legal: 27, top: ["f1b5", "d2d4", "f1c4"],
+        room: { f1b5: [10, 16000, 0], d2d4: [8, 12160, 2], b1c3: [10, 14800, 4], a2a3: [12, 17040, 12] },
+      } satisfies FairMove;
+    });
+  const play = async (sql: Sql, id: string, n: number, engine: boolean, from = T) => {
+    let last;
+    for (let i = 0; i < n; i++) last = await recordFairPlay(sql, id, { lobby: `R${++made}`, mode: "crowd", moves: room(engine) }, from + i * DAY);
+    return last!;
+  };
+  const row = (sql: Sql, id: string) => sql.all<{ score: number; queued: number; room: number; moves: number }>("SELECT score, COALESCE(deep_queued, 0) AS queued, json_array_length(summary, '$.room') AS room, moves IS NOT NULL AS moves FROM fairplay_matches WHERE user_id = ? ORDER BY played_at", id);
+
+  it("opens a watch with its own line, and asks for no deep check; a person's matches open nothing", async () => {
+    const { sql, target, ann } = await world();
+    await play(sql, ann.id, 12, false);
+    expect(await caseOf(sql, ann.id)).toBeNull();
+    const r = await play(sql, target.id, 12, true);
+    expect(r).toMatchObject({ verdict: { level: "watch", path: "room" }, acted: "watch" });
+    expect(await caseOf(sql, target.id)).toMatchObject({ status: "watch", reason: expect.stringMatching(/^the room record: \d+ moves of \d+ matches read /) });
+    const rows = await row(sql, target.id);
+    expect(Math.max(...rows.map((x) => x.score))).toBeLessThan(FAIRPLAY.deep.queueScore);
+    expect(rows.every((x) => x.queued === 0 && x.room === 9)).toBe(true);
+  });
+
+  it("outlives the moves, which go on their day with the room's answers; a person's decision ends what came before it", async () => {
+    const { sql, target } = await world();
+    await play(sql, target.id, 1, true);
+    const later = T + 10 * DAY;
+    await purgeEvidence(sql, later, true);
+    expect((await row(sql, target.id)).every((x) => x.moves === 0 && x.room === 9)).toBe(true);
+    const one = await play(sql, target.id, 2, true, later - DAY);
+    expect(one.verdict.reasons[0]).toMatch(/^the room record: 27 moves of 3 matches/);
+    expect((await decide(sql, target.id, "clear", "admin:1", "looked at it", later + 1)).ok).toBe(true);
+    const next = await recordFairPlay(sql, target.id, { lobby: "NEXT", mode: "crowd", moves: room(true) }, later + 2);
+    expect(next.verdict.level).toBe("none");
+  });
+});

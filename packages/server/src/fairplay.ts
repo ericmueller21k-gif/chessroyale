@@ -22,7 +22,7 @@
  * when the player was flagged or reported, and never deleted while their case is open (see purgeEvidence).
  */
 import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION, SERVER_LINES } from "@chessroyale/core";
-import { looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
+import { looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, ROOM_LINE, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, googleLink, guardRefused, identityHashes, ratingAgain, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
 import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
@@ -199,11 +199,13 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     writes.push(openPoolWrite(userId, now, poolMode, again));
     if (again) writes.push(caseLine(userId, "note", "anticheat", `pooled again within ${FAIRPLAY.anticheat.againDays} days of a release: a person decides (no automatic release)`, now));
   }
-  // Flagged or reported: their recent matches' evidence is kept the full time, and waits for the deep re-check.
+  // Flagged or reported: their recent matches' evidence is kept the full time, and waits for the deep re-check. (Not for a watch by the
+  // room record alone, which reads the round's own numbers: Jan 1.)
+  const free = status === "watch" && by === "detection" && reason.startsWith(ROOM_LINE);
   if (status === "watch" || open(status))
     writes.push(
       stmt("UPDATE fairplay_matches SET keep_until = MAX(COALESCE(keep_until, 0), ?) WHERE user_id = ? AND moves IS NOT NULL", now + FAIRPLAY.evidenceDays * DAY, userId),
-      deepQueued(userId),
+      ...(free ? [] : [deepQueued(userId)]),
     );
   // Banned: every online result is held, and no rating (out of ranking, percentiles and later leaderboards).
   const held = (c: CaseStatus | undefined) => c === "review" || c === "banned";
@@ -1023,7 +1025,7 @@ export async function recordFairPlay(
   const once = match.since !== undefined && match.lobby !== null;
   const history = await sql.all<HistoryRow>(
     `SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ${once ? "AND NOT (lobby IS ? AND played_at >= ?)" : ""}
-     ORDER BY played_at DESC, id DESC LIMIT 20`,
+     ORDER BY played_at DESC, id DESC LIMIT ${FAIRPLAY.room.matches}`,
     userId,
     ...(once ? [match.lobby, match.since] : []),
   );
@@ -1075,8 +1077,9 @@ export async function recordFairPlay(
   // pooled player, quiet ones too: the pool's lock and the crowd's one look read them all deep-checked, as the sim did (the pooling's
   // matches leave the level's window by the tenth pool match, and nothing else queued the quiet ones after it: the #1139 delta 2 review's P1).
   // And every match of an account linked to a pooled one (Fable 1.4, linkPooled), so its first match at the bar pools it.
+  // (Never for the room record alone: it reads the round's own numbers, Jan 1.)
   const linked = c?.status === "watch" && (await isLinked(sql, userId, now));
-  if (summary.score >= FAIRPLAY.deep.queueScore || verdict.level !== "none" || watched || linked || c?.status === "pool") await queueDeep(sql, userId);
+  if (summary.score >= FAIRPLAY.deep.queueScore || (verdict.level !== "none" && verdict.path !== "room") || watched || linked || c?.status === "pool") await queueDeep(sql, userId);
   else if (placed) await sql.run(`UPDATE fairplay_matches SET deep_queued = 1 WHERE ${UNREAD("?1", "?2")}`, userId, FAIRPLAY.reports.placeGames);
   // (A retry acts only when the case is still below what the verdict asks: it finishes what an earlier try missed, and writes no
   // second note when nothing was missed. The delta review of #610, m1-a.)
@@ -1154,6 +1157,7 @@ function releaseInput(h: HistoryRow, deepDone?: boolean): ReleaseInput {
     deepMatch: deep.deepMatch ?? 0,
     evidence: deep.evidence ?? 0,
     at: h.played_at,
+    ...(deep.room ? { room: deep.room } : {}),
     ...(deepDone === undefined ? {} : { deepDone }),
     ...(deep.deepExact === undefined ? {} : { deepExact: deep.deepExact }),
     ...(deep.deepTop3 === undefined ? {} : { deepTop3: deep.deepTop3 }),
@@ -1208,8 +1212,9 @@ export function wouldHave(verdict: LevelVerdict): "watch" | "review" | "pool" | 
 /** A player's level from their stored matches now (since the case's last decision), acting on nothing. */
 async function levelNow(sql: Sql, userId: string, c: Case | null, now: number): Promise<LevelVerdict> {
   const history = await sql.all<HistoryRow>(
-    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT 20",
+    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT ?",
     userId,
+    FAIRPLAY.room.matches,
   );
   return playerLevel(levelInputs(history, await weighed(sql, userId, c)), now, FAIRPLAY.levels);
 }

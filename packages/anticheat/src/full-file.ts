@@ -6,6 +6,7 @@
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelGameAbove, duelGameAnchored, duelGameLevel, duelRatios, duelReviewRatios, duelReviewTop, duelSecondRatio, duelSkip, type DuelGameInput } from "./duel-fairplay.ts";
+import { roomReader } from "./room-record.ts";
 import { averageLine, reviewAverage, type FairMove, type FairSummary } from "./fairplay.ts";
 
 /** What one way of looking says about one player. */
@@ -167,6 +168,7 @@ export const READERS: readonly { read: Reader; of: ReadsOf }[] = [
   { read: duelSecond, of: { mode: "1 v 1", part: "newest" } },
   { read: duelSlow, of: { mode: "1 v 1", part: "older" } },
   { read: crowdScores, of: { mode: "crowd" } },
+  { read: roomReader, of: { mode: "crowd" } },
 ];
 
 export type FiledReading = Reading & { of: ReadsOf };
