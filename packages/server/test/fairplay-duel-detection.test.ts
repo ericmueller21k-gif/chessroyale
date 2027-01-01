@@ -919,6 +919,17 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     expect((await row(s.sql, id))!.server_wait).toBe(1);
   });
 
+  it("PROBE: a watch by the room record alone asks for no deep check in 1 v 1", async () => {
+    const s = await setup();
+    await s.sql.run("UPDATE ranked_1v1 SET games = 200");
+    const plain = await agreed(s, line(102), T0, { w: human, b: human });
+    const before = (await side(s.sql, plain, "w")).want;
+    await setCase(s.sql, s.ann.id, "watch", "detection", "the room record: 108 moves of 12 matches read 9 on an engine's best move, 9 with its 2nd and 3rd", T0 + MIN);
+    const id = await agreed(s, line(103), T0 + 10 * MIN, { w: human, b: human });
+    console.log("1V1 WANT before:", before, "after:", JSON.stringify(await side(s.sql, id, "w")));
+    expect((await side(s.sql, id, "w")).want).not.toBe("the player is at watch");
+  });
+
   it("a side it can't read is marked and waits behind its tier; after failTries it stops waiting", async () => {
     const s = await setup();
     const id = await agreed(s, line(120), T0);
