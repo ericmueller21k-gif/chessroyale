@@ -54,3 +54,34 @@ other two are in finding 5. Not run: e2e, the full suites, the real-games script
 
 1: the rule stays out of the lock. 2: the whole entry is compared. 3: a waiting game breaks the row. 4: results from before a release count for the
 lift only. 5: all of it, with the two missing tests. The fixes get a second look here.
+
+# Second look: the fixes and the joins (df84bcdba, 09:03Z)
+
+**Verdict: SHIP.** All five findings are fixed, and the three joins are right. Three small things are left; none needs to hold the merge.
+
+**The fixes.** I undid each of these nine one at a time, and each failed a test: the lock leaving the rule out, the lift leaving out the run's own
+games, the rule's reason coming first only where it alone decides, ties compared, an unsettled game waiting, an unpriced game waiting, the pool's
+results left out of the lift, the noticed-first pricing order, and the noticed row going at a lock.
+
+**A game of 4 plies between two engine games** holds the row only until our program's next ask; then the player is pooled.
+
+**J1's release fix and this rule agree.** A made-up player this rule moved, with one unread crowd match from before the pooling and one from inside it,
+got out after 5 honest pool games. Both matches were written down as unread, and each counted once it was read. Two honest games later nothing
+happened; two engine games later they were pooled again, marked as a second pooling.
+
+**The joins.** Only imports and lists clashed in `fairplay-duel.ts`, its test, `account-data.ts` and `admin.ts`, and both sides are kept.
+
+## Left over, small
+
+1. **The Weekly Cup's card can say "Over the bar" when the live rule doesn't.** `cupReading` (`fairplay-duel.ts:1704`) reads the Cup games alone, so the
+   lift from earlier results is missing. After ten wins the live bar was 14.6 and the card's was 9.6. It hits strong winners whose rating is still too
+   low. It holds nothing, but the person signing off reads it. Fix: give it their results from before the Cup.
+2. **Games played while locked lift the bar.** `duelAround` leaves out pool games by their `R` mark, and a locked player's side is never checked, so it
+   has none. Eight wins while locked, then a person's release: the bar was 14.6. Rare, and a person has just looked at them.
+3. **Games open at the deploy can show a lie nobody told.** A number posted before the deploy has 10 entries and ours has 12, so all 26 of an honest
+   device's moves counted as differences on the case page. No level reads it (`disputeWatch` is off). It only touches games waiting at that moment.
+
+## Checks
+
+Typecheck passed; 463 tests passed (anticheat, 1 v 1 detection, pool, queue, arrival, account data, Cup). Not run: e2e, the full suites, the
+real-games scripts.
