@@ -14,7 +14,11 @@ const DAY = 86_400_000;
 
 /** The events this file's tests made: cancelled after each test, pass or fail (a live one would be every other test's current event). */
 const ownEvents: string[] = [];
+/** The real weeks' events a test made as the cron would: gone again after it, as no other test's server has any. (Jan 1: they stayed, and the
+ * languages guard, on the same machine for once, measured home and the Weekly Cup's page with an event coming.) */
+const ownWeeks: string[] = [];
 test.afterEach(async ({ page }) => {
+  for (const id of ownWeeks.splice(0)) await localSql(page, `DELETE FROM events WHERE id = '${id}'`).catch(() => {});
   for (const id of ownEvents.splice(0)) await localSql(page, `UPDATE events SET status = 'cancelled' WHERE id = '${id}'`).catch(() => {});
 });
 
@@ -212,8 +216,10 @@ test("the pop-up opens by itself on a signed-in account's first home visit of th
   await page.goto("/?nolanding");
   await asSignedIn(page, "cuppop");
   // (This week's and next week's events are the cron's to make, never a read's (the audit's issue 7): made here as the cron would.)
-  for (const start of [startOnOrAfter(Date.now() - 12 * 3_600_000), startOnOrAfter(startOnOrAfter(Date.now() - 12 * 3_600_000) + 1)])
+  for (const start of [startOnOrAfter(Date.now() - 12 * 3_600_000), startOnOrAfter(startOnOrAfter(Date.now() - 12 * 3_600_000) + 1)]) {
+    ownWeeks.push(cupId(start));
     await localSql(page, `INSERT OR IGNORE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${cupId(start)}', 'weekly', ${start}, 'scheduled', ${Date.now()})`);
+  }
   // (A new account can't enter (too new, no rated games): the server's own answer, so the pop-up waits. Then the same answer with no
   // refusal, as an account that can enter gets.)
   let canEnter = false;
