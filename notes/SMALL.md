@@ -49,3 +49,6 @@
 - **The re-score's two small ones (review/duel-rescore 11316a02, D3 and D4):** one failed post for a differing game's remaining moves makes every other differing game's corrections wait 10 minutes (fix in the report); a comment should say that late numbers wait behind first prices. After #2028.
 - **The boss tutorial's shop asks for the town's words before they're loaded** (Jan 1, the stranger playthrough: console "i18n: no words for town.insideShop"; only the canvas's
   aria-label, nothing seen). `tutorial/town/steps.ts`'s `hollowRoom` load should also `loadWords(["town"])` from `i18n/index.ts`, as `tutorial/tower/index.tsx` does. Next PR after #2032.
+- **hopper.spec.ts:154 (phone), a second try on main's run of 177c31790 (Jan 1, run 53209884950, shard 16):** `.pm-carrot` not seen on the pull that ended the race (move 5; his spin came right after and its
+  prize was right; the first try has no trace). Not proven: read how long the pull's moment is on screen before the spin's takes its place (`POWER_FX.carrot`, Hopper.tsx:129, the moments' order), and have the test
+  read the event itself (`powers.events`) or the longer-lived sign for that last pull.

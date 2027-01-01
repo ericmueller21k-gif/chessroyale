@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **23:30Z Jan 1: #2032 merged** (a4bf007cc: pawn button, Visit, the walkthrough's two picture cards); its own run 27 green, 0 flaky. Main's run on 177c31790: 2,630 passed, 0 failed, one second try
+  (hopper.spec:154, SMALL.md). **Eric's friend (not an admin) has no Dash on his map**: told Eric why (six bosses are admins only) and asked, last line of the reply: turn on the six bosses, Holiday Dungeon,
+  Auto chess vs people, blacksmith for everyone? Waiting for his yes.
+
 ### Jan 1, 22:40Z: the tutorials are live; the town and walkthrough PR is open
 
 - **Main** 177c31790 (#2031, tutorials for everyone): live, its PR's whole run 0 failed, 0 flaky. Read main's own whole run.
