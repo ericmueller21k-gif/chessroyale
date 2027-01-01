@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:34Z. ERIC (284, picture IMG_1232):** the 1 v 1 tutorial's end page fills the rank and XP bars while it's grayed out behind "Checkmate! You won.": make it clear that you're watching them fill (wait for the message, or something better). A helper does it now.
+- **Jan 1, 02:33Z.** Quick moves: SHIP; the PR's sha is e4ee58044 (claude/anticheat-beyond-moves), after the full file. Exam handoff: the full one is notification c2405c9c-2fdf-58c8-b152-99645e87ca55 (never on a page: it names what's kept back); case-exam at ed29259f; case-people merges first; still to do there: crowd part, decision note, area lines, PR body, review. J8's page is checked.md.
+  - **Small, later:** the privacy page's Fair play part says moves are kept 3 days (30 if reported); 1 v 1 games keep them 30 days, as its ranked part says. One sentence to fix.
 - **Jan 1, 02:42Z.** J2 final (sum.md): no sum of the readings beats the best single one (the refit from the 5th judged move on) by a gain clear of chance. The full file's averaging stays for now; going over to the single reading is a later, simpler step. June passes the ideas' simpler version; July left.
   - O3's opening check done at 26dbb5434; PR after #2005.
 - **Jan 1, 02:38Z.** B's quick moves: all eight findings fixed at 5f4e3768769e5678a44f394b2fbcf775235be749, last look by session_01JuCWRvGLkwCWrhHQY4Wwmi; body notes/pr-body-quick-prices.md; its PR goes after the full file (they clash in code), then the residents' program on the host.

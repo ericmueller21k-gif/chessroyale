@@ -3,9 +3,9 @@
 **Handoff (Jan 1, 02:30Z, final but for July's rerun)**
 1. **No sum of these readings beats the best single one by a gain clear of chance that also holds up.** Two were tried frozen on unseen people, `added` (July and October) and `two keys` (October). Both failed the rules written beforehand.
 2. The five readings are nearly one: among honest people the refit goes with three of the other four at 0.74 to 0.97 after 10 games, in all three months.
-3. **The baseline for case readers A and B is one reading: the refit from the 5th judged move on.** With about 1 in 100 honest people over, it finds 52% (August), 47% (July) and 72% (October) of the five faint kinds after 10 games.
+3. **The baseline for case readers A and B is one reading: the refit from the 5th judged move on.** With about 1 in 100 honest people over, it finds 52% (August), 47% (July) and 73% (October) of the five faint kinds after 10 games.
 4. Which moves are read matters far more than how they're added. Anything that counts a game's first 4 judged moves flags honest people who prepare 2 moves in every game.
-5. For J1's file: averaging the odds does no better than that one reading, and did worse on October's people (-22 points, range -26 to 4). Averaging is the director's decision and stays; the refit alone would be simpler.
+5. For J1's file: averaging the odds does no better than that one reading, and did worse on October's people (-24 points, range -28 to 3). Averaging is the director's decision and stays; the refit alone would be simpler.
 6. The deep check adds little of its own (59 sides with engine moves, 60 honest ones).
 7. Still to come: the duel lane's rerun of July with engine users on more people. It can change July's catches, not its honest counts.
 8. Code: `packages/sim/scripts/anticheat-sum/`: `sum.ts` (the table; every rule and verdict in its header), `plain.ts`, `deep-read.ts`, `august.json` (frozen weights). Input: `anticheat-ideas/read.ts` with ROWS_OUT. That file and `deep.ts` are the ideas lane's, changed here.
@@ -16,10 +16,10 @@
 **`added`.** Rule: more of the five faint kinds than refit from the 5th, with the range above 0, at 10 or 20 games.
 | | July 5 games | July 10 | July 20 | October 10 | October 20 |
 |---|---|---|---|---|---|
-| Honest people / engine users put on | 274 / 214 | 267 / 127 | 98 / 17 | 70 / 70 | 58 / 18 |
-| **Added, gain (95% range), points** | 1 (-6 to 14) | 5 (-17 to 10) | -2 (-13 to 6) | -9 (-13 to 2) | 18 (-18 to 22) |
-| Averaged odds | 5 (-8 to 13) | 1 (-24 to 10) | -9 (-18 to 5) | -22 (-26 to 4) | 14 (-24 to 17) |
-| Fitted weights | 2 (-7 to 12) | 2 (-20 to 8) | -4 (-18 to 7) | -8 (-14 to 3) | 13 (-21 to 16) |
+| Honest people / engine users put on | 274 / 214 | 267 / 127 | 98 / 17 | 70 / 70 | 59 / 17 |
+| **Added, gain (95% range), points** | 1 (-6 to 14) | 5 (-17 to 10) | -2 (-13 to 6) | -9 (-14 to 0) | 11 (-17 to 15) |
+| Averaged odds | 5 (-8 to 13) | 1 (-24 to 10) | -9 (-18 to 5) | -24 (-28 to 3) | 9 (-24 to 13) |
+| Fitted weights | 2 (-7 to 12) | 2 (-20 to 8) | -4 (-18 to 7) | -10 (-15 to 2) | 9 (-22 to 13) |
 | Honest over August's bar (set for 1 in 100), added | 5 | 6 | 3 | 0 | 1 |
 
 July's 5 games compare with the best single reading there, and July's other columns with refit from the 5th.
@@ -27,24 +27,24 @@ July's 5 games compare with the best single reading there, and July's other colu
 **`two keys`** (`refit+move late`, counted only where the refit from the 5th also stands out). Rule: the same gain, and with 2 and with 4 prepared moves at most three times as many honest people over as with none. Failed.
 | October | 10 games | 20 games |
 |---|---|---|
-| Gain | -2 (-8 to 5) | 11 (-2 to 20) |
-| Honest over with none / 2 / 4 prepared | 1 / 8 / 8 of 70 | 1 / 7 / 7 of 58 |
-| The same with a flat "which good move" table: gain | 3 (0 to 18) | 13 (1 to 20) |
-| ... honest over with none / 2 / 4 prepared | 1 / 6 / 6 of 70 | 1 / 11 / 11 of 58 |
+| Gain | -3 (-8 to 6) | 6 (-1 to 15) |
+| Honest over with none / 2 / 4 prepared | 1 / 8 / 8 of 70 | 1 / 7 / 7 of 59 |
+| The same with a flat "which good move" table: gain | 3 (-1 to 19) | 15 (1 to 24) |
+| ... honest over with none / 2 / 4 prepared | 1 / 6 / 6 of 70 | 1 / 11 / 11 of 59 |
 
-With the flat table the gain at 20 games is above 0, on 18 people with engine users, and the prepared moves still fail it. I read October at 02:24Z with 68 of the 70 people and again at 02:26Z with all: the same verdict.
+With the flat table the gain at 20 games is above 0, on 17 people with engine users, and the prepared moves still fail it. I read October three times, with the same verdict. The first two readings lacked 39 of 1,554 sides, because the opening script skips players it already has and I had opened the batch while it ran. These are the full figures.
 
 **Found after 10 games in October, %** (1 of 70 honest over in each column, so one person sets each bar):
 | | Levels | refit+move late | refit, 5th on | hard, 5th on | level and share | runs | Added | Averaged | Weighted | Two keys |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 40% of moves | 62 | 98 | 91 | 75 | 89 | 62 | 85 | 78 | 86 | 94 |
-| 30% | 33 | 89 | 82 | 63 | 80 | 32 | 75 | 61 | 76 | 81 |
-| 20% | 16 | 63 | 66 | 42 | 61 | 15 | 51 | 33 | 51 | 61 |
-| Spikes, 4 games in 5 | 28 | 78 | 71 | 61 | 65 | 44 | 64 | 56 | 64 | 67 |
-| Spikes, half the games | 14 | 51 | 52 | 34 | 47 | 19 | 44 | 26 | 44 | 46 |
-| Actor: own mistakes kept | 69 | 90 | 87 | 57 | 89 | 53 | 77 | 71 | 81 | 87 |
-| **Faint kinds, average** | 31 | 76 | 72 | 55 | 68 | 35 | 64 | 51 | 64 | 70 |
-| Honest over with 2 prepared, of 70 | 12 | 47 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 8 |
+| 40% of moves | 66 | 95 | 93 | 74 | 90 | 58 | 86 | 77 | 85 | 93 |
+| 30% | 34 | 94 | 90 | 70 | 88 | 32 | 81 | 61 | 80 | 89 |
+| 20% | 19 | 66 | 71 | 46 | 64 | 13 | 54 | 36 | 54 | 64 |
+| Spikes, 4 games in 5 | 24 | 73 | 71 | 51 | 61 | 39 | 61 | 48 | 61 | 66 |
+| Spikes, half the games | 14 | 46 | 43 | 32 | 43 | 19 | 39 | 27 | 37 | 39 |
+| Actor: own mistakes kept | 69 | 90 | 87 | 59 | 89 | 53 | 77 | 71 | 81 | 87 |
+| **Faint kinds, average** | 31 | 75 | 73 | 55 | 69 | 32 | 64 | 50 | 63 | 70 |
+| Honest over with 2 prepared, of 70 | 12 | 48 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 8 |
 
 July's faint average after 10 games, 3 of 267 honest over in each column: levels 25, refit+move late 59, refit from the 5th 47, added 52, averaged 49, weighted 49.
 
@@ -95,5 +95,5 @@ Rank correlations at 10 games, 334 people. All read judged moves from the 5th on
 ## Limits
 - Engine users are simulated, with one second engine. The ideas helper found that about half of refit's gain on 40% users goes when the engine's habits aren't known beforehand; refit, hard, level-and-share and runs all carry that number.
 - 1 in 100 honest people over is far looser than any live bar. 340 people can't show 1 in 1,000.
-- October is 70 people, of whom 12 were improving, and 20-game rows have engine users on only 17 (July) and 18 (October) people.
+- October is 70 people, of whom 12 were improving, and 20-game rows have engine users on only 17 people (July) and 17 (October).
 - The deep check, the crowd's readings and helper B's quick moves aren't in the table: the deep check has too few sides, the crowd's are other people, and quick moves need a weaker person's real times. The actor lane has no finished reading yet.
