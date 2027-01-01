@@ -24,8 +24,8 @@
 }
 .tcl {
   /* (Over the narrator's box on a phone.) */
-  --tall: calc(100dvh - 28px - 10px - 24px - 148px);
-  --step: calc(var(--tall) / (var(--boards) + 1.15));
+  --tall: calc(var(--app-h) - 10px - 24px - 148px);
+  --step: calc(var(--tall) / (var(--boards) + 1.5));
   --board: min(var(--step) * 2.3, (100cqw - 20px) / 2.85);
   --left: calc(var(--board) * 0.62);
   --right: calc(var(--board) * 1.7);
@@ -49,7 +49,7 @@
 .tcl-pawn,
 .tcl-beam {
   left: var(--x);
-  bottom: calc((var(--i) + 0.72) * var(--step));
+  bottom: calc((var(--i) + 0.84) * var(--step));
 }
 /* (Its middle, where he stands, is its place.) */
 .tcl-game {
@@ -116,16 +116,28 @@
   fill: #3d8bf2;
 }
 
-/* The light on him. */
+/* The light on him: the beam, and its pool round his feet. */
 .tcl-beam {
-  width: calc(var(--board) * 0.9);
-  height: calc(var(--step) * 1.55);
-  margin-bottom: calc(var(--board) * -0.07);
+  width: calc(var(--board) * 0.8);
+  height: calc(var(--step) * 1.5);
   translate: -50% 0;
-  clip-path: polygon(34% 0, 66% 0, 100% 92%, 82% 100%, 18% 100%, 0 92%);
-  background: linear-gradient(to top, rgba(255, 238, 180, 0.75), rgba(255, 238, 180, 0.4) 60%, rgba(255, 238, 180, 0));
   opacity: 0;
-  transition: opacity 0ms;
+}
+.tcl-beam::before,
+.tcl-beam::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.tcl-beam::before {
+  clip-path: polygon(34% 0, 66% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to top, rgba(255, 238, 180, 0.6), rgba(255, 238, 180, 0.35) 60%, rgba(255, 238, 180, 0));
+}
+.tcl-beam::after {
+  top: calc(100% - var(--board) * 0.13);
+  bottom: calc(var(--board) * -0.13);
+  border-radius: 50%;
+  background: rgba(255, 238, 180, 0.6);
 }
 .tcl.acted .tcl-beam {
   opacity: 1;
@@ -136,7 +148,7 @@
 .tcl-scan {
   left: 0;
   width: calc(var(--right) + var(--board) * 0.6);
-  bottom: calc(var(--step) * 0.1);
+  bottom: calc(var(--step) * 0.2);
   height: 4px;
   border-radius: 2px;
   background: #f5c542;
@@ -157,6 +169,8 @@
 }
 .tcl.deep .tcl-game.over .ring {
   opacity: 1;
+}
+.tcl-game.swept .ring {
   transition-delay: calc((var(--i) + 0.6) * 200ms);
 }
 
@@ -206,7 +220,7 @@
 /* On a computer he talks beside it: the two of them stand in the middle of the page, as far as it has room. */
 @media (min-width: 900px) {
   .tcl {
-    --tall: calc(100dvh - 28px - 20px - 44px);
+    --tall: calc(var(--app-h) - 20px - 44px);
     margin: 20px min(364px, 100cqw - var(--board) * 2.85 - 20px) 0 0;
   }
 }

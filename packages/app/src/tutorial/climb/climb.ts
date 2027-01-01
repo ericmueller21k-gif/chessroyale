@@ -47,8 +47,8 @@ export class ClimbDemo {
   over = -1;
   /** The light is on him: the system has acted. */
   acted = false;
-  /** The deeper check goes over his games. */
-  deep = false;
+  /** The deeper check goes over his games, up to this one (-1: not yet); each game after it is checked as it ends. */
+  deep = -1;
 
   constructor(readonly ctx: TutorialContext) {}
 
@@ -59,7 +59,7 @@ export class ClimbDemo {
 
   /** A player on the bottom board, and their first game. */
   async start(run: ClimbRun) {
-    this.set({ run, at: 0, over: -1, acted: false, deep: false });
+    this.set({ run, at: 0, over: -1, acted: false, deep: -1 });
     await this.ctx.wait(600);
     this.set({ over: 0 });
   }
@@ -83,7 +83,7 @@ export class ClimbDemo {
   }
 
   check() {
-    this.set({ deep: true });
+    this.set({ deep: this.at });
   }
 }
 

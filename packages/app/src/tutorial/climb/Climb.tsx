@@ -52,7 +52,7 @@ function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
     el.animate(
       [
         { transform: `translate(${dx}px, ${step}px)`, easing: "cubic-bezier(0.3, 0, 0.6, 1)" },
-        { transform: `translate(${dx * 0.42}px, ${-step! * 0.45}px)`, offset: 0.55, easing: "cubic-bezier(0.5, 0, 0.8, 0.6)" },
+        { transform: `translate(${dx * 0.42}px, ${-step! * 0.25}px)`, offset: 0.55, easing: "cubic-bezier(0.5, 0, 0.8, 0.6)" },
         { transform: "none" },
       ],
       { duration: HOP_MS },
@@ -61,11 +61,11 @@ function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
   const found = over < 0 ? 0 : run.games[over]!.found;
   return (
     <div class="tcl-page" style={{ "--boards": BOARDS }}>
-      <div class={`tcl ${run.id}${d.acted ? " acted" : ""}${d.deep ? " deep" : ""}`} data-tut="climb" aria-hidden="true">
+      <div class={`tcl ${run.id}${d.acted ? " acted" : ""}${d.deep >= 0 ? " deep" : ""}`} data-tut="climb" aria-hidden="true">
         {Array.from({ length: BOARDS }, (_, i) => {
           const game = i <= over ? run.games[i] : undefined;
           return (
-            <div key={i} class={`tcl-game${game ? " over" : ""}${game?.odd ? " odd" : ""}${d.acted && i === at ? " last" : ""}`} style={place(i)}>
+            <div key={i} class={`tcl-game${game ? " over" : ""}${game?.odd ? " odd" : ""}${d.acted && i === at ? " last" : ""}${i <= d.deep ? " swept" : ""}`} style={place(i)}>
               <svg viewBox={`-2 -2 104 ${DEEP + EDGE + 4}`}>
                 <path class="top" d={TOP} />
                 <path class="dark" d={DARK} />
@@ -76,7 +76,7 @@ function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
           );
         })}
         <i class="tcl-beam" style={place(at)} />
-        <i class="tcl-scan" style={{ "--i": at }} />
+        <i class="tcl-scan" style={{ "--i": Math.max(0, d.deep) }} />
         <span class="tcl-pawn" ref={pawn} style={place(at)}>
           <svg viewBox="8 6 29 35">
             <path d={PAWN_PATH} />
