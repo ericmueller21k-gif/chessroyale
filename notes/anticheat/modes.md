@@ -39,9 +39,9 @@ Branch `claude/anticheat-modes`. Read from the code and area pages (main 9404c07
 
 **Director's picks (Dec 31):** 1 a Cup prize waits while its winner's case is open; 2 each winner's reading on the sign-off card; 3 the Squads read on real people's games. Not now: pooled players barred from the Cup. Signing off by itself is Eric's to decide.
 
-**Status:** 1 and 2 are built and reviewed (SHIP at 0ef11a7e3, once CI is green) on `claude/anticheat-modes`, now at 8651e73d8. PR body: `notes/pr-body-anticheat-modes.md`. 3 waits for `claude/fair-reviews`.
+**Status:** 1 and 2 are built and reviewed (SHIP at 0ef11a7e3, once CI is green) on `claude/anticheat-modes`, now at cedb44c9b. PR body: `notes/pr-body-anticheat-modes.md`. 3 waits for `claude/fair-reviews`.
 
 **Handoff (Jan 1, 07:35Z)**
-1. Main and the join (#2015 at 7d6b959e0) are merged in at 8651e73d8, tests green. The director opens the PR once #2015 is in main; then watch its CI.
+1. Main, with #2014 and #2015, is merged in at cedb44c9b, server tests green. The director opens the PR; then watch its CI.
 2. **`claude/after-caught`** adds one line at the top of `advancePayouts`' loop; whoever merges second keeps it.
 3. **Pick 3's data:** the learn part (run 53063231357, 2,952 good sides of 100 players) is downloaded and opens. Skip the 48 with `error`. Two players' clocks need the people lane's small fix for a side that gave up its increment (their message, Jan 1, 02:14Z). Choose's main part starts at 02:35Z. The private key is on this session's box, and the director has a sealed copy. GitHub drops the learn files on Jan 4 from 01:35Z.

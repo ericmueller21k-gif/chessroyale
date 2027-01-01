@@ -27,7 +27,7 @@
 - `alerts.test.ts`: "Nothing is paid until…" → "No prize is paid until…". `fairplay-duel-detection.test.ts`: `eventDeepCheck(…, true)` → no last argument. `account-data.test.ts`: the two new columns. `handbook.test.ts`: the rule above.
 - `events.test.ts`: "pay 1 prizes" → "pay 1 prize". Probe 2, N1 and F3: paid players who move up stay as paid → are owed the difference, and are paid it. N1, struck again: the event waits for a sign-off → is done by itself. Cleared across two sign-offs: one prize on the second card → as many as it shows.
 
-**Tests** on 8651e73d8 (main and #2015 merged in): server 4,311 passed; app, core and anticheat 6,626 passed, 4 skipped; typecheck clean. The reviewer's race probe on 0ef11a7e3: 864 runs, and 480 more from a second difference waiting, all clean; the payment code hasn't changed since. `e2e/events.spec.ts` passed (16, phone and desktop) before the last admin-card change; this PR's run is its first on the final code.
+**Tests** on cedb44c9b (main merged in, #2014 and #2015 with it): server 4,366 passed; typecheck clean. App, core and anticheat on 8651e73d8, before that last merge: 6,626 passed, 4 skipped. The reviewer's race probe on 0ef11a7e3: 864 runs, and 480 more from a second difference waiting, all clean; the payment code hasn't changed since. `e2e/events.spec.ts` passed (16, phone and desktop) before the last admin-card change; this PR's run is its first on the final code.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
