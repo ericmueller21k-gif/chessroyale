@@ -64,10 +64,16 @@ const WHO: [string, Plan][] = [
   ["Engine on 20%", (_, rng) => rng() < 0.2],
   ["A run of 6 a game", (k) => k >= 4 && k < 10],
 ];
-/** After each of a person's matches: at review by the judge's numbers, and by the deep check's; the reading, and the reading with their rating's top known. */
+/**
+ * After each of a person's matches: at review on the judge's numbers alone (`light`), and with the deep check as the server runs it: each match
+ * first read on the judge's numbers beside earlier ones already deep-checked (`opens`: a review opened there waits for a person), then deep-checked
+ * itself (`stays`: still at review). `pool`: at the level that pools, at either moment. The reading, and the reading with their rating's top known.
+ */
 interface After {
   light: boolean;
-  deep: boolean;
+  opens: boolean;
+  stays: boolean;
+  pool: boolean;
   read: number;
   known: number;
 }
@@ -98,13 +104,15 @@ function read(deepFile: string, files: string[]): void {
       light.push({ ...s, at });
       // (Queued from `deep.queueScore`, or with the player already at watch or review; read whole, as a review's are.)
       const raw = matchSignals(now.map((x) => x.m), ref(full));
-      const queued = raw.score >= FAIRPLAY.deep.queueScore || playerLevel([...full, { ...raw, at }], 1000).level !== "none";
+      const before = playerLevel([...full, { ...raw, at }], 1000).level;
+      const queued = raw.score >= FAIRPLAY.deep.queueScore || before !== "none";
       full.push({ ...(queued ? matchSignals(now.map((x) => deeper(x.g, x.q, x.m)), ref(full)) : raw), at });
       kept.push({ at, tally: squadsTally(now.map((x) => x.m)) });
-      const atReview = (past: LevelInput[]) => ["review", "ban"].includes(playerLevel(past, 1000).level);
+      const high = (level: string) => level === "review" || level === "ban";
+      const after = playerLevel(full, 1000).level;
       const sum = (from: number, to: number) => Array.from({ length: 9 }, (_, c) => kept.reduce((t, x) => t + x.tally.slice(from, to).reduce((a, v, j) => (j % 9 === c ? a + v : a), 0), 0));
       const top = Math.max(...gs.map((g) => g.rating)) + 120;
-      out.push({ light: atReview(light), deep: atReview(full), read: squadsReading(kept)?.evidence ?? -Infinity, known: kept.length < 2 ? -Infinity : Math.min(squadsEvidence(sum(0, 18), top), squadsEvidence(sum(9, 18), top)) });
+      out.push({ light: high(playerLevel(light, 1000).level), opens: high(before) || high(after), stays: high(after), pool: before === "ban" || after === "ban", read: squadsReading(kept)?.evidence ?? -Infinity, known: kept.length < 2 ? -Infinity : Math.min(squadsEvidence(sum(0, 18), top), squadsEvidence(sum(9, 18), top)) });
     }
     return out;
   };
@@ -126,7 +134,7 @@ function read(deepFile: string, files: string[]): void {
   };
   table("Today's check, the judge's numbers", people, (a) => a.light);
   console.log(`(${people.length ? Math.round(people.reduce((t, gs) => t + Math.floor(gs.flatMap((g) => g.picks).length / MATCH), 0) / people.length) : 0} matches a person on average, ${(counted.reduce((a, b) => a + b, 0) / counted.length).toFixed(1)} counted picks a match)`);
-  if (deepOf.size) table("Today's check after the deep check", people.filter(whole), (a) => a.deep);
+  if (deepOf.size) for (const [title, f] of [["Today's check as the server runs it: a review opens", (a: After) => a.opens], ["… and is still at review once that match is deep-checked", (a: After) => a.stays], ["… at the level that pools", (a: After) => a.pool]] as const) table(title, people.filter(whole), f);
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(people.map((gs) => [gs[0]!.p, follow(gs, () => false, 0).some((a) => a.light)])));
 }
 
