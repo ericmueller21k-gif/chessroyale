@@ -22,14 +22,20 @@ export interface Move {
   /** The best's lead over the next, in points (in a won or lost position, in centipawns / 10). */
   lead: number;
   person: number | null;
+  /** Moves tied with it (itself among them): an engine's chance of its rank is shared out between them. */
+  ties: number;
 }
 const MATE = 100_000;
+/** GAME: won and lost positions ranked by what the game has today, not by centipawns: `chance` (the winning chance, ties together) or `order` (the judge's own list, best first). */
+const OURS = process.env.GAME || null;
 const cpOf = (s: Score): number | null => (s[3] != null ? (s[3] > 0 ? MATE - s[3] : -MATE - s[3]) : (s[2] ?? null));
 /** A move read among its position's scored ones. In a won or lost position the winning chance is flat, so the centipawns (or mate) rank it. */
 export function read(ply: number, why: Why, scores: readonly Score[], maia: readonly [string, number][] | null, played: string | null): Move {
-  const flat = why === "won" || why === "lost" || why === "open";
+  const flat = !OURS && (why === "won" || why === "lost" || why === "open");
   const v = (s: Score) => (flat ? (cpOf(s) ?? s[1] * 1000) : s[1] * 1000);
-  const o = [...scores].sort((a, b) => v(b) - v(a) || b[1] - a[1]);
+  const listed = OURS === "order" && why !== "counted" && why !== "only" && why !== "recapture";
+  // (The list: the judge's top 8 in its order; a move asked about apart goes by its chance below them.)
+  const o = listed ? [...scores.slice(0, 8), ...scores.slice(8).sort((a, b) => b[1] - a[1])] : [...scores].sort((a, b) => v(b) - v(a) || b[1] - a[1]);
   // (No move named: the judge's first choice.)
   const move = played ?? o[0]![0];
   const at = o.findIndex((s) => s[0] === move);
@@ -40,7 +46,9 @@ export function read(ply: number, why: Why, scores: readonly Score[], maia: read
   const cp = a === null || b === null ? null : a > MATE / 2 && b > MATE / 2 ? 5 * (a - b) : Math.min(1500, Math.min(a, 2000) - Math.min(b, 2000));
   const lead = o.length < 2 ? 99 : flat ? Math.min(99, (Math.min(a ?? 0, 3000) - Math.min(cpOf(o[1]!) ?? 0, 3000)) / 10) : 100 * (best[1] - o[1]![1]);
   const rest = maia ? Math.max(0.005, 1 - maia.reduce((t, x) => t + x[1], 0)) : 0;
-  return { ply, why, rank: at < 0 ? 20 : at, points: mine ? 100 * (best[1] - mine[1]) : 100, cp, lead, person: maia ? (maia.find((x) => x[0] === move)?.[1] ?? rest / 2) : null };
+  const near = (x: Score) => Math.abs(v(x) - v(mine!)) < 1e-6;
+  const ties = mine && !listed ? o.filter(near).length : 1;
+  return { ply, why, ties, rank: !mine ? 20 : listed ? at : o.findIndex(near), points: mine ? 100 * (best[1] - mine[1]) : 100, cp, lead, person: maia ? (maia.find((x) => x[0] === move)?.[1] ?? rest / 2) : null };
 }
 export interface Game {
   who: string;
@@ -106,16 +114,18 @@ export function engineGames(dir: string): Game[] {
 const flat = (m: Move) => m.why === "won" || m.why === "lost" || m.why === "open";
 export const cell = (m: Move): number => (flat(m) ? 4 : 0) + (m.lead < 1 ? 0 : m.lead < 3 ? 1 : m.lead < 8 ? 2 : 3);
 const CUTS = [1, 2, 3, 5];
-export const place = (m: Move): number => { const k = CUTS.findIndex((c) => m.rank < c); return k < 0 ? 4 : k; };
+const placeOf = (rank: number): number => { const k = CUTS.findIndex((c) => rank < c); return k < 0 ? 4 : k; };
+/** The ranks a move shares with those tied with it (at most the first 12). */
+const places = (m: Move): number[] => Array.from({ length: Math.min(12, m.ties) }, (_, i) => placeOf(m.rank + i));
 const WIDTH = [1, 1, 1, 2, 6];
 export type Fit = number[][];
 /** An engine's chance of a move of each rank, by position: every engine in `engines` the same weight, a pseudo-count of 4. */
 export function fitOf(games: readonly Game[], engines: readonly string[]): Fit {
   const c = Array.from({ length: 8 }, () => [1.5, 1, 0.6, 0.5, 0.4]);
-  for (const e of engines) for (const g of games) for (const m of g.by[e] ?? []) c[cell(m)]![place(m)]! += 1 / engines.length;
+  for (const e of engines) for (const g of games) for (const m of g.by[e] ?? []) for (const k of places(m)) c[cell(m)]![k]! += 1 / engines.length / Math.min(12, m.ties);
   return c.map((r) => { const t = r.reduce((a, b) => a + b, 0); return r.map((x, i) => x / t / WIDTH[i]!); });
 }
-export const odds = (m: Move, f: Fit, floor = 0.05, slip = 0.05): number => (m.person === null ? 0 : Math.log(slip + (1 - slip) * (f[cell(m)]![place(m)]! / Math.max(floor, m.person))));
+export const odds = (m: Move, f: Fit, floor = 0.05, slip = 0.05): number => (m.person === null ? 0 : Math.log(slip + (1 - slip) * (places(m).reduce((t, k) => t + f[cell(m)]![k]!, 0) / Math.min(12, m.ties) / Math.max(floor, m.person))));
 export const COUNTS = new Set<Why>(["counted", "only", "recapture", "won", "open"]);
 
 /** J4's hard honest people (the even half: DATA's `older.jsonl` and `won-even.jsonl`), at the level our game would read them. */
