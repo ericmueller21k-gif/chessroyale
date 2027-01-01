@@ -195,7 +195,6 @@ test("the walk skipped: it asks, then closes with no end card", async ({ page })
 });
 
 test("a chest earned by the five finished parts waits in the Crates tab until its cards have shown: an answer lost on the way shows the same items the next time", async ({ page }) => {
-  // (An admin, as the tutorials are theirs alone until TUTORIAL.live.)
   await page.goto("/?nolanding");
   const id = await asServerAdmin(page);
   const finish = (part: string) => localSql(page, "INSERT OR REPLACE INTO tutorials (user_id, part, started_at, finished_at) VALUES (?, ?, 1, 2)", id, part);
