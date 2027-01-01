@@ -9,7 +9,7 @@ import { createPortal } from "preact/compat";
 import { FINISHER, RANKED_1V1, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
-import { useRedrawOn } from "../hooks.ts";
+import { useRedrawOn, useTapReady } from "../hooks.ts";
 import { PlayedIn, gameId, playedDuel, played as playedIn } from "../board/played.ts";
 import { takenIn, useMoveRows } from "../captures.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
@@ -508,14 +508,16 @@ function DuelEndPage({ finisher, session, snap, people, computer, wide, title, e
   const hasChat = !!session.chat && session.chat.enabled;
   const [chatOpen, setChatOpen] = useState(false);
   const chatPanel = hasChat && <ChatPanel people={people} chat={session.chat!} variant={computer ? "side" : "full"} post />;
+  // (On a phone Play again comes up over the board's last rank, and where Resign's question had its buttons.)
+  const ready = useTapReady();
   const tail = (
     <>
       {/* (Stacked, the column's width: Eric, Nov 25.) */}
       <div class="dv-result-actions dv-stacked">
-        <button type="button" class="btn btn-primary" onClick={onAgain}>
+        <button type="button" class="btn btn-primary" aria-disabled={!ready} onClick={() => ready && onAgain()}>
           {snap.event ? t("duel.backToEvent") : t("duel.playAgain")}
         </button>
-        <button type="button" class="btn btn-secondary" onClick={onHome}>
+        <button type="button" class="btn btn-secondary" aria-disabled={!ready} onClick={() => ready && onHome()}>
           {home}
         </button>
         {/* (Under Home, one small row: the game's PGN on the left (Dec 13), and on a computer "Open chat" at Home's bottom right.) */}
@@ -663,6 +665,8 @@ function ChatWindow({ onClose, children }: { onClose: () => void; children: Comp
 function DuelResult({ snap, onHome, onAgain, home }: { snap: DuelSnapshot; onHome: () => void; onAgain: () => void; home: string }) {
   const end = snap.end!;
   const you = snap.you;
+  // (Its buttons come up over the middle of the board, where a first move is tapped.)
+  const ready = useTapReady();
   const line = rankLine(snap);
   const coins = snap.outcome?.coins ?? 0;
   const title = resultTitle(end, you);
@@ -689,15 +693,15 @@ function DuelResult({ snap, onHome, onAgain, home }: { snap: DuelSnapshot; onHom
       <div class="dv-result-actions">
         {/* A town bot's game: back to the town, at the table, the bot across. */}
         {snap.town ? (
-          <button type="button" class="btn btn-primary" onClick={onHome}>
+          <button type="button" class="btn btn-primary" aria-disabled={!ready} onClick={() => ready && onHome()}>
             {t("duel.backToTown")}
           </button>
         ) : (
           <>
-            <button type="button" class="btn btn-primary" onClick={onAgain}>
+            <button type="button" class="btn btn-primary" aria-disabled={!ready} onClick={() => ready && onAgain()}>
               {snap.bot ? t("duel.findPerson") : snap.event ? t("duel.backToEvent") : t("duel.playAgain")}
             </button>
-            <button type="button" class="btn btn-secondary" onClick={onHome}>
+            <button type="button" class="btn btn-secondary" aria-disabled={!ready} onClick={() => ready && onHome()}>
               {home}
             </button>
           </>

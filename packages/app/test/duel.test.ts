@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DUEL_LINK, RANKED_1V1, rankView, votedControl } from "@chessroyale/core";
+import { DUEL_LINK, WAKE, RANKED_1V1, rankView, votedControl } from "@chessroyale/core";
 import { DUEL_PING, DUEL_PONG, type DuelEnd } from "@chessroyale/chess/duel";
 
 /**
@@ -985,6 +985,59 @@ describe("a dropped socket and your move waiting on the server (the Dec 17 playt
     d.dispose();
     await vi.advanceTimersByTimeAsync(pingEveryMs * 3);
     expect(pings(made[1]!)).toBe(before + 1);
+  });
+
+  it("back on the page with the socket gone (Dec 31): a quick reconnect never says \"Reconnecting…\", a slower one says it from WAKE.quietMs on", async () => {
+    type Sock = { readyState: number; onopen: () => void; onmessage: (e: { data: string }) => void; onclose: (e: { code: number }) => void };
+    const made: Sock[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        static OPEN = 1;
+        readyState = 0;
+        constructor() {
+          made.push(this as never);
+        }
+        send() {}
+        close() {}
+      },
+    );
+    const seen = new Set<() => void>();
+    const doc = { visibilityState: "visible", addEventListener: (_: string, f: () => void) => void seen.add(f), removeEventListener() {} };
+    vi.stubGlobal("location", { protocol: "https:", host: "hunchess.test" });
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ open: true, phase: "play" }))));
+    vi.useFakeTimers({ now: 1_000_000, toFake: ["Date", "performance", "setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
+    const { NetDuel } = await import("../src/duel.ts");
+    const d = new NetDuel("ABCDE");
+    const open = (ws: Sock) => {
+      ws.readyState = 1;
+      ws.onopen();
+      ws.onmessage({ data: JSON.stringify({ t: "welcome", you: "w", game: play(990_000), v: 1 }) });
+    };
+    const turn = (to: "hidden" | "visible") => {
+      doc.visibilityState = to;
+      for (const f of seen) f();
+    };
+    const said: boolean[] = [];
+    d.subscribe(() => said.push(!!d.snapshot().reconnecting));
+    d.connect();
+    open(made[0]!);
+    for (const quick of [true, false]) {
+      turn("hidden");
+      made.at(-1)!.onclose({ code: 1006 });
+      const n = made.length;
+      said.length = 0;
+      turn("visible");
+      expect(made.length, "tried again at once").toBe(n + 1);
+      expect(d.snapshot().reconnecting).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(quick ? 400 : WAKE.quietMs + 50);
+      expect(!!d.snapshot().reconnecting).toBe(!quick);
+      expect(said.includes(true), "the screen is drawn again to say it").toBe(!quick);
+      open(made.at(-1)!);
+      expect(d.snapshot().reconnecting).toBeUndefined();
+    }
+    d.dispose();
   });
 
   it("the shared link (Dec 21, link.ts): every match's drop is known at once, the waits differ, and back online it tries at once, not at the end of a wait", async () => {
