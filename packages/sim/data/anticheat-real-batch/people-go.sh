@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# people-go.sh <plan> <runners> <readers: learn|mixed|director|kept|v1> [script: score|fill|fill-ask]: starts one part of the case reader's people on GitHub's runners. From a checkout of this branch.
+# people-go.sh <plan> <runners> <readers: learn|mixed|director|kept|v1|people> [script: score|fill|fill-ask]: starts one part of the case reader's people on GitHub's runners. From a checkout of this branch.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 T=packages/sim/data/anticheat-real-batch; name=$1 runners=$2 pub=$(tr -d '\n' < $T/people-pub-$3.txt)

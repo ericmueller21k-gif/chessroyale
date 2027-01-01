@@ -7,7 +7,9 @@
  *   npx tsx packages/sim/scripts/anticheat-people/fill-ask.ts <plan>      # SHARD=i/N PEOPLE_PUB=…
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { gunzipSync } from "node:zlib";
 import { DEFAULT_SETTINGS } from "@chessroyale/core";
 import { HumanUciEngine } from "@chessroyale/chess";
@@ -24,19 +26,20 @@ import { gamesOf } from "./score.ts";
 /** fill.ts's row, the side's counted plies (already priced), and whether the engines are asked about it (not past Maia's range). */
 type Row = [...FillRow, counted: number[], ask: 0 | 1];
 const LOST = 0.03;
-const SF16 = "/usr/games/stockfish";
 
 const [name, [k, n]] = [process.argv[2]!, (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number]];
 const pub = process.env.PEOPLE_PUB;
 if (!pub || pub.includes(",")) throw new Error("PEOPLE_PUB must be one public key");
 const plan = JSON.parse(gunzipSync(readFileSync(ROOT + `packages/sim/data/anticheat-real-batch/people-${name}.json.gz`)).toString("utf8")) as { shards: number; prices: boolean; rows: Row[] };
 if (plan.shards !== n) throw new Error(`the plan is for ${plan.shards} shards, this run has ${n}`);
-// (Ubuntu 24.04's Stockfish 16, the 1 v 1 helper's: a runner's four processes wait for each other's install.)
-if (!existsSync(SF16)) {
-  execFileSync("sudo", ["flock", "/tmp/sf16.lock", "sh", "-c", `[ -x ${SF16} ] || { apt-get update -q && apt-get install -y -q -o DPkg::Lock::Timeout=180 stockfish; }`], { stdio: "ignore" });
-}
-const version = execFileSync("dpkg-query", ["-W", "-f", "${Version}", "stockfish"], { encoding: "utf8" });
-if (!version.startsWith("16-1")) throw new Error(`Stockfish 16 is ${version}`);
+// Ubuntu 24.04's Stockfish 16 (16-1build1, net nn-5af11540bbfe), the 1 v 1 helper's own, by its checksum: a runner's own package is whatever
+// its Ubuntu has (26.04: Stockfish 17, which stopped the first try).
+const dir = mkdtempSync(tmpdir() + "/sf16-");
+execFileSync("curl", ["-sSf", "--retry", "5", "--retry-all-errors", "-o", dir + "/sf.deb", "http://archive.ubuntu.com/ubuntu/pool/universe/s/stockfish/stockfish_16-1build1_amd64.deb"]);
+execFileSync("dpkg-deb", ["-x", dir + "/sf.deb", dir]);
+const SF16 = dir + "/usr/games/stockfish";
+const sum = createHash("sha256").update(readFileSync(SF16)).digest("hex");
+if (sum !== "00628bd9c9855c1b7ff93d7f8d51b413586cdc6336fe637f9a14a61531a05aca") throw new Error(`not that Stockfish 16: ${sum}`);
 const out = ROOT + "reports/anticheat-people/";
 mkdirSync(out, { recursive: true });
 const prices = plan.prices ? new Sealed(out + `people-${name}-${k}.sealed`, pub) : null;
