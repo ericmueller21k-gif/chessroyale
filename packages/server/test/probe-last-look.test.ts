@@ -52,7 +52,8 @@ describe("the last look", () => {
       await recordFairPlay(sql, target.id, { lobby: `L${++made}`, mode: "crowd", moves: room(over ? "bbsbbbbbs" : "bagsagbas") }, from + i * DAY);
       await purgeEvidence(sql, from + i * DAY + 1, true);
     }
-    return [(await caseOf(sql, target.id))?.status, await roomOnly(sql, target.id), await santa(sql, target.id, from + 46 * DAY)];
+    console.log("B LINES:", over, await sql.all("SELECT substr(reason, 1, 40) AS r, COUNT(*) AS n FROM fairplay_log WHERE user_id = ? GROUP BY 1", target.id));
+    return [(await caseOf(sql, target.id))?.status, await roomOnly(sql, target.id, from + 46 * DAY), await santa(sql, target.id, from + 46 * DAY)];
   };
   it("A. today: an ordinary watch closes after 30 quiet days, and the prize is paid", async () => {
     expect(await later(false)).toEqual(["closed", false, "granted"]);
@@ -62,15 +63,20 @@ describe("the last look", () => {
     console.log("PROLONGED:", r);
     expect(r[2]).toBe("granted");
   });
-  it("C. letting an old review go, with a room line in its log, leaves a room-only watch", async () => {
+  const letGo = async (withRoom: boolean) => {
     const { sql, target } = await world();
     await setCase(sql, target.id, "review", "detection", "a match scored 9", T - 20 * DAY);
     const summary = { ...matchSignals(room("bbsbbbbbs"), null), score: 0 };
     for (let i = 0; i < 12; i++) await scored(sql, target.id, T - DAY - i, 0, 9, summary);
-    await recordFairPlay(sql, target.id, { lobby: "AFTER", mode: "crowd", moves: room("bbsbbbbbs") }, T - 1000);
+    if (withRoom) await raiseCase(sql, target.id, "watch", "detection", "the room record: 108 moves of 12 matches", T - 1000);
     await letGoOld(sql, T);
-    console.log("LET GO:", (await caseOf(sql, target.id))?.status, (await caseOf(sql, target.id))?.reason, await roomOnly(sql, target.id));
-    expect(await roomOnly(sql, target.id)).toBe(true);
+    return [(await caseOf(sql, target.id))?.status, await roomOnly(sql, target.id, T)];
+  };
+  it("C1. an old review is let go to a room-only watch", async () => {
+    expect(await letGo(false)).toEqual(["watch", true]);
+  });
+  it("C2. and the same with a room record's line in its log", async () => {
+    expect(await letGo(true)).toEqual(["watch", true]);
   });
 });
 void FAIRPLAY;

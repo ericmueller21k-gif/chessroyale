@@ -940,9 +940,9 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
       const r = (await duelRelevel(s.sql, s.ann.id, T0 + 3 * MIN))!;
       await duelRelevel(s.sql, s.ann.id, T0 + 4 * MIN);
       const log = await s.sql.all<{ action: string; reason: string }>("SELECT action, reason FROM fairplay_log WHERE user_id = ? ORDER BY id", s.ann.id);
-      console.log("DUEL WATCH", before, r.verdict.level, (await caseOf(s.sql, s.ann.id))?.status, "room only:", await roomOnly(s.sql, s.ann.id), JSON.stringify(log));
+      console.log("DUEL WATCH", before, r.verdict.level, (await caseOf(s.sql, s.ann.id))?.status, "room only:", await roomOnly(s.sql, s.ann.id, T0 + 5 * MIN), JSON.stringify(log));
       expect(r.verdict.level).toBe("watch");
-      expect(await roomOnly(s.sql, s.ann.id)).toBe(false);
+      expect(await roomOnly(s.sql, s.ann.id, T0 + 5 * MIN)).toBe(false);
       expect(log.filter((l) => l.reason.startsWith("1 v 1") || !l.reason.startsWith("the room record")).length).toBe(1);
     });
 
