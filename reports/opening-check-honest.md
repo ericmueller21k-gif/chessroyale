@@ -1,8 +1,6 @@
 # The opening check: the honest side
-**Handoff, Jan 1, 02:00Z.** Done: everything in the brief but the cold board. Branch `claude/opening-check-honest`. The 40 shared positions: `packages/sim/data/opening-check/positions.json`.
-Tools: `packages/sim/scripts/opening-check`. **Next step:** get the try-out's pass rates and seconds for a board that appears cold, put them in `weigh.py` as the weights, and run it again. The weaker players are O2's page.
-Real rated blitz and rapid games, Lichess's open database, November 1 to 15, 2026: **1,161,821 games with a player rated 2200 or higher, 44,434 such players.** Ratings are Lichess's. Names were never kept.
-A move is **known** if at least 10% of 2200+ players chose it in that position in October. Checks, recaptures and moves nearly everybody plays are left out everywhere but in the rows of 2, 3 and 4.
+**Handoff, Jan 1, 02:00Z.** Done: everything in the brief but the cold board. Branch `claude/opening-check-honest`. The 40 shared positions: `packages/sim/data/opening-check/positions.json`. Tools: `packages/sim/scripts/opening-check`. **Next step:** get the try-out's pass rates and seconds for a board that appears cold, put them in `weigh.py` as the weights, and run it again. The weaker players are O2's page.
+Real rated blitz and rapid games, Lichess's open database, November 1 to 15, 2026: **1,161,821 games with a player rated 2200 or higher, 44,434 such players.** Ratings are Lichess's. Names were never kept. A move is **known** if at least 10% of 2200+ players chose it in that position in October. Checks, recaptures and moves nearly everybody plays are left out everywhere but in the rows of 2, 3 and 4.
 ## The answer
 1. **A player's own openings are the strong version.** When a position they had played right 3 or more times came up again, 2200+ players played a known move or one of their own earlier moves 98.4% of the time.
 2. **Ask three own lines; one miss means nothing, two is the mark.** An honest 2200 reached it in 0.4% of tries.
