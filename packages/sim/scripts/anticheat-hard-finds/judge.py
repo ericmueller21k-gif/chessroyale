@@ -41,6 +41,13 @@ for f in glob.glob('pos-*.jsonl'):
         except Exception: pass
 O=open(out,'a'); t0=time.time(); ns=np_=0
 def sides():
+    od=[i for i in json.load(open('order.json')) if i not in done][slot::slots]; want=set(od); buf={}
+    for n,l in enumerate(open('sides.jsonl')):
+        if n in want: buf[n]=l
+    for i in od:
+        if os.path.exists('STOP'): return
+        yield json.loads(buf[i])
+    return
     for n,l in enumerate(open('sides.jsonl')):
         if n%slots==slot and n not in done: yield json.loads(l)
 for x in sides():
