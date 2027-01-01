@@ -268,10 +268,21 @@ function staysFile(from: string, root: string): string {
   if (!from.startsWith("ref:")) return from;
   const sha = from.slice(4);
   const git = (...args: string[]) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8" });
-  try {
-    git("cat-file", "-e", sha);
-  } catch {
-    git("fetch", "--depth=1", "origin", sha);
+  const have = () => {
+    try {
+      git("cat-file", "-e", `${sha}^{tree}`);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  // (A runner's processes all fetch it at once, and git lets only one: the others try again.)
+  for (let i = 0; !have() && i < 20; i++) {
+    try {
+      git("fetch", "--depth=1", "origin", sha);
+    } catch {
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000 + 500 * i);
+    }
   }
   const to = `${root}packages/sim/.season-runs/stays-${process.pid}/`;
   const dir = "packages/sim/scripts/anticheat-real/";
