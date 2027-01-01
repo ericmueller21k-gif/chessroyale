@@ -4,6 +4,7 @@ import { firstMoveBy, clocksRun, canOfferDraw, declineDraw, gameControl, move, n
 import { MatchChat } from "../../chat.ts";
 import { account } from "../../account.ts";
 import { ClimbDemo, QUIET, RUNS, type ClimbContext } from "./climb.ts";
+import type { EndCue } from "../../components/EndScreen.tsx";
 import type { TutorialContext } from "../types.ts";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk, PawnLine } from "../../duel.ts";
 
@@ -146,6 +147,8 @@ export class DuelDemo implements DuelSession {
   /** A page in the game's place: how a move is checked (the answers agree, then one differs), the example case, and whether its stamp has landed, or a cheater's climb. */
   page: "agree" | "differ" | "case" | "flagged" | "climb" | null = null;
   readonly climb: ClimbDemo;
+  /** The end page's numbers and bars: still until he talks about them. */
+  bars: EndCue = "wait";
 
   readonly chat = new MatchChat({ code: () => "TUTORIAL", me: () => "w", send: () => undefined, emit: () => this.emit(), local: (at) => at, teams: () => false, picks: () => null });
   readonly talk: DuelTalk = {
@@ -157,7 +160,7 @@ export class DuelDemo implements DuelSession {
     said: (since, now = this.ctx.clock.now()) => this.spoken.filter((l) => l.at >= since && l.at <= now),
   };
 
-  constructor(private readonly ctx: Pick<TutorialContext, "you" | "clock" | "wait" | "redraw" | "onLeave"> & ClimbContext) {
+  constructor(private readonly ctx: Pick<TutorialContext, "you" | "clock" | "wait" | "ahead" | "redraw" | "onLeave"> & ClimbContext) {
     this.climb = new ClimbDemo(ctx);
     this.chat.onLog([], []);
     ctx.onLeave(() => this.dispose());
@@ -178,6 +181,12 @@ export class DuelDemo implements DuelSession {
     // (His line from the countdown never comes back with an earlier moment.)
     if (p !== "count") this.spoken = [];
     this.emit();
+  }
+
+  /** The end page, its bars waiting, filling (once, from where they waited) or at their end. Come ahead to (a return), they're at their end. */
+  ended(bars: EndCue) {
+    this.bars = this.ctx.ahead() || (bars === "play" && this.bars !== "wait") ? "end" : bars;
+    this.show("mate");
   }
 
   /** The engine's choices for their next move. */
@@ -296,6 +305,7 @@ export class DuelDemo implements DuelSession {
   drawNo() {}
 
   dispose() {
+    this.bars = "end";
     this.chat.dispose();
     this.listeners.clear();
   }

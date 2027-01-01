@@ -3,6 +3,7 @@ import { rankView } from "@chessroyale/core";
 import { FrontFrame, GameFrame, type FrontNav } from "../../components/FrontMenu.tsx";
 import { RanksSheet } from "../../components/DuelRankPill.tsx";
 import { ReportSheet } from "../../components/ProfileParts.tsx";
+import { EndCued } from "../../components/EndScreen.tsx";
 import { useMedia } from "../../components/QuickChat.tsx";
 import { DuelFront } from "../../screens/Duel.tsx";
 import { CHEAT_BRUSHES } from "../../squads-view.ts";
@@ -50,7 +51,7 @@ export function DuelTutorialView({ demo }: { demo: DuelDemo }) {
       </FrontFrame>
     );
   return (
-    <>
+    <EndCued.Provider value={demo.bars}>
       <DuelFront
         queue={null}
         session={demo}
@@ -72,6 +73,6 @@ export function DuelTutorialView({ demo }: { demo: DuelDemo }) {
       />
       {demo.sheet === "ranks" && createPortal(<RanksSheet rank={rankView(YOU_RANK)} who="You" onClose={noop} />, document.body)}
       {demo.sheet === "report" && createPortal(<ReportSheet p={{ id: "", name: THEM }} onClose={noop} demo />, document.body)}
-    </>
+    </EndCued.Provider>
   );
 }

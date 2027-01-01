@@ -51,7 +51,7 @@ describe("the 1 v 1 tutorial's match", () => {
 
   it("every moment is one the screens can draw, its clock standing still, and nothing is paid", () => {
     const clock = new TutorialClock();
-    const d = new DuelDemo({ clock, you: { name: "You" }, wait: async () => undefined, redraw: () => undefined, onLeave: () => undefined });
+    const d = new DuelDemo({ clock, you: { name: "You" }, wait: async () => undefined, ahead: () => false, redraw: () => undefined, onLeave: () => undefined });
     const phases = POINTS.map((p) => (d.show(p), d.snapshot().phase));
     expect(phases).toEqual(["versus", "vote", "vote", "vote", "overlay", "overlay", ...Array(12).fill("play"), "over"]);
     d.show("play");
