@@ -13,7 +13,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **Where he stands on a computer** (`standBy`, windows 900 px and wider) is the cheapest place on the screen, as near what the step is about as
   it can be. The page itself is read for what he should keep off (`thingsIn`, its prices in `COST`): buttons and clocks first, then counts, figures and
   words, then pieces and squares. So a step lists nothing: a new small thing worth keeping clear is a button, `role="timer"`, or has a `data-tut`. A
-  step's `clear` is for what none of those fit. With nothing near free he goes to the board's top right, the screen's, or the board's top.
+  step's `clear` is for what none of those fit; its `under` names what he stands right under, left edges in one line, where there's room. With nothing near free he goes to the board's top right, the screen's, or the board's top.
 - **He stands still.** He talks at once. When a sheet, a menu or a card is just opening, his place and the light go by where it comes to rest (`atRest`),
   so a scene that opens one doesn't wait for it: a wait longer than `LINGER_MS` lets the dimming go and the page flashes bright. The light goes
   straight to a thing that's opening (`opensWith`) and glides to any other; what he's told to tap is shown fully open at once, so the light never
@@ -21,7 +21,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   he stood, with his words. If what he goes by still changes and he's in its way, he
   moves once, and the walks below fail on it. A scene that moves the camera waits for it to rest before he talks (`town/steps.ts` `walk`).
   A screen that places a card itself, with no animation, has it in its place as it shows (`ShopRoom.tsx` `place`).
-- **Away from the game:** a part may show a page of its own in the game's place (1 v 1's example case, `duel/Case.tsx`), in the front door's frame, with `skipAhead` on the
+- **Away from the game:** a part may show a page of its own in the game's place (1 v 1's picture of how a move is checked, `duel/Check.tsx`, and its example case, `duel/Case.tsx`), in the front door's frame, with `skipAhead` on the
   way in and out. A made-up player on it is marked "Example" and has a name longer than an account can have.
 - **His box's size:** 340 x 122 on a computer, three rows at the letters' full size. A narrower or wider shape is used only where that one doesn't
   fit. Every English line fits; a longer one gets smaller letters, so split it in two boxes instead.

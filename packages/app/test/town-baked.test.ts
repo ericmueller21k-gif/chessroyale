@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { letGo, loadBaked, settledOrStalled, type Baked, type BakedNet, type Decoded, type NetAsk } from "../src/town/baked.ts";
 import { packPictures } from "../src/town/keep-pictures.ts";
-import { BAKED_NAME, aheadOf, districtFiles, districtsOf, filesOf, manifestFrom, type TownManifest } from "../src/town/manifest.ts";
+import { BAKED_NAME, filesOf, manifestFrom, type TownManifest } from "../src/town/manifest.ts";
 import { ATLAS } from "../src/town/paint.ts";
 
 /**
@@ -12,29 +12,25 @@ import { ATLAS } from "../src/town/paint.ts";
 const H = "0123456789ab";
 /**
  * A small town: a home both towns draw (in the start district), a row only a player's draws and an admin's home (in another), and a
- * sidekick's frames (common's); then the districts' far copies (phase 4: one a district and its towns), each picture's far copy and
- * its place there after its place.
+ * sidekick's frames (common's).
  */
 const manifest = (): TownManifest => ({
-  v: 5,
+  v: 6,
   start: "mid",
   files: [
     { name: `home-a.mid.${H}.png`, group: "home:a", district: "mid", towns: ["player", "admin"], w: 200, h: 100, bytes: 3000 },
     { name: `row-x-n.east.player.${H}.png`, group: "row:x:N", district: "east", towns: ["player"], w: 300, h: 50, bytes: 1000 },
     { name: `home-b.east.admin.${H}.png`, group: "home:b", district: "east", towns: ["admin"], w: 120, h: 80, bytes: 500 },
     { name: `sidekick-moo.common.admin.${H}.png`, group: "sidekick:moo", district: "common", towns: ["admin"], w: 136, h: 68, bytes: 700 },
-    { name: `far.mid.${H}.png`, group: "far", district: "mid", far: true, towns: ["player", "admin"], w: 100, h: 50, bytes: 900 },
-    { name: `far.east.player.${H}.png`, group: "far", district: "east", far: true, towns: ["player"], w: 150, h: 25, bytes: 300 },
-    { name: `far.east.admin.${H}.png`, group: "far", district: "east", far: true, towns: ["admin"], w: 60, h: 40, bytes: 200 },
   ],
   pictures: {
-    "a#0": [0, 2, 2, 40, 30, 4, 2, 2],
+    "a#0": [0, 2, 2, 40, 30],
     // (The same pixels as a#0: one place, two names.)
-    "a#1": [0, 2, 2, 40, 30, 4, 2, 2],
-    "roof:a/0": [0, 50, 2, 60, 60, 4, 26, 2],
-    "glow:a": [0, 120, 2, 20, 20, 4, 60, 2],
-    "x#0": [1, 2, 2, 100, 40, 5, 2, 2],
-    "b#0": [2, 2, 2, 50, 50, 6, 2, 2],
+    "a#1": [0, 2, 2, 40, 30],
+    "roof:a/0": [0, 50, 2, 60, 60],
+    "glow:a": [0, 120, 2, 20, 20],
+    "x#0": [1, 2, 2, 100, 40],
+    "b#0": [2, 2, 2, 50, 50],
     "sidekick:moo:idle#0": [3, 2, 2, 64, 64],
     "sidekick:moo:idle#1": [3, 70, 2, 64, 64],
   },
@@ -88,22 +84,15 @@ describe("the baked town's manifest (town/manifest.ts)", () => {
     const broken: [string, (m: TownManifest) => unknown][] = [
       ["a page", () => "<!doctype html>"],
       ["nothing", () => null],
-      ["another version", (m) => ({ ...m, v: 6 })],
+      ["another version", (m) => ({ ...m, v: 7 })],
+      ["phase 4, job C's version (each picture's far copy after its place)", (m) => ({ ...m, v: 5 })],
+      ["a picture with more than its place", (m) => ({ ...m, pictures: { ...m.pictures, "a#0": [0, 2, 2, 40, 30, 0, 2, 2] } })],
       ["phase 4, job B's version (no places' top rows)", (m) => ({ ...m, v: 4, rows: undefined })],
       ["no places' top rows", (m) => ({ ...m, rows: undefined })],
       ["a top row that's no number", (m) => ({ ...m, rows: { a: "1" } })],
       ["phase 3's version (no districts, no far copies)", (m) => ({ ...m, v: 3 })],
       ["no start district", (m) => ({ ...m, start: undefined })],
       ["a file in no district", (m) => ({ ...m, files: [{ ...m.files[0]!, district: undefined }, ...m.files.slice(1)] })],
-      ["a far copy that isn't marked as one is", (m) => ({ ...m, files: [...m.files.slice(0, 6), { ...m.files[6]!, far: 2 }] })],
-      ["a far copy of common's", (m) => ({ ...m, files: [...m.files.slice(0, 6), { ...m.files[6]!, district: "common" }] })],
-      ["a picture whose far copy is another district's", (m) => ({ ...m, files: [...m.files.slice(0, 6), { ...m.files[6]!, district: "mid" }] })],
-      ["a picture whose far copy is for other towns than its file", (m) => ({ ...m, files: [...m.files.slice(0, 6), { ...m.files[6]!, towns: ["player", "admin"] }] })],
-      ["a picture whose far copy is no far copy", (m) => ({ ...m, pictures: { ...m.pictures, "a#0": [0, 2, 2, 40, 30, 0, 2, 2] } })],
-      ["a picture on a far copy", (m) => ({ ...m, pictures: { ...m.pictures, "a#0": [4, 2, 2, 40, 30, 4, 2, 2] } })],
-      ["a district's picture on no far copy", (m) => ({ ...m, pictures: { ...m.pictures, "a#0": [0, 2, 2, 40, 30] } })],
-      ["a picture off its far copy (half its size there, rounded up)", (m) => ({ ...m, pictures: { ...m.pictures, "a#0": [0, 2, 2, 40, 31, 4, 2, 35] } })],
-      ["a far place for a picture of common's", (m) => ({ ...m, pictures: { ...m.pictures, "sidekick:moo:idle#0": [3, 2, 2, 64, 64, 6, 2, 2] } })],
       ["phase 1b's version (the sidekicks' sheets listed apart)", (m) => ({ ...m, v: 1, sheets: {} })],
       ["phase 2's version (a roof painted once a camera quarter, its faces whole and in triangles)", (m) => ({ ...m, v: 2, roofs: { "roof:a:flat": [[0, 0, 0, 30, 30, 0.5, 1.5]] } })],
       ["a roof's faces each a list of their own (phase 2's)", (m) => ({ ...m, roofs: { r: [[0, 0, 0, 30, 30, 0.5, 1.5]] } })],
@@ -120,19 +109,9 @@ describe("the baked town's manifest (town/manifest.ts)", () => {
     ];
     for (const [what, make] of broken) expect(manifestFrom(JSON.parse(JSON.stringify(make(manifest())) ?? "null")), what).toBeNull();
   });
-  it("a town's files: the pages it draws from, its sidekicks' frames among them (phase 1c), never the other town's own, never a far copy (phase 4: the app loads as before)", () => {
+  it("a town's files: the pages it draws from, its sidekicks' frames among them (phase 1c), never the other town's own", () => {
     expect(filesOf(manifest(), "player")).toEqual([0, 1]);
     expect(filesOf(manifest(), "admin")).toEqual([0, 2, 3]);
-  });
-  it("the least a town's loading card waits for (phase 4; the bake's report): the start district's and common's pages, every other district's far copies", () => {
-    expect(aheadOf(manifest(), "player")).toEqual([0, 5]);
-    expect(aheadOf(manifest(), "admin")).toEqual([0, 3, 6]);
-  });
-  it("a town by district (phase 4, job C): its districts, and each one's full pages and far copies", () => {
-    const m = manifest();
-    expect([districtsOf(m, "player"), districtsOf(m, "admin")]).toEqual([["mid", "east"], ["mid", "east"]]);
-    expect([districtFiles(m, "player", "east"), districtFiles(m, "player", "east", true), districtFiles(m, "admin", "east"), districtFiles(m, "admin", "east", true)]).toEqual([[1], [5], [2], [6]]);
-    expect([districtFiles(m, "player", "common"), districtFiles(m, "admin", "common"), districtFiles(m, "admin", "common", true)]).toEqual([[], [3], []]);
   });
 });
 

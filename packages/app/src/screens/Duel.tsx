@@ -9,7 +9,7 @@ import { createPortal } from "preact/compat";
 import { FINISHER, RANKED_1V1, duelControl, type RankView } from "@chessroyale/core";
 import { gamePgn, other, pgnFileName, type Color, type DuelConduct, type DuelEnd, type DuelOutcome } from "@chessroyale/chess/duel";
 import { savePgn } from "../pgn-download.ts";
-import { useRedrawOn } from "../hooks.ts";
+import { useRedrawOn, useTapReady } from "../hooks.ts";
 import { PlayedIn, gameId, playedDuel, played as playedIn } from "../board/played.ts";
 import { takenIn, useMoveRows } from "../captures.ts";
 import { Board, type Arrow } from "../components/Board.tsx";
@@ -36,7 +36,7 @@ import { RankEmblem } from "../components/RankEmblem.tsx";
 import { clockShown } from "../clock-text.ts";
 import { clockTime } from "../events.ts";
 import { inEnglish, t } from "../i18n/index.ts";
-import { DuelGone, DuelPlay, DuelWide, StripRow, VersusLine, modeLine, modeName, modeSub, resultReason, resultTitle, stageHead, useDuelGame, useSession, useTapReady, versusLabel, won, type StripProps } from "./duel-game.tsx";
+import { DuelGone, DuelPlay, DuelWide, StripRow, VersusLine, modeLine, modeName, modeSub, resultReason, resultTitle, stageHead, useDuelGame, useSession, versusLabel, won, type StripProps } from "./duel-game.tsx";
 
 export { resultReason, resultTitle } from "./duel-game.tsx";
 
