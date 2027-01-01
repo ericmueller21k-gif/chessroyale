@@ -289,7 +289,14 @@ export const over = (b: By, m: number, [B, Q, D]: readonly [readonly number[], r
   return (v("either.b") >= B[0]! && v("either.q") >= Q[0]!) || (v("either.t") >= B[1]! && v("either.qt") >= Q[1]!) || (v("deep.b") >= B[2]! && v("deep.q") >= Q[2]!) ||
     (m < 5 && ((v("either.b") >= D[0]! && v("deep.b") >= D[1]! && v("either.q") >= D[3]!) || (v("either.t") >= D[2]! && v("either.qt") >= D[4]!)));
 };
-export const FIRST = [[7.5, 10, 5.5], [3, 4, 3], [5, 4, 7, 2.2, 3]] as const;
+export const FIRST = [[7.5, 15, 5.5], [3, 5, 3], [5, 4, 10, 2.2, 4]] as const;
+
+/** The same with a lower bar for the 2nd and 3rd choices (solid strong people play many of those), or on the best move alone. */
+const OTHERS: Record<string, Parameters<typeof over>[2]> = {
+  "both 10": [[7.5, 10, 5.5], [3, 4, 3], [5, 4, 7, 2.2, 3]],
+  "best only": [[7.5, 999, 5.5], [3, 999, 3], [5, 4, 999, 2.2, 999]],
+  "best only, higher": [[10, 999, 7.5], [3.5, 999, 3.5], [6.5, 5, 999, 2.5, 999]],
+};
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [mode, file] = [process.argv[2], process.argv[3]!];
@@ -368,8 +375,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const LADDERS: Record<string, { stays: readonly (readonly number[])[]; again: typeof FIRST | typeof AGAIN }> = {
       "two steps": { stays: [[1.5, 25, 3.5, 60], [3.5, 60, 99]], again: AGAIN },
       "one step, then a person": { stays: [[1.5, 25, 3.5, 60]], again: AGAIN },
-      "7.4 to 1, then a person": { stays: [[2, 30, 3.5, 60]], again: AGAIN },
-      "12 to 1, then a person": { stays: [[2.5, 40, 3.5, 60]], again: AGAIN },
+      "no way out by the later picks": { stays: [[1.5, 25, 99, 999]], again: AGAIN },
     };
     for (const w of [...HONEST, ...APART, ...USERS].filter((x) => only.test(x.name)))
       // (Goes on, stops at the first pooling, or plays by themselves in the pool only.)
@@ -488,16 +494,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (mode === "real") {
     const by = new Map<number, Held[][]>();
     for (const s of sides) if (s[0]!.real) by.set(s[0]!.real.p, [...(by.get(s[0]!.real.p) ?? []), s]);
+    // (PART=i/n: a share of the people, each part its own luck.)
+    const [part, parts] = (process.env.PART ?? "0/1").split("/").map(Number) as [number, number];
+    reseed(3 + part);
     for (const [p, gs] of by) {
-      if (gs.length < 5) continue;
-      const one = (move: (pos: Held) => string, skipTheory: boolean) => {
+      if (gs.length < 5 || p % parts !== part) continue;
+      const one = (move: (pos: Held, k: number) => string, skipTheory: boolean, redraws = env("BOOT", 0)) => {
         const [picks, fair, at] = [[] as Pick[][], [] as FairMove[][], [] as Held[][]];
         for (const g of gs) {
           const [ps, fs, xs] = [[] as Pick[], [] as FairMove[], [] as Held[]];
           for (const pos of g) {
             if (skipTheory && pos.real!.theory) continue;
             const room = roomFor(pos);
-            const mv = move(pos);
+            const mv = move(pos, ps.length);
             const f = fairMove(pos, room, mv);
             fs.push(f);
             xs.push(pos);
@@ -508,17 +517,17 @@ if (import.meta.url === `file://${process.argv[1]}`) {
           at.push(xs);
         }
         // (30 matches drawn from these games over and over: a person's own style kept, and the luck of these games with it, so it reads high.)
-        const boot = Array.from({ length: env("BOOT", 0) }, () => {
+        const boot = Array.from({ length: redraws }, () => {
           const { by } = readings(Array.from({ length: MATCHES }, () => picks[Math.floor(rng() * picks.length)]!), [MATCHES]);
           const seen = (f: (m: number) => boolean) => by.n!.findIndex((_n, m) => f(m)) + 1;
-          return { watch: seen((m) => by["either.bg"]![m]! >= 4 || by["either.tg"]![m]! >= 6 || by["deep.bg"]![m]! >= 4), pool: seen((m) => over(by, m, FIRST)) };
+          return { watch: seen((m) => by["either.bg"]![m]! >= 4 || by["either.tg"]![m]! >= 6 || by["deep.bg"]![m]! >= 4), pool: seen((m) => over(by, m, FIRST)), ...Object.fromEntries(Object.entries(OTHERS).map(([k, b]) => [k, seen((m) => over(by, m, b))])) };
         });
         const all = readings(picks, [gs.length]);
         return { boot, ...all.run, by: all.by, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
       };
       const real = one((q) => q.real!.move, false);
       const same = Array.from({ length: 8 }, () => one((q) => person(q, q.real!.elo), false));
-      console.log(JSON.stringify({ p, band: gs[0]![0]!.real!.band, elo: [gs[0]![0]!.real!.elo, gs.at(-1)![0]!.real!.elo], games: gs.length, real, noTheory: one((q) => q.real!.move, true), maia: same, mixed: Object.fromEntries([1, 0.5, 0.3, 0.2].map((share) => [share, one((q) => (rng() < share ? engine(q) : q.real!.move), false)])) }));
+      console.log(JSON.stringify({ p, band: gs[0]![0]!.real!.band, elo: [gs[0]![0]!.real!.elo, gs.at(-1)![0]!.real!.elo], games: gs.length, real, noTheory: one((q) => q.real!.move, true, 0), maia: same, mixed: Object.fromEntries([1, 0.5, 0.3, 0.2].map((share) => [share, one((q) => (rng() < share ? engine(q) : q.real!.move), false)])), run4: one((q, k) => (k >= 2 && k < 6 ? engine(q) : q.real!.move), false) }));
     }
   }
 }
