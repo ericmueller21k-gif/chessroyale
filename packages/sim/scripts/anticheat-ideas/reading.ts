@@ -33,7 +33,9 @@ export function whichMove(seat: number[], m: DuelMove, scored: Scored[], maiaCha
   const e = same.map((_, k) => seat[Math.min(7, k)]!);
   const h = same.map((x) => maiaChance(x.move));
   const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
-  return e[i]! / sum(e) / (0.9 * (h[i]! / sum(h)) + 0.1 / same.length);
+  const all = sum(h);
+  // (Maia gives none of them any chance: then a person is as likely to pick one as another.)
+  return e[i]! / sum(e) / (0.9 * (all > 0 ? h[i]! / all : 1 / same.length) + 0.1 / same.length);
 }
 
 /** A move in numbers: the person's log odds (near the best; good or better), the engine user's chances, what was played, today's ratio. */

@@ -170,7 +170,7 @@ const fitRaw = (from: Player[]): Raw => {
     const same = p.order.filter((x) => classOf(p, x.move) === cls);
     if (same.length > 1) seat[Math.min(7, same.findIndex((x) => x.move === p.j.other![0]))]!++;
   }
-  return { plain: of(false), timed: of(true), seat };
+  return { plain: of(false), timed: of(true), seat: process.env.SEAT === "flat" ? seat.map(() => 1) : seat };
 };
 const modelOf = (raw: Raw): Model => {
   const { plain, timed, seat } = raw;
@@ -201,7 +201,8 @@ const modelOf = (raw: Raw): Model => {
       const he = h.reduce((a, b) => a + b, 0);
       const ee = e.reduce((a, b) => a + b, 0);
       // (A tenth of the person's chance is spread evenly: Maia isn't every person.)
-      return e[i]! / ee / (0.9 * (h[i]! / he) + 0.1 / same.length);
+      // (Maia gives none of them any chance: then a person is as likely to pick one as another.)
+      return e[i]! / ee / (0.9 * (he > 0 ? h[i]! / he : 1 / same.length) + 0.1 / same.length);
     },
   };
 };
@@ -427,17 +428,32 @@ const tail = (x: number[]) => {
 
 /** Spikes: in a share of the games, one run of the player's own moves in a row (counted or not), from a counted move at random. */
 const spike = (share: number, from: number, to: number) => ({ share, from, to });
+/**
+ * Whose move a planted engine user plays. The seat counts how the second engine picks inside a class, and by default the same engine is
+ * planted, so the reading knows its habits. PLANT takes other habits: the judge's own best (`judge`), any near-best move alike (`any`), the
+ * near-best move a person is likeliest to play (`natural`). SEAT=flat takes the knowledge away.
+ */
+const PLANT = process.env.PLANT ?? "second";
+const nearBest = (p: Pos) => p.order.filter((x) => classOf(p, x.move) === 0).map((x) => x.move);
+const theirs = (p: Pos, rnd: () => number): string => {
+  if (PLANT === "judge") return p.order[0]!.move;
+  if (PLANT === "any") return ((v) => v[Math.floor(rnd() * v.length)]!)(nearBest(p));
+  if (PLANT === "natural") return nearBest(p).sort((a, b) => maiaChance(p.maia, b, p.real.legal) - maiaChance(p.maia, a, p.real.legal))[0]!;
+  return p.j.other![0]!;
+};
+const topOf = (p: Pos): string[] => (PLANT === "second" ? p.j.other! : p.order.slice(0, 3).map((x) => x.move));
+const DRAWS = (process.env.DRAWS ?? "0,1").split(",").map(Number);
 const KINDS: { name: string; spike?: ReturnType<typeof spike>; when: (p: Pos, game: number, rnd: () => number) => boolean; pick: (p: Pos, rnd: () => number) => string }[] = [
-  { name: "every move", when: () => true, pick: (p) => p.j.other![0]! },
-  { name: "40% of moves", when: (_p, _g, r) => r() < 0.4, pick: (p) => p.j.other![0]! },
-  { name: "30% of moves", when: (_p, _g, r) => r() < 0.3, pick: (p) => p.j.other![0]! },
-  { name: "20% of moves", when: (_p, _g, r) => r() < 0.2, pick: (p) => p.j.other![0]! },
-  { name: "hard moments only", when: (p) => today(p, p.real).crit, pick: (p) => p.j.other![0]! },
-  { name: "every move, 1 game in 3", when: (_p, g) => g % 3 === 1, pick: (p) => p.j.other![0]! },
-  { name: "60% of moves, 1 game in 3", when: (_p, g, r) => g % 3 === 1 && r() < 0.6, pick: (p) => p.j.other![0]! },
-  { name: "every move when behind", when: (p) => p.real.bestExp < 0.45, pick: (p) => p.j.other![0]! },
-  ...([["spikes of 2 to 8 moves, 4 games in 5", spike(0.8, 2, 8)], ["spikes of 2 to 8 moves, half the games", spike(0.5, 2, 8)], ["spikes of 2 to 4, 4 games in 5", spike(0.8, 2, 4)], ["spikes of 5 to 8, 4 games in 5", spike(0.8, 5, 8)]] as const).map(([name, sp]) => ({ name, spike: sp, when: () => false, pick: (p: Pos) => p.j.other![0]! })),
-  { name: "its top 3 at random", when: () => true, pick: (p, r) => p.j.other![Math.floor(r() * p.j.other!.length)]! },
+  { name: "every move", when: () => true, pick: theirs },
+  { name: "40% of moves", when: (_p, _g, r) => r() < 0.4, pick: theirs },
+  { name: "30% of moves", when: (_p, _g, r) => r() < 0.3, pick: theirs },
+  { name: "20% of moves", when: (_p, _g, r) => r() < 0.2, pick: theirs },
+  { name: "hard moments only", when: (p) => today(p, p.real).crit, pick: theirs },
+  { name: "every move, 1 game in 3", when: (_p, g) => g % 3 === 1, pick: theirs },
+  { name: "60% of moves, 1 game in 3", when: (_p, g, r) => g % 3 === 1 && r() < 0.6, pick: theirs },
+  { name: "every move when behind", when: (p) => p.real.bestExp < 0.45, pick: theirs },
+  ...([["spikes of 2 to 8 moves, 4 games in 5", spike(0.8, 2, 8)], ["spikes of 2 to 8 moves, half the games", spike(0.5, 2, 8)], ["spikes of 2 to 4, 4 games in 5", spike(0.8, 2, 4)], ["spikes of 5 to 8, 4 games in 5", spike(0.8, 5, 8)]] as const).map(([name, sp]) => ({ name, spike: sp, when: () => false, pick: theirs })),
+  { name: "its top 3 at random", when: () => true, pick: (p, r) => topOf(p)[Math.floor(r() * topOf(p).length)]! },
 ];
 
 /** Honest people whose first counted moves past theory were prepared with an engine: the judge's best there (as earlier reports planted it). */
@@ -606,7 +622,7 @@ if (process.env.FREEZE) {
 const KEEP = new Set((process.env.ROWS ?? "").split(",").filter(Boolean));
 const plantable = people.filter((pl) => pl.games.flat().every((p) => p.j.other?.length));
 if (plantable.length < people.length) console.log(`engine users planted on ${plantable.length} of them (the rest have no second engine's moves)`);
-const planted = KINDS.map((k) => plantable.flatMap((pl) => [0, 1].map((draw) => {
+const planted = KINDS.map((k) => plantable.flatMap((pl) => DRAWS.map((draw) => {
   const rnd = mulberry32(fnv1a(`${pl.key}|${k.name}|${draw}`));
   return { pl, draw, games: pl.games.map((g, gi) => {
     // (DEALT=1: a move the engine gave also takes a time that ignores the position. Without it, the person's own time stands.)

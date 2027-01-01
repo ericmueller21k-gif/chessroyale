@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DuelMove } from "@chessroyale/anticheat";
-import { CUT, MIN_GAMES, everyMove, hardMoves, shareEvidence, type FiledGame, type Fits } from "../scripts/anticheat-ideas/reading.ts";
+import { CUT, MIN_GAMES, everyMove, hardMoves, shareEvidence, whichMove, type FiledGame, type Fits } from "../scripts/anticheat-ideas/reading.ts";
 
 // (Made-up numbers: the person's chances are Maia's own, and no move is preferred inside a class.)
 const plain = (j: number) => ({ w: Array.from({ length: 8 }, (_, i) => (i === j + 1 ? 1 : 0)), mu: Array(7).fill(0) as number[], sigma: Array(7).fill(1) as number[] });
@@ -41,5 +41,15 @@ describe("the two Readers over many games", () => {
   it("an engine on a share of the moves: nothing to go on is 0", () => {
     expect(shareEvidence([])).toBeCloseTo(0);
     expect(shareEvidence([1, 1, 1])).toBeCloseTo(0);
+  });
+  it("which good move: the engine's habit against the person's, and never a broken number", () => {
+    const scored = [{ move: "e2e4", exp: 0.55, rank: 1 }, { move: "d2d4", exp: 0.548, rank: 2 }];
+    const seat = [3, 1, 1, 1, 1, 1, 1, 1];
+    const e4 = move(0, 0, EASY_ONE);
+    expect(whichMove(seat, e4, scored, (m) => (m === "e2e4" ? 0.1 : 0.5))).toBeGreaterThan(1);
+    expect(whichMove(seat, e4, scored, (m) => (m === "e2e4" ? 0.5 : 0.1))).toBeLessThan(1);
+    // (Maia gives neither any chance: the engine's 3 in 4 against a person's 1 in 2.)
+    expect(whichMove(seat, e4, scored, () => 0)).toBeCloseTo(1.5);
+    expect(whichMove(seat, e4, scored.slice(0, 1), () => 0)).toBe(1);
   });
 });
