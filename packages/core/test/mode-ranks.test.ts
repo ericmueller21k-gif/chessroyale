@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT_LOBBY, CROWD_CUTS, MODE_RANKS, RANKED_1V1, botRatingForSkill, botSkillForRating } from "../src/settings.ts";
+import { BOT_LOBBY, CROWD_CUTS, MODE_RANKS, RANKED_1V1, SMALL_CROWD, botRatingForSkill, botSkillForRating } from "../src/settings.ts";
 import type { PerMoveWindow } from "../src/match.ts";
 import { expectedScore, glickoUpdate, ladderRating, placeLadder, rankView } from "../src/ranked.ts";
 import { mulberry32 } from "../src/rng.ts";
@@ -17,6 +17,7 @@ import {
   modeRankSettings,
   newModeRecord,
   seedModeRating,
+  smallCrowdCapped,
   squadFillBotSkill,
   squadPairScore,
   squadShare,
@@ -586,6 +587,24 @@ describe("mode ranks: one player's change, their own row fresh (the write)", () 
     expect(mine.next.games).toBe(22);
     expect(mine).toEqual(crowdRanks(lobby.map((e) => (e.id === "b" ? { ...e, record: fresh } : e)), NOW).get("b"));
     expect(mine).not.toEqual(all.get("b"));
+  });
+
+  it("50 v 50's daily limit: a gain against fewer than SMALL_CROWD.opponents is cut to what's left, a loss and a bigger match never; the hidden rating as ever", () => {
+    const { opponents, pointsPerDay } = SMALL_CROWD;
+    expect(smallCrowdCapped(20, opponents - 1, pointsPerDay - 5)).toBe(5);
+    expect(smallCrowdCapped(20, opponents - 1, pointsPerDay + 5)).toBe(0);
+    expect(smallCrowdCapped(20, opponents - 1, -30)).toBe(20);
+    expect(smallCrowdCapped(20, opponents, pointsPerDay)).toBe(20);
+    expect(smallCrowdCapped(-20, opponents - 1, pointsPerDay)).toBe(-20);
+    // (The player's own party isn't an opponent: 10 others, one of them theirs, is a small match.)
+    const lobby = (n: number, party = 0) => [seat("me", 1, settled(1500), { party: "x" }), ...Array.from({ length: n }, (_, i) => seat(`o${i}`, i + 2, settled(1500), i < party ? { party: "x" } : {}))];
+    const plain = crowdRankOf("me", settled(1500), lobby(opponents - 1), NOW)!;
+    const cut = crowdRankOf("me", settled(1500), lobby(opponents - 1), NOW, crowd, pointsPerDay - 1)!;
+    expect(plain.change.points).toBeGreaterThan(1);
+    expect(cut.change.points).toBe(1);
+    expect(cut.next).toEqual({ ...plain.next, ladder: settled(1500).ladder! + 1, peak: settled(1500).ladder! + 1 });
+    expect(crowdRankOf("me", settled(1500), lobby(opponents, 1), NOW, crowd, pointsPerDay)!.change.points).toBe(0);
+    expect(crowdRankOf("me", settled(1500), lobby(opponents), NOW, crowd, pointsPerDay)).toEqual(crowdRankOf("me", settled(1500), lobby(opponents), NOW));
   });
 
   it("Squads: squadsRankOf equals squadsRanks's entry when nothing changed; a fresh row is swapped into the squad's strength and share", () => {

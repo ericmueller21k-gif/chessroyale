@@ -507,6 +507,11 @@ placements "…goes on your record."). Squads: its own section below.
   the rank, only if the row's `games` and `ladder` are as read and the result isn't in yet (then `last_match` names this result);
   a leave's mark, only with it; the result row, only with it, carrying `rp`. A miss writes nothing: read again, up to 4 tries, then
   the room keeps the result and tries again later. Its time is the result's; `last_at` never moves back.
+- **Small matches' daily limit (Dec 31, [the note](../decisions/2026-12-31-small-50v50-limit.md)):** every match stays ranked, but 50 v 50s
+  with fewer than `SMALL_CROWD.opponents` (10) real opponents (the player's field) give at most `pointsPerDay` (40) net together in
+  `windowHours` (24). A gain is cut to what's left (core `smallCrowdCapped`; server `smallCrowdNet`, the results' own `rp`, read after the
+  player's row), a loss counts in full, the hidden rating moves as ever. `rp`, the ladder and every screen carry the points given;
+  the answer's `limited` puts "You reached the daily RP limit for small matches." under them on the end page.
 - **Leaving:** a leave mid-match is the last place still open (as ever), its result the place part only, then `LEAVES.leaveRp` more
   (none in placements, the match that completes them included, nor while held) and a mark (`ranked_conduct`, mode "crowd"; none with
   `PAUSE_LEAVE_PENALTIES`, and none in a match with nobody to compare with, held or not, since only counted matches clear the window:
@@ -627,7 +632,7 @@ floor, rank points, placements, coins, games kept, the bot); `LEAVES` (leaving e
 decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick resign, home's note, how long marks are kept);
 `CAPACITY.queue` (the queue's asks); `QUICK_CHAT`, `CHAT_MOD`; the kill switches `PAUSE_RANKED1V1`, `PAUSE_LEAVE_PENALTIES`.
 Rank Protection: `RANKED_1V1.newAccounts` (new accounts' pairing and losses), `RANK_PROTECTION` and `PAUSE_POINTS_BACK` (points back).
-The mode ranks: `MODE_RANKS` (each mode's numbers), `MODE_RANKS_LIVE` (recorded for players; on for both since Dec 5), the
+The mode ranks: `MODE_RANKS` (each mode's numbers), `SMALL_CROWD` (small 50 v 50s' daily limit), `MODE_RANKS_LIVE` (recorded for players; on for both since Dec 5), the
 kill switch `PAUSE_MODE_RANKS`; their leave lockouts are `LEAVES`' numbers.
 
 ## Tests and tools
