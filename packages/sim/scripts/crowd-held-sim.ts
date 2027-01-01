@@ -166,6 +166,12 @@ const spike = (len: number, elo: number) => {
   });
 };
 const some = (q: number, elo: number) => user(`Engine on ${q * 100}% of moves, ${elo}`, elo, (p, own) => (rng() < q ? engine(p) : own));
+/** A scored move within 5 points of the best that isn't one of `not` (any, by luck); none there: the best of the moves left. */
+const decent = (p: Held, not: readonly string[]): string => {
+  const left = [...p.exp.keys()].filter((m) => !not.includes(m)).sort((x, y) => loss(p, x) - loss(p, y));
+  const ok = left.filter((m) => loss(p, m) <= FAIRPLAY.duel.goodLoss);
+  return ok[Math.floor(rng() * ok.length)] ?? left[0] ?? p.cheat[0]!;
+};
 export const USERS: Who[] = [
   user("Every move", 1500, (p) => engine(p)),
   some(0.2, 1500), some(0.3, 1500), some(0.4, 1500), some(0.5, 1500), some(0.3, 2000), some(0.5, 2000),
@@ -176,6 +182,8 @@ export const USERS: Who[] = [
   user("A person choosing among its lines", 1500, (p) => among(p, 1500)),
   user("Choosing among its lines, half the moves", 1500, (p, own) => (rng() < 0.5 ? among(p, 1500) : own)),
   user("1st, 2nd or 3rd choice", 1500, (p) => { const r = rng(); return r < 0.5 ? engine(p) : (p.cheat[r < 0.8 ? 1 : 2] ?? p.cheat[0]!); }),
+  user("Decent, never the best", 1500, (p) => decent(p, [p.top[0]!, p.cheat[0]!])),
+  user("Decent, never one of the top three", 1500, (p) => decent(p, [...p.top.slice(0, 3), ...p.cheat])),
   user("2nd or 3rd choice every move", 1500, (p) => p.cheat[rng() < 0.5 ? 1 : 2] ?? p.cheat[0]!),
 ];
 
