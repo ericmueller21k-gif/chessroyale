@@ -184,20 +184,63 @@ if (process.env.COUNT) {
   table(1, best.k, [best.name, "games, later moves"]);
 }
 
-console.log("\n4. OVER MANY GAMES (people with 3 odd games or more and 3 others): how much stronger in the odd ones than in their own others");
+// (A pattern over games: a player's odd games against their own others, so it needs 3 of each. Past each game's first SKIP counted moves, as the
+// reading above, for the same honest reason. Bars from half 0's honest people, 1 in 100 of them over; each half counted by itself, with the
+// file read on the same people at the same number over. The gain's range: half 1's people drawn again 1,000 times, both bars set again each time.)
+console.log("\n4. OVER MANY GAMES (people with 3 odd games or more and 3 others): how much stronger in the odd ones than in their own others, past the first 4 counted moves");
+const contrast = (p: P, k: Kind, q: number, pet = 0, draw = 0) => {
+  const o = ODD.get(p)![k];
+  const rnd = mulberry32(fnv1a(`${people.indexOf(p)}|${q}|${draw}|contrast`));
+  const v = (m: Mv, h: boolean) => ((h ? m.eng : m.own)[0] === 0 ? 1 : 0) - sig(m.a);
+  const A = p.games.flatMap((g, i) => (o[i] ? g.map((m, j) => v(m, j < pet || (q > 0 && rnd() < q))).slice(SKIP) : []));
+  const B = p.games.flatMap((g, i) => (o[i] === false ? g.map((m) => v(m, false)).slice(SKIP) : []));
+  // (Each move's spread is the level's own, not the sample's: a handful of moves with one outcome has none.)
+  const spread = (gs: (boolean | null)[], want: boolean) => p.games.flatMap((g, i) => (gs[i] === want ? g.slice(SKIP).map((m) => sig(m.a) * (1 - sig(m.a))) : []));
+  const s = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length ** 2;
+  return (mean(A) - mean(B)) / Math.sqrt(s(spread(o, true)) + s(spread(o, false)));
+};
 for (const k of KINDS) {
-  const z = (p: P, all: R[][] | null, q: number) => {
-    const o = ODD.get(p)![k];
-    const rnd = mulberry32(fnv1a(`${people.indexOf(p)}|${q}|z`));
-    const v = (m: Mv, h: boolean) => ((h ? m.eng : m.own)[0] === 0 ? 1 : 0) - sig(m.a);
-    const A = p.games.flatMap((g, i) => (o[i] ? g.map((m) => v(m, q > 0 && rnd() < q)) : []));
-    const B = p.games.flatMap((g, i) => (o[i] === false ? g.map((m) => v(m, false)) : []));
-    void all;
-    const s = (x: number[]) => mean(x.map((y) => (y - mean(x)) ** 2)) / x.length;
-    return (mean(A) - mean(B)) / Math.sqrt(s(A) + s(B));
-  };
-  const who = people.filter((p) => !p.honest && ODD.get(p)![k].filter((x, i) => x && p.games[i]!.length >= 5).length >= 3 && ODD.get(p)![k].filter((x, i) => x === false && p.games[i]!.length >= 5).length >= 3);
-  const h = who.map((p) => z(p, null, 0));
-  const bar = third(h, Math.max(1, Math.round(who.length / 100)));
-  console.log(`${k}: ${who.length} people; honest z middle ${median(h).toFixed(2)}, over 2: ${h.filter((x) => x > 2).length}, over 3: ${h.filter((x) => x > 3).length}; found at ${Math.max(1, Math.round(who.length / 100))} over, 100/50/30/20%: ${SHARES.map((q) => pc(who.filter((p) => z(p, null, q) > bar).length / who.length, 0)).join("/")}`);
+  const ok = (p: P) => !p.honest && [true, false].every((w) => ODD.get(p)![k].filter((x, i) => x === w && p.games[i]!.length >= 8).length >= 3);
+  const W = [0, 1].map((h) => people.filter((p) => p.half === h && ok(p)));
+  const K = Math.max(1, Math.round(W[0]!.length / 100));
+  const bar = third(W[0]!.map((p) => contrast(p, k, 0)), K);
+  for (const h of process.env.COUNT ? [0, 1] : [0]) {
+    const who = W[h]!;
+    const z = who.map((p) => contrast(p, k, 0));
+    const f = who.map((p) => fileOf(honest(p)));
+    const own = third(z, K);
+    const fb = third(f, K);
+    const Z = SHARES.map((q) => who.map((p) => contrast(p, k, q)));
+    const F = SHARES.map((q) => who.map((p) => fileOf(plant(p, q, (i) => !!ODD.get(p)![k][i], 0))));
+    const at = (v: number[][], b: number) => v.map((x) => pc(x.filter((y) => y > b).length / x.length, 0)).join("/");
+    const rnd = mulberry32(11);
+    const gains = Array.from({ length: 1000 }, () => {
+      const d = who.map(() => Math.floor(rnd() * who.length));
+      const [zb, fbb] = [third(d.map((i) => z[i]!), K), third(d.map((i) => f[i]!), K)];
+      return [1, 2, 3].map((s) => (d.filter((i) => Z[s]![i]! > zb).length - d.filter((i) => F[s]![i]! > fbb).length) / d.length);
+    });
+    const range = [0, 1, 2].map((s) => ((v) => `${pc(v[25]!, 0)} to ${pc(v[974]!, 0)}`)(gains.map((x) => x[s]!).sort((a, b) => a - b))).join("; ");
+    console.log(`half ${h}, ${k}: ${who.length} people; honest over half 0's bar ${z.filter((x) => x > bar).length}, middle ${median(z).toFixed(2)}, highest ${Math.max(...z).toFixed(1)}; a pet odd line 2, 4, 6, 8 deep: ${[2, 4, 6, 8].map((n) => who.filter((p) => contrast(p, k, 0, n) > own).length).join(", ")} over; found at ${K} over: ${at(Z, own)}, the file on the same people ${at(F, fb)}; gain on 50, 30, 20%, 95%: ${range}`);
+  }
+}
+if (process.env.COUNT) {
+  // (The chosen reading's gain on half 1, its range made the same way.)
+  const k = best.k;
+  const rate = rateOf(k, 0);
+  const H = (h: number) => people.filter((p) => p.half === h).map((p) => ({ p, g: honest(p), odd: ODD.get(p)![k] }));
+  const sF = third(H(0).map((x) => fileOf(x.g)), 1);
+  const sR = Math.max(0.5, third(H(0).map((x) => read(best.name, x.g, x.odd, rate)), 1));
+  const who = H(1);
+  const val = (x: Who) => [fileOf(x.g) / sF, Math.max(fileOf(x.g) / sF, read(best.name, x.g, x.odd, rate) / sR)] as const;
+  const hv = who.map(val);
+  for (const sc of [SCENES[0]!, SCENES[2]!]) {
+    const byQ = [0.5, 0.3, 0.2].map((q) => ((m: Map<P, (readonly [number, number])[]>) => (sc.who(k, 1, q).forEach((x) => m.set(x.p, [...(m.get(x.p) ?? []), val(x)])), m))(new Map()));
+    const rnd = mulberry32(13);
+    const g = Array.from({ length: 1000 }, () => {
+      const d = who.map(() => Math.floor(rnd() * who.length));
+      const b = [0, 1].map((j) => third(d.map((i) => hv[i]![j as 0 | 1]), 2));
+      return byQ.map((m) => ((v) => mean(v.map((x) => (x[1] > b[1]! ? 1 : 0) - (x[0] > b[0]! ? 1 : 0))))(d.flatMap((i) => m.get(who[i]!.p) ?? [])));
+    });
+    console.log(`half 1, ${best.name}, ${sc.name}: gain over the file on 50, 30, 20%, 95%: ${[0, 1, 2].map((s) => ((v) => `${pc(v[25]!, 0)} to ${pc(v[974]!, 0)}`)(g.map((x) => x[s]!).sort((a, b) => a - b))).join("; ")}`);
+  }
 }
