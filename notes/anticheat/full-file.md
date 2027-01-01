@@ -1,14 +1,16 @@
 # The full file (J1)
 
-**Handoff (Jan 1, 01:45Z).** Branch `claude/anticheat-full-file` at `ed5519f0e`, on top of `claude/fair-reviews`; the typecheck and every unit suite are green there. PR body: `notes/pr-body-anticheat-full-file.md`.
+**Handoff (Jan 1, 02:10Z).** Branch `claude/anticheat-full-file` at `f181a54d0`, on top of `claude/fair-reviews`. PR body: `notes/pr-body-anticheat-full-file.md`.
 1. Built, tested and pushed: the Readers, the file, its table, the schedule, the case page's card and button.
 2. Logged only. A test compares every other table before and after a file is built.
-3. Not measured: whether the sum finds more than the best single reading. That's J2's table; nothing should rest on the sum before it.
-4. It waits for an independent review, and for `claude/fair-reviews` to merge. That branch will change once more: merge it in again.
-5. Plain answers (the decoy lane) is in, on trial: stored in the file, out of the sum and off the page. Taking `trial: true` away switches it on, after the lane's bench.
-6. Next: the ideas helper's two Readers (`hardMoves`, `everyMove`). Written and tested, sent to the director as a patch on `ed5519f0e` (01:55Z, sha256 deef8895…), to go on this branch once the PR has merged. They're off the list: where their fitted numbers may be kept is being asked of Eric. Then two lines in `READERS`, both on trial. For the page, once shown: a player who prepares long openings can look like this. The patch also corrects a comment in `index.ts` that still says "who reached watch".
-7. Then the crowd's room record (the crowd lane writes the Reader), and J2's sum in place of `addUp`.
-8. Helper B's quick moves (`claude/anticheat-beyond-moves`, 001444453), once in main: `{ read: ({ duel }) => duelQuick(duel), of: { mode: "1 v 1" }, trial: true }`.
+3. The review found six things; all are fixed in `f181a54d0` and the reviewer says to ship it. Nothing more goes there before the PR merges.
+4. It waits for `claude/fair-reviews` to merge. If that branch changes again, merge it in again.
+5. The follow-up is a patch on `f181a54d0`, sent to the director at 02:07Z: sha256 99f22401…, tree 25174b9f… once applied. It goes on this branch after the merge. It adds the ideas helper's two Readers (`hardMoves`, `everyMove`) on trial, with their fitted numbers in `FAIRPLAY.file.fits`; starts the 1 v 1 checks at each game's 5th judged move; and averages the odds of readings of the same games, not their logs.
+6. The full unit suites haven't run on the follow-up's tree: run them before its PR opens.
+7. Not measured: whether the sum finds more than the best single reading. On public games J2 couldn't show that it does, and the page says so.
+8. Three checks are then on trial: plain answers, hard moves, all games together. Taking `trial: true` away switches one on. Before that, hard moves and all games together need a sentence about prepared openings: with 6 prepared moves a game, 32 and 45 of 62 honest people read 20 to 1.
+9. Helper B's quick moves (`claude/anticheat-beyond-moves`, 001444453), once in main: `{ read: ({ duel }) => duelQuick(duel), of: { mode: "1 v 1" }, trial: true }`.
+10. Then the crowd's room record; the crowd lane writes the Reader.
 
 ## For a lane with a new Reader
 Write `(games: PlayerGames) => Reading | null` in `packages/anticheat/src/` (pure: no database, no clock) and add one line to `READERS` in `full-file.ts`:
@@ -43,13 +45,13 @@ If the move prices are right, an honest player reads 20 to 1 or more at most onc
 
 ## Calls made, and why
 - **It asks for no deep reads.** They move the live levels, and the cost lane found that reading every 1 v 1 game inside Maia's range puts more honest people in review. It adds the reads that a report's place, a watch or the page's existing button asked for.
-- **Readings of the same games are averaged, not added.** An average of readings that are each right about honest players is right too, whatever the overlap. The price: a strong reading beside a weak one is pulled down.
+- **Readings of the same games are averaged, not added.** An average of readings that are each right about honest players is right too, whatever the overlap. The price: a strong reading beside a weak one is pulled down (weak spot 2).
 - **Games past 2500 are left out**, and the file says how many: these checks read any strong player there as an engine.
 - The automated reviewer doesn't get the file, since it decides cases.
 
 ## Weak spots
-1. Prepared players: today's Readers count a game's first judged moves. J2's first look: with 2 prepared moves a game, readings that count the first 4 put 46 to 117 of 334 honest people over a 1-in-100 bar; from the 5th on, 3. The page warns of it, and nothing should rest on the sum.
-2. The 2nd/3rd choice reading sits beside the every-move one in an average, so a pure 1st-choice user's sum is lower than the every-move reading alone.
+1. Prepared players: until the follow-up is in, the Readers count a game's first judged moves. J2's first look: with 2 prepared moves a game, readings that count the first 4 put 46 to 117 of 334 honest people over a 1-in-100 bar; from the 5th on, 3. Longer preparation can still read high after it. The page says so.
+2. Until the follow-up, a strong reading beside a weak one is pulled down by half. After it, by at most the log of how many there are.
 3. An improver's games give no reading until they're priced at the top of their rating. The file says how many.
 4. The crowd's reading rests on match evidence measured against the player's own strength in that match, which is lenient to part-time users.
 5. Two friends with two devices can still make a file. It changes nothing for the player.
