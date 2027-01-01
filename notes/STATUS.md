@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 08:05Z.** **#2017** not engines (6b7df7acf, full-e2e) open. J4's unseen half PASSED the two-game rule (0 of 145); J4 archived. J1's six follow-ups (775a08e5f) go in WITH the two-game rule: its helper merges them and #2016 into claude/anticheat-duel, then one whole run. Clashes: duel x #2017 in account-data.ts, fairplay-schema.ts (keep both). Final table sent to Eric.
+
 - **Jan 1, 07:54Z.** THE TWO-GAME RULE IS BUILT (claude/anticheat-duel df48284f0; numbers at the end of notes/anticheat/duel.md). Under review, and J4's unseen half is being run on it. **#2016** Weekly Cup open (cedb44c9b, full-e2e). Main's whole run on de5ce48e4: green.
 
 - **Jan 1, 07:50Z. #2015, THE ANTI-CHEAT JOIN, IS MERGED AND LIVE** (main 79847e82f; its whole run on 7d6b959e0: 2,613 passed, 0/0; then a one-line join, `check` green). Main's run on it is still to be read.
