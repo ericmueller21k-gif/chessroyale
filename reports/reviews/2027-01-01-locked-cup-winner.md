@@ -28,3 +28,21 @@ should decide. Reading the lock once, before the games, is fine: the check runs 
 
 **Checks:** the server's typecheck passed; 235 tests passed on the branch (detection, events, contact, 1 v 1 game). Each of the two fixes, undone, failed
 its own test. Not run: the new e2e spec, the full suites. I didn't review the e2e files or the anti-cheat page.
+
+# Second look (f5e16bd36)
+
+**Verdict: SHIP.** Both findings are fixed. Through the real `advancePayouts` and `signOff`, the honest prize was paid at the first sign-off with the
+winner still locked, freed or banned, and a freed winner's games from before the lock waited as unread. d6d052cf2 failed the server's typecheck (the new
+test used a case status that doesn't exist); f5e16bd36 fixes that.
+
+**Left over, small: a winner locked after their prize's games were asked for, then freed, still counts as deep-checked.** The first ask marks the side
+`cup`. The list drops it while they're locked, and once they're freed the mark with no request reads as "nothing to read": the prize went from unread to
+checked with no note, and no game was read. It needs a lock while the prize's checks are running, then a person freeing them. Fix, as the first line
+after `unread++;` in the `!s?.done || locked` branch:
+
+    if (s?.cup) await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.cup') WHERE id = ?`, row.id);
+
+With it the freed winner's game was asked for again, read, and the prize came free. The 177 detection and events tests pass with it.
+
+Checks: the server's typecheck passed on f5e16bd36; 208 tests passed on d6d052cf2 (detection, events, contact), one word of one test before it. Not run:
+e2e, the full suites.
