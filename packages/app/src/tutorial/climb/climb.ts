@@ -19,13 +19,14 @@ export interface ClimbRun {
   standsOut: number | null;
 }
 
-// PROVISIONAL: how many games and which were odd are from our own tests, still to be confirmed. `found` is made up until its real numbers come.
+// PROVISIONAL (Jan 1): two real runs from our own tests of the 1 v 1 rules, each ending on its kind's middle number (every move; half the moves).
+// Both are to be confirmed before this ships.
 const game = (found: number, odd = false): ClimbGame => ({ odd, found });
 export const RUNS: Record<ClimbRun["id"], ClimbRun> = {
-  open: { id: "open", games: [game(0.5, true), game(0.5), game(1, true)], standsOut: null },
+  open: { id: "open", games: [game(0, true), game(0.94, true), game(1, true)], standsOut: null },
   careful: {
     id: "careful",
-    games: [0, 0.08, 0.15, 0.2, 0.2, 0.26, 0.31, 0.38, 0.45, 0.5].map((f) => game(f)).concat(game(0.7, true), game(0.85, true), game(1)),
+    games: [0.25, 0.25, 0.25, 0.25, 0.3, 0.43, 0.36, 0.4, 0.59, 0.64].map((f) => game(f)).concat(game(0.87, true), game(0.91), game(1, true)),
     standsOut: 10,
   },
 };
