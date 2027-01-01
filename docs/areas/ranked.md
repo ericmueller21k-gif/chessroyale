@@ -507,6 +507,10 @@ placements "…goes on your record."). Squads: its own section below.
   (`modeRecordOf`: their row, or one seeded from their 1 v 1 rating, else the start; never the account's Rating, which casual play
   moves: the audit's pass 3, #2, Dec 5) into `LobbyRecord.modes` (rating,
   deviation, when it last moved), once; never a practice seat's. A read that fails leaves that person unranked in that match.
+- **One device (Dec 31, [the note](../decisions/2026-12-31-shared-device-50v50.md)):** two accounts that both played from one device in the last
+  `CROWD_SHARED_DEVICE.days` (30) aren't in each other's field, as two in one party aren't (`sharedDeviceAccounts`, read with the seat and
+  kept as `ModeSeat.shares`; core `CrowdEntrant.shares`). Both are ranked against everyone else; with nobody else, the match moves nothing. So the lobby's
+  `ranked` is each person's own answer (`countsForRanks`), and a result that lost points keeps who was left out (`rp_apart`), for Rank Protection.
 - **The per-cut windows:** core's `endStage` keeps each person's points a move and counted moves at each cut they're in for, keyed
   by the cut's move (`PlayerState.perMoveAt`), and `finishGame` the whole match's for those in at the end. A pair compares over
   the window of the earlier one's last cut, its own moves checked against `scoreMinMoves`; a missing window is no score.
@@ -516,10 +520,12 @@ placements "…goes on your record."). Squads: its own section below.
   a leave's mark, only with it; the result row, only with it, carrying `rp`. A miss writes nothing: read again, up to 4 tries, then
   the room keeps the result and tries again later. Its time is the result's; `last_at` never moves back.
 - **Small matches' daily limit (Dec 31, [the note](../decisions/2026-12-31-small-50v50-limit.md)):** every match stays ranked, but 50 v 50s
-  with fewer than `SMALL_CROWD.opponents` (10) real opponents (the player's field) give at most `pointsPerDay` (40) net together in
+  with fewer than `SMALL_CROWD.opponents` (10) real opponents give at most `pointsPerDay` (40) net together in
   `windowHours` (24). A gain is cut to what's left (core `smallCrowdCapped`; server `smallCrowdNet`, the results' own `rp`, read after the
   player's row), a loss counts in full, the hidden rating moves as ever. `rp`, the ladder and every screen carry the points given;
   the answer's `limited` puts "You reached the daily RP limit for small matches." under them on the end page.
+  The opponents are counted at the end of the match ([Jan 1](../decisions/2027-01-01-opponents-at-the-end.md); core `crowdStayed`, kept as
+  `results.rp_stayed`): those still in, or cut by the rules, when the player's own match ended. Places, `rp` and Rank Protection use the whole field, as before.
 - **Leaving:** a leave mid-match is the last place still open (as ever), its result the place part only, then `LEAVES.leaveRp` more
   (none in placements, the match that completes them included, nor while held) and a mark (`ranked_conduct`, mode "crowd"; none with
   `PAUSE_LEAVE_PENALTIES`, and none in a match with nobody to compare with, held or not, since only counted matches clear the window:
@@ -599,6 +605,8 @@ flag (`flag?`, two capital letters, Dec 6) only while their "Show my flag" is on
 | `results.rp` (Nov 30) | The rank points a 50 v 50 or Squads result moved (with a leave's fee); NULL when none moved (placements, held, nobody to compare with, not ranked) and on every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
 | `results.rank_wait` (Dec 2) | 1 while a Squads result's rank is still to be written (its place not comparable yet: `recordModeRank` sets it back to NULL with the rank); NULL on every other row and every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
 | `results.rp_opponents`, `results.rp_party` (Dec 2) | Rank Protection's share of a 50 v 50 result: how many opponents its rank points were measured against (NULL with no `rp`), and the player's matchmade party in that lobby (NULL: none) | As the result; in the download; NULL on the rows kept after deleting the account |
+| `results.rp_apart` (Jan 1) | The accounts a shared device kept out of a 50 v 50 result's opponents (JSON), on a result that lost points: Rank Protection reads it after a ban; NULL: none | As the result; an account deleted is taken out of it; not in the download, as fair play's device records aren't; NULL on the rows kept after deleting the account |
+| `results.rp_stayed` (Jan 1) | How many of a 50 v 50 result's real opponents were counted at the end of the match, for small matches' daily limit; NULL with no `rp_opponents`, and on every row from before (`rp_opponents` is used then) | As the result; in the download; NULL on the rows kept after deleting the account |
 
 No `results` rows for 1 v 1 (Crowd's stats and `users.rating` stay as they were). The privacy policy's "1 v 1 (ranked)"
 entry says the same.

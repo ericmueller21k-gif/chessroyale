@@ -45,7 +45,7 @@ export function duelGameOdds(g: DuelGameInput, d: DuelSettings = FAIRPLAY.duel):
 }
 
 /** How far their results lift the bar: each point won past what their rating expects over the `results.games` games before the run, past `free`, up to `most`. */
-export function duelOddsLift(before: readonly Pick<DuelGameInput, "score" | "rating" | "opp">[], d: DuelSettings = FAIRPLAY.duel): number {
+export function duelOddsLift(before: readonly DuelResult[], d: DuelSettings = FAIRPLAY.duel): number {
   const r = d.odds.results;
   let over = 0;
   for (const g of before.slice(0, r.games)) if (g.score !== null && g.rating !== null && g.opp !== null) over += g.score - 1 / (1 + 10 ** ((g.opp - g.rating) / 400));
@@ -64,12 +64,20 @@ export interface DuelOdds {
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-/** `games`: newest first, those in the window; `older`: the ones before them, newest first (their results only). */
-export function duelOdds(games: readonly DuelGameInput[], older: readonly DuelGameInput[] = [], d: DuelSettings = FAIRPLAY.duel): DuelOdds {
+/** A game's result, as the lift reads it. */
+export type DuelResult = Pick<DuelGameInput, "score" | "rating" | "opp">;
+
+/**
+ * `games`: newest first, those in the window; `older`: the ones before them, newest first (their results only). `waiting`: when games of
+ * theirs not read yet ended (not settled, or not priced): one breaks a row it stands in, as it may be a person's, until it's read.
+ */
+export function duelOdds(games: readonly DuelGameInput[], older: readonly DuelResult[] = [], d: DuelSettings = FAIRPLAY.duel, waiting: readonly number[] = []): DuelOdds {
   const o = d.odds;
   const all = [...games, ...older];
   // (A game it doesn't read, a short one or one past the range, is passed over: it never breaks a row.)
+  const unread = new Set(waiting);
   const read = games.flatMap((g, at) => {
+    if (unread.has(g.at)) return [];
     const x = duelGameOdds(g, d);
     return x ? [{ ...x, at }] : [];
   });
@@ -79,6 +87,7 @@ export function duelOdds(games: readonly DuelGameInput[], older: readonly DuelGa
     let [evidence, late, moves, lateMoves] = [0, 0, 0, 0];
     for (let n = 1; n <= o.bars.length + 1 && i + n <= read.length; n++) {
       const g = read[i + n - 1]!;
+      if (waiting.some((t) => t > games[g.at]!.at && t < games[read[i]!.at]!.at)) break;
       evidence += g.evidence;
       late += g.late;
       moves += g.moves;

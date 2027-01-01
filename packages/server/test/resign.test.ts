@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, LEAVING, RAID_SETTINGS, leaverBotSkill, modeSettings, mulberry32, type Settings } from "@chessroyale/core";
+import { DEFAULT_SETTINGS, LEAVING, RAID_SETTINGS, crowdStayed, leaverBotSkill, modeSettings, mulberry32, type Settings } from "@chessroyale/core";
 import { legalMoves, lightsOutTimeline, sanLineToUci, type BoardScore, type Opening, type ServerMessage } from "@chessroyale/chess";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
-import { LEFT_MATCH, LobbyCore, lobbyClosing, newLobbyRecord } from "../src/lobby.ts";
+import { LEFT_MATCH, LobbyCore, crowdEntrantsOf, lobbyClosing, newLobbyRecord } from "../src/lobby.ts";
 import { squadsClosing } from "../src/squads-lobby.ts";
 import { squadsLobby } from "./squads-fixture.ts";
 
@@ -155,6 +155,43 @@ describe("resigning online: Crowd 50 v 50 and raids", () => {
     L.until(() => L.core.record.phase !== "lobby");
     L.core.keepModeSeat("p2", { rating: 1600, rd: 80, lastAt: null });
     expect(L.core.record.modes).toEqual({ p1: { rating: 1600, rd: 80, lastAt: null } });
+  });
+
+  it("who stayed, in a real match (core crowdStayed): for someone cut, a person who left before their cut isn't counted, and one who left after it is", () => {
+    const L = setup({ ...modeSettings("crowd", { augments: false }) });
+    L.core.setAuto(L.now + 60_000);
+    join(L, 12);
+    for (let i = 1; i <= 12; i++) L.core.keepModeSeat(`p${i}`, { rating: 1600, rd: 80, lastAt: null });
+    L.advance(60_000);
+    L.until(() => L.core.record.phase === "play");
+    L.core.message("p12", { t: "resign" });
+    const people = () => L.runner().state.players.filter((p) => /^p\d+$/.test(p.id));
+    // (Everyone plays each turn, some worse than others, until a cut leaves some of them out and some in.)
+    L.until(() => {
+      const rec = L.core.record;
+      if (rec.phase !== "play") return false;
+      const [out, inIt] = [false, true].map((alive) => people().filter((p) => p.alive === alive).length);
+      if (out && inIt) return true;
+      for (const p of people()) {
+        const r = L.last(p.id, "round");
+        if (r?.board && r.alive && !r.watching && !rec.round?.picks[p.id]) L.core.message(p.id, { t: "pick", key: r.key, move: legalMoves(r.board.fen)[Number(p.id.slice(1)) % 7]! });
+      }
+      return false;
+    });
+    const cut = people().find((p) => !p.alive)!.id;
+    const later = people().find((p) => p.alive)!.id;
+    const stayed = () => {
+      const all = crowdEntrantsOf({ ...L.core.record, runner: L.runner() as never });
+      expect(all).toHaveLength(12);
+      return (id: string) => crowdStayed(all.find((e) => e.id === id)!, all);
+    };
+    // (Eleven others: all but the one who left.)
+    expect(stayed()(cut)).toBe(10);
+    L.core.message(later, { t: "resign" });
+    expect(L.core.record.left!.map((l) => [l.id, l.how])).toEqual([["p12", "resigned"], [later, "resigned"]]);
+    expect(stayed()(cut)).toBe(10);
+    // For someone still in, neither of the two stayed.
+    expect(stayed()(people().find((p) => p.alive)!.id)).toBe(9);
   });
 
   it("mid-match: a loss in the last place still open, a bot takes the seat (the same team, its score), the others play on; told how, and let go", () => {

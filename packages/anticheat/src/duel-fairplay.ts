@@ -12,7 +12,7 @@
  * against its own bar. Within Maia's range the deep check's numbers replace the devices' for the games it read; past it a game it read is
  * read twice, as the devices' numbers and as its own, and the higher level stands (`deep.inRange`; the #1127 review's S2).
  */
-import { duelOdds, type DuelOdds } from "./duel-odds.ts";
+import { duelOdds, type DuelOdds, type DuelResult } from "./duel-odds.ts";
 import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
 import { matchPerf, nearBest, skipReason, type FairMove, type SkipReason } from "./fairplay.ts";
 
@@ -1158,6 +1158,14 @@ function strongestReason(
 }
 
 /**
+ * What the odds over games in a row read beside the games (duel-odds.ts; no other check does): when games of theirs not read yet ended
+ * (`waiting`), and the results of their last games before the case's last decision (`before`, newest first).
+ */
+export interface DuelAround {
+  waiting: readonly number[];
+  before: readonly DuelResult[];
+}
+/**
  * A player's 1 v 1 level from their checked games (any order; only `at` within `windowDays`, at most `windowGames` of the newest; the
  * slow total reads on to `slow.games` of the last `slow.days`).
  * `rating`: their hidden rating now (null: unknown). Every counted move is read by the human-move check: how much likelier an engine user
@@ -1174,8 +1182,9 @@ function strongestReason(
  * Within the range the deep check's numbers replace the devices' for the games it read (`deep.inRange`, the #1127 review's S2); past it a
  * game it read is read twice, and the higher level stands (the devices' read still counts: the #1126 review's S4). A device's numbers that differed from our program's: a fact, a watch only when `disputeWatch` is on. Accuracy, results, the
  * climb, mistakes against those a person makes and page switches are facts on the case page, never points.
+ * `around`: DuelAround.
  */
-export function duelLevel(games: readonly DuelGameInput[], rating: number | null, now: number, d: DuelSettings = FAIRPLAY.duel): DuelVerdict {
+export function duelLevel(games: readonly DuelGameInput[], rating: number | null, now: number, d: DuelSettings = FAIRPLAY.duel, around: DuelAround = { waiting: [], before: [] }): DuelVerdict {
   const newest = games.filter((g) => g.at <= now).sort((a, b) => b.at - a.at);
   const recent = newest.filter((g) => !g.kept && g.at > now - d.windowDays * 86_400_000).slice(0, d.windowGames);
   // (The slow total's older games: past the window, within `slow.days`, the newest `slow.games` in all. Fable's 1.1. A game whose moves
@@ -1234,7 +1243,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const stands = (inReview && agreed(inR)) || (pastReview && agreed(aboveR));
   const guarded = (inReview || pastReview) && !stands;
   // (The odds over games in a row, on the devices' and our program's numbers: its own check of the later moves, and no minimum of counted moves.)
-  const odds = duelOdds(recent, newest.filter((g) => !recent.includes(g) && g.at < (recent.at(-1)?.at ?? 0)), d);
+  const odds = duelOdds(recent, [...newest.filter((g) => !recent.includes(g) && g.at < (recent.at(-1)?.at ?? 0)), ...around.before], d, around.waiting);
   const level: DuelLevel = stands || odds.cross ? "review" : decided !== "none" || lied || guarded || secondWatch || findsWatch || timingWatch ? "watch" : "none";
   // (The level's strongest reason, each against its own bar at that level, for the review page's order: the #1155 review's S1, so a
   // review by the 2nd/3rd check with no main evidence doesn't sit at the bottom of the list.)
@@ -1314,11 +1323,14 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   };
   const pct = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
   const h = d.human;
-  const reasons = [
-    ...(odds.cross && odds.run
+  // (First where it alone makes the level: the digest counts the players this rule alone moved by it.)
+  const inARow = odds.cross && odds.run
       ? [`${ODDS_REASON} over ${odds.run.games} games in a row: the odds reach ${odds.run.evidence} over ${odds.run.moves} moves, won positions included (the bar ${odds.run.bar}), and ${odds.run.late} past each game's first ${d.odds.late.after} (at least ${d.odds.late.least})`]
-      : []),
+      : [];
+  const reasons = [
+    ...(stands ? [] : inARow),
     `1 v 1: ${recent.length} games (${inR.solid} with ${d.minCounted}+ moves read), evidence ${signals.evidence}${signals.reviewEvidence !== signals.evidence ? ` (${signals.reviewEvidence} over the games a review reads)` : ""} over the newest ${inR.run.games} games against a person at ${signals.level ?? "?"}, an engine's on ${Math.round(100 * signals.p)}% of moves (${Math.round(100 * signals.pCrit)}% of ${signals.crit} critical moments); ${signals.finds} moves near the engine's best that a person at that level almost never finds; ${pct(signals.best, losses.length)} near the engine's best${signals.read === "deep" ? "; read on the deep check's numbers" : ""}`,
+    ...(stands ? inARow : []),
     ...(signals.slow
       ? [
           `the slow total: over their newest ${signals.slow.games} games (${signals.slow.older} past the newest ${recent.length}${signals.slow.summaries ? `, ${signals.slow.summaries} of them cleared and read from their summaries` : ""}) the moves read ${signals.slow.moves}, less ${signals.slow.allowed} allowed for the games past the newest ${d.windowGames}: ${signals.slow.total} (the bars ${d.levels.watch} for a watch, ${d.levels.review} for a review)`,

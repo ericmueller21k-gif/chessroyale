@@ -17,6 +17,7 @@ Run each with `ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-re
 | `two-games-raw.ts`, `two-games-live.ts` | The game's own rule (anticheat `duel-odds.ts`) on the raw records: who it pools, its bars, kinds of honest people (`.txt` beside it) |
 | `two-games-runs.ts` | Runs of 2 to 6 games: what each costs honest people read below their strength, and how long each engine's users last (`.txt`) |
 | `two-games-results.ts` | A strong player at a speed where their rating is still low, and what lifting the bar by their results does (`.txt`) |
+| `two-games-pool.ts` | The silent pool for honest people read 1.25 and 1.5 times too low, and for engine users: locked and let out (`.txt`) |
 | `two-games-unseen.ts` | J4's unseen half, once, on the frozen numbers; what counts is written at its top |
 | `first-deep-read.ts` | The evidence after one and two games, by which moves are read |
 

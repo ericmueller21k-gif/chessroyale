@@ -34,6 +34,9 @@ export function duelLockSettings(times: number = FAIRPLAY.anticheat.lockTimes, d
     // (The lock reads the window only, as before the slow total: the pool sim with the lock on the longer run locked 306 of 525
     // engine-prepared players, from 118, for 3 points more of those who carry on the same there. The slow total pools; it doesn't lock. Dec 3.)
     slow: { ...d.slow, games: d.windowGames },
+    // (The odds over games in a row never lock, at any bar: a player whose rating is too low for them stays too low in the pool, so the
+    // same mistake would lock them. The review of Jan 1, 2027. An engine user stays in the pool either way.)
+    odds: { ...d.odds, bars: [] },
   } as DuelSettings;
 }
 
