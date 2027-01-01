@@ -211,7 +211,11 @@ describe("the schema run's statements: the same schema and rows as one at a time
       // (Each query for the waiting games reads that index, never every game by its end.)
       const waiting = asked.filter(([q]) => q.includes("server_wait > 0"));
       expect(waiting).toHaveLength(3);
-      for (const [q, p] of waiting) expect(JSON.stringify(await db.sql.all(`EXPLAIN QUERY PLAN ${q}`, ...p)), kind).toMatch(/USING INDEX ranked_1v1_games_wait \(server_wait>/);
+      for (const [q, p] of waiting) {
+        const reads = (await db.sql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${q}`, ...p)).map((r) => r.detail).filter((d) => /ranked_1v1_games|^(SEARCH|SCAN) g\b/.test(d));
+        expect(reads.length, kind).toBeGreaterThan(0);
+        for (const d of reads) expect(d, kind).toMatch(/USING INDEX ranked_1v1_games_wait \(server_wait[>=]/);
+      }
     }
   });
 
