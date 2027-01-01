@@ -168,6 +168,8 @@
     "public/**", "packages/app/src/components/EndScreen.tsx", "packages/app/src/components/phone-room.ts", "packages/app/src/end-bars.ts", "packages/app/src/components/RankBar.tsx", "packages/app/src/components/CoinStrip.tsx", "packages/app/src/end-screen.css", "packages/app/src/town/shops/ShopRoom.tsx", "packages/app/src/town/shops/room.ts"],
   "none": [
     "**/*.md",
+    "packages/server/src/control*.ts",
+    "packages/server/src/passkey.ts",
     "docs/**",
     ".claude/**",
     ".github/workflows/branch-cleanup.yml",
