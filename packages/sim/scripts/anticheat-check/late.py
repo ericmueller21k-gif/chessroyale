@@ -4,7 +4,7 @@ B=__import__('sys').argv[1]
 S={}
 for l in open(B+'sides.jsonl'):
     s=json.loads(l); S[s['key'],s['g']]=s
-ids={}; D=collections.defaultdict(list); n=0
+GOOD=float(__import__('os').environ.get('GOOD','5')); ids={}; D=collections.defaultdict(list); T=collections.defaultdict(list); n=0
 cut=[(0,16,'moves 1-8'),(16,28,'9-14'),(28,44,'15-22'),(44,400,'23 on')]
 for f in glob.glob(B+'judged-*.jsonl'):
     for l in open(f):
@@ -14,10 +14,14 @@ for f in glob.glob(B+'judged-*.jsonl'):
         if not s: continue
         n+=1; w=ids.setdefault(o['key'],len(ids))
         for j in o['plies']:
-            if not j.get('m') or not j.get('maia') or not j.get('scores'): continue
-            e=sorted(j['scores'],key=lambda x:-x[1]); 
+            if not j.get('maia') or not j.get('scores') or len(j['scores'])<2: continue
+            e=sorted(j['scores'],key=lambda x:-x[1])
             if not .03<e[0][1]<.97: continue
             ma=dict(map(tuple,j['maia'])); mv=s['moves'][j['ply']]
+            # The crowd lane's classes: the judge's best; a mistake (not in its top three and GOOD points or more down); the rest.
+            ok={x[0] for i,x in enumerate(e) if 0<i<3 or (i and e[0][1]-x[1]<=GOOD/100)}; q0=ma.get(e[0][0],0); q1=sum(ma.get(x,0) for x in ok)
+            T[w].append((0 if j['ply']<20 else 1 if j['ply']<28 else 2,q0+1e-5,max(1e-4,1-q0-q1),q1+1e-5,0 if mv==e[0][0] else 2 if mv in ok else 1,s['level'],s['level']-s['rating']))
+            if not j.get('m'): continue
             b=next(c[2] for c in cut if c[0]<=j['ply']<c[1])
             good=[x[0] for x in e if e[0][1]-x[1]<=.01]
             D[w].append((b,mv==e[0][0],ma.get(e[0][0],0),mv in good,sum(ma.get(x,0) for x in good)))
@@ -29,3 +33,19 @@ for i,nm in ((1,"the judge's best"),(3,'within 1 point of it')):
     for c in cut:
         g,k,a=gap(W,c[2],i); bs=sorted(gap(random.choices(W,k=len(W)),c[2],i)[0] for _ in range(600))
         print(f'{nm:22s} {c[2]:10s} n {k:5d} played {a:.1f}%  over Maia {g:+.1f} points ({bs[15]:+.1f} to {bs[584]:+.1f})')
+# Real people's tilt from Maia, as the crowd lane fits it (log-odds added to a near-best move and to a mistake), one number a part of the game.
+import math
+def fit(v):
+    a=b=0.0
+    for _ in range(12):
+        g0=g1=h00=h11=h01=0
+        for _,x,y,z,c,*_ in v:
+            p=x*math.exp(a); q=y*math.exp(b); t=p+q+z; p/=t; q/=t
+            g0+=(c==0)-p; g1+=(c==1)-q; h00+=p*(1-p); h11+=q*(1-q); h01+=-p*q
+        d=h00*h11-h01*h01+1e-9; a+=(h11*g0-h01*g1)/d; b+=(h00*g1-h01*g0)/d
+    return a,b
+for ph,nm in enumerate(('before ply 20','ply 20 to 27','ply 28 on')):
+    v=[r for w in W for r in T[w] if r[0]==ph]; a,b=fit(v)
+    bs=[fit([r for w in random.choices(W,k=len(W)) for r in T[w] if r[0]==ph]) for _ in range(200)]
+    A=sorted(x[0] for x in bs); M=sorted(x[1] for x in bs)
+    print(f'{nm:14s} n {len(v):5d} level {sum(r[5] for r in v)/max(1,len(v)):.0f} ({sum(r[6] for r in v)/max(1,len(v)):+.0f} on the rating)  best {a:+.2f} ({A[5]:+.2f} to {A[194]:+.2f})  mistake {b:+.2f} ({M[5]:+.2f} to {M[194]:+.2f})')
