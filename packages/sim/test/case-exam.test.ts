@@ -60,6 +60,18 @@ describe("the exam's players", () => {
     expect(got.engine.flat()).toEqual([]);
   });
 
+  it("gives a real move and a planted one the same fields, whatever the judge recorded when it was scored", () => {
+    // (As the first parts were scored: before the judge kept a move's place and its ties.)
+    const old = career(6).map((l) => ({ ...l, plies: l.plies.map((j) => ({ ...j, m: Object.fromEntries(Object.entries(j.m!).filter(([k]) => k !== "place" && k !== "ties")) as unknown as Ply["m"] })) }));
+    const fields = (ls: Line[]) => new Set(ls.flatMap((l, i) => ready(l, 1, i).plies.map((j) => Object.keys(j.m!).filter((k) => k !== "recapture").join())));
+    const real = fields(old);
+    expect(real.size).toBe(1);
+    expect([...real][0]).toContain("place");
+    expect(fields(plant(old, every, mulberry32(2)).lines)).toEqual(real);
+    // And the numbers are the judge's own.
+    expect(old.map((l, i) => ready(l, 1, i).plies.map((j) => j.m))).toEqual(career(6).map((l) => l.plies.map((j) => j.m)));
+  });
+
   it("halves the clock of a player who gave up their increment, once", () => {
     const l = { ...career(1)[0]!, tc: "180+2", clock: [180, 180, 89, 178, 85, 170], think: [93_000, 4_000, 6_000, 10_000, 0, 5_000] };
     const got = clocked(l);

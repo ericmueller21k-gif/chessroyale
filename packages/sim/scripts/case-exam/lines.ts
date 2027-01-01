@@ -10,6 +10,7 @@ import { duelAnchor, duelGameAnchored, duelSkip, type DuelGameInput, type DuelMo
 import { duelMoveFromScores, duelPositions, type DuelScored } from "@chessroyale/chess/duel";
 
 const D = FAIRPLAY.duel;
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const A = D.human.anchor;
 const RD = RANKED_1V1.rating.minRd;
 /** The strength an engine's moves are worth in the results. */
@@ -96,6 +97,17 @@ export function scoresWith(j: Ply, move: string): [string, number][] | null {
   return e ? [...top, e] : null;
 }
 
+/**
+ * A judged move's numbers worked out again from the scores shown, for everybody: a field the judge records only since a part was scored
+ * (`place` and `ties`, Jan 1) would otherwise be on planted moves alone, and give every one of them away.
+ */
+function again(m: DuelScored, scores: readonly [string, number][]): DuelScored {
+  // (The scores are in the judge's own order. The position only gives the legal moves, kept from the judge with what's a recapture.)
+  const order = scores.map(([move, expected]) => ({ move, expected }));
+  const { recapture: _, ...x } = duelMoveFromScores(START, m.move, m.ply, null, order)!;
+  return { ...x, legal: m.legal, ...(m.recapture ? { recapture: true } : {}) };
+}
+
 /** A ply with another move played, as the judge and Maia would have recorded it. Null: the move was never scored. */
 function replaced(l: Line, fen: string, j: Ply, move: string): Ply | null {
   const scores = scoresWith(j, move);
@@ -134,15 +146,16 @@ export function ready(l: Line, p: number, n: number): Line {
     lv, term: l.term, moves: l.moves.map((m, i) => (i % 2 === mine ? m : "")), think: l.think, clock: l.clock,
     plies: l.plies.map((j): Ply => {
       if (!j.m || !j.scores) return { ply: j.ply, ...(j.decided ? { decided: true as const } : {}) };
-      const base = { ply: j.ply, m: j.m, scores: j.scores };
+      const m = again(j.m, j.scores);
+      const base = { ply: j.ply, m, scores: j.scores };
       if (!j.maia?.length) return base;
       const maia = lv.map((x) => rowAt(j.maia!, l.lv, x));
       // (Only what the game's own pricing scores: a move scored for the second engine alone would name it.)
-      const more = full(j.m) ? j.more?.filter(([k]) => !j.scores!.some(([x]) => x === k) && maia.some((row) => (row.find(([x]) => x === k)?.[1] ?? 0) >= D.human.scoreChance)) : [];
+      const more = full(m) ? j.more?.filter(([k]) => !j.scores!.some(([x]) => x === k) && maia.some((row) => (row.find(([x]) => x === k)?.[1] ?? 0) >= D.human.scoreChance)) : [];
       return {
         ...base,
-        human: price(j.m, maia[lv.indexOf(l.level)]!, more),
-        ...(l.top !== undefined ? { humanTop: price(j.m, maia[lv.indexOf(l.top)]!, more) } : {}),
+        human: price(m, maia[lv.indexOf(l.level)]!, more),
+        ...(l.top !== undefined ? { humanTop: price(m, maia[lv.indexOf(l.top)]!, more) } : {}),
         ...(more?.length ? { more } : {}),
         maia,
       };
