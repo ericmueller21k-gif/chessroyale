@@ -40,7 +40,7 @@ const FROM = Number(process.env.FROM ?? 0);
 const FILE = process.env.FILE ?? "";
 export const PARTS = ROOT + "reports/anticheat-many-engines/parts/";
 const TO = FILE ? PARTS : DIR;
-/** JUDGE=1: every later game, with our judge alone and the move they played (own-<slot>.jsonl): what honest people do over many games. */
+/** JUDGE=1: every later game, with our judge and Maia and the move they played (own-<slot>.jsonl): what honest people do over many games. */
 const ALONE = !!process.env.JUDGE;
 /** LOST=1: the first games' lost positions with every engine (lost-<slot>.jsonl), no Maia. JUDGE=1 takes the lost ones with the won. */
 const LOST = !!process.env.LOST;
@@ -71,7 +71,7 @@ async function main(slot: number, slots: number): Promise<void> {
     return searchLines(out).map((x) => [x.move, Math.round(x.expected * 1e4) / 1e4, x.mate === undefined ? (cp.get(x.move) ?? null) : null, x.mate ?? null]);
   };
   const maia = new HumanUciEngine(maiaProcess());
-  if (!ALONE && !LOST && !(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
+  if (!LOST && !(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
   const full = await createNodeEngine({ nodes: OTHER_NODES, hashMb: 32 }, STOCKFISH_FULL_BUILD);
   const all = ALONE ? [] : (await engines()).filter((e) => !e.kind.every || (e.close(), false));
   type Plies = (Judged & { other?: string[] })[];
@@ -104,7 +104,7 @@ async function main(slot: number, slots: number): Promise<void> {
       if (!top.length) continue;
       const lost = skip !== "only" && skip !== "recapture" && top[0]![1] < 0.5;
       if ((lost && !ALONE && !LOST) || (LOST && !lost)) continue;
-      const likely: { move: string; p: number }[] = ALONE || LOST ? [] : j.maia?.map(([move, p]) => ({ move, p })) ?? (await maia.candidates(fen, side.level, null, { temperature: 0, topP: 1, multipv: 20 }))?.moves ?? [];
+      const likely: { move: string; p: number }[] = LOST ? [] : j.maia?.map(([move, p]) => ({ move, p })) ?? (await maia.candidates(fen, side.level, null, { temperature: 0, topP: 1, multipv: 20 }))?.moves ?? [];
       const at: Record<string, string> = ALONE ? {} : { "Stockfish 19, full network": j.other?.[0] ?? (await full.topMovesAt(fen, 3, OTHER_NODES))[0]!.move };
       for (const e of all) if (!e.dead) at[e.kind.name] = (await e.best(fen))[0]!;
       const have = new Set(top.map((x) => x[0]));
