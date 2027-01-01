@@ -24,6 +24,9 @@
  *
  *   ANTICHEAT_MONTH=2026-08 [FRESH=1] [CHECKS=1] npx tsx packages/sim/scripts/anticheat-ideas/read.ts [maxGames=24]
  */
+import { peaks, type Peak, type R } from "./adding.ts";
+import { loadScores, openingOf } from "./openings.ts";
+import { gameRatios, whichMove, whichStored } from "./reading.ts";
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelHumanClasses, duelLevel, duelMoveRatio, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
@@ -37,8 +40,14 @@ import { DIR as OWN } from "./data.ts";
 
 type J = Judged & { other?: string[]; at?: Record<string, string[]>; more?: [string, number][] };
 type S = Side & { set: "R" | "I" | "N" };
-const CHOICE = process.env.SAMPLE === "choice";
+/**
+ * SAMPLE=people: the case reader's people (anticheat-people/score.ts's Line, one a side), PEOPLE=<jsonl> and PEOPLE_TABLE=<their player table>,
+ * with FROZEN: nobody there was in the fit, so the whole file is read, not one half by name. Kinds from the table's `tags` and `extra`.
+ */
+const PEOPLE = process.env.SAMPLE === "people";
+const CHOICE = process.env.SAMPLE === "choice" || PEOPLE;
 const DIR = CHOICE ? CACHE : OWN;
+if (PEOPLE && !process.env.FROZEN) throw new Error("SAMPLE=people reads frozen numbers: set FROZEN");
 const D = FAIRPLAY.duel;
 const MAX = Number(process.argv[2] ?? 24);
 const LATE = Number(process.env.LATE ?? 24);
@@ -60,7 +69,7 @@ interface Player {
 }
 
 const judged = new Map<string, J[]>();
-for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
+if (!PEOPLE) for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
   for (const l of readFileSync(DIR + f, "utf8").split("\n"))
     try {
       if (l) {
@@ -71,12 +80,32 @@ for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
       // (A line still being written.)
     }
 const bySide = new Map<string, S[]>();
-for (const l of readFileSync(DIR + "sides.jsonl", "utf8").split("\n"))
+const tagsOf = new Map<string, string[]>();
+if (PEOPLE) {
+  const text = readFileSync(process.env.PEOPLE_TABLE!, "utf8");
+  const parsed = text.trimStart().startsWith("[") ? (JSON.parse(text) as unknown[]) : text.split("\n").filter(Boolean).map((l) => JSON.parse(l) as unknown);
+  for (const t of parsed as { p: number; set?: string; tags?: string[]; extra?: string }[]) {
+    if (t.set === "exam") continue;
+    tagsOf.set(String(t.p), [...new Set([...(t.tags ?? []), ...(t.extra ? [t.extra] : [])])]);
+  }
+  for (const l of readFileSync(process.env.PEOPLE!, "utf8").split("\n").filter(Boolean)) {
+    const { plies, p, error, ...x } = JSON.parse(l) as Omit<S, "key"> & { p: number; error?: string; lv: number[]; plies: (Omit<J, "maia"> & { maia?: [string, number][][] })[] };
+    const key = String(p);
+    const tags = tagsOf.get(key);
+    // (Not in the table, or the exam's: never read.)
+    if (error || !tags) continue;
+    const at = x.lv.indexOf(x.level);
+    if (at < 0) throw new Error("a side's own level isn't among its Maia levels");
+    bySide.set(key, [...(bySide.get(key) ?? []), { ...x, key, g: String(x.n), split: 1, set: tags.includes("improver") ? "I" : "R" }]);
+    judged.set(key + ":" + x.n, plies.map(({ maia, ...j }) => ({ ...j, ...(maia ? { maia: maia[at]! } : {}) })));
+  }
+}
+if (!PEOPLE) for (const l of readFileSync(DIR + "sides.jsonl", "utf8").split("\n"))
   if (l) {
     const s = JSON.parse(l) as S;
     bySide.set(s.key, [...(bySide.get(s.key) ?? []), s]);
   }
-if (CHOICE)
+if (CHOICE && !PEOPLE)
   for (const f of readdirSync(DIR).filter((x) => /^alt-\d+\.jsonl$/.test(x)))
     for (const l of readFileSync(DIR + f, "utf8").split("\n").filter(Boolean)) {
       const o = JSON.parse(l) as { id: string; top: Record<string, string[]> };
@@ -89,7 +118,7 @@ if (MANY)
     asked.add(a.key + ":" + a.g);
     for (const j of judged.get(a.key + ":" + a.g) ?? []) if (a.at[j.ply]) Object.assign(j, { at: a.at[j.ply], more: a.more[j.ply] });
   }
-const labels = JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed?: boolean; disabled?: boolean; missing?: boolean }>;
+const labels = (PEOPLE ? Object.fromEntries([...bySide.keys()].map((k) => [k, { tos: false }])) : JSON.parse(readFileSync(DIR + "labels.json", "utf8"))) as Record<string, { tos: boolean; closed?: boolean; disabled?: boolean; missing?: boolean }>;
 const players: Player[] = [];
 const marked: Player[] = [];
 for (const [key, sides] of bySide) {
@@ -138,6 +167,7 @@ interface Model {
   within: (p: Pos, m: DuelMove) => number;
 }
 const fitRaw = (from: Player[]): Raw => {
+  if (process.env.CHECKS) console.log(`fit on ${from.length} players, ${from.flatMap((p) => p.games).length} games, ${from.flatMap((p) => p.games.flat()).filter((p) => p.j.other?.length).length} moves; half ${[...new Set(from.map((p) => p.half))]}`);
   const all = from.flatMap((p) => p.games.flat()).filter((p) => p.j.other?.length);
   const of = (time: boolean) => {
     const X = all.map((p) => features(p, p.real, time));
@@ -154,10 +184,12 @@ const fitRaw = (from: Player[]): Raw => {
     const same = p.order.filter((x) => classOf(p, x.move) === cls);
     if (same.length > 1) seat[Math.min(7, same.findIndex((x) => x.move === p.j.other![0]))]!++;
   }
-  return { plain: of(false), timed: of(true), seat };
+  return { plain: of(false), timed: of(true), seat: process.env.SEAT === "flat" ? seat.map(() => 1) : seat };
 };
 const modelOf = (raw: Raw): Model => {
-  const { plain, timed, seat } = raw;
+  const { plain, timed } = raw;
+  // (SEAT=flat here too: a frozen file brings its own.)
+  const seat = process.env.SEAT === "flat" ? raw.seat.map(() => 1) : raw.seat;
   const sig = (x: number) => 1 / (1 + Math.exp(-x));
   const floor = D.human.floor;
   const classes = (p: Pos, m: DuelMove, time: boolean, shift = 0): [number, number, number] => {
@@ -174,6 +206,8 @@ const modelOf = (raw: Raw): Model => {
     classes,
     shifted: (p, m, shift) => classes(p, m, false, shift),
     within: (p, m) => {
+      // (STORED=1: from the fields the live check keeps, alone.)
+      if (process.env.STORED) return whichStored(seat, m, p.j.m!.classes);
       const cls = duelOutcome(m);
       if (cls === 2) return 1;
       const same = p.order.filter((x) => classOf(p, x.move) === cls);
@@ -185,7 +219,8 @@ const modelOf = (raw: Raw): Model => {
       const he = h.reduce((a, b) => a + b, 0);
       const ee = e.reduce((a, b) => a + b, 0);
       // (A tenth of the person's chance is spread evenly: Maia isn't every person.)
-      return e[i]! / ee / (0.9 * (h[i]! / he) + 0.1 / same.length);
+      // (Maia gives none of them any chance: then a person is as likely to pick one as another.)
+      return e[i]! / ee / (0.9 * (he > 0 ? h[i]! / he : 1 / same.length) + 0.1 / same.length);
     },
   };
 };
@@ -354,42 +389,6 @@ function engineChances(m: DuelMove, person: number): [number, number, number] {
 
 // ---------------- Adding up ----------------
 
-type R = { r: number; crit: boolean };
-const two = (g: R[]) => mixtureFit(g.filter((x) => x.crit).map((x) => x.r)).evidence + mixtureFit(g.filter((x) => !x.crit).map((x) => x.r)).evidence;
-/** Some games with help on a share of the moves, the others with none. */
-function onOff(games: R[][]): number {
-  let best = 0;
-  for (const p of [0.25, 0.5, 0.75, 1]) {
-    const l = games.map((g) => g.reduce((t, x) => t + Math.log(1 - p + p * x.r), 0));
-    for (const q of [0.1, 0.2, 0.35, 0.5, 0.75, 1]) best = Math.max(best, l.reduce((t, x) => t + Math.log(1 - q + q * Math.exp(Math.min(x, 50))), 0));
-  }
-  return best;
-}
-/** The strongest evidence a career ever shows: one game, two in a row, a run of the newest games (as duelLevel reads them). */
-interface Peak {
-  one: number[];
-  run: number[];
-}
-function peaks(games: R[][], add: "run" | "games"): Peak {
-  const one: number[] = [];
-  const run: number[] = [];
-  for (let k = 0; k < games.length; k++) {
-    const g = games[k]!;
-    const a = g.length >= D.fast.minCounted ? two(g) : 0;
-    const prev = k ? games[k - 1]! : [];
-    const pair = k && g.length + prev.length >= D.fast.minCounted ? two([...prev, ...g]) * (D.fast.one / D.fast.two) : 0;
-    one.push(Math.max(a, pair));
-    let best = 0;
-    const solid = games.slice(Math.max(0, k - D.windowGames + 1), k + 1).filter((x) => x.length >= D.minCounted).length;
-    if (solid >= D.minGames)
-      for (let n = Math.min(D.minRun, k + 1); n <= Math.min(D.slow.games, k + 1); n++) {
-        const part = games.slice(k + 1 - n, k + 1);
-        best = Math.max(best, (add === "run" ? two(part.flat()) : onOff(part)) - Math.max(0, n - D.windowGames) * D.slow.step);
-      }
-    run.push(best);
-  }
-  return { one, run };
-}
 /** The game's own check for an engine's 2nd or 3rd choice, over the newest ten games: every row has it, as the game does. */
 function second(games: DuelMove[][], level: (g: number) => number): number[] {
   const rs = games.map((g, i) => g.map((m) => duelSecondRatio(m, level(i))).filter((x): x is number => x !== null));
@@ -414,17 +413,32 @@ const spike = (share: number, from: number, to: number) => ({ share, from, to })
 const seenAt = (p: Pos): Seen => ({ bestExp: p.real.bestExp, judge: p.order[0]!.move, full: p.j.other![0]!, at: p.j.at ?? {} });
 /** A planted move as the check would record it: one our judge didn't list among its best is scored as a pick is (`more`). */
 const swapped = (p: Pos, move: string | null): DuelMove | null => (move === null ? null : replaced(p.s, p.j.more ? { ...p.j, scores: [...p.j.scores!, ...p.j.more] } : p.j, move));
+/**
+ * Whose move a planted engine user plays. The seat counts how the second engine picks inside a class, and by default the same engine is
+ * planted, so the reading knows its habits. PLANT takes other habits: the judge's own best (`judge`), any near-best move alike (`any`), the
+ * near-best move a person is likeliest to play (`natural`). SEAT=flat takes the knowledge away.
+ */
+const PLANT = process.env.PLANT ?? "second";
+const nearBest = (p: Pos) => p.order.filter((x) => classOf(p, x.move) === 0).map((x) => x.move);
+const theirs = (p: Pos, rnd: () => number): string => {
+  if (PLANT === "judge") return p.order[0]!.move;
+  if (PLANT === "any") return ((v) => v[Math.floor(rnd() * v.length)]!)(nearBest(p));
+  if (PLANT === "natural") return nearBest(p).sort((a, b) => maiaChance(p.maia, b, p.real.legal) - maiaChance(p.maia, a, p.real.legal))[0]!;
+  return p.j.other![0]!;
+};
+const topOf = (p: Pos): string[] => (PLANT === "second" ? p.j.other! : p.order.slice(0, 3).map((x) => x.move));
+const DRAWS = (process.env.DRAWS ?? "0,1").split(",").map(Number);
 const KINDS: { name: string; spike?: ReturnType<typeof spike>; when: (p: Pos, game: number, rnd: () => number) => boolean; pick: (p: Pos, rnd: () => number) => string | null }[] = MANY ? HABITS.map((h) => ({ name: h.name, when: (p, _g, r) => h.when(seenAt(p), r), pick: (p, r) => h.pick(seenAt(p), r) })) : [
-  { name: "every move", when: () => true, pick: (p) => p.j.other![0]! },
-  { name: "40% of moves", when: (_p, _g, r) => r() < 0.4, pick: (p) => p.j.other![0]! },
-  { name: "30% of moves", when: (_p, _g, r) => r() < 0.3, pick: (p) => p.j.other![0]! },
-  { name: "20% of moves", when: (_p, _g, r) => r() < 0.2, pick: (p) => p.j.other![0]! },
-  { name: "hard moments only", when: (p) => today(p, p.real).crit, pick: (p) => p.j.other![0]! },
-  { name: "every move, 1 game in 3", when: (_p, g) => g % 3 === 1, pick: (p) => p.j.other![0]! },
-  { name: "60% of moves, 1 game in 3", when: (_p, g, r) => g % 3 === 1 && r() < 0.6, pick: (p) => p.j.other![0]! },
-  { name: "every move when behind", when: (p) => p.real.bestExp < 0.45, pick: (p) => p.j.other![0]! },
-  ...([["spikes of 2 to 8 moves, 4 games in 5", spike(0.8, 2, 8)], ["spikes of 2 to 8 moves, half the games", spike(0.5, 2, 8)], ["spikes of 2 to 4, 4 games in 5", spike(0.8, 2, 4)], ["spikes of 5 to 8, 4 games in 5", spike(0.8, 5, 8)]] as const).map(([name, sp]) => ({ name, spike: sp, when: () => false, pick: (p: Pos) => p.j.other![0]! })),
-  { name: "its top 3 at random", when: () => true, pick: (p, r) => p.j.other![Math.floor(r() * p.j.other!.length)]! },
+  { name: "every move", when: () => true, pick: theirs },
+  { name: "40% of moves", when: (_p, _g, r) => r() < 0.4, pick: theirs },
+  { name: "30% of moves", when: (_p, _g, r) => r() < 0.3, pick: theirs },
+  { name: "20% of moves", when: (_p, _g, r) => r() < 0.2, pick: theirs },
+  { name: "hard moments only", when: (p) => today(p, p.real).crit, pick: theirs },
+  { name: "every move, 1 game in 3", when: (_p, g) => g % 3 === 1, pick: theirs },
+  { name: "60% of moves, 1 game in 3", when: (_p, g, r) => g % 3 === 1 && r() < 0.6, pick: theirs },
+  { name: "every move when behind", when: (p) => p.real.bestExp < 0.45, pick: theirs },
+  ...([["spikes of 2 to 8 moves, 4 games in 5", spike(0.8, 2, 8)], ["spikes of 2 to 8 moves, half the games", spike(0.5, 2, 8)], ["spikes of 2 to 4, 4 games in 5", spike(0.8, 2, 4)], ["spikes of 5 to 8, 4 games in 5", spike(0.8, 5, 8)]] as const).map(([name, sp]) => ({ name, spike: sp, when: () => false, pick: theirs })),
+  { name: "its top 3 at random", when: () => true, pick: (p, r) => topOf(p)[Math.floor(r() * topOf(p).length)]! },
 ];
 
 /** Honest people whose first counted moves past theory were prepared with an engine: the judge's best there (as earlier reports planted it). */
@@ -444,18 +458,42 @@ const frozen = process.env.FROZEN ? (JSON.parse(readFileSync(process.env.FROZEN,
 const M = frozen ? ([modelOf(frozen.raw), modelOf(frozen.raw)] as const) : ([modelOf(fitRaw(readable.filter((p) => p.half === 1))), modelOf(fitRaw(readable.filter((p) => p.half === 0)))] as const);
 console.log(`${people.length} clean players (${people.filter((p) => p.set === "I").length} improvers), ${people.reduce((t, p) => t + p.games.length, 0)} games, median ${median(people.map((p) => p.games.length))} a player; ${people.reduce((t, p) => t + p.games.flat().length, 0)} counted moves`);
 
+if (process.env.CHECKS) {
+  // (reading.ts says the same as this file, move by move.)
+  let most = 0;
+  let n = 0;
+  for (const pl of people) for (const g of pl.games) {
+    const Mx = M[pl.half];
+    const f = { near: Mx.raw.plain.near, ok: Mx.raw.plain.ok, seat: Mx.raw.seat };
+    const pure = gameRatios(f, { level: g[0]?.s.level ?? 0, moves: g.map((p) => ({ m: p.real, which: whichMove(f.seat, p.real, p.order, (mv) => maiaChance(p.maia, mv, p.real.legal)) })) }, GUARD);
+    g.forEach((p, i) => (n++, (most = Math.max(most, Math.abs(Math.log(pure[i]!.r / ratioOf("refit+move after", Mx, p, p.real).r))))));
+  }
+  const gaps = people.flatMap((pl) => pl.games.flat().flatMap((p) => [p.real, ...(p.j.other?.length ? [replaced(p.s, p.j, p.j.other[0]!) ?? p.real] : [])].map((m) => {
+    const seat = M[pl.half].raw.seat;
+    return Math.abs(Math.log(whichStored(seat, m, p.j.m!.classes) / whichMove(seat, m, p.order, (mv) => maiaChance(p.maia, mv, p.real.legal))));
+  }))).sort((a, b) => a - b);
+  const q = (x: number) => gaps[Math.min(gaps.length - 1, Math.floor(x * gaps.length))]!.toFixed(4);
+  console.log(`which move, from the stored fields alone: ${gaps.length} moves, apart in log ratio: middle ${q(0.5)}, 90% ${q(0.9)}, 99% ${q(0.99)}, most ${q(1)}; over 0.05: ${gaps.filter((v) => v > 0.05).length}`);
+  console.log(`reading.ts against this file: ${n} moves, at most ${most.toExponential(1)} apart in log ratio`);
+}
 if (process.env.MOVES_OUT) {
   // (share.ts's input: each counted move as numbers, the player's own and the same position with the second engine's best; no name, no move.)
   const side = (m: DuelMove, M1: Model, p: Pos) => [duelOutcome(m), +M1.within(p, m).toFixed(4), +today(p, m).ratio.toFixed(4)];
-  const out = people.filter((pl) => pl.games.flat().every((p) => p.j.other?.length)).map((pl) => {
+  // (Somebody with a position the second engine never saw counts as an honest person only: `honest`, no engine moves planted.)
+  // (OPEN=1: each game's first five moves too, openings.ts.)
+  if (process.env.OPEN) loadScores();
+  const out = people.map((pl) => {
+    const all = pl.games.flat().every((p) => p.j.other?.length);
     const Mx = M[pl.half];
-    return { half: pl.half, set: pl.set, level: pl.games.flat()[0]!.s.level, games: pl.games.map((g) => g.map((p) => {
+    return { half: pl.half, set: pl.set, ...(all ? {} : { honest: true }), ...(PEOPLE ? { tags: tagsOf.get(pl.key) } : {}), level: pl.games.flat()[0]!.s.level, ...(process.env.OPEN ? { opens: pl.games.map((g) => (g[0] ? openingOf(g[0].s) : null)) } : {}), games: pl.games.map((g) => g.map((p) => {
       const x = features(p, p.real, false);
       const f = [1, (p.real.gap ?? 0) >= D.hardGap ? 1 : 0, p.real.near >= 2 ? 1 : 0];
       const lin = (w: readonly number[]) => w.reduce((t, c, i) => t + c * f[i]!, 0);
       const e0 = Math.min(0.98, sigm(lin(D.cheat.best)));
       const e1 = Math.max(e0 + 0.02 * (1 - e0), Math.min(0.98, sigm(lin(D.cheat.good))));
-      return { a: +lineOf(Mx.raw.plain.near, x).toFixed(4), b: +lineOf(Mx.raw.plain.ok, x).toFixed(4), e0: +e0.toFixed(4), g: +((e1 - e0) / (1 - e0)).toFixed(4), c: today(p, p.real).crit ? 1 : 0, own: side(p.real, Mx, p), eng: side(replaced(p.s, p.j, p.j.other![0]!) ?? p.real, Mx, p) };
+      // (FINDS=1: what finds.ts reads, [ply, Maia's chance of the near-best moves, gap, near, expected, sixth best within a point, her likeliest move's chance, legal moves].)
+      const more = process.env.FINDS ? { f: [p.real.ply, p.real.human![0], p.real.gap ?? 100, p.real.near, p.real.bestExp, p.order[5] && (p.order[0]!.exp - p.order[5].exp) * 100 <= 1 ? 1 : 0, Math.max(0, ...p.maia.map((v) => v.p)), p.real.legal] } : {};
+      return { ...more, a: +lineOf(Mx.raw.plain.near, x).toFixed(4), b: +lineOf(Mx.raw.plain.ok, x).toFixed(4), e0: +e0.toFixed(4), g: +((e1 - e0) / (1 - e0)).toFixed(4), c: today(p, p.real).crit ? 1 : 0, own: side(p.real, Mx, p), eng: side((all && replaced(p.s, p.j, p.j.other![0]!)) || p.real, Mx, p) };
     })) };
   });
   writeFileSync(process.env.MOVES_OUT, out.map((x) => JSON.stringify(x)).join("\n") + "\n");
@@ -595,7 +633,7 @@ const HOW = ["today's bars", "today's bars, guard", "equal tail", "equal 1%", "f
 const pickHalf = (v: number[], half: 0 | 1) => v.filter((_, i) => people[i]!.half === half);
 function barsFor(r: Res, how: (typeof HOW)[number], from: 0 | 1): { one: number; run: number } {
   if (how === "frozen bars") return frozen!.bars[r.name]!;
-  if (how.startsWith("today's bars") || (how === "equal tail" && r === base)) return { one: D.fast.one, run: D.levels.review };
+  if (how.startsWith("today's bars") || (how === "equal tail" && r === base)) return { one: r === base ? D.fast.one : Number(process.env.BAR_ONE ?? D.fast.one), run: D.levels.review };
   if (how === "equal 1%") return { one: quantile(pickHalf(r.one, from), 0.995), run: quantile(pickHalf(r.run, from), 0.995) };
   const t = (k: "one" | "run", bar: number) => tail(pickHalf(r[k], from)).bar(tail(pickHalf(base[k], from)).share(bar));
   return { one: t("one", D.fast.one), run: t("run", D.levels.review) };
@@ -610,7 +648,7 @@ if (process.env.FREEZE) {
 const KEEP = new Set((process.env.ROWS ?? "").split(",").filter(Boolean));
 const plantable = people.filter((pl) => pl.games.flat().every((p) => p.j.other?.length));
 if (plantable.length < people.length) console.log(`engine users planted on ${plantable.length} of them (the rest have no second engine's moves)`);
-const planted = KINDS.map((k) => plantable.flatMap((pl) => [0, 1].map((draw) => {
+const planted = KINDS.map((k) => plantable.flatMap((pl) => DRAWS.map((draw) => {
   const rnd = mulberry32(fnv1a(`${pl.key}|${k.name}|${draw}`));
   return { pl, draw, games: pl.games.map((g, gi) => {
     // (DEALT=1: a move the engine gave also takes a time that ignores the position. Without it, the person's own time stands.)
