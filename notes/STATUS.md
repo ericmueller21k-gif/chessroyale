@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 01 00:07Z.** ERIC: the Control Room's pictures "look fine … I'll have to test it to be sure, but it looks good" = YES; part 1 builds the real pages (Home, a player's page, Give first), part 4's guard goes to a full review as soon as it's ready.
+  - ERIC rebuilt the detection picture's idea: a pawn climbs a column of boards, game by game, then a more careful one, then the deeper check. Brief `notes/briefs/tutorial-climb.md`, helper **session_01JuCWRtHYNna31GhPyPDvU3** (claude/tutorial-climb): stills and a clip first, for his yes. The duel helper sends the two middle players' real runs. The two-row mockup is dropped.
+  - Part 3's drawing try-out works (clips sent); it hands in a small admin-only PR for Eric's iPhone first, then moves to the control address.
+
 - **Jan 01 00:00Z.** Control Room pictures (claude/control-look 61e90c6f, stills/) sent to Eric, 10 of them; the front end starts on his yes. It gets its own address and its own bundle; part 4's plan approved (kept private, by message only; its helper has my answers). Real screens: no "Sold" rows (players can't sell items), a profile link in place of a friend code, 50 gifts a day.
   - #1995 has its reviewer's SHIP (d2d3ee84b): merge when green; its nits go to the next PR. fair-reviews' fix round df306e34b is with its reviewer; after #1995 merges it merges main in, then its PR.
   - Duel decisions: a look at anybody pooled after 20 games if the full batch agrees (the case reader first, then a person); release on later moves alone at 33 to 1; lightest guard real players allow (4, 6, 8 moves side by side). The tutorial's detection picture prints the POOL's median with the share written out (40% of moves), no spikes, and ships only once those rules are live.
