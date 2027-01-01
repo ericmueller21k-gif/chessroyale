@@ -7843,14 +7843,16 @@ export const FAIRPLAY = {
   anticheat: {
     /**
      * The lock (Eric, Dec 2: "if they continue to cheat, and reach the next threshold of near certainty, they are stuck there forever unless
-     * manually removed even if they turn it off"): closes on somebody whose engine plays nearly every move of their pool games. Their
-     * ranked 1 v 1 pool games of the last `duel.windowDays`, `games` or more with moves read, against a person at the rating they had when
-     * pooled: an engine on `share` of the moves is `evidence` (a log-likelihood) likelier, `later` of it from the moves after each game's
-     * first `after` counted ones, so a prepared opening can't close it. Locked: pooled until a person removes them, and their own moves no
-     * longer scored (Eric: "it's effectively a black hole for them at that point"). A crowd pooling's lock: a pool match at the crowd's ban
-     * level again (server fairplay.ts). Until Jan 2027: 2 times 1 v 1's review bars.
+     * manually removed even if they turn it off"): their ranked 1 v 1 pool games read at `lockTimes` times 1 v 1's review bars (duel
+     * `fast.one`, `fast.two`, `levels.review`, `second.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
+     * they had when pooled. Locked: pooled until a person removes them, and their own moves no longer scored (Eric: "it's effectively a
+     * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 74% of pooled engine users still
+     * cheating there locked (median 9 pool games, real games' length; 92% in 4 with the bank's games whole); 2.5 if a run shows an honest
+     * player locked at 2. Past Maia's range only the starting
+     * bars double, not the step per game (2 × start + step × (k − 1) over k games: 1.43 times the review bar at 10), as the sim measured.
+     * A crowd pooling's lock: a pool match at the crowd's ban level again (server fairplay.ts).
      */
-    lock: { share: 0.9, evidence: 12, games: 3, after: 8, later: 4 },
+    lockTimes: 2,
     /**
      * 1 v 1's automatic release, for a player 1 v 1 pooled: their ranked 1 v 1 pool games since the pooling say a person's moves and not an
      * engine's. Over `games` or more games with moves read and `moves` or more counted moves in all, a person is `evidence` likelier than

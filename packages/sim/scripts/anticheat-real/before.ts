@@ -1,28 +1,14 @@
 /**
- * The silent pool's rules as they were from Dec 2, 2026 until Jan 2027, for the simulations that compare the live ones with them: the lock at
- * 2 times 1 v 1's review bars, the release after ten solid pool games clean together, and no guard on a game's first moves.
+ * The silent pool's rules as they were from Dec 2, 2026 until Jan 2027, for the simulations that compare the live ones with them: the
+ * release after ten solid pool games clean together, and no guard on a game's first moves (so the lock had none either).
  */
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelLevel, duelSkip, type DuelGameInput, type DuelSettings, type DuelVerdict, type PoolState } from "@chessroyale/anticheat";
+import { duelLevel, duelLockSettings, duelSkip, type DuelGameInput, type DuelSettings, type DuelVerdict, type PoolState } from "@chessroyale/anticheat";
 
-export const BEFORE = { lockTimes: 2, release: { games: 10, minCounted: 12 }, againDays: FAIRPLAY.anticheat.againDays };
+export const BEFORE = { lockTimes: FAIRPLAY.anticheat.lockTimes as number, release: { games: 10, minCounted: 12 }, againDays: FAIRPLAY.anticheat.againDays };
 export type BeforeSettings = typeof BEFORE;
 /** 1 v 1's settings without the guard (a game's first moves can make a review by themselves). */
 export const NO_GUARD = { ...FAIRPLAY.duel, guard: { after: 0, evidence: 0 } } as unknown as DuelSettings;
-
-/** 1 v 1's settings with the review bars at `times`. */
-export function duelLockSettings(times: number = BEFORE.lockTimes, d: DuelSettings = NO_GUARD): DuelSettings {
-  return {
-    ...d,
-    fast: { ...d.fast, one: d.fast.one * times, two: d.fast.two * times },
-    levels: { ...d.levels, review: d.levels.review * times },
-    second: { ...d.second, review: d.second.review * times },
-    above: { ...d.above, review: { ...d.above.review, start: d.above.review.start * times }, deep: { ...d.above.deep, start: d.above.deep.start * times } },
-    // (The lock reads the window only, as before the slow total: the pool sim with the lock on the longer run locked 306 of 525
-    // engine-prepared players, from 118, for 3 points more of those who carry on the same there. The slow total pools; it doesn't lock. Dec 3.)
-    slow: { ...d.slow, games: d.windowGames },
-  } as DuelSettings;
-}
 
 export interface BeforeRead {
   action: "none" | "lock" | "release";

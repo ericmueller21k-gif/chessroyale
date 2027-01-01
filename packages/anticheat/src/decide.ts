@@ -8,7 +8,7 @@
  * fairplay-pool.ts), the simulation reads the same rules.
  */
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelLevel, duelSaid, duelSkip, type DuelGameInput, type DuelMove, type DuelSettings } from "./duel-fairplay.ts";
+import { duelLevel, duelSaid, duelSkip, type DuelGameInput, type DuelMove, type DuelSettings, type DuelVerdict } from "./duel-fairplay.ts";
 
 export type AntiCheatSettings = typeof FAIRPLAY.anticheat;
 
@@ -17,20 +17,40 @@ export const pooledAgain = (lastRelease: number | null, now: number, s: AntiChea
   lastRelease !== null && now - lastRelease <= s.againDays * 86_400_000;
 
 /**
+ * 1 v 1's settings with the review bars at `times` (the lock: FAIRPLAY.anticheat.lockTimes): the fast path's one game and two, the games'
+ * review, the 2nd/3rd check's review (the #1155 review's M1: without it a player it pooled at its review bar was locked as soon as their
+ * pool games read that bar again), and past Maia's range the review's and the deep check's starting bars. Their steps per game stay as they
+ * are, so past Maia's range the lock over k games is 2 × start + step × (k − 1): 1.43 times the review bar at 10 games, not 2 (the #1139
+ * review's m3). That is the rule the pool sim measured (reports/anticheat-pool.md: 48% of engine users past Maia's range locked, 0 honest
+ * players). The watch bars stay, and hard finds and timing never flag. The slow total isn't read (reports/anticheat-pool.md).
+ */
+export function duelLockSettings(times: number = FAIRPLAY.anticheat.lockTimes, d: DuelSettings = FAIRPLAY.duel): DuelSettings {
+  return {
+    ...d,
+    fast: { ...d.fast, one: d.fast.one * times, two: d.fast.two * times },
+    levels: { ...d.levels, review: d.levels.review * times },
+    second: { ...d.second, review: d.second.review * times },
+    above: { ...d.above, review: { ...d.above.review, start: d.above.review.start * times }, deep: { ...d.above.deep, start: d.above.deep.start * times } },
+    // (The lock reads the window only, as before the slow total: the pool sim with the lock on the longer run locked 306 of 525
+    // engine-prepared players, from 118, for 3 points more of those who carry on the same there. The slow total pools; it doesn't lock. Dec 3.)
+    slow: { ...d.slow, games: d.windowGames },
+  } as DuelSettings;
+}
+
+/**
  * What some games' counted, priced moves (the deep check's where it read a game) say about who played them, each a log-likelihood ratio,
  * read as a review reads them (duelSaid). `person`: the person over the likeliest of three engine users, on `release.engine.share` of the moves, on
- * every move of `release.engine.some` of the games, or its 2nd or 3rd choice on that share. `engine`: an engine on `lock.share` of the
- * moves over the person. `after`: each game without its first so many counted moves. `games`: those with a move read.
+ * every move of `release.engine.some` of the games, or its 2nd or 3rd choice on that share. `after`: each game without its first so many
+ * counted moves. `games`: those with a move read.
  */
 export interface PoolSays {
   games: number;
   moves: number;
   person: number;
-  engine: number;
 }
 export function poolSays(games: readonly DuelGameInput[], after = 0, s: AntiCheatSettings = FAIRPLAY.anticheat, d: DuelSettings = FAIRPLAY.duel): PoolSays {
   const e = s.release.engine;
-  const sum = { games: 0, moves: 0, share: 0, some: 0, other: 0, engine: 0 };
+  const sum = { games: 0, moves: 0, share: 0, some: 0, other: 0 };
   for (const g of games) {
     const moves = duelSaid(g.deep?.length ? { ...g, moves: g.deep } : g, after, d);
     if (moves.length) sum.games++;
@@ -39,12 +59,11 @@ export function poolSays(games: readonly DuelGameInput[], after = 0, s: AntiChea
     for (const m of moves) {
       sum.share -= Math.log(1 - e.share + e.share * m.first);
       sum.other -= Math.log(1 - e.share + e.share * m.other);
-      sum.engine += Math.log(1 - s.lock.share + s.lock.share * m.first);
       every += Math.log(m.first);
     }
     if (moves.length) sum.some -= Math.log(1 - e.some + e.some * Math.exp(Math.min(every, 300)));
   }
-  return { games: sum.games, moves: sum.moves, person: round2(Math.min(sum.share, sum.some, sum.other)), engine: round2(sum.engine) };
+  return { games: sum.games, moves: sum.moves, person: round2(Math.min(sum.share, sum.some, sum.other)) };
 }
 
 /** A pooled player's place in the pool. */
@@ -66,8 +85,8 @@ export interface PoolRead {
   readable: number;
   /** Games the deep check still means to read (the release waits). */
   waitingDeep: number;
-  /** The lock's read (the last `windowDays`), and its later moves' alone. */
-  lock: { all: PoolSays; later: PoolSays } | null;
+  /** The level at the lock's bars, and the games it's over. */
+  lock: DuelVerdict | null;
   /** The release's read: whole games, and their later moves alone. */
   release: { all: PoolSays; later: PoolSays } | null;
 }
@@ -79,22 +98,19 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
  * games since they were pooled (any order, however old: a player who plays rarely still gets out); `rating`: their 1 v 1 rating when pooled;
  * `pricing`: their pool games still waiting for Maia's prices (the release waits).
  *   - Locked already: nothing (a person decides).
- *   - **The lock** (any mode's pooling; `s.lock`): an engine on nearly every move, over their games of 1 v 1's last `windowDays`.
+ *   - **The lock** (any mode's pooling): past 1 v 1's review bars at `lockTimes` over their newest games: locked.
  *   - **The release** (1 v 1's pooling, not a second one; `s.release`): a person's moves and not an engine's, below watch together.
  */
 export function poolRead(games: readonly DuelGameInput[], rating: number | null, now: number, pool: PoolState, pricing = 0, s: AntiCheatSettings = FAIRPLAY.anticheat, d: DuelSettings = FAIRPLAY.duel): PoolRead {
   const newest = [...games].sort((a, b) => b.at - a.at);
   const none = { action: "none" as const, games: newest.length, readable: 0, waitingDeep: 0, lock: null, release: null };
   if (pool.locked) return { ...none, why: "locked: a person decides" };
-  const L = s.lock;
   const R = s.release;
-  const recent = newest.filter((g) => g.at > now - d.windowDays * 86_400_000);
-  const lock = { all: poolSays(recent, 0, s, d), later: poolSays(recent, L.after, s, d) };
+  const lock = duelLevel(newest, rating, now, duelLockSettings(s.lockTimes, d));
   const release = { all: poolSays(newest, 0, s, d), later: poolSays(newest, R.after, s, d) };
   const waitingDeep = newest.filter((g) => !g.deep?.length && g.deepWait).length;
   const out = { ...none, readable: release.all.games, waitingDeep, lock, release };
-  if (lock.all.games >= L.games && lock.all.engine >= L.evidence && lock.later.engine >= L.later)
-    return { ...out, action: "lock", why: `locked in the pool: an engine on nearly every move, evidence ${lock.all.engine} over ${lock.all.moves} moves of ${lock.all.games} pool games, ${lock.later.engine} of it after each game's first ${L.after} (the bars ${L.evidence} and ${L.later})` };
+  if (lock.level === "review") return { ...out, action: "lock", why: `locked in the pool (${s.lockTimes} times the review bars): ${lock.reasons.join("; ")}` };
   if (pool.mode !== "1v1") return { ...out, why: pool.mode === "crowd" ? "pooled by the crowd: its own release" : "a person decides" };
   if (pool.again) return { ...out, why: `pooled again within ${s.againDays} days of a release: a person decides` };
   if (out.readable < R.games || release.all.moves < R.moves) return { ...out, why: `${out.readable} of ${R.games} pool games and ${release.all.moves} of ${R.moves} moves read` };

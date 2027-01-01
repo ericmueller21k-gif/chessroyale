@@ -32,8 +32,8 @@
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, RANKED_1V1, glickoUpdate } from "@chessroyale/core";
-import { duelAnchor, duelLevel, duelSkip, poolRead, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
-import { BEFORE, NO_GUARD, duelLockSettings, poolReadBefore } from "./anticheat-real/before.ts";
+import { duelAnchor, duelLevel, duelLockSettings, duelSkip, poolRead, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
+import { BEFORE, NO_GUARD, poolReadBefore } from "./anticheat-real/before.ts";
 import { LOCK_RULES, STAY_RULES, stayGame } from "./anticheat-real/release-rule.ts";
 
 /** What the pool sim needs of a bank position (the 1 v 1 sim's `Pos`). */

@@ -9,9 +9,9 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { mulberry32 } from "@chessroyale/core";
-import { duelLevel, mixtureFit, type DuelSettings } from "@chessroyale/anticheat";
+import { duelLevel, duelLockSettings, mixtureFit, type DuelSettings } from "@chessroyale/anticheat";
 import { CACHE, fnv1a } from "./common.ts";
-import { BEFORE, NO_GUARD, duelLockSettings } from "./before.ts";
+import { BEFORE, NO_GUARD } from "./before.ts";
 import { gameInput, replay } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { counted, own, plant, PLANTS, PREPS, valued } from "./adding-read.ts";

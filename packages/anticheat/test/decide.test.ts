@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelLevel, duelSkip, pooledAgain, poolRead, poolSays, type DuelGameInput, type DuelMove } from "../src/index.ts";
+import { duelLevel, duelLockSettings, duelSkip, pooledAgain, poolRead, poolSays, type DuelGameInput, type DuelMove } from "../src/index.ts";
 
 /**
  * The silent pool's rules (HunChess AntiCheat, Dec 2; FAIRPLAY.anticheat; reports/anticheat-pool.md): a second pooling, the lock and 1 v 1's
@@ -40,7 +40,6 @@ describe("a second pooling", () => {
   });
 });
 
-const L = s.lock;
 const R = s.release;
 /** The pool games a clean player needs at this length, as the release counts them. */
 const ENOUGH = (() => {
@@ -48,14 +47,27 @@ const ENOUGH = (() => {
   return Infinity;
 })();
 
+describe("the lock's bars", () => {
+  it("are `lockTimes` times 1 v 1's review bars (the fast path, the games, past Maia's range); the watch bars stay", () => {
+    const L = duelLockSettings();
+    expect(L.fast.one).toBe(d.fast.one * s.lockTimes);
+    expect(L.fast.two).toBe(d.fast.two * s.lockTimes);
+    expect(L.levels.review).toBe(d.levels.review * s.lockTimes);
+    expect(L.second.review).toBe(d.second.review * s.lockTimes);
+    expect(L.above.review.start).toBe(d.above.review.start * s.lockTimes);
+    expect(L.above.deep.start).toBe(d.above.deep.start * s.lockTimes);
+    expect([L.levels.watch, L.second.watch, L.above.watch, L.above.review.step, L.fast.minCounted]).toEqual([d.levels.watch, d.second.watch, d.above.watch, d.above.review.step, d.fast.minCounted]);
+    // (At 1 times: today's settings, but for the slow total, which the lock doesn't read.)
+    expect(duelLockSettings(1)).toEqual({ ...d, slow: { ...d.slow, games: d.windowGames } });
+  });
+});
+
 describe("what some games say about who played them (poolSays)", () => {
   it("a person's games say a person, an engine user's an engine, each the other way round for the other", () => {
     const p = poolSays(clean(6));
     const e = poolSays(Array.from({ length: 6 }, (_, k) => engineGame(k)));
     expect(p).toMatchObject({ games: 6, moves: 6 * 24 });
     expect(p.person).toBeGreaterThan(0);
-    expect(p.engine).toBeLessThan(0);
-    expect(e.engine).toBeGreaterThan(L.evidence);
     expect(e.person).toBeLessThan(0);
   });
 
@@ -70,7 +82,7 @@ describe("what some games say about who played them (poolSays)", () => {
   it("without each game's first moves, and only games with a move read count", () => {
     expect(poolSays(clean(3), 8).moves).toBe(3 * 16);
     expect(poolSays([...clean(3), humanGame(9, 4)], 8).games).toBe(3);
-    expect(poolSays([humanGame(0, 0)])).toEqual({ games: 0, moves: 0, person: 0, engine: 0 });
+    expect(poolSays([humanGame(0, 0)])).toEqual({ games: 0, moves: 0, person: 0 });
   });
 
   it("the deep check's read where it has one", () => {
@@ -80,21 +92,39 @@ describe("what some games say about who played them (poolSays)", () => {
 });
 
 describe("a pooled player's pool games", () => {
-  it("the lock: an engine on nearly every move, from `lock.games` pool games on", () => {
-    const games = Array.from({ length: L.games }, (_, k) => engineGame(10 + k));
+  it("the lock: an engine user still cheating in the pool is locked past `lockTimes` times the review bars", () => {
+    const games = [...clean(2), engineGame(10), engineGame(11), engineGame(12)];
     const r = poolRead(games, 1500, NOW, pooled);
     expect(r.action).toBe("lock");
-    expect(r.lock!.all.engine).toBeGreaterThanOrEqual(L.evidence);
-    expect(r.lock!.later.engine).toBeGreaterThanOrEqual(L.later);
+    expect(r.lock!.level).toBe("review");
     expect(r.why).toMatch(/^locked in the pool/);
-    expect(poolRead(games.slice(1), 1500, NOW, pooled).action).toBe("none");
   });
 
-  it("a prepared opening alone never closes the lock, however many games: the later moves have to say so themselves", () => {
-    const games = Array.from({ length: 10 }, (_, k) => between(k, 0, L.after));
-    // (Read as an engine's over the prepared moves, and over the bar for a review without the guard; their later moves are a person's.)
-    expect(poolSays(games.map((g) => ({ ...g, moves: g.moves.slice(0, L.after), deep: undefined }))).engine).toBeGreaterThan(L.evidence);
-    expect(poolRead(games, 1500, NOW, pooled).action).not.toBe("lock");
+  it("the 2nd/3rd check's review doubles too (the #1155 review's M1): pooled at its review bar, they aren't locked by reading it again", () => {
+    // (Every other move good where the engine's 2nd and 3rd choices are good and only its best is near; a person's moves the rest. The
+    // main evidence is 0, the 2nd/3rd check's between its review bar and twice it.)
+    const second = (k: number, n = 24) => game(k, Array.from({ length: n }, (_, i) => (i % 2 ? [0, 4, 12, 0, 2, 25, 0, 3, 8, 0][i % 10]! : 3)), {}, { sound: 5, near: 1, ...plain });
+    const games = Array.from({ length: 5 }, (_, k) => second(k));
+    const v = duelLevel(games, 1500, NOW);
+    expect(v).toMatchObject({ level: "review", signals: { evidence: 0, strongest: { by: "2nd/3rd choice" } } });
+    expect(v.signals.second.reviewEvidence).toBeGreaterThanOrEqual(d.second.review);
+    expect(v.signals.second.reviewEvidence).toBeLessThan(d.second.review * s.lockTimes);
+    const r = poolRead(games, 1500, NOW, pooled);
+    expect(r.action).toBe("none");
+    expect(r.lock!.level).toBe("watch");
+    // (Past twice the bar: locked.)
+    const more = Array.from({ length: 10 }, (_, k) => second(k));
+    expect(duelLevel(more, 1500, NOW).signals.second.reviewEvidence).toBeGreaterThanOrEqual(d.second.review * s.lockTimes);
+    expect(poolRead(more, 1500, NOW, pooled).action).toBe("lock");
+  });
+
+  it("a game that reaches today's review bar but not the lock's keeps them pooled, unlocked and not released", () => {
+    const today = Array.from({ length: 12 }, (_, i) => humanGame(i, 24)).map((g, i) => (i === 11 ? { ...g, moves: g.moves.map((m, j) => (j < 9 ? { ...m, loss: 0, rank: 1, best: m.move, ...rare } : m)) } : g));
+    const tw = today.map((g) => ({ ...g, deep: g.moves }));
+    expect(duelLevel(tw, 1500, NOW).level).not.toBe("none");
+    const r = poolRead(tw, 1500, NOW, pooled);
+    expect(r.action).toBe("none");
+    expect(r.lock!.level).not.toBe("review");
   });
 
   it("help on some moves keeps them pooled, unlocked and not released", () => {
@@ -134,8 +164,8 @@ describe("a pooled player's pool games", () => {
     const spread = Array.from({ length: ENOUGH }, (_, i) => humanGame(i, 24, { at: now - (1 + i * 9) * DAY }));
     expect(spread.at(-1)!.at).toBeLessThan(now - d.windowDays * DAY);
     expect(poolRead(spread, 1500, now, pooled)).toMatchObject({ action: "release", readable: ENOUGH });
-    const old = Array.from({ length: L.games }, (_, k) => engineGame(k, 24, { at: now - (d.windowDays + 2 + k) * DAY }));
-    expect(poolRead(old, 1500, now, pooled)).toMatchObject({ action: "none", lock: { all: { games: 0 } } });
+    const old = Array.from({ length: 3 }, (_, k) => engineGame(k, 24, { at: now - (d.windowDays + 2 + k) * DAY }));
+    expect(poolRead(old, 1500, now, pooled)).toMatchObject({ action: "none", lock: { level: "none" } });
     expect(poolRead([...spread, ...old], 1500, now, pooled).action).toBe("none");
     expect(poolRead(old.map((g) => ({ ...g, at: g.at + 20 * DAY })), 1500, now, pooled).action).toBe("lock");
   });
@@ -166,7 +196,7 @@ describe("a pooled player's pool games", () => {
   });
 
   it("below watch together still holds: games the live rules would watch release nobody", () => {
-    const games = [...clean(8), engineGame(30)];
+    const games = [...clean(8), between(30, 8, 14)];
     expect(duelLevel(games, 1500, NOW).level).not.toBe("none");
     expect(poolRead(games, 1500, NOW, pooled).action).toBe("none");
     expect(games.every((g) => g.moves.every((m) => duelSkip(m) === null))).toBe(true);

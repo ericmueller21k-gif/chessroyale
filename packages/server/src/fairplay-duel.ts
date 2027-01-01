@@ -1287,8 +1287,8 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
 }
 
 /**
- * A pooled player's ranked 1 v 1 pool games read again (HunChess AntiCheat; anticheat decide.ts poolRead; FAIRPLAY.anticheat): the lock on
- * an engine at nearly every move (pooled until a person removes them; their own moves no longer scored from then), whoever pooled them;
+ * A pooled player's ranked 1 v 1 pool games read again (HunChess AntiCheat; anticheat decide.ts poolRead; FAIRPLAY.anticheat): the lock past
+ * `lockTimes` times the review bars (pooled until a person removes them; their own moves no longer scored from then), whoever pooled them;
  * or, for a player 1 v 1 pooled (the row's `mode`), the release once their pool games say a person's moves and not an engine's (setCase
  * undoes the pool's rating changes). Neither after `release.personAfterGames` games read: a person looks (notePooled). A second pooling is never released on its own, and a locked player's games aren't read.
  * Read at the rating they had when pooled. The newest `release.read` pool games since the pooling are read, however old, so short games

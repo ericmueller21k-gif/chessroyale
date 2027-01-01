@@ -30,10 +30,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     before their first ranked 1 v 1 game, the settled record whose top is the pool's level stands in: the delta review's S1). Against the live
     rating every pool game after a win there read as anchored, so the lock rested on the second pricing alone: with no prices at the
     top, a pooled climber on the engine every move was never locked in 30 pool games.
-  - **The lock** (any mode's pooling; core `poolRead`, `FAIRPLAY.anticheat.lock`): an engine on nearly every counted move (`share`, 9 in
-    10) of their 1 v 1 pool games, far likelier than a person (`evidence` 12, 160,000 to 1) over at least `games` (3) of them, with
-    `evidence` `later` (4) of it from moves past each game's first `after` (8), so moves known by heart never lock anyone by themselves. Read as a review reads them
-    (`duelSaid`: at the anchored level, the player's favor), or their crowd
+  - **The lock** (any mode's pooling): their 1 v 1 pool games past `lockTimes` (2) times 1 v 1's review bars over the newest ten
+    (the slow total pools, it doesn't lock: `duelLockSettings` leaves it out, Dec 3), the 2nd/3rd check's too (the
+    #1155 review's M1; core `duelLockSettings`,
+    `poolRead`; past Maia's range only the starting bars double, the step per game doesn't, as the pool sim measured), or their crowd
     matches since the pooling at the ban level again (`crowdPoolAct`: playerLevel over those alone). Pooled until a person removes them
     (the pool tab says so), and their own moves are never scored again: 1 v 1 still asks their device, as anyone's, and drops its answer (any
     device is told only that its numbers came, Dec 29), then treats them as a resident (nothing priced or deep-read, the opponent's moves scored by our program); the crowd's deep
@@ -46,8 +46,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     old (the delta review's D1). Nothing is decided while a game waits for prices or the deep check.
   - **Still pooled after `release.personAfterGames` (20) read games**, neither locked nor released: a person decides. One log line a stay
     (`notePooled`) puts them in the "nobody sits pooled forever" list below; nothing changes for the player.
-    Why all of this: [the decision](../decisions/2027-01-01-duel-pool-rules.md). Before Jan 2027: 2 times the review bars, and ten solid games clean together
-    (the simulations keep those rules in `packages/sim/scripts/anticheat-real/before.ts`).
+    Why all of this: [the decision](../decisions/2027-01-01-duel-pool-rules.md). Before Jan 2027: ten solid games clean together
+    (the simulations keep that rule in `packages/sim/scripts/anticheat-real/before.ts`).
   - **The crowd's release** (a "crowd" row, a first pooling): "Looks human now" (core `looksHuman`, `FAIRPLAY.release`: the newest 10
     of 8+ counted moves, each deep-checked, human together) applied automatically, once, to their first `release.lookAt` (20) pool
     matches (`crowdPoolAct`: a fixed set, read when every one of them is deep-checked; the delta review's D2). First the lock over them
@@ -614,7 +614,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
 - The judges' strikes from replays after a spent day: `packages/server/test/judge-replays.test.ts` (the queue, a replay that differs
   striking each account once, a lone answer's its own, a host that's behind striking no one, a deleted account never struck).
 - Unit: HunChess AntiCheat's `packages/anticheat/test/` (`adapters.test.ts`: the crowd's and Squads' picks and their skips;
-  `decide.test.ts`: a second pooling, the lock (nearly every move, part of it past each game's first ones), the release on the sum and on
+  `decide.test.ts`: a second pooling, the lock's bars, the lock, the release on the sum and on
   the later moves alone, short games counting for what they have, however old, waiting for the deep check and prices, only 1 v 1's own
   pooling released, a locked player not read; and the moved `fairplay.test.ts`,
   `duel-fairplay.test.ts`, `boss-guard.test.ts`); the pool on the server in `fairplay-duel-detection.test.ts` ("the silent pool": entry,
