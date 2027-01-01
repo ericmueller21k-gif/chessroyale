@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 17:12Z.** #2028's second look: **SHIP once green** (43066757f). Its two small notes are in SMALL. Spikes helper: session_01JuCWRuiP94K5FEUrMkK6Vq (claude/anticheat-spikes), step 1 only, then it waits. Reviewer session_01JuCWRsQQMKJo4kN1dLbQYc done.
+
 - **Jan 1, 17:10Z. THE WAY OUT PASSES: 28 of 28 lines on the 246 unread people** (claude/anticheat-duel 5ff7689fc, `two-games-release/the-one-read-246.txt`). Honest out within 5/10/20: everybody 22/83/97% today, 69/97/99% b4; the likeliest tenth (21 people) 11/79/95, 52/95/100; read too low 6/57/86, 14/67/89. Cheaters as today but the part-time ones (3 in 10: 47 to 54% by 20). The changed line got 0.00; the old "nobody" would have passed too. Limits: 2 improvers, no prepared or titled players. The way-out helper turns the setting on and readies the PR (full-e2e); #2028 probably merges first (it checks the clash).
 - Backup: `notes/anticheat/unlock-for-1v1-director.txt` opens all 178 sealed files with my key (checked: 178 open, 0 bad).
 - **Next job, brief `notes/briefs/spikes.md`:** spikes first, then 3 moves in 10 (Eric's order).
