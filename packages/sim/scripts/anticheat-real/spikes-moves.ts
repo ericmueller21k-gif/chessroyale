@@ -167,7 +167,7 @@ const games = (x: number) => (x > MOST ? `over ${MOST}` : String(x));
 console.log(`${all.length} people, ${GAMES} games each, ${all.reduce((t, p) => t + p.games.reduce((u, g) => u + g.places.length, 0), 0)} positions past the first ${CUT}; ${lost} left out for want of a score or a choice`);
 console.log(`The list: ${LIST.join("; ")}\n`);
 /** One line: a reading against the users of one engine. */
-const honestKept = new Map<string, { by: number[][]; bars: [number, number]; range: [number, number][]; told: string; gated: number; mean: number }>();
+const honestKept = new Map<string, { by: number[][]; bars: [number, number]; range: [number, number][]; told: string; gated: number; mean: number; tops: number[][] }>();
 const theory = all.map((p) => p.kinds.some((k) => /theory|prepared/i.test(k)));
 function honestOf(r: Reading, target: string) {
   const k = r === KNOWN ? `${r.name}|${target}` : r.name;
@@ -182,7 +182,7 @@ function honestOf(r: Reading, target: string) {
   const learned = NEW.includes(HOME) ? honest(r, target, 4).map((p, i) => honestPicks[i]!.map((x) => run(p.map((v, s) => v.map((y) => y + h.by[i]![s]!)), x).top)) : null;
   // (Only noticed players read: whoever is never noticed can't be flagged.)
   const gated = barAt(tops.flatMap((v, i) => v.map((x, j) => (honestFirst[i]![j]! <= CAREER ? x : -99))), 0.001);
-  const made = { gated, mean: mean(h.games.flat(2)), by: h.by, bars, range: [[range[2]!, range[97]!]] as [number, number][], told: `${over(tops.filter((_, i) => theory[i]))} (${theory.filter(Boolean).length})${learned ? ` / ${over(learned)}` : ""}` };
+  const made = { tops, gated, mean: mean(h.games.flat(2)), by: h.by, bars, range: [[range[2]!, range[97]!]] as [number, number][], told: `${over(tops.filter((_, i) => theory[i]))} (${theory.filter(Boolean).length})${learned ? ` / ${over(learned)}` : ""}` };
   honestKept.set(k, made);
   return made;
 }
@@ -205,6 +205,16 @@ for (const target of [...LIST, ...OFF.filter((e) => NEW.includes(e))]) for (cons
 for (const f of [...new Set(LIST.map(family))]) { const rest = LIST.filter((e) => family(e) !== f); for (const r of both(rest, `, without ${f}`)) for (const target of LIST.filter((e) => family(e) === f)) line(r, target); }
 console.log(`Spikes in 4 games of 5. Bar: 1 honest person in 1,000 over ${CAREER} games (95% range, other honest people drawn).\n| They follow | Read by | A game adds (an honest one) | Bar | Games until half are found (at the bar's range) | Found within 10 / 20 / 40 | Half found at 4 in 1,000 | Only noticed players read, bar: half found | Over the bar per 1,000: the theory group (people) / everybody with their first 12 learned |\n|---|---|---|---|---|---|---|---|---|\n${rows.join("\n")}`);
 console.log(`\n${notes.join("\n")}`);
+// Is the bar one odd person's? (A cheater nobody caught among the honest would do that.)
+console.log(`\nWithout the honest people who set the bar\n| Read by | The top 2 in 100 careers come from | The top person's share | Bar: everybody / without the top person / without the top 3 | Half found, ${ENGINES[0]}: the same three |\n|---|---|---|---|---|`);
+for (const r of main) {
+  const h = honestOf(r, ENGINES[0]);
+  const cut = [...h.tops.flat()].sort((a, b) => b - a)[Math.round(h.tops.flat().length / 50)]!;
+  const share = h.tops.map((v, i) => [v.filter((x) => x > cut).length, i] as const).sort((a, b) => b[0] - a[0]);
+  const c = steadied(cheats(r, ENGINES[0]), TRIES).games;
+  const without = [0, 1, 3].map((n) => { const out = new Set(share.slice(0, n).map((x) => x[1])); return barAt(h.tops.filter((_, i) => !out.has(i)).flat(), 0.001); });
+  console.log(`| ${r.name} | ${share.filter((x) => x[0]).length} people | ${pc(share[0]![0] / share.reduce((t, x) => t + x[0], 0))} | ${without.map((x) => x.toFixed(1)).join(" / ")} | ${without.map((bar) => games(at(c.flatMap((p, i) => cheatPicks[i]!.map((x) => run(p, x, bar).first)), 0.5))).join(" / ")} |`);
+}
 if (deeply.size) {
   // (The longer search: 1 person in 8, so only what a game holds, beside the other readings of the same games.)
   const some = all.map((p) => p.games.some((g) => g.places.some((x) => x.move.get(x.own)!.more)));

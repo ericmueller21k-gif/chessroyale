@@ -60,4 +60,18 @@ for (const [name, s, some] of RULES) {
     console.log(`| ${what} | ${bar.toFixed(1)} | ${rate(idx.map((_, j) => j), bar).toFixed(1)} | ${named.map(([, js]) => cell(js)).join(" | ")} | ${AT.map((n) => pc(share(n))).join(" / ")} (${pc(again[7]!)} to ${pc(again[292]!)}) |`);
   }
 }
+// Openings learned at home: our judge's best on a game's first readable moves, in every game, past the cut too.
+{
+  const h = steadied(all.map((_, i) => [own[i]![0]!]), 1);
+  const rows = [1, 0.25].flatMap((often) => [8, 10, 12, 16].map((n) => {
+    const tops = all.flatMap((p, i) => {
+      const by = h.by[i]![0]!;
+      const v = [own[i]![0]!.map((y) => y + by), p.games.map((g) => sum(g.spots.slice(CUT).map((x, k) => both(x, k < n - CUT ? x.learned : x.own)))[0] + by)];
+      // (Every game twice in the list: as played, then with the opening learned.)
+      return hp[i]!.slice(0, 10).map((x) => run([v.flat()], x.map((y) => (rnd() < often ? y + p.games.length : y))).top);
+    });
+    return `| the first ${n}, in ${often === 1 ? "every game" : "1 game of 4"} | ${[8.9, 11.1, 12, 15].map((bar) => (1000 * mean(tops.map((x) => +(x >= bar)))).toFixed(1)).join(" | ")} |`;
+  }));
+  console.log(`\nOpenings learned at home, per 1,000 honest people over ${CAREER} games at a bar of\n| Readable moves learned | 8.9 | 11.1 | 12 | 15 |\n|---|---|---|---|---|\n${rows.join("\n")}`);
+}
 console.log(`\n"(to n; k people)": the top of the 95% range with other people of the group drawn, and how many of them pass in 1 career of 20 or more.`);

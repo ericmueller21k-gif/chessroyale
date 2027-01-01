@@ -12,6 +12,8 @@ No live rule is changed.
 - **No special rule for people read too low is needed.** Reading everybody against a person 400 stronger finds fewer light users at the same honest rate.
 - **Version 1 itself is over 10 in 1,000 for two small groups** in redrawn careers: players of one speed (33, range 0 to 79) and theory players
   (38, range 0 to 94). In their real order, none of the 725 was pooled.
+- **Openings learned at home stay a problem, and version 1 already has it worse.** With 12 readable moves learned in every game, both pool nearly
+  everybody. With 8, the sum pools 0.4 in 1,000 and version 1 pools 960.
 - The groups have 8 to 55 people, so one person often makes the whole number. Used people can't settle "no group over 10".
 
 **The sum.** For each readable move past the game's first 8: how much likelier it is from somebody with an engine on 3 moves in 10 than from a person of
@@ -55,7 +57,17 @@ Two careers an honest person here, so the honest column is rough. Version 1's ra
 
 Maia's chances 400 up are on file for 31% of these moves only, and for none of J4's groups, so this is a weak test of the idea.
 
-### 5. If whoever the sum flags goes to a person and not to the pool
+### 5. Openings learned at home, per 1,000 honest people over 100 games
+Our judge's best move put on a game's first readable moves, past the public book. Nobody plays quite like this; it's the hardest case.
+| Readable moves learned | The sum at 12, in every game | in 1 game of 4 | Version 1 today, in every game | in 1 game of 4 |
+|---|---|---|---|---|
+| The first 8 | 0.4 | 0.4 | 960 | 457 |
+| The first 10 | 284 | 5.2 | 997 | 789 |
+| The first 12 | 938 | 55 | 1,000 | 932 |
+
+So the sum adds almost nobody that version 1 doesn't pool already. If version 1 is ever made gentler here, the sum has to be looked at again.
+
+### 6. If whoever the sum flags goes to a person and not to the pool
 Honest people flagged by the sum alone, a week, at 1,000 players a day. Nobody knows our games a day yet, so two guesses:
 | Bar | 3 games a day each | 10 games a day each | Light users found within 20 / 40, beside version 1 |
 |---|---|---|---|
@@ -67,7 +79,7 @@ Honest people flagged by the sum alone, a week, at 1,000 players a day. Nobody k
 - So with a person looking, the bar can come down to about 9 for 1 to 3 honest cases a week, and finds about 10 points more light users.
 - One speed and theory players would be most of those honest cases, so the page should say when somebody's rating comes from another speed.
 
-### 6. A pass mark, as a proposal only
+### 7. A pass mark, as a proposal only
 Commit before any fresh person is read: the sum at 12, cut at 8, up to 40 games in a row, beside version 1 unchanged.
 1. **Honest, everybody:** at least 300 fresh people with 12 games or more, 40 careers of 100 each. The sum adds at most 2 in 1,000 to version 1.
 2. **Honest, read too low:** at least 60 fresh people in all from improvers, one speed, new and strong, and prepared, with 15 or more in each. The sum

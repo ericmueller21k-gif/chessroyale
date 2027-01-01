@@ -123,7 +123,7 @@ export type Games = { who: string; set: string; kinds: string[]; level: number; 
 export type Career = { who: string; set: string; kinds: string[]; level: number; engine: string; kind: string; now: number | null; raised: number | null; picks?: number[]; games?: Kept[] };
 const RAISE = Number(process.env.RAISE ?? 1.5);
 const HIGHER = { ...d, odds: { ...d.odds, bars: d.odds.bars.map((b) => b + RAISE), mix: { ...d.odds.mix, bars: d.odds.mix.bars.map((b) => b && b + RAISE) } } } as unknown as DuelSettings;
-const PARTS = ["v1", "games", "beside"] as const;
+const PARTS = ["v1", "games", "beside", "learned"] as const;
 const file = (part: string, slot: number) => `${OUT}/${part}-${slot}.jsonl`;
 const withChoices = (p: Person) => ({ ...p, games: p.games.filter((g) => g.spots.length && g.spots.every((x) => x.best)) });
 
@@ -149,6 +149,9 @@ function share(part: string, slot: number): void {
       if (cheats) for (const engine of ENGINES) for (const [kind, plan] of KINDS.slice(0, 3)) for (let i = 0; i < DRAWS; i++) out.push(JSON.stringify({ ...head, engine, kind: `${kind}, ${ONCE}`, ...v1(c.games.map((g) => [rnd(), g] as const).sort((a, b) => a[0] - b[0]).slice(0, 10).map(([, g]) => play(g, engine, plan(g, rnd)))) } satisfies Row));
       if (own.length >= 6) for (let i = 0; i < DRAWS; i++) out.push(JSON.stringify({ ...head, engine: "", kind: OWN, ...career(own, null, () => none) } satisfies Row));
       if (cheats) for (const engine of ENGINES) for (const [kind, plan] of KINDS) for (let i = 0; i < DRAWS; i++) out.push(JSON.stringify({ ...head, engine, kind, ...career(c.games, engine, plan) } satisfies Row));
+    } else if (part === "learned") {
+      // (Version 1 on honest people with an opening learned at home: our judge's best on a game's first `n` readable moves, in `often` of their games.)
+      if (own.length >= 6) for (const often of [1, 0.25]) for (const n of [8, 10, 12]) for (let i = 0; i < DRAWS; i++) out.push(JSON.stringify({ who: p.id, often, n, pooled: pooled(Array.from({ length: 100 }, () => { const g = one(own); return rnd() < often ? learned(g, n) : play(g, null, none); }), d) !== null }));
     } else if (part === "beside") {
       const row = (r: Omit<Career, "who" | "set" | "kinds" | "level">) => out.push(JSON.stringify({ ...head, kinds: p.kinds, ...r } satisfies Career, short));
       const both = (games: readonly Played[]) => { const now = pooled(games, d); return { now, raised: now === null ? null : pooled(games, HIGHER) }; };
@@ -221,4 +224,9 @@ else {
   }));
   if (failed.length) throw new Error(`stopped: ${failed.join(", ")}`);
   if (parts.includes("v1")) v1Tables();
+  if (parts.includes("learned")) {
+    const rows = Array.from({ length: SHARES }, (_, i) => readFileSync(file("learned", i), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { often: number; n: number; pooled: boolean })).flat();
+    console.log("Version 1, honest people with openings learned at home: pooled per 1,000 over 100 games\n| Readable moves learned | In every game | In 1 game of 4 |\n|---|---|---|");
+    for (const n of [8, 10, 12]) console.log(`| the first ${n} | ${[1, 0.25].map((often) => { const v = rows.filter((r) => r.n === n && r.often === often); return `${((1000 * v.filter((r) => r.pooled).length) / v.length).toFixed(0)} (${v.length} careers)`; }).join(" | ")} |`);
+  }
 }

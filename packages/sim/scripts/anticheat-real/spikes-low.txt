@@ -26,7 +26,26 @@ A chance for a person 400 stronger is on file for 31% of the 300's and the 246's
 | no group over 10 in 1,000 | 8.3 | 3.9 | 5.3 (to 17; 2 people) | 0.6 (to 2; 0 people) | 0.0 (to 0; 0 people) | 9.7% / 30% / 59% (28% to 32%) |
 | no group over 5 in 1,000 | 8.5 | 3.7 | 4.3 (to 10; 2 people) | 0.6 (to 2; 0 people) | 0.0 (to 0; 0 people) | 9.1% / 28% / 57% (26% to 30%) |
 
+Openings learned at home, per 1,000 honest people over 100 games at a bar of
+| Readable moves learned | 8.9 | 11.1 | 12 | 15 |
+|---|---|---|---|---|
+| the first 8, in every game | 4.6 | 0.7 | 0.4 | 0.0 |
+| the first 10, in every game | 437.7 | 323.2 | 284.4 | 197.0 |
+| the first 12, in every game | 963.4 | 945.5 | 937.5 | 902.1 |
+| the first 16, in every game | 998.9 | 998.3 | 997.9 | 996.8 |
+| the first 8, in 1 game of 4 | 4.6 | 0.7 | 0.4 | 0.0 |
+| the first 10, in 1 game of 4 | 19.6 | 6.6 | 5.2 | 1.7 |
+| the first 12, in 1 game of 4 | 154.5 | 73.1 | 55.3 | 23.2 |
+| the first 16, in 1 game of 4 | 774.3 | 635.0 | 572.3 | 399.0 |
+
 "(to n; k people)": the top of the 95% range with other people of the group drawn, and how many of them pass in 1 career of 20 or more.
+
+Version 1, honest people with openings learned at home: pooled per 1,000 over 100 games
+| Readable moves learned | In every game | In 1 game of 4 |
+|---|---|---|
+| the first 8 | 960 (725 careers) | 457 (725 careers) |
+| the first 10 | 997 (725 careers) | 789 (725 careers) |
+| the first 12 | 1000 (725 careers) | 932 (725 careers) |
 
 === beside version 1, by the sum's own rate (spikes-read.ts beside)
 --- RATE=0.0012
