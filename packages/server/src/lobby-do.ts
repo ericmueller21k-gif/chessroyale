@@ -483,9 +483,9 @@ export class Lobby extends DurableObject<Env> {
     const t = Date.now();
     let refused = false;
     let rejected = false;
-    const moves = await serverJudgeAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match", () => void (refused = true), () => void (rejected = true)).catch(() => null);
+    const moves = await serverJudgeAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match", () => void (refused = true), () => void (rejected = true), req.extra).catch(() => null);
     const why = refused ? "refused (the day's budget spent)" : rejected ? "rejected (the container won't search it)" : "no answer";
-    console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : why} in ${Date.now() - t} ms (${new Set(req.moves).size} asked)`);
+    console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : why} in ${Date.now() - t} ms (${new Set([...req.moves, ...(req.extra ?? [])]).size} asked)`);
     // (The ops page: a check refused for the day's budget, where an audit then fails closed; the review of #1194, S3.)
     if (refused && req.audit) countCall("judges.auditRefused");
     // (One the container will never search: none should come now its requests are split; counted so one would show.)

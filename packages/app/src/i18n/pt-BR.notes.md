@@ -189,3 +189,5 @@ Shortened to fit: the three sound pickers sit under the SOUND heading, so they'r
 "Board colors" is "Cores" under the board heading. "Show my flag" is "Bandeira" (a switch). "Random boss" is "Surpresa".
 
 Dec 30, your own public profile: the tab "Viewing public profile" is "Vendo seu perfil público", the link "View private profile" is "Ver perfil privado".
+
+Dec 31, the contact form (`handbook.topic…`, `handbook.ask…`): você; "Assunto" for "Topic"; "Pai, mãe ou responsável" shrinks a little on the smallest phone.

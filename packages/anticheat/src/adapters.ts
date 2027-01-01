@@ -36,9 +36,9 @@ export interface CrowdPickFacts {
  * The crowd adapter (the lobby's noteFair, rebuilt onto AntiCheat): each person's pick this round as fair play's stored move, measured
  * against the other real people picking in the same position. `people`: the round's people not practicing (practice players are never
  * recorded); `residents`: those of them who are residents (in a resident's own crowd, never in a real person's: the review's m4). Anyone
- * who used a power-up is in nobody's crowd. Returns each person's moves, in board order.
+ * who used a power-up is in nobody's crowd. `ratings`: the ratings stored on their accounts (none yet: `signals.crowdRating`). Returns each person's moves, in board order.
  */
-export function crowdPicks(boards: readonly CrowdBoard[], people: ReadonlySet<string>, residents: ReadonlySet<string>, picks: Readonly<Record<string, CrowdPickFacts | undefined>>): Map<string, FairMove[]> {
+export function crowdPicks(boards: readonly CrowdBoard[], people: ReadonlySet<string>, residents: ReadonlySet<string>, picks: Readonly<Record<string, CrowdPickFacts | undefined>>, ratings: Readonly<Record<string, number | null | undefined>> = {}): Map<string, FairMove[]> {
   const sig = FAIRPLAY.signals;
   const out = new Map<string, FairMove[]>();
   for (const b of boards) {
@@ -60,6 +60,19 @@ export function crowdPicks(boards: readonly CrowdBoard[], people: ReadonlySet<st
       return tally;
     };
     const [everyoneTally, realTally] = [tallyOf(everyone), tallyOf(real)];
+    // (Once a board, the same object on every pick there, as its top moves: the lobby stores it once. FairMove.room.)
+    const rated = (o: { playerId: string }) => Math.round(ratings[o.playerId] ?? sig.crowdRating);
+    const roomOf = (crowd: typeof everyone) => {
+      const answers: Record<string, [number, number, number]> = {};
+      for (const o of crowd) {
+        const a = (answers[o.move!] ??= [0, 0, Math.round(lossOf(o) * 10) / 10]);
+        a[0]++;
+        a[1] += rated(o);
+      }
+      return answers;
+    };
+    const [everyoneRoom, realRoom] = [roomOf(everyone), roomOf(real)];
+    const best5 = scored.slice(0, FAIRPLAY.deep.candidates).map((x) => x.move);
     for (const p of picked) {
       const resident = residents.has(p.playerId);
       const [crowd, tally] = resident ? [everyone, everyoneTally] : [real, realTally];
@@ -86,11 +99,12 @@ export function crowdPicks(boards: readonly CrowdBoard[], people: ReadonlySet<st
         crowd: others.length,
         crowdFound: others.filter((o) => lossOf(o) <= sig.foundLoss).length,
         picks: top,
+        ...(others.length && mine ? { room: resident ? everyoneRoom : realRoom, rated: rated(p) } : {}),
         thinkMs: pick?.thinkMs ?? 0,
         away: pick?.away ?? 0,
         ...(pick?.premove ? { premove: true } : {}),
         legal: b.legal,
-        top: scored.slice(0, FAIRPLAY.deep.candidates).map((x) => x.move),
+        top: best5,
         ...(p.usedPowerUp ? { powerUp: true } : {}),
         ...(b.power ? { power: true } : {}),
         ...(b.last && best.move.slice(2, 4) === b.last.slice(2, 4) ? { recapture: true } : {}),

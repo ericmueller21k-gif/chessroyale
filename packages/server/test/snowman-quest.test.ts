@@ -379,13 +379,13 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
    * answered while it's set; `hold.his`: his moves' searches alone held). `clock`: his clock's seconds (a test switch's shorter one), else
    * his 3 minutes. `jump`: time passes with no alarm (a Durable Object's alarm can come late); `answerHeld`: the held searches answered now.
    */
-  function snowmanMatch(clock?: number) {
+  function snowmanMatch(clock?: number, more: Partial<Settings> = {}) {
     let now = 1_000_000;
     const inbox: ServerMessage[] = [];
     const searches: Phase2SearchRequest[] = [];
     const asked: Phase2SearchRequest[] = [];
     const hold = { on: false, his: false };
-    const overrides = JSON.parse(JSON.stringify(snowmanMatchSettings(clock)));
+    const overrides = JSON.parse(JSON.stringify({ ...snowmanMatchSettings(clock), ...more }));
     const core = new LobbyCore(
       newLobbyRecord("SNOWY", now, overrides, refereedParty(SNOWMAN, "u0", "pass0", now)),
       {
@@ -618,6 +618,60 @@ describe("his match on the server: refereed as Santa's, his powers at work, the 
     m.advance(SNOWMAN_BEATS.timeUp.total + 3000);
     expect(results(m)).toMatchObject({ timeout: true, bossResult: "boss" });
     expect(ply()).toBe(before + 1);
+  });
+
+  describe("0:00 with our engine server owing an answer (Dec 31)", () => {
+    /** Your move goes in `left` ms before 0:00, and the server answers `after` ms later (null: never): how the match ends. */
+    const ends = (owes: "his move" | "your scores", left: number, after: number | null) => {
+      const m = snowmanMatch(30);
+      expect(m.toTurn()).toBe(true);
+      const end = m.runner().matchClockEndsAt()!;
+      const allowed = m.runner().crowdAllowed() ?? legalMoves(m.fen());
+      m.advance(end - m.now() - left);
+      m.hold[owes === "his move" ? "his" : "on"] = true;
+      if (owes === "your scores") m.core.record.refScore = undefined;
+      m.core.message("p1", { t: "pick", key: m.core.record.round!.key, move: [...allowed].sort()[0]! });
+      if (after !== null) {
+        m.advance(after);
+        m.hold.his = m.hold.on = false;
+        m.answerHeld();
+      }
+      m.advance(30_000);
+      const { timeout, bossResult, noResult, now } = results(m) as NonNullable<ReturnType<typeof results>> & { noResult?: string };
+      return { timeout, bossResult, noResult, late: now - end };
+    };
+    const none = { timeout: undefined, bossResult: "draw", noResult: "board" };
+    const lost = { timeout: true, bossResult: "boss", noResult: undefined };
+
+    it("owed for over 5 s, his move or your move's scores: no result, at once, and no loss", () => {
+      expect(ends("his move", 20_000, null)).toEqual({ ...none, late: 0 });
+      expect(ends("your scores", 20_000, null)).toEqual({ ...none, late: SNOWMAN_MATCH.lateScoreMs });
+    });
+
+    it("a server only slow (1 s, 4 s), or owing for less than 5 s at 0:00, is no way out: lost on time as ever", () => {
+      for (const owes of ["his move", "your scores"] as const) {
+        for (const slow of [1000, 4000]) expect(ends(owes, 20_000, slow), `${owes}, ${slow} ms`).toMatchObject(lost);
+        for (const left of [1000, 4000]) expect(ends(owes, left, null), `${owes}, ${left} ms left`).toMatchObject(lost);
+      }
+    });
+
+    it("run out while your champion's Last Stand plays: lost on time, the server owes nothing", () => {
+      const m = snowmanMatch(undefined, { lastStandLoss: 5, lastStandLossFloor: 5, lastStandFromMove: 1 });
+      const stand = () => m.inbox.some((x) => x.t === "reveal" && x.lastStand);
+      for (let t = 0; t < 20 && !stand() && m.toTurn(); t++) {
+        // (The stand-in scores the first legal move best, so any other is a mistake.)
+        const allowed = m.runner().crowdAllowed() ?? legalMoves(m.fen());
+        m.core.message("p1", { t: "pick", key: m.core.record.round!.key, move: allowed.at(-1)! });
+        for (let k = 0; k < 20 && m.core.record.phase !== "reveal" && m.core.record.phase !== "boss"; k++) m.advance(50);
+      }
+      expect(stand()).toBe(true);
+      expect(m.core.record.phase).toBe("reveal");
+      m.hold.on = true;
+      const boss = m.runner().state.boss!;
+      m.runner().state = { ...m.runner().state, boss: { ...boss, clockEndsAt: m.now() + 500 } };
+      m.advance(500 + SNOWMAN_BEATS.timeUp.total + 3000);
+      expect(results(m)).toMatchObject({ timeout: true, bossResult: "boss" });
+    });
   });
 
   it("flows as solo's Boss alone: no reveal hold, his move shown as briefly; at 4 s a move you get about 30 moves in 3 minutes (the review of #1587, S1)", () => {

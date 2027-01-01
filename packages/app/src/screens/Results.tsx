@@ -132,14 +132,14 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
         : team
           ? gameWinner === team ? "win" : gameWinner ? "loss" : "draw"
           : placement === 1 ? "win" : "draw";
-  // (A tower floor resigned is a floor lost: "Defeat", its line says so; Eric, Nov 20.)
+  // (A tower floor resigned is a floor lost: "Defeat", its line says so; Eric, Nov 20. A party's plays on without you: "You resigned".)
   const titled = () => tower?.title
     ? t("tower.climbOver")
     : outAt !== null
     ? t("results.outAtMove", { n: outAt })
     : afk
     ? t("results.removedAway")
-    : resigned && !tower
+    : resigned && !(tower && bossResult)
       ? t("results.youResigned")
       : bossResult || (team && !left)
         ? t(tone === "win" ? "results.victory" : tone === "loss" ? "results.defeat" : "results.draw")
@@ -315,8 +315,8 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
         )}
         <EndHeadline title={title} en={asEnglish(titled)} line={lined()} lineEn={tower ? tower.lineEn : asEnglish(lined)} tone={tone} />
         {left ? (
-          // (Your place when you left; the match went on without you, or, solo, stopped there.)
-          !alone && resigned && (
+          // (Your place when you left; the match went on without you, or, solo, stopped there. A party's tower floor has no places.)
+          !alone && resigned && !tower && (
             <p class="muted left-line" data-en-rows={enRows(leftWords)}>
               <span>{leftWords()}</span>
             </p>
@@ -345,7 +345,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
         <EndRewards xp={xp} game={xpAsk.code} rp={rankRow ? { change: modeRankChange(rank), now: rank?.rank ?? yourModeRank("crowd")?.rank ?? null, limited: rank?.limited } : undefined} middle={middle} onDone={() => setRewarded(true)} xpOver={tower?.stack ? <TowerTickets end={tower} go={rewarded} /> : undefined} />
         {/* (Right under the rewards, as on Squads' end page, above the chat, the tables and the boards: they were up to 1,240 px down on a
             640 px phone, Dec 21. A boss battle's are at its column's foot: it has none of those, but for an online raid's chat, below.) */}
-        {!bossResult && actions}
+        {!bossResult && bossActions}
         {bossWords && <p class={`team-result ${noResult ? "" : bossResult === "crowd" ? "good" : bossResult === "boss" ? "bad" : ""}`}>{bossWords}</p>}
         {/* What he saved you from: the blunder, the boss's reply, the best move, your chances (tap to open). */}
         {bossResult && match.boss?.lastStand?.fen && <LastStandCard stand={match.boss.lastStand} side={match.boss.crowdSide} />}

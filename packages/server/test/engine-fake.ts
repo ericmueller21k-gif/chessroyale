@@ -14,7 +14,7 @@
 // stopped waiting (`within`) is answered 503 with no search, so it takes none of the queue from the requests behind it.
 import { ENGINE_SERVER } from "@chessroyale/core";
 import type { JudgeJob, MoveScore, ServerMessage } from "@chessroyale/chess";
-import { groupNodes, judgeGroups, mergeGroups, serveNodes } from "../src/judges.ts";
+import { extraSearch, groupNodes, judgeGroups, mergeGroups, serveNodes, withExtra } from "../src/judges.ts";
 import type { ServerScoreRequest } from "../src/lobby.ts";
 
 /**
@@ -51,7 +51,7 @@ export class ContainerQueue {
  * group's nodes. A group whose turn comes after the request's wait is skipped, as the container skips it (ContainerQueue.search), so the
  * request is out of time and the requests behind it don't wait for that group; a group that starts in time runs to its end.
  */
-export function onQueue(queue: ContainerQueue, req: Pick<ServerScoreRequest, "moves" | "boards">, at: number): { ms: number; inTime: boolean; nodes: number[] } {
+export function onQueue(queue: ContainerQueue, req: Pick<ServerScoreRequest, "moves" | "boards" | "extra">, at: number): { ms: number; inTime: boolean; nodes: number[] } {
   const groups = judgeGroups(req.moves);
   const nodes = groups.map(() => groupNodes(serveNodes(req.boards), groups.length));
   let end = at;
@@ -61,7 +61,17 @@ export function onQueue(queue: ContainerQueue, req: Pick<ServerScoreRequest, "mo
     if (ends === null) skipped = true;
     end = Math.max(end, ends ?? queue.free);
   }
-  return { ms: end - at, inTime: !skipped && end - at <= ENGINE_SERVER.requestMs, nodes };
+  // (The added moves' search, sent once the listed are in, with ENGINE_SERVER.extraMs or what's left of the request's time: out of time,
+  // the request's answer is the listed moves' alone; engine.ts serverJudgeAt.)
+  const added = extraSearch(groups[0]?.[0], req.extra ?? [], serveNodes(req.boards));
+  const left = Math.min(ENGINE_SERVER.extraMs, ENGINE_SERVER.requestMs - (end - at));
+  const inTime = !skipped && end - at <= ENGINE_SERVER.requestMs;
+  if (added && inTime && left > 0) {
+    const ends = queue.search(end, added.nodes, left);
+    nodes.push(added.nodes);
+    end = Math.min(end + left, ends ?? queue.free);
+  }
+  return { ms: end - at, inTime, nodes };
 }
 
 /**
@@ -110,17 +120,20 @@ export function containerAnswer(fen: string, group: readonly string[], score: Sc
 }
 
 /** What lobby-do.ts serve hands the lobby for `req`, the container scoring with `score`: its groups searched and merged. */
-export function serverAnswer(req: Pick<ServerScoreRequest, "fen" | "moves">, score: Score): MoveScore[] | null {
+export function serverAnswer(req: Pick<ServerScoreRequest, "fen" | "moves" | "extra">, score: Score): MoveScore[] | null {
   const groups = judgeGroups(req.moves);
-  return mergeGroups(groups[0]?.[0], groups.map((g) => containerAnswer(req.fen, g, score)));
+  const anchor = groups[0]?.[0];
+  const added = extraSearch(anchor, req.extra ?? [], 0);
+  return withExtra(anchor, mergeGroups(anchor, groups.map((g) => containerAnswer(req.fen, g, score))), added && containerAnswer(req.fen, added.moves, score));
 }
 
 /** serverAnswer with a real engine's search for each group (a sim's Stockfish): the same split, the same rule. */
-export async function serverAnswerAsync(req: Pick<ServerScoreRequest, "fen" | "moves">, search: (fen: string, group: string[]) => Promise<MoveScore[]>): Promise<MoveScore[] | null> {
+export async function serverAnswerAsync(req: Pick<ServerScoreRequest, "fen" | "moves" | "extra">, search: (fen: string, group: string[]) => Promise<MoveScore[]>): Promise<MoveScore[] | null> {
   const groups = judgeGroups(req.moves);
   const answers: (MoveScore[] | null)[] = [];
   for (const g of groups) answers.push(g.length > ENGINE_SERVER.movesMax ? null : await search(req.fen, g));
-  return mergeGroups(groups[0]?.[0], answers);
+  const added = extraSearch(groups[0]?.[0], req.extra ?? [], 0);
+  return withExtra(groups[0]?.[0], mergeGroups(groups[0]?.[0], answers), added && (await search(req.fen, added.moves)));
 }
 
 /** The lobby's side of an answer (LobbyCore.serverScored, or anything shaped like it). */

@@ -823,8 +823,9 @@ export type ClientMessage =
    * Many judges: this device's engine speed (nodes per second), from its speed check on joining. `maiaSaved`: Maia's files are saved
    * on this device already (a phone may then be drawn to check the boss's Maia moves: BOSS_CHECK.loaders). `tablet`: a touchscreen
    * with a tablet-size screen (BOSS_CHECK.tabletSide): fast enough (tabletNps), it checks his Maia moves and hosts like a computer.
+   * `build`: the judge's build this page runs (duelJudgeVersion; an app from before Jan 1 names none).
    */
-  | { t: "speed"; nps: number; maiaSaved?: true; tablet?: true }
+  | { t: "speed"; nps: number; maiaSaved?: true; tablet?: true; build?: string }
   /** Many judges: this device's answer to one scoring job. */
   | { t: "judged"; key: string; id: string; report: JudgeReport }
   /** Many judges: this device's re-check of the job's close calls (a job's `recheck`, sent after its "judged"; or its `again`, alone). */
@@ -1371,6 +1372,8 @@ export type ServerMessage = { now: number } & (
       slots?: BoardSlot[];
       /** Boss battle: who won it. */
       bossResult?: "crowd" | "boss" | "draw";
+      /** Boss battle: the boss as it ended, for a page that comes back at the end (his name and figure). Missing: an older server. */
+      boss?: NetBoss;
       /** Boss battle: the boss won on time (the Hidden Boss's bullet clock ran out). Missing: not on time, or an older server. */
       timeout?: boolean;
       /** Boss battle: the boss won by his last carrot (Chub & Chirp's Carrot Patch). Missing: not so, or an older server. */

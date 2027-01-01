@@ -160,6 +160,19 @@ async function lookKept(sql: Sql, now: number): Promise<number> {
   return left > 0 && (await sql.first(`SELECT 1 AS n ${QUEUE_SQL} AND look.user_id IS NOT NULL LIMIT 1`)) ? left : 0;
 }
 
+/** Whether the deep check would read more of a stored match of a player with no open case: a position left, under the cap (deepCheckRun). */
+export function moreToRead(row: { moves: string; deep_fails: number | null }): boolean {
+  if ((row.deep_fails ?? 0) >= FAIRPLAY.deep.failTries) return false;
+  let moves: FairMove[];
+  try {
+    moves = JSON.parse(row.moves) as FairMove[];
+  } catch {
+    return false;
+  }
+  const counted = moves.filter((m) => skipReason(m) === null);
+  return counted.filter((m) => m.deep).length < FAIRPLAY.levels.banMatchChecked && counted.some((m) => !m.deep && !stockfishRefuses(m.fen) && legalOf(m.fen).includes(m.move));
+}
+
 /**
  * One scheduled run: matches waiting for the deep re-check (queueDeep: every match still kept of a player with a
  * flagged match or an open case), cases in review, players on the closer watch after a Release (fairplay.ts RELEASE_WATCH) and accounts

@@ -1,5 +1,5 @@
-import type { ComponentChildren, RefObject } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { createContext, type ComponentChildren, type RefObject } from "preact";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { END_SCREEN as FX, QUESTS, RANKED_1V1, XP, XP_NONE_LINES, rankView, xpShownParts, type RankChange, type RankView, type XpGrant } from "@chessroyale/core";
 import { account, playerName } from "../account.ts";
 import { t, told } from "../i18n/index.ts";
@@ -417,6 +417,14 @@ export function rpPlan(c: RankChange | null, now: RankView | null, note?: string
 
 // ---- The sequence ----
 
+/**
+ * When the sequence plays. A real game's page has none of this: it plays as its result comes ("play"). A tutorial's waits for the step about it
+ * ("wait": every number and bar stands at its old value), and is at its end at once for anyone past that step ("end"). "fill": what was earned
+ * stands by its bar at once and the bar fills, with no count first, for a step that lights the bar alone.
+ */
+export type EndCue = "wait" | "play" | "fill" | "end";
+export const EndCued = createContext<EndCue>("play");
+
 interface Step {
   plan: TrackPlan;
   slot: RefObject<HTMLSpanElement>;
@@ -426,9 +434,9 @@ interface Step {
 /**
  * Runs the end screen's sequence once `ready`: for each step (RP then XP on ranked; XP alone elsewhere) the count, the lob and the
  * fill; then the quests (`quests`: their rows drawn). Only transforms, opacity and texts change. A tap anywhere but a button or a field
- * skips to the end, the same as a remount after it ran (`already`). `onLevel`: a level reached (the pawn's hop).
+ * skips to the end, the same as a remount after it ran, or a tutorial gone on past it (`already`). `onLevel`: a level reached (the pawn's hop).
  */
-function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly Step[]; coins: RefObject<CoinStripApi>; quests: RefObject<HTMLDivElement>; questsIn: () => Promise<void>; root: RefObject<HTMLElement>; spot?: RefObject<HTMLDivElement>; onLevel: () => void; onEmblem: (id: string | null) => void; onUp: (up: { from: RankView; to: RankView }) => Promise<void>; closeUp: () => void; onStart: () => void; onDone: () => void }) {
+function useEndSequence(o: { ready: boolean; already: boolean; /** No count and no lob: the cue "fill". */ straight: boolean; steps: readonly Step[]; coins: RefObject<CoinStripApi>; quests: RefObject<HTMLDivElement>; questsIn: () => Promise<void>; root: RefObject<HTMLElement>; spot?: RefObject<HTMLDivElement>; onLevel: () => void; onEmblem: (id: string | null) => void; onUp: (up: { from: RankView; to: RankView }) => Promise<void>; closeUp: () => void; onStart: () => void; onDone: () => void }) {
   const opts = useRef(o);
   opts.current = o;
   // (The skip, from the first frame: a tap before the game's XP has come skips too.)
@@ -443,6 +451,9 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
     document.addEventListener("pointerdown", tap, true);
     return () => document.removeEventListener("pointerdown", tap, true);
   }, []);
+  useLayoutEffect(() => {
+    if (o.already) skip.current();
+  }, [o.already]);
 
   useLayoutEffect(() => {
     if (!o.ready) return;
@@ -602,9 +613,17 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
       );
       await anim.finished.catch(() => undefined);
       if (stopped) return;
-      sound("xpLand");
       anim.cancel();
       anim = null;
+      land(st);
+    };
+
+    /** The number is by its bar. */
+    const land = (st: Step) => {
+      const el = st.slot.current;
+      const to = st.refs.gain.current;
+      if (!el || !to || st.plan.still || st.plan.earned === 0) return;
+      sound("xpLand");
       // (The slot keeps its record: the total, quieter, faded back in.)
       el.textContent = shownNum(st, st.plan.earned);
       el.classList.add("es-settled");
@@ -704,16 +723,20 @@ function useEndSequence(o: { ready: boolean; already: boolean; steps: readonly S
       }
     };
 
+    const { straight } = opts.current;
     void (async () => {
       await wait(FX.startMs);
       for (const [i, st] of steps.entries()) {
         if (stopped) return;
-        if (i > 0) await wait(FX.gapMs);
+        if (i > 0 && !straight) await wait(FX.gapMs);
         show(st.plan.kind);
-        await count(st);
-        if (stopped) return;
-        if (!st.plan.still && st.plan.earned !== 0) await wait(FX.holdMs);
-        await lob(st);
+        if (straight) land(st);
+        else {
+          await count(st);
+          if (stopped) return;
+          if (!st.plan.still && st.plan.earned !== 0) await wait(FX.holdMs);
+          await lob(st);
+        }
         await fill(st);
       }
       if (stopped) return;
@@ -814,7 +837,8 @@ export function EndRewards({ xp, game, none = t("results.noXp"), left, rp, middl
   }, [moves]);
   // (Ready once the quests' answer is in too (at most FX.questWaitMs): their rows are the one box that takes its size late (Eric, Nov 26:
   // no empty rows kept), so the stack settles before anything counts, never while a bar fills.)
-  const ready = xp !== undefined && moves !== null && (!rp || rp.change !== undefined);
+  const cue = useContext(EndCued);
+  const ready = cue !== "wait" && xp !== undefined && moves !== null && (!rp || rp.change !== undefined);
   const xpP = xpPlan(xp, waited);
   const rpP = rp ? rpPlan(rp.change ?? null, rp.now, rp.unranked) : null;
   const rpStep: Step[] = rpP ? [{ plan: rpP, slot: rpSlotRef, refs: rpRefs }] : [];
@@ -824,7 +848,8 @@ export function EndRewards({ xp, game, none = t("results.noXp"), left, rp, middl
   const [ended, setEnded] = useState(false);
   useEndSequence({
     ready,
-    already: !!already.current,
+    already: !!already.current || cue === "end",
+    straight: cue === "fill",
     steps,
     coins,
     quests: qBox,

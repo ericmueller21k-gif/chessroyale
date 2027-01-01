@@ -75,6 +75,7 @@
   "notices.leftEarly": "You left that match before it began.",
   "notices.leftOut": "You left that match after you were out.",
   "notices.leftKicked": "You were removed from the party.",
+  "notices.kickedFloorLife": "You were kicked and lost a life.",
   "notices.leftAfk": "You were removed from that match for being away (you missed {n} moves): it counted as a loss.",
   "notices.leftResigned": "You resigned that match.",
   "notices.matchEnded": "That match has ended.",

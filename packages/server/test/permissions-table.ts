@@ -130,6 +130,14 @@ export const ROUTES: Row[] = [
     method: "POST", path: "/api/problems", who: "anyone", body: { kind: "errors", diag: { version: "test", screen: "home", ua: "test" }, errors: [{ kind: "error", message: "boom", stack: "" }] },
     fields: { kind: field('"errors", or from an account "bug", "feedback" or "idea"', refused([...NOT_TEXT, "", "x", LONG], 400, null)) },
   },
+  {
+    method: "POST", path: "/api/contact", who: "anyone", body: { topic: "other", message: "Hello", email: "@email" },
+    fields: {
+      topic: field("one of the form's topics", refused([...NOT_TEXT, "", "x", LONG, "__proto__"], 400, SERVER_LINES.contactTopic)),
+      message: field("what they write (longer is cut)", refused([...NOT_TEXT, "", "  "], 400, SERVER_LINES.contactEmpty)),
+      lang: field("the language the app is in", unread([...NOT_TEXT, "", "x", LONG])),
+    },
+  },
   { method: "GET", path: "/api/lobby/:lobby", who: "anyone" },
 
   // ---------------- Your profile and settings ----------------
@@ -427,6 +435,10 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/admin/ops", who: "admin" },
   { method: "GET", path: "/admin/events", who: "admin" },
   { method: "POST", path: "/admin/events/:cup/pause", who: "admin", form: true, body: {}, ok: 404 },
+  { method: "GET", path: "/admin/needs", who: "admin" },
+  { method: "GET", path: "/admin/needs/answered", who: "admin" },
+  { method: "GET", path: "/admin/needs/message/:message", who: "admin" },
+  { method: "POST", path: "/admin/needs/message/:message", who: "admin", form: true, body: { action: "x" }, ok: 303, fields: { action: field("one of the page's buttons", refused(["", "x", LONG], 303, null)) } },
   { method: "GET", path: "/admin/testers", who: "admin" },
   { method: "POST", path: "/admin/testers/add", who: "admin", form: true, body: { email: "new-tester@example.com", coins: "100", note: "" }, ok: 303, fields: { email: field("an account's email address", refused(["", "x", LONG], 303, null)), coins: field("a whole number of coins, within a grant's", refused(["x", "-1", "1.5", "1e300"], 303, null)) } },
   { method: "POST", path: "/admin/testers/remove", who: "admin", form: true, body: { tester: "x" }, ok: 303, fields: { tester: field("a tester on the list", refused(["", "x", LONG], 303, null)) } },

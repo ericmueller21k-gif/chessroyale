@@ -102,8 +102,10 @@ export function nextPuzzle(solved: ReadonlySet<string>, current: string | null, 
   return from[Math.min(from.length - 1, Math.floor(rand * from.length))]!;
 }
 
+export type SolvedWord = (typeof SEARCH_PUZZLES.solvedWords)[number];
+
 /** A solved word (SEARCH_PUZZLES.solvedWords) at random, never `last` again. */
-export function solvedWord(last: string | null, rand: number): string {
+export function solvedWord(last: SolvedWord | null, rand: number): SolvedWord {
   const words = SEARCH_PUZZLES.solvedWords.filter((w) => w !== last);
   return words[Math.min(words.length - 1, Math.floor(rand * words.length))]!;
 }

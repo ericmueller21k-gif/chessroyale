@@ -6,6 +6,7 @@ import { hintsFrom } from "../../hints.ts";
 import { seenKey } from "../../hooks.ts";
 import { boardView } from "../../solo.ts";
 import { sceneGame } from "../../xp.ts";
+import type { EndCue } from "../../components/EndScreen.tsx";
 import type { TutorialContext } from "../types.ts";
 import GAME from "./game.json" with { type: "json" };
 
@@ -132,6 +133,8 @@ export class CrowdDemo implements GameView {
   climbed = 0;
   /** The whole list is open: a phone's sheet over the game (a computer has it beside the board all along). */
   listOpen = false;
+  /** The end screen's numbers and bars: still until he talks about them. */
+  bars: EndCue = "wait";
   /** The rank's example is up, over the end screen. */
   exampleOpen = false;
   /** Four players of this game and what it would do to their ranks (`finish`). */
@@ -155,7 +158,7 @@ export class CrowdDemo implements GameView {
     this.lobbyChat = new SoloLobbyChat(YOU, () => ctx.redraw(), () => undefined, () => null);
     this.lobbyChat.open();
     // (Its timers only: the chat panel stays drawn behind the end card.)
-    ctx.onLeave(() => this.lobbyChat.chat.dispose());
+    ctx.onLeave(() => (this.lobbyChat.chat.dispose(), (this.bars = "end")));
     // (The lights come up on the first vote's board, only your own pawn on it: `arriving`.)
     this.openVote(0);
   }
@@ -340,6 +343,7 @@ export class CrowdDemo implements GameView {
 
   /** Checkmate: the match is over, its places given, and the end screen has an XP and a rank to show that nothing keeps. */
   finish(): void {
+    if (this.ctx.ahead()) this.bars = "end";
     this.keepWindows(null);
     if (!this.runner.endGameIfOver()) throw new Error("The tutorial's game isn't over");
     const r = this.runner.crowdResults();
@@ -372,6 +376,12 @@ export class CrowdDemo implements GameView {
       const player = rows.find((s) => s.placement === place)!;
       return { player, points: crowdRankOf(player.id, record, all, 0)!.change.points! };
     });
+  }
+
+  /** The end screen's bars fill (once, from where they waited), or are at their end. Come ahead to (a return), they're at their end. */
+  cueBars(bars: EndCue): void {
+    this.bars = this.ctx.ahead() || this.bars !== "wait" ? "end" : bars;
+    this.ctx.redraw();
   }
 
   /** Opens the rank's example, or closes it. */

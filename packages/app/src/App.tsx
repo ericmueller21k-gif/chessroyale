@@ -3079,7 +3079,7 @@ export function App() {
     // (Left before its battle showed: the tower's lobby, with no result to wait for.)
     else if (partyFloor && early) setTowerBack({ lobby: true });
     // (The party's result goes with it: a friend's climb isn't on this device's account to read, Dec 4.)
-    else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: m?.phase.kind === "results" && !!m.phase.bossResult && floorOutcome(m.phase.bossResult) === "won", away: m instanceof NetMatch && m.leftHow === "away" } });
+    else if (partyFloor) setTowerBack({ party: { ...partyFloor, won: m?.phase.kind === "results" && !!m.phase.bossResult && floorOutcome(m.phase.bossResult) === "won", away: m instanceof NetMatch && m.leftHow === "away", kicked: m instanceof NetMatch && m.leftHow === "kicked" } });
     setTownSeat(null);
     setTownStand(null);
     setShowTown(true);
