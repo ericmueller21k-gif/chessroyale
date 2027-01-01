@@ -53,6 +53,15 @@ type Seat = [0 | 1 | 2, number, number, number | null];
 interface M { ply: number; t: number; x: number; a: number; b: number; e0: number; g: number; c: 0 | 1; own: Seat; eng: (Seat | null)[]; pre: Seat | null }
 interface P { id: number; half: 0 | 1; set: string; level: number; seen: 0 | 1; tc: string; games: { plain: Plain[]; m: M[] }[] }
 const people: P[] = process.argv.slice(2).flatMap((f) => readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as P));
+/**
+ * DRAWN=20 with N=50: everybody with 20 games or more, their games drawn again (one game can come up more than once) to make a career of 50.
+ * A lucky or unlucky game counts as often as it's drawn, so honest people spread more than over 50 games of their own: a cautious stand-in.
+ */
+if (process.env.DRAWN) {
+  const least = Number(process.env.DRAWN);
+  const rnd = mulberry32(50);
+  people.splice(0, people.length, ...people.filter((p) => p.games.length >= least).map((p) => ({ ...p, games: Array.from({ length: Math.max(...NS) }, () => p.games[Math.floor(rnd() * p.games.length)]!) })));
+}
 /** The games an engine user can be put on: every counted move has the second engine's. (Honest people are read on all their games.) */
 const full = new Map(people.map((p) => [p, { ...p, games: p.games.filter((g) => g.m.every((m) => m.eng[0])) }]));
 
@@ -297,6 +306,10 @@ for (const n of NS) {
   users.forEach((u, i) => row(`  ${u.kind.name}${u.hand ? ", by hand" : ""}`, (s) => pc(found(i, s, bars[s]!, all))));
   const avg = (s: number, bar: number, of: number[]) => mean(faint.map((u) => found(u, s, bar, of)));
   row("  FAINT KINDS, average (40, 30, 20%, both spikes)", (s) => pc(avg(s, bars[s]!, all)));
+  for (const [name, lo, hi] of [["under 1500", 0, 1500], ["1500 to 1999", 1500, 2000], ["2000 and up", 2000, 9999]] as const) {
+    const of = all.filter((i) => who[i]!.level >= lo && who[i]!.level < hi);
+    if (of.length >= 15) row(`    the same, rated ${name} (${of.length})`, (s) => pc(avg(s, bars[s]!, of)));
+  }
   // (The single reading to beat: August's choice, among those an opening can't speak for; the same one when frozen.)
   const best = was ? was.best : FIVE.reduce((a, b) => (avg(b, bars[b]!, all) > avg(a, bars[a]!, all) ? b : a));
   const rnd = mulberry32(n);
@@ -315,6 +328,7 @@ for (const n of NS) {
     const h = honest.map((x) => scores(f, x));
     keep.fits[n] = { ...f, best, bars: SUMS.map((_, s) => +h.map((x) => x[s]!).sort((a, b) => b - a)[k]!.toFixed(3)) };
   }
+  row("Honest people over 20 to 1", (s) => String(over(H, s, Math.log(20))));
   console.log(`The middle honest person: ${SUMS.map((_, s) => r2(median(H.map((x) => x[s]!)))).join(";")}`);
 }
 if (process.env.FREEZE) writeFileSync(process.env.FREEZE, JSON.stringify(keep, (_k, v: unknown) => (typeof v === "number" ? +v.toPrecision(4) : v)));
