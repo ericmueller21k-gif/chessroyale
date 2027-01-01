@@ -80,8 +80,8 @@ export const BANDS = [0, 1200, 1500, 1800, 2100, 2400, 4000];
 /** Maia's other levels for a mistake's move (the level the mistakes read at). */
 export const MISTAKE_LEVELS = [1100, 1400, 1700, 2000, 2300];
 /** The pre-search that passes over decided plies. */
-const PRE_NODES = 12_000;
-const PRE_DECIDED = 0.995;
+export const PRE_NODES = 12_000;
+export const PRE_DECIDED = 0.995;
 
 export interface SamplePick {
   key: string;
@@ -389,6 +389,20 @@ export function maiaChance(
   return Math.max(1e-5, left / Math.max(1, legal - top.length));
 }
 
+/** One ply as the judge reads it (null: no numbers for the move played). */
+export async function judgePly(moves: readonly string[], fen: string, ply: number, engine: UciEngine): Promise<(Judged & { m: DuelScored }) | null> {
+  const move = moves[ply]!;
+  const report = await runQuickJob(engine, duelJudgeJob(fen, move, ply));
+  const m = duelMoveFromReport(fen, move, ply, ply > 0 ? moves[ply - 1]! : null, report);
+  if (!m) return null;
+  return { ply, m, scores: [...report.top, ...(report.extra ?? [])].map((x) => [x.move, r4(x.expected)] as [string, number]) };
+}
+/** Maia's 20 likeliest moves at a level. */
+export async function likeliest(maia: Pick<HumanUciEngine, "candidates">, fen: string, level: number): Promise<[string, number][]> {
+  const a = await maia.candidates(fen, level, null, { temperature: 0, topP: 1, multipv: 20 });
+  return (a?.moves ?? []).map((c: { move: string; p: number }) => [c.move, r4(c.p)] as [string, number]);
+}
+
 /** One side's plies judged and priced (the judge's own job, then Maia at the side's level): what `run` and `batch` write. */
 export async function judgeSide(
   side: Pick<Side, "side" | "level" | "moves">,
@@ -415,19 +429,8 @@ export async function judgeSide(
       out.push({ ply, decided: true });
       continue;
     }
-    const report = await runQuickJob(engine, duelJudgeJob(fen, move, ply));
-    const m = duelMoveFromReport(
-      fen,
-      move,
-      ply,
-      ply > 0 ? side.moves[ply - 1]! : null,
-      report,
-    );
-    if (!m) continue;
-    const scores = [...report.top, ...(report.extra ?? [])].map(
-      (x) => [x.move, r4(x.expected)] as [string, number],
-    );
-    out.push({ ply, m, scores });
+    const j = await judgePly(side.moves, fen, ply, engine);
+    if (j) out.push(j);
   }
   // Maia at the side's level: the game's own pricing (priceSide), and her 20 likeliest there (the same answer: asked once).
   const mm = await maiaReady();
@@ -512,19 +515,11 @@ export async function judgeSide(
     if (opts.levels) {
       j.maiaLv = [];
       for (const level of opts.levels) {
-        const a = await once.candidates(fens[j.ply]!, level, null, { temperature: 0, topP: 1, multipv: 20 });
-        j.maiaLv.push((a?.moves ?? []).map((c: { move: string; p: number }) => [c.move, r4(c.p)] as [string, number]));
+        j.maiaLv.push(await likeliest(once, fens[j.ply]!, level));
       }
     }
     if (opts.keepMaia === false) continue;
-    const a = await once.candidates(fens[j.ply]!, side.level, null, {
-      temperature: 0,
-      topP: 1,
-      multipv: 20,
-    });
-    j.maia = (a?.moves ?? []).map(
-      (c: { move: string; p: number }) => [c.move, r4(c.p)] as [string, number],
-    );
+    j.maia = await likeliest(once, fens[j.ply]!, side.level);
   }
   return out;
 }
