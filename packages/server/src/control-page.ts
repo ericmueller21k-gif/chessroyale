@@ -115,7 +115,7 @@ press("add", async function () {
 document.querySelectorAll("[data-remove]").forEach(function (b) {
   b.id = "r" + b.getAttribute("data-remove");
   press(b.id, async function () {
-    if (!confirm("Remove this device? It can't sign in any more.")) return;
+    if (!confirm("Remove this device? It can't sign in anymore.")) return;
     await control.change("/api/control/devices/remove", { id: b.getAttribute("data-remove") });
     location.reload();
   });

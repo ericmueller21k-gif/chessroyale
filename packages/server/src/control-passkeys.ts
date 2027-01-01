@@ -156,7 +156,7 @@ async function removeDevice(c: ControlCall): Promise<object> {
     id,
     me,
   );
-  if (!gone) return refuse(409, (await keysOf(c.sql, me)).some((k) => k.id === id) ? "This is your only device. Add another one first." : "That device isn't here any more.");
+  if (!gone) return refuse(409, (await keysOf(c.sql, me)).some((k) => k.id === id) ? "This is your only device. Add another one first." : "That device isn't here anymore.");
   await c.sql.run("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", me, await sha256(controlToken(c.request) ?? ""));
   c.tell("**Control Room:** a device was removed.");
   return { ok: true };

@@ -223,6 +223,15 @@
     "e2e/long-play-probe.d.ts"
   ],
   "areas": {
+    "The Control Room's guard (Jan 1): Eric's private page's locks, its passkeys and its rows": {
+      "paths": [
+        "packages/server/src/control*.ts",
+        "packages/server/src/passkey.ts"
+      ],
+      "specs": [
+        "e2e/control-lock.spec.ts"
+      ]
+    },
     "fit": {
       "about": "A computer window that isn't a real size, fitted to one in a frame (Dec 30): only this spec's windows are, in the e2e's build.",
       "paths": ["packages/app/src/fit/**"],
