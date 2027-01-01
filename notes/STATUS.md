@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 15:06Z. The missing deep read wasn't a fault:** none of his 45 scored moves in that game count for a release, so there was nothing to read; the server ends that wait at the program's next ask (new unit test on claude/pool-deep-read, tests only, a light PR to come). He stayed in on his evidence (-0.49 after 17 games, 2 needed). Way-out list: under a steady backlog an older pool game's deep read could hold a release up (newest first). Nothing else holds the stamp but main's whole run (53151946747) and the host on 7d40bb853.
+
 - **Jan 1, 14:58Z. The residents run ended red:** a player moved by mistake was still in after 21 pool games (the first run: out after 7). notes/anticheat/way-out-case-1.md, given to the way-out helper. **To settle before the stamp if possible:** his game 4 had no deep read 76 minutes on; if a release waits for such a game for ever, that's a fault in version 1 (asked the proof helper: by the code, then a unit test).
 
 - **Jan 1, 14:55Z. The way out, step 1: even games barely help** (claude/way-out ef782fec4): out within 10 pool games 25 to 29% at every gap from 0 to 400 points, 20% at 600; today's spread 27%; 20 games 43 to 52%. The old 22 of 97 already assumed even games. What holds people: the release's 7 to 1 on about 8 counted moves a game (20 counted moves a game: 51% and 98%). Lower bar (even games): 29% at 7 to 1, 43% at 4, 57% at 2, cheaters not measured. **Now:** a release that also reads what the two-game rule reads; the 1 v 1 helper runs the cheaters' side on its files. Residents' mix and range rule dropped. Correct it with Eric: I'd said even games would help.
