@@ -8323,8 +8323,9 @@ export const FAIRPLAY = {
      * `inRange`: within Maia's range the deep read replaces the devices' for the games it read ("replace", as main's server check did:
      * the #1127 review's S2, since keeping the higher of the two raised honest improvers' reviews by a third or more), or the higher of the
      * two reads stands ("higher", what #1127 first did; the sim compares them). Past the range the higher read always stands (#1126's S4).
+     * `priceEvery`: during a side's read our program looks for new games to price this many seconds after it last did (Dec 31).
      */
-    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
+    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, priceEvery: 10, inRange: "replace" as "replace" | "higher" },
     /**
      * An engine's 2nd or 3rd choice (Dec 2, real games; anticheat duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
      * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` over its games

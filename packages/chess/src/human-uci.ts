@@ -4,7 +4,7 @@
  * likeliest moves, then `bestmove <move>` (its own draw). Nothing of it is imported here: only text goes back and forth.
  */
 import type { HumanAnswer, HumanCandidate, HumanEngineLike } from "./boss-brain.ts";
-import type { UciTransport } from "./uci.ts";
+import { LineWaits, type UciTransport } from "./uci.ts";
 
 /** One candidate line: its rank, move and probability (null for any other line). */
 export function parseHumanInfo(line: string): { rank: number; move: string; p: number } | null {
@@ -17,7 +17,7 @@ export function parseHumanInfo(line: string): { rank: number; move: string; p: n
 }
 
 export class HumanUciEngine implements HumanEngineLike {
-  private listeners: ((line: string) => void)[] = [];
+  private readonly waits: LineWaits;
   private queue: Promise<unknown> = Promise.resolve();
   private state: "new" | "loading" | "ready" | "failed" | "closed" = "new";
   /** Why it failed, if it did. */
@@ -31,23 +31,14 @@ export class HumanUciEngine implements HumanEngineLike {
     private readonly transport: UciTransport,
     private readonly now: () => number = () => (typeof performance !== "undefined" ? performance.now() : Date.now()),
   ) {
-    transport.onLine((line) => {
-      for (const l of [...this.listeners]) l(line);
+    // (Its process ended once loaded: failed. While it loads, the load itself fails: init.)
+    this.waits = new LineWaits(transport, (why) => {
+      if (this.state === "ready") this.fail(why);
     });
   }
 
   private until(predicate: (line: string) => boolean): Promise<string[]> {
-    return new Promise((resolve) => {
-      const lines: string[] = [];
-      const listener = (line: string) => {
-        lines.push(line);
-        if (predicate(line)) {
-          this.listeners.splice(this.listeners.indexOf(listener), 1);
-          resolve(lines);
-        }
-      };
-      this.listeners.push(listener);
-    });
+    return this.waits.until(predicate);
   }
 
   private serial<T>(job: () => Promise<T>): Promise<T> {
@@ -162,6 +153,7 @@ export class HumanUciEngine implements HumanEngineLike {
 
   /** Frees the model and ends the worker (after the battle). */
   close(): void {
+    this.waits.close();
     this.setState("closed");
     try {
       this.transport.send("quit");

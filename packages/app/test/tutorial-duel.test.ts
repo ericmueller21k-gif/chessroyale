@@ -76,11 +76,12 @@ describe("the 1 v 1 tutorial's steps", () => {
       expect(line.length, `${key}: ${line}`).toBeLessThanOrEqual(92);
     }
     const page = [...new Set([...read("tutorial/duel/Case.tsx").matchAll(/\bw\("(\w+)"/g)].map((m) => m[1]!).concat(CASE_GAMES.map((g) => g.result)))].map((k) => `tutorial.duel.case.${k}`);
-    expect(Object.keys(en).sort()).toEqual([...said, ...page].sort());
+    const check = [...read("tutorial/duel/Check.tsx").matchAll(/"(tutorial\.duel\.check\.\w+)"/g)].map((m) => m[1]!);
+    expect(Object.keys(en).sort()).toEqual([...said, ...page, ...check].sort());
   });
 
   it("everything lit or tapped is named on a real screen", () => {
-    const src = ["screens/Duel.tsx", "screens/duel-game.tsx", "components/DuelStage.tsx", "components/StageFrame.tsx", "components/DuelVote.tsx", "components/VoteFrame.tsx", "components/DuelRankPill.tsx", "components/MatchMenu.tsx", "components/ProfileParts.tsx", "components/EndScreen.tsx", "tutorial/duel/View.tsx", "tutorial/duel/Case.tsx"].map(read).join("\n");
+    const src = ["screens/Duel.tsx", "screens/duel-game.tsx", "components/DuelStage.tsx", "components/StageFrame.tsx", "components/DuelVote.tsx", "components/VoteFrame.tsx", "components/DuelRankPill.tsx", "components/MatchMenu.tsx", "components/ProfileParts.tsx", "components/EndScreen.tsx", "tutorial/duel/View.tsx", "tutorial/duel/Case.tsx", "tutorial/duel/Check.tsx"].map(read).join("\n");
     const names = DUEL_STEPS.flatMap((s) => [...(s.light ? [s.light].flat() : []), ...(s.only ? [s.only] : [])]);
     for (const name of new Set(names.filter((n) => !/^square:[a-h][1-8]$/.test(n)))) {
       const made = name.replace(/^vote-zone-.*/, "vote-zone-${z}").replace(/^duel-line-.*/, "duel-line-${l.id}");

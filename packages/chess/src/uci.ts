@@ -18,6 +18,74 @@ export interface UciTransport {
    * (UciEngine.pause only holds its work), nor started again when it goes silent (UciEngine.work).
    */
   restart?(): void;
+  /**
+   * Tells `listener` once if the engine's process ends or never starts, and why: nothing it was asked will be answered. Optional: without
+   * it, whoever asks a dead engine waits.
+   */
+  onEnd?(listener: (why: string) => void): void;
+}
+
+/**
+ * An engine's waits for its lines. Once its process has ended (`onEnd`), the waits still open are refused with the reason, and so is every
+ * later one; after `close()` nothing is refused (whoever closed it isn't waiting).
+ */
+export class LineWaits {
+  private waits = new Set<{ line: (l: string) => void; refuse: (e: Error) => void }>();
+  private ended: Error | null = null;
+  private closed = false;
+
+  constructor(transport: UciTransport, onEnd?: (why: string) => void) {
+    transport.onLine((line) => {
+      for (const w of [...this.waits]) w.line(line);
+    });
+    transport.onEnd?.((why) => {
+      if (this.closed) return;
+      this.ended = new Error(why);
+      for (const w of [...this.waits]) w.refuse(this.ended);
+      onEnd?.(why);
+    });
+  }
+
+  /**
+   * The lines up to the first that `predicate` takes. `quietMs`, for a transport that never says its process ended (a browser's worker):
+   * refused (EngineGone) after that long without any line, counted in seconds this page was awake (a phone asleep stops the engine and the
+   * count alike); once closed, the wait just ends.
+   */
+  until(predicate: (line: string) => boolean, quietMs = Infinity): Promise<string[]> {
+    if (this.ended) return Promise.reject(this.ended);
+    return new Promise((resolve, reject) => {
+      const lines: string[] = [];
+      let quiet = 0;
+      let tick: ReturnType<typeof setInterval> | undefined;
+      const over = () => {
+        clearInterval(tick);
+        this.waits.delete(wait);
+      };
+      const wait = {
+        line: (line: string) => {
+          lines.push(line);
+          quiet = 0;
+          if (!predicate(line)) return;
+          over();
+          resolve(lines);
+        },
+        refuse: (e: Error) => {
+          over();
+          reject(e);
+        },
+      };
+      this.waits.add(wait);
+      if (quietMs < Infinity)
+        tick = setInterval(() => {
+          if (this.closed) return clearInterval(tick);
+          if ((quiet += 1000) >= quietMs) wait.refuse(new EngineGone("the engine went silent"));
+        }, 1000);
+    });
+  }
+
+  close(): void {
+    this.closed = true;
+  }
 }
 
 export interface EngineOptions {
@@ -211,10 +279,9 @@ export const silentMs = (nodes: number, moveMs = Infinity) => Math.min(Math.max(
 export class UciEngine {
   /** Whether this engine was given up (EngineGone): another is needed. */
   gone = false;
-  private closed = false;
   /** This job is its second try, on a fresh process. */
   private again = false;
-  private listeners: ((line: string) => void)[] = [];
+  private readonly waits: LineWaits;
   private queue: Promise<unknown> = Promise.resolve();
   /** Whether UCI_Chess960 is on in the engine now (off from the start, as Stockfish starts). */
   private chess960 = false;
@@ -223,41 +290,11 @@ export class UciEngine {
     private readonly transport: UciTransport,
     readonly options: EngineOptions,
   ) {
-    transport.onLine((line) => {
-      for (const l of [...this.listeners]) l(line);
-    });
+    this.waits = new LineWaits(transport);
   }
 
-  /**
-   * The lines up to the one `predicate` takes. `quietMs`: refused (EngineGone) after that long without any line, counted in seconds this
-   * page was awake (a phone asleep stops the engine and the count alike); a closed engine's wait just ends.
-   */
-  private until(predicate: (line: string) => boolean, quietMs = Infinity): Promise<string[]> {
-    return new Promise((resolve, reject) => {
-      const lines: string[] = [];
-      let quiet = 0;
-      let tick: ReturnType<typeof setInterval> | undefined;
-      const stop = () => {
-        clearInterval(tick);
-        this.listeners.splice(this.listeners.indexOf(listener), 1);
-      };
-      const listener = (line: string) => {
-        lines.push(line);
-        quiet = 0;
-        if (predicate(line)) {
-          stop();
-          resolve(lines);
-        }
-      };
-      this.listeners.push(listener);
-      if (quietMs < Infinity)
-        tick = setInterval(() => {
-          if (this.closed) return clearInterval(tick);
-          if ((quiet += 1000) < quietMs) return;
-          stop();
-          reject(new EngineGone("the engine went silent"));
-        }, 1000);
-    });
+  private until(predicate: (line: string) => boolean, quietMs?: number): Promise<string[]> {
+    return this.waits.until(predicate, quietMs);
   }
 
   /** `until` within a search's job (`work`): silent too long, refused (never on a transport that can't restart). */
@@ -512,7 +549,7 @@ export class UciEngine {
   }
 
   close(): void {
-    this.closed = true;
+    this.waits.close();
     try {
       this.transport.send("quit");
     } catch {

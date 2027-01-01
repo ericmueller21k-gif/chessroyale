@@ -63,7 +63,8 @@ export function caseMailer(env: MailEnv, fetcher: typeof fetch = fetch): CaseMai
     const res = await fetcher("https://api.resend.com/emails", {
       method: "POST",
       headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-      body: JSON.stringify({ from: fairplayFrom(env), to: [user.email], subject, text }),
+      // (An answer goes to support@, where a person reads it: fairplay@ only sends.)
+      body: JSON.stringify({ from: fairplayFrom(env), to: [user.email], reply_to: SUPPORT_EMAIL, subject, text }),
     });
     if (!res.ok) throw new Error(`Resend answered ${res.status}`);
   };
