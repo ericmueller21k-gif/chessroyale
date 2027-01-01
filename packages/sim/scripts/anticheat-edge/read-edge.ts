@@ -202,6 +202,7 @@ if (process.env.USERS) {
   // Engine users planted on the people the second engine read: what each reading, and each rule, still finds.
   const able = careers.filter((c) => !c.above && !c.kind.includes("(") && c.games.every((g) => g.counted.every((x) => x.j.other?.length)));
   console.log(`\nEngine users planted on ${able.length} of them: found (of ${2 * able.length})\n| Engine on | today | today, guard | late | late, guard | after | after, guard | hard moves over 3 | all games over 3 |\n|${" --- |".repeat(9)}`);
+  const both: string[] = [];
   for (const share of [1, 0.4, 0.3, 0.2]) {
     const v = able.flatMap((c, i) => [0, 1].map((d) => {
       const rnd = mulberry32(7919 * i + d + Math.round(share * 1000));
@@ -209,5 +210,11 @@ if (process.env.USERS) {
     }));
     const n = (f: (o: Out) => boolean) => v.filter(f).length;
     console.log(`| ${share * 100}% of moves | ${n((o) => o.today.at >= 0)} | ${n((o) => o.today.guarded >= 0)} | ${n((o) => o.late.at >= 0)} | ${n((o) => o.late.guarded >= 0)} | ${n((o) => o.after.at >= 0)} | ${n((o) => o.after.guarded >= 0)} | ${n((o) => o.hard > 3)} | ${n((o) => o.all > 3)} |`);
+    // (The rule tried: a review by `late` or `after` stands only while the every-move Reader, over all their games, doesn't speak for them.)
+    both.push(`| ${share * 100}% of moves | ${n((o) => o.late.at >= 0)}, ${n((o) => o.late.at >= 0 && o.all > 0)} | ${n((o) => o.after.at >= 0)}, ${n((o) => o.after.at >= 0 && o.all > 0)} | ${n((o) => o.hard > 3)}, ${n((o) => o.hard > 3 && o.all > 0)} |`);
   }
+  // (Everybody here, the one-speed people read both ways.)
+  const r = out.filter((o) => !o.above);
+  const near = (m: "late" | "after") => [0.5, 0.7].map((b) => `${r.filter((o) => o[m].top >= b).length}, ${r.filter((o) => o[m].top >= b && o.all > 0).length}`).join("; ");
+  console.log(`\nTwo that agree: found by it, and with the every-move Reader above 0 too\n| | late | after | hard moves over 3 |\n|---|---|---|---|\n${both.join("\n")}\n| honest within half / seven tenths of the bar | ${near("late")} | ${near("after")} | over 1: ${out.filter((o) => !o.above && o.hard > 1).length}, ${out.filter((o) => !o.above && o.hard > 1 && o.all > 0).length} |`);
 }
