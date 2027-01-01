@@ -17,6 +17,7 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:16Z.** The full file's follow-up (two Readers on trial with the real numbers, from the 5th judged move, averaged odds) is notes/patches/full-file-readers.patch: on f181a54d0, `git apply --index --unidiff-zero`, tree 25174b9fa (checked). J1 pushes it after the full file's PR merges; then a short review; its own PR.
 - **Jan 1, 02:13Z.** #2000 red for a real reason (shard 9, both kicked tests): the Portuguese kicked line wraps at 360 px with GitHub's letters. Its helper (session_01JuCWRsxe5iSb3WMAf4tLhU, brought back) shortens it, tests with scripts/github-letters and pushes; the old run finishes first so any other failure shows.
 - **Jan 1, 02:10Z.** #2007 opened: fairer reviews, 4280f055b, full-e2e; last look at the join by session_01JuCWRuFWNtWLM5edQDjmAB (don't merge before it). Then the full file's PR. Later: #1995's decision note still says a report moves a game up.
 - **Jan 1, 02:08Z.** Quick moves' price reviewed (3eb8e2d3c): ship after fixes, B is doing all eight; then a last look by session_01JuCWRvGLkwCWrhHQY4Wwmi.
