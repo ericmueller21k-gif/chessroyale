@@ -1,14 +1,14 @@
 # The full file (J1)
 
-**Handoff (Jan 1, 01:20Z).** Branch `claude/anticheat-full-file`, on top of `claude/fair-reviews`. PR body: `notes/pr-body-anticheat-full-file.md`.
+**Handoff (Jan 1, 01:45Z).** Branch `claude/anticheat-full-file` at `ed5519f0e`, on top of `claude/fair-reviews`; the typecheck and every unit suite are green there. PR body: `notes/pr-body-anticheat-full-file.md`.
 1. Built, tested and pushed: the Readers, the file, its table, the schedule, the case page's card and button.
 2. Logged only. A test compares every other table before and after a file is built.
 3. Not measured: whether the sum finds more than the best single reading. That's J2's table; nothing should rest on the sum before it.
-4. It waits for `claude/fair-reviews` to merge. That branch will change once more: merge it in again.
+4. It waits for an independent review, and for `claude/fair-reviews` to merge. That branch will change once more: merge it in again.
 5. Plain answers (the decoy lane) is in, on trial: stored in the file, out of the sum and off the page. Taking `trial: true` away switches it on, after the lane's bench.
-6. Next: the ideas helper's two Readers (`hardMoves`, `everyMove`, in `packages/sim/scripts/anticheat-ideas/reading.ts`). Their fitted numbers go in the settings file (Eric, Jan 1: they can be public). Their caution for the page: a player who prepares long openings can look like this.
+6. Next: the ideas helper's two Readers (`hardMoves`, `everyMove`), on trial. Written and tested, **not pushed yet**; they give the same numbers as the lane's own code on 371 random readings. Their fitted numbers go in the settings file (the director, 01:40Z); the ideas lane still has to send them. For the page, once shown: a player who prepares long openings can look like this. The same change corrects a comment in `index.ts` that still says "who reached watch".
 7. Then the crowd's room record (the crowd lane writes the Reader), and J2's sum in place of `addUp`.
-8. Two lanes each need one more number stored with a move's Maia chances: `which` (ideas) and her chance of the played move 800 lower (helper B's quick moves). One change to the residents' program could price both.
+8. Helper B's quick moves (`claude/anticheat-beyond-moves`, 001444453), once in main: `{ read: ({ duel }) => duelQuick(duel), of: { mode: "1 v 1" }, trial: true }`.
 
 ## For a lane with a new Reader
 Write `(games: PlayerGames) => Reading | null` in `packages/anticheat/src/` (pure: no database, no clock) and add one line to `READERS` in `full-file.ts`:
