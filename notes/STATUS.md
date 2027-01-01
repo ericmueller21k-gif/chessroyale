@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 20:28Z. #2030 merged** (e589a9334; 534 passed, 0 failed, 0 retries). Next: live look, main's whole run, tell Eric with a picture. He's adding a friend as a tester: email in the Access policy, One-time PIN turned on as a login method (it was Cloudflare-account only), and the same email on /admin/testers for 50,000 coins; a password account's coins wait for the emailed code.
+
 - **Jan 1, 20:10Z. Eric's three asks (messages 304 to 306).**
   - **PR #2030** (claude/gallant-hamilton-laoi45 311218a79, targeted): signing out now ends at the front page's Sign in (a device that once chose Play as a guest kept that choice and showed the guest's home); a guest's home has a gold Sign in button in the card's corner; Rush is home's 4th card for admins, between Auto chess and Events. He may want it for everyone: offered. Green -> merge -> live look -> tell him.
   - "make santa playable for me": told him the switch that exists, Settings > Testing > "Santa unlocked".
