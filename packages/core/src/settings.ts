@@ -8344,6 +8344,11 @@ export const FAIRPLAY = {
     reviewCounted: 4,
     reviewMatches: 2,
     /**
+     * Squads (Jan 1; anticheat squadsHold; docs/decisions/2027-01-01-squads-hold.md): a review that rests on Squads matches opens only while
+     * Squads' own reading of them leans to an engine. Held at watch until then, and logged. False: reviews open on the scores alone.
+     */
+    squadsHold: true as boolean,
+    /**
      * Auto-ban: only overwhelming evidence, and only from matches the deep re-check has gone through (`banMatchChecked`
      * moves or more each). Either at least `banMatches` such matches in the window whose evidence adds up to `banEvidence`, with `banDeepChecked` moves
      * checked among them, a deep-match share (at or near the engine's best: `deep.nearBestLoss`) of `banDeep` and a best match

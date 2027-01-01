@@ -295,6 +295,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **The crowd's review** (Dec 31, [2026-12-31-fair-reviews.md](../decisions/2026-12-31-fair-reviews.md)): the scores of the newest
   `levels.windowMatches` (10) matches with `reviewCounted` (4) counted moves or more, whatever the mode, averaged over `reviewOver` (5)
   matches at least, at `reviewAverage` (3.5) or more, `reviewMatches` (2) of them at `levels.watch` or more (`reviewAverage`, `atReview`). One match at `levels.watch` opens a watch.
+- **Squads' hold on a review** (Jan 1, 2027; [decision](../decisions/2027-01-01-squads-hold.md); anticheat `squadsHold`, setting `levels.squadsHold`): a review that rests on Squads matches opens only while
+  Squads' own reading ("The full file") of the matches averaged is above 0. Held, the player is at watch, so the deep check still reads them, and detection logs "review held back: …" once a match (`HELD_LINE`). The
+  case page says so and counts the matches, and the morning digest lists the players held in the last day. The level is read again after every match and deep check, so the review opens once the reading crosses 0. It opens as before when the
+  reading can't be made (a match stored without its counts, or under 20 counted picks from move 15 on), and when the other modes' matches are at the bar by themselves. The ban level, sustained strength and the pool never ask it. An account linked to a pooled one isn't pooled by a review that's held. An open review stays open.
 - **The room record** (Jan 1, 2027; [decision](../decisions/2027-01-01-room-record.md); anticheat `room-record.ts`, settings `FAIRPLAY.room`): in a crowd match everybody answers the same position at the same
   moment, so what the others picked, with their ratings, says how hard it was. A player's own picks are then read as a person's of some strength and as an engine's on some share
   of the moves, over their newest `room.matches` (30) matches. At `room.watch` it opens a watch with its own reason line ("the room record: …"), beside the one-match rule, and **nothing more**: no
@@ -317,7 +321,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   stored game of one player read by every check, on the case page for a person to weigh. Two different people's cheating reports (within the limits above; two accounts on one device are one), a review or the
   pool, a 1 v 1 watch (never a crowd one: a fifth of honest people get it), or the page's button asks for it; the schedule builds it. **Logged only:** nothing reads it, and it asks for no deep reads, which would move the live levels; it's built again as the ones asked for come in. **For launch:** raise `perRun` (3, so 288 a day) at a few thousand players.
   **Squads, every pick** (Jan 1; [decision](../decisions/2027-01-01-squads-reading.md); `squads-read.ts`): with no room to compare with, each Squads match keeps 18 small counts of its picks (`summary.tally`, `squads-tally.ts`: how clear the best move was,
-  and whether they found it, before and from move 15), which outlive the picks. The file reads them over all their Squads matches, and the later moves must say it by themselves, so prepared openings alone never read as an engine.
+  and whether they found it, before and from move 15), which outlive the picks. The file reads them over all their Squads matches, and the later moves must say it by themselves, so prepared openings alone never read as an engine. The file is for a person; the review's hold above makes the same reading itself, of the matches averaged only.
   To add a check, write a `Reader` and add one line to `READERS`. Checks of the same games are averaged, then different games added (`addUp`), until the overlap is measured. `trial: true` keeps an unproven one stored only: now [plain answers](../decisions/2027-01-01-plain-answers.md) (how fast they take back).
 - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
@@ -643,7 +647,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
 - The judges' strikes from replays after a spent day: `packages/server/test/judge-replays.test.ts` (the queue, a replay that differs
   striking each account once, and only when our own run on the devices' build differs too, a lone answer's its own, a host that's behind striking no one, a deleted account never struck).
 - Unit: HunChess AntiCheat's `packages/anticheat/test/` (`adapters.test.ts`: the crowd's and Squads' picks and their skips;
-  `room-record.test.ts`: a person's and an engine's picks, an easy position, known openings, what's kept and for how long, a watch and nothing more, the full file's Reader; `squads-read.test.ts`: what a match keeps, an engine user's, a person's, prepared openings, and how often an honest player reads 20 to 1;
+  `room-record.test.ts`: a person's and an engine's picks, an easy position, known openings, what's kept and for how long, a watch and nothing more, the full file's Reader; `squads-read.test.ts`: what a match keeps, an engine user's, a person's, prepared openings, and how often an honest player reads 20 to 1, and when it holds a review;
   `decide.test.ts`: a second pooling, the lock's bars, the lock, the release on the sum and on
   the later moves alone, short games counting for what they have, however old, waiting for the deep check and prices, only 1 v 1's own
   pooling released, a locked player not read; and the moved `fairplay.test.ts`,

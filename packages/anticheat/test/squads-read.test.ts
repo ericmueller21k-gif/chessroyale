@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { mulberry32 } from "@chessroyale/core";
-import { SQUADS_LATER, duelExpected, duelHonest, squadsEvidence, squadsReading, squadsTally, type FairMove } from "../src/index.ts";
+import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
+import { HELD_LINE, SQUADS_LATER, playerLevel, squadsHold, duelExpected, duelHonest, squadsEvidence, squadsReading, squadsTally, type FairMove } from "../src/index.ts";
 
 const pick = (over: Partial<FairMove>): FairMove => ({ ply: 20, fen: "", move: "e2e4", best: "e2e4", loss: 0, bestExp: 0.5, near: 1, gap: 3, crowd: 0, crowdFound: 0, thinkMs: 5000, away: 0, legal: 30, ...over });
 /** One match with the same pick `n` times. */
@@ -69,5 +69,32 @@ describe("Squads' reading", () => {
   it("keeps a match in 18 small numbers", () => {
     expect(JSON.stringify(match(1, 40, {}).tally).length).toBeLessThan(60);
     expect(SQUADS_LATER).toBe(28);
+  });
+});
+
+describe("the review's hold in Squads (squadsHold)", () => {
+  const level = (at: number, over: Partial<FairMove>, squads = true) => ({ at, score: 6, perf: 2000, counted: 20, ...(squads ? { squads: match(at, 20, over).tally } : {}) });
+  const human = [0, 4, 9, 0, 4].map((loss, i) => level(5 - i, { ply: 40, loss, gap: 1 }));
+
+  it("holds a review at watch while the reading is at 0 or below, with the reason first", () => {
+    const v = playerLevel(human, 10);
+    expect(v).toMatchObject({ level: "watch", held: true });
+    expect(v.path).toBeUndefined();
+    expect(v.reasons[0]!.startsWith(HELD_LINE)).toBe(true);
+  });
+
+  it("opens it above 0, and with the setting off", () => {
+    expect(playerLevel([1, 2, 3, 4, 5].map((at) => level(at, { ply: 40, gap: 6 })), 10).level).toBe("review");
+    expect(playerLevel(human, 10, { ...FAIRPLAY.levels, squadsHold: false }).level).toBe("review");
+  });
+
+  it("opens it when the reading can't be made: no counts kept, or too few picks from move 15", () => {
+    expect(squadsHold([{ ...human[0]!, squads: null }, ...human.slice(1)])).toBeNull();
+    expect(playerLevel([0, 4, 9, 0, 4].map((loss, i) => level(5 - i, { ply: 12, loss, gap: 1 })), 10).level).toBe("review");
+  });
+
+  it("never holds other modes' matches, nor the level that pools", () => {
+    expect(squadsHold([1, 2, 3, 4, 5].map((at) => level(at, {}, false)))).toBeNull();
+    expect(playerLevel(human.map((m) => ({ ...m, perf: FAIRPLAY.levels.poolStrength })), 10)).toMatchObject({ level: "ban", path: "strength" });
   });
 });

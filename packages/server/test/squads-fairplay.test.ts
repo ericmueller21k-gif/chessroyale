@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FAIRPLAY, SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
-import { foundBest, matchSignals, skipReason, type FairMove } from "@chessroyale/anticheat";
+import { HELD_LINE, foundBest, matchSignals, skipReason, type FairMove } from "@chessroyale/anticheat";
 import { applyMove, type MoveScore } from "@chessroyale/chess";
 import { halfDuties, squadsLegalMoves, type SquadsMatch } from "@chessroyale/chess/squads";
-import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
-import { handleAdmin } from "../src/admin.ts";
-import { caseOf } from "../src/fairplay.ts";
+import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { caseDetail, caseLine, fairPlayDigest, handleAdmin } from "../src/admin.ts";
+import { caseOf, relevel } from "../src/fairplay.ts";
 import { fallbackTop } from "../src/squads-bots.ts";
 import { fileNow } from "../src/fairplay-file.ts";
 import { fairBoards, fairMoveOf, positionAfter, type FairBoard } from "../src/squads-fair.ts";
@@ -591,5 +591,69 @@ describe("Squads fair play, written with each result and read by the existing sc
     const read = (await fileNow(sql, cheat.id, Date.now()))!.readings.find((r) => r.name === "Squads, every pick");
     expect(read).toMatchObject({ games: 2, moves: 40 });
     expect(read!.evidence).toBeGreaterThan(3);
+  });
+
+  describe("a Squads review opens only while Squads' own reading leans to an engine (squadsHold, Jan 1)", () => {
+    /** Picks the match score reads as strong, and the reading as a strong person's: close positions, often the 2nd or 3rd move. */
+    const person = (n = 20): FairMove[] => engine(n).map((m, i) => ({ ...m, ply: 30 + i, gap: 1, near: 3, loss: [0, 4, 0, 4, 9][i % 5]!, move: i % 5 ? "a1b1" : "a1a2" }));
+    /** A stored Squads match at `score`, as the schedule would find it. */
+    const store = async (sql: Sql, userId: string, n: number, moves: FairMove[], at: number, over: { mode?: string; tally?: boolean } = {}) => {
+      const { tally, ...rest } = matchSignals(moves, null);
+      await sql.run(
+        "INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, perf, score, level, summary, moves, keep_until) VALUES (?, ?, ?, ?, ?, ?, 6, 'watch', ?, NULL, ?)",
+        userId, `M${n}`, over.mode ?? "squads", at, rest.counted, 2000, JSON.stringify(over.tally === false ? rest : { ...rest, tally }), at + 1e10,
+      );
+    };
+    const log = (sql: Sql, userId: string) => sql.all<{ action: string; reason: string }>("SELECT action, reason FROM fairplay_log WHERE user_id = ? ORDER BY id", userId);
+
+    it("at 0 or below it's held at watch, logged once a match, and shown on the case page and in the digest", async () => {
+      const { sql, cheat } = await world();
+      const now = Date.now();
+      for (let i = 0; i < 5; i++) await store(sql, cheat.id, i, person(), now - 5000 + i);
+      expect((await relevel(sql, cheat.id, now)).acted).toBe("watch");
+      await relevel(sql, cheat.id, now + 1);
+      expect((await caseOf(sql, cheat.id))?.status).toBe("watch");
+      const lines = (await log(sql, cheat.id)).filter((l) => l.reason.startsWith(HELD_LINE));
+      expect(lines).toHaveLength(1);
+      expect(lines[0]!.reason).toMatch(/^review held back: 5 matches averaged 6, .*5 Squads matches there don't lean to an engine \(evidence -/);
+      expect(await fairPlayDigest(sql, now + 2)).toContain(`Squads reviews held back in the last day: 1: <https://hunchess.com/admin/fairplay/case/${cheat.id}>.`);
+      const d = (await caseDetail(sql, cheat.id))!;
+      expect(caseLine(d, null, false, now + 2)).toMatch(/review held back: 5 matches averaged 6.* A review was held back after 1 match since the last decision\./s);
+    });
+
+    it("once the reading crosses 0 it opens, from the matches already scored", async () => {
+      const { sql, cheat } = await world();
+      const now = Date.now();
+      for (let i = 0; i < 3; i++) await store(sql, cheat.id, i, person(), now - 9000 + i);
+      await relevel(sql, cheat.id, now);
+      expect((await caseOf(sql, cheat.id))?.status).toBe("watch");
+      for (let i = 0; i < 3; i++) await store(sql, cheat.id, 10 + i, engine(40), now + i);
+      expect((await relevel(sql, cheat.id, now + 10)).acted).toBe("review");
+      expect((await caseOf(sql, cheat.id))?.status).toBe("review");
+      expect((await log(sql, cheat.id)).at(-1)).toEqual({ action: "review", reason: "6 matches averaged 6" });
+      // Open, it waits for a person: a later reading below 0 neither closes it nor says it was held.
+      for (let i = 0; i < 8; i++) await store(sql, cheat.id, 20 + i, person(40), now + 20 + i);
+      await relevel(sql, cheat.id, now + 40);
+      expect((await caseOf(sql, cheat.id))?.status).toBe("review");
+      expect((await log(sql, cheat.id)).filter((l) => l.reason.startsWith(HELD_LINE))).toHaveLength(1);
+    });
+
+    it("opens as before when the reading can't be made: a match with no counts kept, or too few later picks", async () => {
+      const { sql, cheat } = await world();
+      const now = Date.now();
+      for (let i = 0; i < 5; i++) await store(sql, cheat.id, i, person(), now - 5000 + i, { tally: i > 0 });
+      expect((await relevel(sql, cheat.id, now)).acted).toBe("review");
+      const bo = await signInWithIdentity(sql, (await createGuest(sql, T0, "Bo")).user, "email", "bo@example.com", {}, T0);
+      for (let i = 0; i < 5; i++) await store(sql, bo.id, 100 + i, person().map((m) => ({ ...m, ply: 20 })), now - 5000 + i);
+      expect((await relevel(sql, bo.id, now)).acted).toBe("review");
+    });
+
+    it("holds nothing in other modes, nor when the other modes' matches are at the bar by themselves", async () => {
+      const { sql, cheat } = await world();
+      const now = Date.now();
+      for (let i = 0; i < 5; i++) await store(sql, cheat.id, i, person(), now - 5000 + i);
+      for (let i = 0; i < 5; i++) await store(sql, cheat.id, 50 + i, person(), now - 4000 + i, { mode: "crowd" });
+      expect((await relevel(sql, cheat.id, now)).acted).toBe("review");
+    });
   });
 });

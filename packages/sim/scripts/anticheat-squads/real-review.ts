@@ -10,11 +10,13 @@ import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { matchSignals, playerLevel, referenceStrength, skipReason, squadsEvidence, squadsReading, squadsTally, type FairMove, type LevelInput, type SquadsMatchTally } from "@chessroyale/anticheat";
+import { SQUADS_LATER, matchSignals, playerLevel, referenceStrength, skipReason, squadsEvidence, squadsReading, squadsTally, type FairMove, type LevelInput, type SquadsMatchTally } from "@chessroyale/anticheat";
 import { UciEngine, type UciTransport } from "@chessroyale/chess";
 import { asMove, type Game, type Pick } from "./real-watch.ts";
 
 const MATCH = 20;
+/** Today's bars without Squads' hold, and with it. */
+const [OFF, ON] = [{ ...FAIRPLAY.levels, squadsHold: false }, { ...FAIRPLAY.levels, squadsHold: true }];
 const key = (g: { p: number; n: number }, ply: number) => `${g.p}:${g.n}:${ply}`;
 const jsonl = <T>(f: string) => readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as T);
 /** Everybody's first `GAMES` games, in order. */
@@ -54,7 +56,8 @@ async function deep(who: string, out: string, w: number, n: number, files: strin
   engine.close();
 }
 
-type Plan = (k: number, rng: () => number) => boolean;
+/** `k`: the pick's place in its game; `i`: how many picks they made before it. */
+type Plan = (k: number, rng: () => number, i: number, ply: number) => boolean;
 const WHO: [string, Plan][] = [
   ["Honest", () => false],
   ["Honest, 4 moves of every game prepared", (k) => k < 4],
@@ -63,6 +66,9 @@ const WHO: [string, Plan][] = [
   ["Engine on 30%", (_, rng) => rng() < 0.3],
   ["Engine on 20%", (_, rng) => rng() < 0.2],
   ["A run of 6 a game", (k) => k >= 4 && k < 10],
+  ["Honest for 10 matches, then an engine on every pick", (_, _r, i) => i >= 10 * MATCH],
+  ["Honest for 10 matches, then on 50%", (_, rng, i) => i >= 10 * MATCH && rng() < 0.5],
+  ["An engine only before move 15, every pick", (_k, _r, _i, ply) => ply < SQUADS_LATER],
 ];
 /**
  * After each of a person's matches: at review on the judge's numbers alone (`light`), and with the deep check as the server runs it: each match
@@ -74,6 +80,10 @@ interface After {
   opens: boolean;
   stays: boolean;
   pool: boolean;
+  /** `light`, `opens` and `stays` with Squads' hold (fairplay.ts squadsHold). */
+  lightHeld: boolean;
+  opensHeld: boolean;
+  staysHeld: boolean;
   read: number;
   known: number;
 }
@@ -92,7 +102,8 @@ function read(deepFile: string, files: string[]): void {
   const counted: number[] = [];
   const follow = (gs: Game[], plan: Plan, seed: number): After[] => {
     const rng = mulberry32(seed);
-    const picks = gs.flatMap((g) => g.picks.map((q, k) => ({ g, q, m: asMove(q, plan(k, rng) ? q.e : q.move, 0) })));
+    let n = 0;
+    const picks = gs.flatMap((g) => g.picks.map((q, k) => ({ g, q, m: asMove(q, plan(k, rng, n++, q.ply) ? q.e : q.move, 0) })));
     const [light, full, kept]: [LevelInput[], LevelInput[], SquadsMatchTally[]] = [[], [], []];
     const out: After[] = [];
     for (let i = 0; (i + 1) * MATCH <= picks.length; i++) {
@@ -101,18 +112,21 @@ function read(deepFile: string, files: string[]): void {
       const at = i + 1;
       const s = matchSignals(now.map((x) => x.m), ref(light));
       counted.push(s.counted);
-      light.push({ ...s, at });
+      const squads = squadsTally(now.map((x) => x.m));
+      light.push({ ...s, at, squads });
       // (Queued from `deep.queueScore`, or with the player already at watch or review; read whole, as a review's are.)
       const raw = matchSignals(now.map((x) => x.m), ref(full));
-      const before = playerLevel([...full, { ...raw, at }], 1000).level;
+      const before = playerLevel([...full, { ...raw, at, squads }], 1000, OFF).level;
+      const beforeOn = playerLevel([...full, { ...raw, at, squads }], 1000, ON).level;
       const queued = raw.score >= FAIRPLAY.deep.queueScore || before !== "none";
-      full.push({ ...(queued ? matchSignals(now.map((x) => deeper(x.g, x.q, x.m)), ref(full)) : raw), at });
-      kept.push({ at, tally: squadsTally(now.map((x) => x.m)) });
+      full.push({ ...(queued ? matchSignals(now.map((x) => deeper(x.g, x.q, x.m)), ref(full)) : raw), at, squads });
+      kept.push({ at, tally: squads });
       const high = (level: string) => level === "review" || level === "ban";
-      const after = playerLevel(full, 1000).level;
+      const after = playerLevel(full, 1000, OFF).level;
+      const afterOn = playerLevel(full, 1000, ON).level;
       const sum = (from: number, to: number) => Array.from({ length: 9 }, (_, c) => kept.reduce((t, x) => t + x.tally.slice(from, to).reduce((a, v, j) => (j % 9 === c ? a + v : a), 0), 0));
       const top = Math.max(...gs.map((g) => g.rating)) + 120;
-      out.push({ light: high(playerLevel(light, 1000).level), opens: high(before) || high(after), stays: high(after), pool: before === "ban" || after === "ban", read: squadsReading(kept)?.evidence ?? -Infinity, known: kept.length < 2 ? -Infinity : Math.min(squadsEvidence(sum(0, 18), top), squadsEvidence(sum(9, 18), top)) });
+      out.push({ light: high(playerLevel(light, 1000, OFF).level), lightHeld: high(playerLevel(light, 1000, ON).level), opens: high(before) || high(after), opensHeld: high(beforeOn) || high(afterOn), stays: high(after), staysHeld: high(afterOn), pool: before === "ban" || after === "ban", read: squadsReading(kept)?.evidence ?? -Infinity, known: kept.length < 2 ? -Infinity : Math.min(squadsEvidence(sum(0, 18), top), squadsEvidence(sum(9, 18), top)) });
     }
     return out;
   };
@@ -120,21 +134,22 @@ function read(deepFile: string, files: string[]): void {
   /** People whose every counted pick the deep engine read: the only ones the deep columns speak of. */
   const whole = (gs: Game[]) => scored(gs).every(({ g, q }) => deepOf.has(key(g, q.ply)));
   const pct = (xs: boolean[]) => `${((100 * xs.filter(Boolean).length) / Math.max(1, xs.length)).toFixed(0)}% (${xs.filter(Boolean).length})`;
-  const table = (title: string, ps: Game[][], f: (a: After) => boolean) => {
-    console.log(`\n${title}: ${ps.length} people\nwho | at review | the reading at 3 or more | with their rating known | at review and the reading over 0, 1, 2, 3 | the same, rating known`);
+  const table = (title: string, ps: Game[][], f: (a: After) => boolean, held?: (a: After) => boolean) => {
+    console.log(`\n${title}: ${ps.length} people\nwho | at review | with Squads' hold | matches until then (middle): without, with | the reading at 3 or more | with their rating known`);
     for (const [i, [name, plan]] of WHO.entries()) {
       const all = ps.map((gs) => follow(gs, plan, 1000 * i + gs[0]!.p));
       const ever = (g: (a: After) => boolean) => pct(all.map((as) => as.some(g)));
-      console.log(`${name} | ${ever(f)} | ${ever((a) => a.read >= 3)} | ${ever((a) => a.known >= 3)} | ${[0, 1, 2, 3].map((b) => ever((a) => f(a) && a.read > b)).join(", ")} | ${[0, 1, 2, 3].map((b) => ever((a) => f(a) && a.known > b)).join(", ")}`);
+      const first = (g: (a: After) => boolean) => { const at = all.map((as) => as.findIndex(g) + 1).filter((x) => x > 0).sort((a, b) => a - b); return at.length ? at[at.length >> 1]! : "-"; };
+      console.log(`${name} | ${ever(f)} | ${held ? ever(held) : ""} | ${first(f)}, ${held ? first(held) : ""} | ${ever((a) => a.read >= 3)} | ${ever((a) => a.known >= 3)}`);
       if (i === 0) {
         console.log(`  the honest people at review: ${all.filter((as) => as.some(f)).map((as) => as.filter(f).map((a) => `${a.read.toFixed(1)}/${a.known.toFixed(1)}`).slice(-1)[0]).join(" ")} (the reading, rating unknown/known, at their last match there)`);
         console.log(`  highest honest readings at the end: ${all.map((as) => as.at(-1)?.read ?? 0).sort((a, b) => b - a).slice(0, 6).map((x) => x.toFixed(1)).join(", ")}; rating known ${all.map((as) => as.at(-1)?.known ?? 0).sort((a, b) => b - a).slice(0, 6).map((x) => x.toFixed(1)).join(", ")}`);
       }
     }
   };
-  table("Today's check, the judge's numbers", people, (a) => a.light);
+  table("Today's check, the judge's numbers", people, (a) => a.light, (a) => a.lightHeld);
   console.log(`(${people.length ? Math.round(people.reduce((t, gs) => t + Math.floor(gs.flatMap((g) => g.picks).length / MATCH), 0) / people.length) : 0} matches a person on average, ${(counted.reduce((a, b) => a + b, 0) / counted.length).toFixed(1)} counted picks a match)`);
-  if (deepOf.size) for (const [title, f] of [["Today's check as the server runs it: a review opens", (a: After) => a.opens], ["… and is still at review once that match is deep-checked", (a: After) => a.stays], ["… at the level that pools", (a: After) => a.pool]] as const) table(title, people.filter(whole), f);
+  if (deepOf.size) for (const [title, f] of [["Today's check as the server runs it: a review opens", (a: After) => a.opens], ["… and is still at review once that match is deep-checked", (a: After) => a.stays], ["… at the level that pools", (a: After) => a.pool]] as const) table(title, people.filter(whole), f, title.startsWith("Today") ? (a) => a.opensHeld : title.includes("still") ? (a) => a.staysHeld : undefined);
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(people.map((gs) => [gs[0]!.p, follow(gs, () => false, 0).some((a) => a.light)])));
 }
 

@@ -14,6 +14,7 @@
  */
 import { FAIRPLAY, lossForRating, ratingForLoss } from "@chessroyale/core";
 import { atRoomWatch, roomLine, roomPicks, roomRecord, type RoomPick } from "./room-record.ts";
+import { squadsLean } from "./squads-read.ts";
 import { squadsTally, type SquadsTally } from "./squads-tally.ts";
 
 /** What a room picked in one position: each move → how many, their ratings added up, and the points it gave away. */
@@ -406,10 +407,16 @@ export interface LevelVerdict {
    * no deep check (Jan 1).
    */
   path?: "strength" | "room";
+  /** At the review bar, and held at watch by Squads' own reading (squadsHold). */
+  held?: true;
 }
 
 /** What playerLevel reads from each match (older summaries without the deep fields count as unchecked). */
-export type LevelInput = Pick<FairSummary, "score" | "perf" | "counted"> & Partial<Pick<FairSummary, "deepChecked" | "deepMatch" | "evidence" | "room">> & { at: number };
+export type LevelInput = Pick<FairSummary, "score" | "perf" | "counted"> & Partial<Pick<FairSummary, "deepChecked" | "deepMatch" | "evidence" | "room">> & {
+  at: number;
+  /** A Squads match: its counts (FairSummary.tally), null where none were kept. Left out for every other mode. */
+  squads?: SquadsTally | null;
+};
 
 /**
  * A player's level from their recent match summaries (any order; only `at` within the window counts, at most
@@ -441,11 +448,32 @@ export function playerLevel(matches: readonly LevelInput[], now: number, lv: Lev
   const strong = sustainedStrength(recent, lv);
   if (strong !== null) return { level: "ban", path: "strength", reasons: [`strength: ${strong.toLocaleString("en-US")} average over ${lv.poolStrengthMatches} matches`] };
   const read = reviewAverage(inWindow, lv);
-  if (atReview(read, lv)) return { level: "review", reasons: [averageLine(read, lv)] };
+  const held = atReview(read, lv) ? squadsHold(inWindow, lv) : null;
+  if (atReview(read, lv) && held === null) return { level: "review", reasons: [averageLine(read, lv)] };
   const room = roomRecord(inWindow.map((m) => m.room));
-  const watch = [...(top >= lv.watch ? [`a match scored ${top}`] : []), ...(atRoomWatch(room) ? [roomLine(room)] : [])];
+  const watch = [...(held === null ? [] : [held]), ...(top >= lv.watch ? [`a match scored ${top}`] : []), ...(atRoomWatch(room) ? [roomLine(room)] : [])];
   if (!watch.length) return { level: "none", reasons: [] };
-  return { level: "watch", reasons: watch, ...(top < lv.watch ? { path: "room" as const } : {}) };
+  return { level: "watch", reasons: watch, ...(held !== null ? { held: true as const } : top < lv.watch ? { path: "room" as const } : {}) };
+}
+
+/** How a review held back reads in the log and on the case page (squadsHold); the digest counts these lines. */
+export const HELD_LINE = "review held back";
+
+/**
+ * Squads' rule (Jan 1; `levels.squadsHold`): a review that rests on Squads matches opens only while Squads' own reading of the matches
+ * averaged leans to an engine (above 0). The reason it's held, or null: it opens. It always opens when the other modes' matches are at the bar
+ * by themselves, or when the reading can't be made (a match with no counts kept, too few picks): a missing reading protects nobody.
+ * `matches` newest first, already in the window.
+ */
+export function squadsHold(matches: readonly LevelInput[], lv: Levels = FAIRPLAY.levels): string | null {
+  if (!lv.squadsHold) return null;
+  const read = matches.filter((m) => m.counted >= lv.reviewCounted).slice(0, lv.windowMatches);
+  const squads = read.filter((m) => m.squads !== undefined);
+  if (!squads.length || atReview(reviewAverage(read.filter((m) => m.squads === undefined), lv), lv)) return null;
+  const kept = squads.flatMap((m) => (m.squads ? [{ at: m.at, tally: m.squads }] : []));
+  const lean = kept.length < squads.length ? null : squadsLean(kept);
+  if (lean === null || !(lean <= 0)) return null;
+  return `${HELD_LINE}: ${averageLine(reviewAverage(read, lv), lv)}, but pick by pick their ${kept.length} Squads matches there don't lean to an engine (evidence ${lean})`;
 }
 
 /** A player's average (reviewAverage): over how many matches, and how many of them at the watch bar (`high`). */

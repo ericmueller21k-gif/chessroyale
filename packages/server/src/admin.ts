@@ -11,14 +11,14 @@
  */
 import { STILL_POOLED } from "./fairplay-pool.ts";
 import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, controlLabel, duelControl, isTowerItem, towerItem } from "@chessroyale/core";
-import { ROOM_LINE, atBanBar, atReview, averageLine, crowdRate, looksHuman, nearBest, skipReason, duelLevel, inWords, playerLevel, reviewAverage, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
+import { HELD_LINE, ROOM_LINE, atBanBar, atReview, averageLine, crowdRate, looksHuman, nearBest, skipReason, duelLevel, inWords, playerLevel, reviewAverage, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, randomToken, sha256, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { clausHoldOf, holdOf, releaseClausHold, releaseHold, voidClausHold, voidHold, type ClausHold } from "./santa-match.ts";
 import { GOLDEN_PRESENT } from "./snowman-quest.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
-import { ROOM_ONLY, LINK_LIVE, OLDER_REVIEW, PLACE_LINE, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
+import { HELD_SAID, ROOM_ONLY, LINK_LIVE, OLDER_REVIEW, PLACE_LINE, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { fileNow, fileOf, type StoredFile } from "./fairplay-file.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
@@ -499,9 +499,12 @@ export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
   const pool = await poolRelease(sql);
   const human = pool.suggest;
   const long = (await longPooled(sql, now)).map((p) => p.userId);
+  // (Reviews Squads' own reading held back, anticheat squadsHold: the players still on watch.)
+  const held = (await sql.all<{ user_id: string }>(`SELECT DISTINCT l.user_id FROM fairplay_cases c JOIN fairplay_log l ON l.user_id = c.user_id WHERE c.status = 'watch' AND l.at >= ? AND ${HELD_SAID("l")} ORDER BY l.user_id`, now - DAY)).map((r) => r.user_id);
   return [
     `**Fair play:** boss results flagged: ${flags.flagged}${flags.fresh ? ` (${flags.fresh} new: ${some(fresh, flags.fresh)})` : ""} <${origin}/admin/fairplay?status=${BOSS_TAB}>.`,
     `Engine pool: ${pool.count}${pool.locked.length ? `; locked, for a person to review for a ban, ${pool.locked.length}: ${some(pool.locked)}` : ""}${long.length ? `; ${LONG.toLowerCase()}, no lock, for a person to decide, ${long.length}: ${some(long)}` : ""}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
+    ...(held.length ? [`Squads reviews held back in the last day: ${held.length}: ${some(held)}.`] : []),
     `${await duelDigestLine(sql, now)} <${origin}/admin/fairplay?status=1v1>`,
   ].join(" ");
 }
@@ -1351,7 +1354,7 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
   }
   const inWindow = d.matches.filter((m) => m.playedAt > Math.max(since, now - lv.windowDays * 86_400_000));
   const recent = inWindow.slice(0, lv.windowMatches);
-  const verdict = playerLevel(inWindow.map((m) => ({ ...m.summary, score: m.score, perf: m.perf, counted: m.counted, at: m.playedAt })), now, lv);
+  const verdict = playerLevel(inWindow.map((m) => ({ ...m.summary, score: m.score, perf: m.perf, counted: m.counted, at: m.playedAt, ...(m.mode === "squads" ? { squads: m.summary.tally ?? null } : {}) })), now, lv);
   if (verdict.level !== "none") {
     const one = Math.max(0, ...recent.map((m) => m.score));
     const read = reviewAverage(inWindow, lv);
@@ -1361,8 +1364,11 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
         : one >= lv.watch
           ? `${recent.length === 1 ? "one match" : `the strongest of ${recent.length}`} scored ${one}, ${timesBar(one, lv.watch, "watch")}${verdict.reasons.filter((r) => r.startsWith(ROOM_LINE)).map((r) => `; ${r}`).join("")}`
           : verdict.reasons.filter((r) => r.startsWith(ROOM_LINE)).join("; ");
-    said.push(`Matches: ${line}${verdict.level === "ban" ? `${line ? "; " : ""}past the engine pool's bar (${verdict.reasons.join("; ")})` : ""}.`);
+    const back = verdict.held ? `; ${verdict.reasons.find((r) => r.startsWith(HELD_LINE))}` : "";
+    said.push(`Matches: ${line}${back}${verdict.level === "ban" ? `${line ? "; " : ""}past the engine pool's bar (${verdict.reasons.join("; ")})` : ""}.`);
   }
+  const heldBack = d.log.filter((l) => l.at > since && l.by === "detection" && l.reason?.startsWith(HELD_LINE)).length;
+  if (heldBack) said.push(`A review was held back after ${heldBack} ${heldBack === 1 ? "match" : "matches"} since the last decision.`);
   if (flag?.status === "flagged") said.push(flag.numbers ? `Boss battles: won ${flag.numbers.wins} of ${flag.numbers.battles}, where an honest player their strength expects about ${flag.numbers.expected}.` : "Boss battles: flagged.");
   if (!said.length) said.push(since ? `Nothing in their games since the last decision (${when(since)}) is past a bar.` : "Nothing in their games is past a bar.");
   const reports = d.reports.filter((r) => r.at > since);

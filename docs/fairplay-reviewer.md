@@ -160,6 +160,8 @@ person. Clear when the deep-checked games read as a person's (misses outside the
 evidence rests on a handful of games. While a game's moves wait to be priced, the level stays where it was. A note "1 v 1: their level
 is back to none" means the priced games no longer read as an engine's: release them unless something else holds them.
 
+A log line "review held back" means the scores reached the review bar in Squads, and their picks read one by one didn't lean to an engine.
+
 **Watch** when it's neither: some evidence (one match above `watch`, deep matches high but on too few moves), or a
 pattern worth another look (look-aways on every hard move). Watch records their next matches in full and keeps the
 evidence while the case is open.

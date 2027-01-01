@@ -22,7 +22,7 @@
  * when the player was flagged or reported, and never deleted while their case is open (see purgeEvidence).
  */
 import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION, SERVER_LINES } from "@chessroyale/core";
-import { looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, ROOM_LINE, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
+import { HELD_LINE, looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, ROOM_LINE, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, googleLink, guardRefused, identityHashes, ratingAgain, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
 import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
@@ -1047,7 +1047,7 @@ export async function recordFairPlay(
   // match as its first try did, its own row left out.)
   const once = match.since !== undefined && match.lobby !== null;
   const history = await sql.all<HistoryRow>(
-    `SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ${once ? "AND NOT (lobby IS ? AND played_at >= ?)" : ""}
+    `SELECT id, perf, score, counted, played_at, summary, deep_done, mode FROM fairplay_matches WHERE user_id = ? ${once ? "AND NOT (lobby IS ? AND played_at >= ?)" : ""}
      ORDER BY played_at DESC, id DESC LIMIT ${FAIRPLAY.room.matches}`,
     userId,
     ...(once ? [match.lobby, match.since] : []),
@@ -1055,7 +1055,7 @@ export async function recordFairPlay(
   const rating = account.rating ?? null;
   const summary = matchSignals(match.moves, referenceStrength(history.slice(0, 10).map((h) => h.perf), rating));
   const c = await caseOf(sql, userId);
-  const inputs = [...levelInputs(history, await weighed(sql, userId, c)), { ...summary, at: now }];
+  const inputs = [...levelInputs(history, await weighed(sql, userId, c)), { ...summary, at: now, ...(match.mode === "squads" ? { squads: summary.tally ?? null } : {}) }];
   let verdict = playerLevel(inputs, now, lv);
   // (Released from the engine pool lately (FAIRPLAY.release.watchDays): a closer watch, every match kept and deep-checked at once.)
   const watched = account.resident !== 1 && (await onReleaseWatch(sql, userId, now, c));
@@ -1145,6 +1145,7 @@ interface HistoryRow {
   played_at: number;
   summary: string;
   deep_done: number | null;
+  mode: string;
 }
 
 /**
@@ -1188,6 +1189,7 @@ function releaseInput(h: HistoryRow, deepDone?: boolean): ReleaseInput {
     evidence: deep.evidence ?? 0,
     at: h.played_at,
     ...(deep.room ? { room: deep.room } : {}),
+    ...(h.mode === "squads" ? { squads: deep.tally ?? null } : {}),
     ...(deepDone === undefined ? {} : { deepDone }),
     ...(deep.deepExact === undefined ? {} : { deepExact: deep.deepExact }),
     ...(deep.deepTop3 === undefined ? {} : { deepTop3: deep.deepTop3 }),
@@ -1225,7 +1227,7 @@ async function poolNewAccount(sql: Sql, userId: string, now: number): Promise<bo
 /** The new-account rule's reason to pool this account now (its first FAIRPLAY.pool.newGames matches since the case's last decision), or null. */
 async function newAccountPoolReason(sql: Sql, userId: string, c: Case | null): Promise<string | null> {
   const first = await sql.all<HistoryRow>(
-    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ORDER BY played_at, id LIMIT ?",
+    "SELECT id, perf, score, counted, played_at, summary, deep_done, mode FROM fairplay_matches WHERE user_id = ? ORDER BY played_at, id LIMIT ?",
     userId,
     FAIRPLAY.pool.newGames,
   );
@@ -1242,7 +1244,7 @@ export function wouldHave(verdict: LevelVerdict): "watch" | "review" | "pool" | 
 /** A player's level from their stored matches now (since the case's last decision), acting on nothing. */
 async function levelNow(sql: Sql, userId: string, c: Case | null, now: number): Promise<LevelVerdict> {
   const history = await sql.all<HistoryRow>(
-    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT ?",
+    "SELECT id, perf, score, counted, played_at, summary, deep_done, mode FROM fairplay_matches WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT ?",
     userId,
     FAIRPLAY.room.matches,
   );
@@ -1262,6 +1264,12 @@ function aimOf(verdict: LevelVerdict): CaseStatus | undefined {
 const ACTED = { watch: "watch", review: "review", pool: "pool", banned: "ban" } as Record<CaseStatus, Acted>;
 const caseRank = (s: CaseStatus | undefined): number => (s === "banned" ? 4 : s === "pool" ? 3 : s === "review" ? 2 : s === "watch" ? 1 : 0);
 
+/** SQL over a log row `l`: detection's line for a review held back (anticheat squadsHold). */
+export const HELD_SAID = (l: string) => `(${l}.by = 'detection' AND substr(${l}.reason, 1, ${HELD_LINE.length}) = '${HELD_LINE}')`;
+/** Whether the log already says a review was held back since their newest match (the deep re-check reads the same matches again). */
+const heldSaid = async (sql: Sql, userId: string): Promise<boolean> =>
+  !!(await sql.first(`SELECT 1 AS n FROM fairplay_log l WHERE l.user_id = ?1 AND ${HELD_SAID("l")} AND l.at >= (SELECT MAX(played_at) FROM fairplay_matches WHERE user_id = ?1)`, userId));
+
 /**
  * What detection does with a level, as far as FAIRPLAY.enforcement allows: "watch" only records (a watch case, its
  * log saying what the level would have done), "review" also opens reviews, "pool" sends a ban-level player to the engine pool
@@ -1280,8 +1288,11 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
   }
   if (verdict.level === "none") return "none";
   const mode = FAIRPLAY.enforcement as Enforcement;
-  const why = verdict.reasons.join("; ");
+  // (A review held back, squadsHold: said once a match, and only where there's a review to hold. An open one waits for a person as it is.)
+  const held = verdict.held && pooled && (pooled.status === "review" || pooled.status === "pool" || (pooled.status === "watch" && (await heldSaid(sql, userId))));
+  const why = verdict.reasons.filter((r) => !(held && r.startsWith(HELD_LINE))).join("; ");
   if (verdict.level === "watch" || mode === "watch") {
+    if (held && !why) return "watch";
     // (The room record says the same after every match while it stands: one line a day on an open case.)
     if (verdict.path === "room" && pooled && OPEN.includes(pooled.status) && (await sql.first(`SELECT 1 AS n FROM fairplay_log rl WHERE rl.user_id = ? AND rl.at > ? AND ${ROOM_SAID("rl")}`, userId, now - DAY))) return "watch";
     await raiseCase(sql, userId, "watch", "detection", verdict.level === "watch" ? why : `level ${verdict.level}, not acted on (watch only): ${why}`, now);
@@ -1333,7 +1344,7 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
   const pool = await adoptPool(sql, userId, c.updated_at, now);
   if (!pool || pool.lockedAt !== null) return "none";
   const rows = await sql.all<HistoryRow>(
-    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 200",
+    "SELECT id, perf, score, counted, played_at, summary, deep_done, mode FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 200",
     userId,
     pool.since,
   );
@@ -1350,7 +1361,7 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
   if (pool.mode !== "crowd" || pool.again) return "none";
   const look = FAIRPLAY.release.lookAt;
   const first = await sql.all<HistoryRow>(
-    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at, id LIMIT ?",
+    "SELECT id, perf, score, counted, played_at, summary, deep_done, mode FROM fairplay_matches WHERE user_id = ? AND played_at > ? ORDER BY played_at, id LIMIT ?",
     userId,
     pool.since,
     look,

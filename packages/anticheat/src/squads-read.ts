@@ -1,5 +1,5 @@
 /**
- * Squads' own reading (pure: no database, no clock; logged only, nothing acts on it): a person's picks over their Squads matches against an
+ * Squads' own reading (pure: no database, no clock; the full file shows it, and fairplay.ts squadsHold keeps a review from opening by it): a person's picks over their Squads matches against an
  * honest person of any strength, and against somebody who takes an engine's move in a share of them. Squads has no crowd to measure a pick
  * against, and its picks are deleted after a few days (FAIRPLAY.evidenceDaysUnflagged), so each match keeps one small tally, which is all
  * the reading needs: how often each kind of position got each kind of pick. The chances are 1 v 1's own (FAIRPLAY.duel `honest`, `cheat`),
@@ -28,7 +28,7 @@ const SHAPES = [
 ] as const;
 
 /** An honest person's and an engine user's chances of each pick in each kind of position, at every level. */
-const CHANCES = SQUADS_READ.levels.map((level) =>
+const chancesOf = () => SQUADS_READ.levels.map((level) =>
   SHAPES.flatMap((s) => {
     const h = duelHonest(s, duelExpected(level));
     const c = duelCheat(s);
@@ -38,6 +38,8 @@ const CHANCES = SQUADS_READ.levels.map((level) =>
     return h.map((p, i) => ({ h: p, e: e[i]! }));
   }),
 );
+/** (Made at the first read: fairplay.ts reads this file, and the chances come from a file that reads fairplay.ts.) */
+let chances: ReturnType<typeof chancesOf> | undefined;
 
 /**
  * The evidence of 9 counts (the log of how much likelier an engine user is than an honest person): the average over the engine shares and
@@ -45,7 +47,7 @@ const CHANCES = SQUADS_READ.levels.map((level) =>
  * honest story, an honest person of any level reads 20 to 1 or more at most once in 20, if the chances are right.
  */
 export function squadsEvidence(counts: readonly number[], top = Infinity): number {
-  const at = CHANCES.filter((_, i) => i === 0 || SQUADS_READ.levels[i]! <= top);
+  const at = (chances ??= chancesOf()).filter((_, i) => i === 0 || SQUADS_READ.levels[i]! <= top);
   const fit = (p: number) => at.map((c) => counts.reduce((t, n, i) => t + (n ? n * Math.log((1 - p) * c[i]!.h + p * c[i]!.e) : 0), 0));
   const honest = Math.max(...fit(0));
   const logs = SQUADS_READ.shares.flatMap(fit);
@@ -84,4 +86,13 @@ export function squadsReading(matches: readonly SquadsMatchTally[], top?: number
     to: Math.max(...xs.map((m) => m.at)),
     said: `In ${xs.length} Squads matches, ${near} of ${moves} picks were the engine's best or as good: ${times < 2 ? "that fits an honest player as well as an engine user" : `${many} times ${than}`}.`,
   };
+}
+
+/**
+ * The same evidence for the review's rule (fairplay.ts squadsHold), or null where it can't be made: too few matches or picks, or fewer than
+ * `minPicks` of them from move 15 on, where the smaller of the two readings would be 0 for want of moves.
+ */
+export function squadsLean(matches: readonly SquadsMatchTally[]): number | null {
+  const later = matches.reduce((t, m) => t + m.tally.slice(9).reduce((a, n) => a + n, 0), 0);
+  return later < SQUADS_READ.minPicks ? null : (squadsReading(matches)?.evidence ?? null);
 }
