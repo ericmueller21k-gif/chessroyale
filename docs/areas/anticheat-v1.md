@@ -12,22 +12,21 @@ What happens to someone who uses an engine in ranked 1 v 1. Each step was seen o
 3. **Moved.** Two games in a row past the bar (or 3 to 6 past theirs) put them in the silent pool, usually before their third game.
 4. **In the pool** they meet only other moved players and our practice players. Public leaderboards leave them out, and their own copy still shows
    them. XP and coins stay the same.
-5. **The prize hold.** A Weekly Cup prize won by a moved player waits, and the others are paid. Until all are paid every winner reads "Checking".
+5. **The prize hold.** A moved player's Weekly Cup prize waits while the others are paid. Until all are paid every winner reads "Checking".
 6. **The lock.** Still on an engine in the pool, past twice the usual bars: they stay until a person decides.
-7. **The way out.** Pool games that read as a person's let them go: at least 4 games and 30 counted moves, 7 to 1 for a person. Their 1 v 1 record
-   from before goes back.
+7. **The way out.** Pool games that read as a person's (4 or more, 30 counted moves, 7 to 1) let them go, with their old 1 v 1 record back.
 
 Nothing a player can read says any of this. The test compares every answer and message the cheaters got with the honest players'.
 
 ## What waits for a person
 
-Every step above happens by itself. These wait for a person: every ban and appeal; every Weekly Cup's sign-off (nothing is paid without it); a moved player
-neither locked nor released after 20 read pool games or 14 days ("Needs you" lists them); anyone moved by a person, or moved again within 90
-days of a release.
+Every step above happens by itself. These wait for a person: every ban (but a new account made to get around one) and every appeal; every
+Weekly Cup's sign-off, as nothing is paid without it; a moved player neither locked nor released after 20 read pool games or 14 days ("Needs
+you" lists them); anyone moved by a person, or moved again within 90 days of a release.
 
 ## The numbers
 
-On 114 real people's games with an engine's moves put in, by the two-game rule (`packages/sim/scripts/anticheat-real/`).
+On 114 real people's games with an engine's moves put in, by the two-game rule (`packages/sim/scripts/anticheat-real/`):
 
 | They play | Noticed after 1 | Moved by game 2 | By game 4 | By game 6 |
 |---|---|---|---|---|
