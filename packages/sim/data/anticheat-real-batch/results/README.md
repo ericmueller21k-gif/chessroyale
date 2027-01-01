@@ -13,7 +13,7 @@ Real games from Lichess's public database (June 2026, CC0), scored as our 1 v 1 
 Choose is `c1` and `c1b` together: 546 players, 16,380 sides, 16,084 good. 318 players have games in both, so join them by `p` and `n`.
 
 - `unlock/<reader>.txt`: each file's key, locked to one reader: the director, the lead, helper 3, the modes helper and the people helper. A new reader can be added without scoring again: any of them can lock the keys to the new public key.
-- `for-1v1/people-v1-300.sealed`: 300 of choose's 546 people, their first 12 good games each (3,600 sides), for the 1 v 1 helper's one test of version 1's second reading (Jan 1). Sealed to that helper's key alone; each line also has `tags`. `used-300.txt` lists who they are, by random number: after that test they're no longer unseen for a 1 v 1 rule. The other 246 still are.
+- `for-1v1/people-v1-300.sealed`: 300 of choose's 546 people, their first 12 good games each (3,600 sides), for the 1 v 1 helper's one test of version 1's second reading (Jan 1). Sealed to that helper's key alone; each line also has `tags`. `used-300.txt` lists who they are, by random number: after that test they're no longer unseen for a 1 v 1 rule. That helper hasn't been given the other 246.
 - `SHA256SUMS`: every file's checksum (`sha256sum -c SHA256SUMS`).
 
 **A line:** `p` the player, `n` the place among their games, rating, level, clock and result; `moves`, `think` (ms) and `clock` (s left) for every ply; `plies`, what the judge, Maia (`maia`) and the second engine (`other`, one player in three) said. The full types are `Planned`, `Line` and `Ply` in `packages/sim/scripts/anticheat-people/score.ts`. `{p, n, error}` is a game that couldn't be read: skip it.
