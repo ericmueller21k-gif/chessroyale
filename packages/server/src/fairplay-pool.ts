@@ -18,6 +18,8 @@ import { stmt, type Sql, type Stmt } from "./accounts.ts";
 
 /** How a person's (or the automatic) decision that takes a case out of the engine pool starts its log line (fairplay.ts RELEASE_WATCH reads it). */
 export const RELEASED = "released from the engine pool";
+/** What the log's line starts with once a pooled player has played `release.personAfterGames` read pool games with no lock or release. */
+export const STILL_POOLED = "still pooled after";
 
 /** A ranked 1 v 1 record as it stood when they were pooled. */
 export interface PoolSnap {
@@ -107,6 +109,18 @@ export async function adoptPool(sql: Sql, userId: string, since: number, now: nu
 /** The level a pooled player's pool games are read at, set once (the first pool game to settle sets it). */
 export async function setPoolLevel(sql: Sql, userId: string, level: number, above: boolean): Promise<void> {
   await sql.run("UPDATE anticheat_pool SET level = ?, above = ? WHERE user_id = ? AND level IS NULL", level, above ? 1 : 0, userId);
+}
+
+/** Logs, once a stay, that a pooled player's games have settled nothing either way (`games` read): a person looks (admin.ts longPooled). */
+export async function notePooled(sql: Sql, userId: string, since: number, games: number, now: number): Promise<void> {
+  await sql.run(
+    `INSERT INTO fairplay_log (user_id, at, action, by, reason) SELECT ?1, ?2, 'note', 'anticheat', ?3
+     WHERE EXISTS (SELECT 1 FROM anticheat_pool WHERE user_id = ?1 AND locked_at IS NULL) AND NOT EXISTS (SELECT 1 FROM fairplay_log WHERE user_id = ?1 AND at >= ?4 AND reason LIKE '${STILL_POOLED}%')`,
+    userId,
+    now,
+    `${STILL_POOLED} ${games} games read, neither locked nor released: a person decides`,
+    since,
+  );
 }
 
 /** Locks a pooled player: pooled until a person removes them, their own moves no longer scored. Whether it locked them now. */

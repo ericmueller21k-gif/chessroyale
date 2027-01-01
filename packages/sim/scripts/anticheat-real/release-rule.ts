@@ -4,10 +4,10 @@
  * some games, and an engine's 2nd or 3rd choice on a share. The least sure of them is the answer, so a release must beat each one.
  */
 import { duelGameLevel, duelLevel, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
-import { FAIRPLAY } from "@chessroyale/core";
+import { BEFORE, NO_GUARD } from "./before.ts";
 import { counted, valued } from "./adding-read.ts";
 
-const D = FAIRPLAY.duel;
+const D = NO_GUARD;
 const SHARE = 0.3;
 const SOME = 1 / 3;
 const NEARLY = 0.9;
@@ -62,8 +62,8 @@ export type StayRule = (newestFirst: readonly StayGame[], rating: number | null)
 type ReadRule = (newestFirst: readonly Read[], rating: number | null) => boolean;
 const sum = (gs: readonly Read[], f: (t: Toward) => number) => gs.reduce((t, g) => t + f(g.toward), 0);
 const today: ReadRule = (gs, r) => {
-  const solid = gs.filter((g) => g.toward.counted >= FAIRPLAY.anticheat.release.minCounted).slice(0, FAIRPLAY.anticheat.release.games);
-  return solid.length >= FAIRPLAY.anticheat.release.games && cleanStay(solid, r);
+  const solid = gs.filter((g) => g.toward.counted >= BEFORE.release.minCounted).slice(0, BEFORE.release.games);
+  return solid.length >= BEFORE.release.games && cleanStay(solid, r);
 };
 const moves = (m: number, games: number): ReadRule => (gs, r) => gs.length >= games && sum(gs, (t) => t.counted) >= m && cleanStay(gs, r);
 /** `all`: every account has to be beaten by `bar`, else only the engine on a share of the moves. */

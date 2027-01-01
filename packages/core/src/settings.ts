@@ -7843,28 +7843,25 @@ export const FAIRPLAY = {
   anticheat: {
     /**
      * The lock (Eric, Dec 2: "if they continue to cheat, and reach the next threshold of near certainty, they are stuck there forever unless
-     * manually removed even if they turn it off"): their ranked 1 v 1 pool games read at `lockTimes` times 1 v 1's review bars (duel
-     * `fast.one`, `fast.two`, `levels.review`, `second.review`, `above.review.start`, `above.deep.start`; core anticheat duelLockSettings), at the rating
-     * they had when pooled. Locked: pooled until a person removes them, and their own moves no longer scored (Eric: "it's effectively a
-     * black hole for them at that point"). 2: 0 of 18,000 honest players locked with theory skipped, 74% of pooled engine users still
-     * cheating there locked (median 9 pool games, real games' length; 92% in 4 with the bank's games whole); 2.5 if a run shows an honest
-     * player locked at 2. Past Maia's range only the starting
-     * bars double, not the step per game (2 × start + step × (k − 1) over k games: 1.43 times the review bar at 10), as the sim measured.
-     * A crowd pooling's lock: a pool match at the crowd's ban level again (server fairplay.ts).
+     * manually removed even if they turn it off"): closes on somebody whose engine plays nearly every move of their pool games. Their
+     * ranked 1 v 1 pool games of the last `duel.windowDays`, `games` or more with moves read, against a person at the rating they had when
+     * pooled: an engine on `share` of the moves is `evidence` (a log-likelihood) likelier, `later` of it from the moves after each game's
+     * first `after` counted ones, so a prepared opening can't close it. Locked: pooled until a person removes them, and their own moves no
+     * longer scored (Eric: "it's effectively a black hole for them at that point"). A crowd pooling's lock: a pool match at the crowd's ban
+     * level again (server fairplay.ts). Until Jan 2027: 2 times 1 v 1's review bars.
      */
-    lockTimes: 2,
+    lock: { share: 0.9, evidence: 12, games: 3, after: 8, later: 4 },
     /**
-     * 1 v 1's automatic release (Eric, Dec 2: "7-10 is fine"), for a player 1 v 1 pooled: their newest `games` solid ranked 1 v 1 pool
-     * games (each with `minCounted` counted moves or more and read by the deep check) below watch together at the rating they had when
-     * pooled; nothing of theirs waiting for prices or the deep check. Shorter games are passed over (the #1139 review's M2: 68% of
-     * real sides are short, reports/duel-short-games.md), so losing or resigning quickly never counts and never gets in the way (the
-     * sim's release gamers). 10 sent the fewest honest players to a person (59 against 111 at 7 with real games' length), for about 2 days
-     * more in the pool: honest players were released after a median 30 pool games (6 days), theory skipped (reports/anticheat-pool.md). On
-     * release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
-     * games read for it (the server's query and the sim's memory), enough that 10 solid ones are among them about 99.5% of the time at
-     * that share (40: 82%).
+     * 1 v 1's automatic release, for a player 1 v 1 pooled: their ranked 1 v 1 pool games since the pooling say a person's moves and not an
+     * engine's. Over `games` or more games with moves read and `moves` or more counted moves in all, a person is `evidence` likelier than
+     * each of three engine users (on `engine.share` of the moves, on every move of `engine.some` of the games, its 2nd or 3rd choice on
+     * `engine.share`), and the games are below watch together. Or the same on the moves after each game's first `after` alone, `later`
+     * likelier (a prepared opening doesn't hold anyone). Nothing of theirs waiting for prices or the deep check. Short games count for what
+     * they hold, so resigning quickly neither helps nor gets in the way. Still pooled after `personAfterGames` such games: a person looks.
+     * On release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
+     * games read for it. Until Jan 2027: the newest 10 games of 12 counted moves or more, below watch together.
      */
-    release: { games: 10, minCounted: 12, read: 60 },
+    release: { games: 4, moves: 30, evidence: 2, after: 4, later: 3.5, engine: { share: 0.3, some: 1 / 3 }, personAfterGames: 20, read: 60 },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
     /**
@@ -8221,6 +8218,12 @@ export const FAIRPLAY = {
     // 1,834 clean games was 5.8, and a tail fitted past their 90th percentile gives 0.4 per 1,000 reviewed over 30 games at these bars and
     // the run's 14. reports/anticheat-real.md, "The bars".)
     fast: { one: 8, two: 11, minCounted: 12 },
+    /**
+     * The later moves must agree (Jan 1): a review stands only when the counted moves after each game's first `after` say an engine by
+     * themselves, `evidence` (a log-likelihood) or more over the newest 1 to `windowGames` games; otherwise it's a watch. First moves can
+     * be prepared at home. docs/decisions/2027-01-01-duel-pool-rules.md.
+     */
+    guard: { after: 4, evidence: 4 },
     /**
      * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
      * at flagging for cheaters if we can't actually do it, and it needs to be quick"): a game there is measured against a weaker person

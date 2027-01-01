@@ -9,12 +9,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelCheat, duelHumanClasses, duelOutcome, duelSecondChances, duelSkip, type DuelMove } from "@chessroyale/anticheat";
+import { NO_GUARD } from "./before.ts";
 import { CACHE, fnv1a } from "./common.ts";
 import { allMoves, gameInput, ranked, replaced, replay } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { addedEvidence, gameSum, type Adding, type Valued } from "./choice-model.ts";
 
-const D = FAIRPLAY.duel;
+/** What these readings are set beside: 1 v 1's rules before the guard (before.ts). */
+const D = NO_GUARD;
 export const READS: Record<string, Adding> = {
   "one number": { sigma: 0, other: false, some: false, prepared: false },
   "+ 2nd/3rd": { sigma: 0, other: true, some: false, prepared: false },
@@ -97,7 +99,7 @@ interface Out {
 const TODAY = "today's paths, bars moved";
 function readAll(p: Person, moves: Moves): Out {
   const vs = p.games.map((g, i) => counted(moves[i]!).map((m) => valued(m, g.side.level)));
-  const r = replay(p.games.map((g, i) => gameInput(g.side, moves[i]!)));
+  const r = replay(p.games.map((g, i) => gameInput(g.side, moves[i]!)), NO_GUARD);
   return {
     shipped: r.review,
     ev: {

@@ -479,6 +479,39 @@ export function duelReviewRatios(g: DuelGameRead, d: DuelSettings = FAIRPLAY.due
     .map((m) => ({ ...duelMoveRatio({ ...m, human: m.humanTop }, t.level, d), above: t.above, anchored: false }));
 }
 
+/**
+ * A game's counted, priced moves after its first `after` counted ones, as a review reads them (an anchored game at the top of their rating,
+ * so an honest improver's rating trailing them counts against nobody): how much likelier each is from an engine user than from the person
+ * (`first`: the engine's best, the main check; `other`: its 2nd or 3rd choice), and whether it's a critical moment.
+ */
+export function duelSaid(g: DuelGameRead, after = 0, d: DuelSettings = FAIRPLAY.duel): { first: number; other: number; crit: boolean }[] {
+  const top = duelReviewTop(g, d);
+  const level = top?.level ?? duelGameLevel(g, d);
+  return countedMoves(g)
+    .slice(after)
+    .flatMap((m) => {
+      const human = top ? m.humanTop : m.human;
+      if (!human) return [];
+      const at = { ...m, human };
+      const r = duelMoveRatio(at, level, d);
+      return [{ first: r.ratio, other: duelSecondRatio(at, level, d) ?? r.ratio, crit: r.crit }];
+    });
+}
+
+/**
+ * Whether the later moves say an engine by themselves (`guard`): each game's moves after its first `guard.after` counted ones (duelSaid),
+ * over the newest 1 to all of `games` (newest first), by the main check's evidence or the 2nd/3rd check's. A game's first moves can be
+ * prepared, so nobody reaches review on them alone.
+ */
+export function duelLaterAgrees(games: readonly DuelGameRead[], d: DuelSettings = FAIRPLAY.duel): boolean {
+  const said: ReturnType<typeof duelSaid> = [];
+  for (const g of games) {
+    said.push(...duelSaid(g, d.guard.after, d));
+    if (duelMixture(said.map((m) => ({ ratio: m.first, crit: m.crit }))).evidence >= d.guard.evidence || mixtureFit(said.map((m) => m.other)).evidence >= d.guard.evidence) return true;
+  }
+  return false;
+}
+
 /** Mistakes made against those a person at the level makes, over some moves: the count, the expected count and how far apart (a z-score). */
 export function duelMistakes(rs: readonly DuelRatio[]): { made: number; expected: number; z: number | null } {
   const made = rs.filter((r) => r.outcome === 2).length;
@@ -1177,8 +1210,13 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   // (Hard finds and timing never flag while their bars are null (Dec 2: shown to a person as facts; the #1155 review's S2).)
   const findsWatch = solidIn && d.finds.watch !== null && rareFinds.z !== null && rareFinds.expected >= d.finds.minExpected && rareFinds.z >= d.finds.watch;
   const timingWatch = d.timing.watch !== null && timing.score >= d.timing.watch;
-  const base: DuelLevel = decided === "none" && lied ? "watch" : decided;
-  const level: DuelLevel = base === "review" || secondReview ? "review" : base === "watch" || secondWatch || findsWatch || timingWatch ? "watch" : "none";
+  // (A review stands only when the later moves agree on the read that made it (`guard`); otherwise it's a watch.)
+  const agreed = (x: ReturnType<typeof readGames>) => duelLaterAgrees(x.read, d);
+  const inReview = inR.inLevel === "review" || secondReview;
+  const pastReview = aboveR.aboveLevel === "review";
+  const stands = (inReview && agreed(inR)) || (pastReview && agreed(aboveR));
+  const guarded = (inReview || pastReview) && !stands;
+  const level: DuelLevel = stands ? "review" : decided !== "none" || lied || guarded || secondWatch || findsWatch || timingWatch ? "watch" : "none";
   // (The level's strongest reason, each against its own bar at that level, for the review page's order: the #1155 review's S1, so a
   // review by the 2nd/3rd check with no main evidence doesn't sit at the bottom of the list.)
   const strongest = strongestReason(level, { inR, aboveR, second, solidIn, solidRev, rareFinds, timing, disputes }, d);
@@ -1285,6 +1323,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     ...(timingWatch
       ? [`their timing reads as a relay: score ${timing.score} over ${timing.moves} moves (the bar ${d.timing.watch}, a watch only: a bad connection or a slow phone changes timing too)`]
       : []),
+    ...(guarded ? [`past a review's bar on their games' first moves: the moves after the first ${d.guard.after} counted ones don't read as an engine's by themselves (the bar ${d.guard.evidence}), so a watch`] : []),
     ...(lied ? [`their device's numbers differed from our program's on the same build in games against ${disputes} different opponents`] : []),
     `facts for a person, never scored: strength ${perf ?? "?"} against ${expected ?? "?"} for their rating; results ${points} of ${rated.length} against ${signals.expectedPoints} expected${z === null ? "" : ` (z ${z})`}; rating ${signals.from ?? "?"} to ${signals.to ?? "?"} over their last ${h.anchor.games} games; ${mistakes.made} mistakes against ${mistakes.expected} a person at their level makes${mistakes.z === null ? "" : ` (z ${mistakes.z})`}; ${away} page switches while moving${disputes && !lied ? `; their device's numbers differed from our program's on the same build in games against ${disputes} different opponents` : ""}`,
   ];

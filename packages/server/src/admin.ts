@@ -9,6 +9,7 @@
  * Every decision goes in the case's log with who made it ("admin:<email>" or "reviewer") and why. The reviewer never
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
+import { STILL_POOLED } from "./fairplay-pool.ts";
 import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, controlLabel, duelControl, isTowerItem, towerItem } from "@chessroyale/core";
 import { atBanBar, crowdRate, looksHuman, nearBest, skipReason, duelLevel, playerLevel, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
@@ -146,13 +147,15 @@ const POOLED_SINCE = (c: string) =>
 
 /**
  * Nobody sits pooled forever (Fable 2, FAIRPLAY.anticheat.personAfterDays), SQL over a case row `c`: pooled with no lock since `cutoff` or
- * before, the account still there. A person decides (never an automatic release): the review page's own block, counted in the digest. An
+ * before, or `release.personAfterGames` read 1 v 1 pool games into it (fairplay-pool.ts notePooled), the account still there. A person decides (never an automatic release): the review page's own block, counted in the digest. An
  * account deleted while pooled isn't one: its case is kept only so a new account with its identity goes back in (account-data.ts), with no
  * one to decide for (the #1169 review's S5).
  */
 const LONG_POOLED = (c: string, cutoff: number) =>
-  `(${c}.status = 'pool' AND EXISTS (SELECT 1 FROM users lu WHERE lu.id = ${c}.user_id) AND NOT EXISTS (SELECT 1 FROM anticheat_pool ap WHERE ap.user_id = ${c}.user_id AND ap.locked_at IS NOT NULL) AND ${POOLED_SINCE(c)} <= ${Math.floor(cutoff)})`;
+  `(${c}.status = 'pool' AND EXISTS (SELECT 1 FROM users lu WHERE lu.id = ${c}.user_id) AND NOT EXISTS (SELECT 1 FROM anticheat_pool ap WHERE ap.user_id = ${c}.user_id AND ap.locked_at IS NOT NULL) AND (${POOLED_SINCE(c)} <= ${Math.floor(cutoff)} OR EXISTS (SELECT 1 FROM fairplay_log sp WHERE sp.user_id = ${c}.user_id AND sp.at >= ${POOLED_SINCE(c)} AND sp.reason LIKE '${STILL_POOLED}%')))`;
 const longCutoff = (now: number) => now - FAIRPLAY.anticheat.personAfterDays * DAY;
+
+const LONG = `Pooled ${FAIRPLAY.anticheat.personAfterDays} days or ${FAIRPLAY.anticheat.release.personAfterGames} games`;
 
 /** One of longPooled's players. */
 export interface LongPooled {
@@ -485,10 +488,9 @@ export async function fairPlayDigest(sql: Sql, now: number): Promise<string> {
   const pool = await poolRelease(sql);
   const human = pool.suggest;
   const long = (await longPooled(sql, now)).map((p) => p.userId);
-  const days = FAIRPLAY.anticheat.personAfterDays;
   return [
     `**Fair play:** boss results flagged: ${flags.flagged}${flags.fresh ? ` (${flags.fresh} new: ${some(fresh, flags.fresh)})` : ""} <${origin}/admin/fairplay?status=${BOSS_TAB}>.`,
-    `Engine pool: ${pool.count}${pool.locked.length ? `; locked, for a person to review for a ban, ${pool.locked.length}: ${some(pool.locked)}` : ""}${long.length ? `; pooled ${days} days or more with no lock, for a person to decide, ${long.length}: ${some(long)}` : ""}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
+    `Engine pool: ${pool.count}${pool.locked.length ? `; locked, for a person to review for a ban, ${pool.locked.length}: ${some(pool.locked)}` : ""}${long.length ? `; ${LONG.toLowerCase()}, no lock, for a person to decide, ${long.length}: ${some(long)}` : ""}${human.length ? `; ${RELEASE_LINES.suggest.replace("Looks", "looks")} ${human.length}: ${some(human)}` : ""} <${origin}/admin/fairplay?status=pool>.`,
     `${await duelDigestLine(sql, now)} <${origin}/admin/fairplay?status=1v1>`,
   ].join(" ");
 }
@@ -1003,7 +1005,7 @@ function poolSection({ rows: pool, ids, suggest = [] }: { rows: PoolRow[]; ids: 
   const size = FAIRPLAY.pool.exportPage;
   const files = ids.length ? Array.from({ length: Math.ceil(ids.length / size) }, (_, f) => `<a href="/admin/fairplay/pool.json${f ? `?after=${encodeURIComponent(ids[f * size - 1]!)}` : ""}">${f * size + 1}–${Math.min(ids.length, (f + 1) * size)}</a>`).join(" · ") : "";
   return `<h2>Engine pool (${ids.length})</h2>
-<p class="muted">HunChess AntiCheat's silent pool: 1 v 1's review level; the crowd's ban level on two matches or more (one opens a review); or a new account with ${FAIRPLAY.pool.newHits} of its first ${FAIRPLAY.pool.newGames} matches at the one-match ban bar. They meet only each other, residents (1 v 1, as soon as anyone would) or bots, in every queue, and see nothing different. Their 1 v 1 pool games are deep-checked first: past ${FAIRPLAY.anticheat.lockTimes} times the review bars, or a pool match at the crowd's ban level, they're <b>locked</b> (only a person takes them out; their own moves are no longer scored). Pooled by 1 v 1, they're released on their own after ${FAIRPLAY.anticheat.release.games} pool games of ${FAIRPLAY.anticheat.release.minCounted}+ counted moves that read clean together (shorter ones passed over); pooled by the crowd, if their first ${FAIRPLAY.release.lookAt} pool matches look human now (one look; after it, "Release?" below is yours); either way their 1 v 1 rating is put back. Pooled from a review, by evasion or before Dec 2, and a second pooling within ${FAIRPLAY.anticheat.againDays} days of a release, are for a person. Release puts them back in the usual queues (logged). Crowd and raid results are mostly against bots and bosses, so they never make a hint.${files ? ` Download (JSON, ${size} players a file): ${files}` : ""}${ids.length > pool.length ? ` The latest ${pool.length} are listed here.` : ""}</p>
+<p class="muted">HunChess AntiCheat's silent pool: 1 v 1's review level; the crowd's ban level on two matches or more (one opens a review); or a new account with ${FAIRPLAY.pool.newHits} of its first ${FAIRPLAY.pool.newGames} matches at the one-match ban bar. They meet only each other, residents (1 v 1, as soon as anyone would) or bots, in every queue, and see nothing different. Their 1 v 1 pool games are deep-checked first: an engine on nearly every move, or a pool match at the crowd's ban level, and they're <b>locked</b> (only a person takes them out; their own moves are no longer scored). Pooled by 1 v 1, they're released on their own once ${FAIRPLAY.anticheat.release.games} pool games or more, ${FAIRPLAY.anticheat.release.moves} counted moves in all, clearly say a person; neither after ${FAIRPLAY.anticheat.release.personAfterGames} games, and a person looks; pooled by the crowd, if their first ${FAIRPLAY.release.lookAt} pool matches look human now (one look; after it, "Release?" below is yours); either way their 1 v 1 rating is put back. Pooled from a review, by evasion or before Dec 2, and a second pooling within ${FAIRPLAY.anticheat.againDays} days of a release, are for a person. Release puts them back in the usual queues (logged). Crowd and raid results are mostly against bots and bosses, so they never make a hint.${files ? ` Download (JSON, ${size} players a file): ${files}` : ""}${ids.length > pool.length ? ` The latest ${pool.length} are listed here.` : ""}</p>
 ${suggest.length ? `<p><b class="cleared">${esc(RELEASE_LINES.suggest)}</b> ${suggest.length}: ${suggest.map((id) => `<a href="/admin/fairplay/case/${esc(id)}">${esc(id.slice(0, 8))}</a>`).join(" · ")}</p>` : ""}
 <div class="card scroll"><table><tr><th>Player</th><th>In since</th><th>Pooled by</th><th>Why</th><th>Rating</th><th>Games</th><th>Evidence</th><th>In the pool (W-L-D)</th><th></th></tr>
 ${pool.length ? pool.map(row).join("") : `<tr><td colspan="9" class="muted">Nobody is in the pool.</td></tr>`}</table></div>`;
@@ -1100,7 +1102,7 @@ function listPage(
 ${appeals.length ? `<h2>Appeals waiting (${appeals.length})</h2><div class="card scroll"><table><tr><th>When</th><th>Player</th><th>Appeal</th></tr>${appeals
     .map((a) => `<tr><td>${when(a.at)}</td><td><a href="/admin/fairplay/case/${esc(a.user_id)}">${esc(a.name)}</a></td><td class="wrap">${esc(a.text)}</td></tr>`)
     .join("")}</table></div>` : ""}
-${long.length ? `<h2>Pooled ${FAIRPLAY.anticheat.personAfterDays} days or more, no lock (${long.length}): a person decides</h2><div class="card scroll"><table><tr><th>Player</th><th>Pooled</th><th>Why</th></tr>${long
+${long.length ? `<h2>${LONG}, no lock (${long.length}): a person decides</h2><div class="card scroll"><table><tr><th>Player</th><th>Pooled</th><th>Why</th></tr>${long
     .slice(0, LONG_SHOWN)
     .map((p) => `<tr><td><a href="/admin/fairplay/case/${esc(p.userId)}">${esc(p.name)}</a></td><td>${p.days} days</td><td class="wrap">${esc(p.reason)}</td></tr>`)
     .join("")}${long.length > LONG_SHOWN ? `<tr><td colspan="3"><a href="/admin/fairplay?status=pool">${long.length - LONG_SHOWN} more: the pool tab</a></td></tr>` : ""}</table></div>` : ""}

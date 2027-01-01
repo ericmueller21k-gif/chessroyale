@@ -6,8 +6,9 @@
  *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/graph-read.ts tables <n>
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
+import { mulberry32 } from "@chessroyale/core";
 import { CACHE, fnv1a } from "./common.ts";
+import { NO_GUARD } from "./before.ts";
 import { gameInput, replay } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { agrees } from "./life-read.ts";
@@ -44,10 +45,10 @@ interface Line {
 /** GRAPH_ONLY=<kinds, ;>: just these, with how close each game brought them to a review (`near`, 1: there). */
 const ONLY = process.env.GRAPH_ONLY?.split(";");
 const NAME = ONLY ? "graph-only" : "graph";
-const D = FAIRPLAY.duel;
+const D = NO_GUARD;
 /** The strongest path's evidence over its own review bar. */
 function near(w: ReturnType<typeof gameInput>[]): number {
-  const v = duelLevel(w, w.at(-1)!.rating, w.at(-1)!.at + 1000);
+  const v = duelLevel(w, w.at(-1)!.rating, w.at(-1)!.at + 1000, D);
   const x = v.signals;
   return Math.max(0, x.solid >= D.minGames ? Math.max(x.reviewEvidence / D.levels.review, x.second.reviewEvidence / D.second.review) : 0, x.fast ? x.fast.evidence / x.fast.bar : 0, x.aboveRun ? x.aboveRun.evidence / x.aboveRun.bar : 0);
 }
@@ -73,7 +74,7 @@ async function part(i: number, n: number): Promise<void> {
         const g = each[t] ?? each[Math.floor(rnd() * each.length)]!;
         return { ...g, input: { ...g.input, at: at + t * 3_600_000, id: String(t) } };
       });
-      const r = replay(career.map((g) => g.input));
+      const r = replay(career.map((g) => g.input), D);
       const agreed: Line["agreed"] = Object.fromEntries(CUTS.map((c) => [c, null]));
       for (let t = r.review ?? GAMES; t < GAMES && CUTS.some((c) => agreed[c] === null); t++) {
         if (r.levels[t] !== "review") continue;

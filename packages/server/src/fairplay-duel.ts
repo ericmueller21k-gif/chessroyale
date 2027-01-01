@@ -27,7 +27,7 @@ import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, 
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
 import { LINKED_SQL, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
-import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
+import { adoptPool, lockPool, notePooled, setPoolLevel } from "./fairplay-pool.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
 import { counted } from "./query-count.ts";
 import { overloaded } from "./reads.ts";
@@ -1287,10 +1287,10 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
 }
 
 /**
- * A pooled player's ranked 1 v 1 pool games read again (HunChess AntiCheat; core anticheat poolRead; FAIRPLAY.anticheat): the lock past
- * `lockTimes` times the review bars (pooled until a person removes them; their own moves no longer scored from then), whoever pooled them;
- * or, for a player 1 v 1 pooled (the row's `mode`), the release after `release.games` solid, deep-checked pool games read clean together
- * (setCase undoes the pool's rating changes). A second pooling is never released on its own, and a locked player's games aren't read.
+ * A pooled player's ranked 1 v 1 pool games read again (HunChess AntiCheat; anticheat decide.ts poolRead; FAIRPLAY.anticheat): the lock on
+ * an engine at nearly every move (pooled until a person removes them; their own moves no longer scored from then), whoever pooled them;
+ * or, for a player 1 v 1 pooled (the row's `mode`), the release once their pool games say a person's moves and not an engine's (setCase
+ * undoes the pool's rating changes). Neither after `release.personAfterGames` games read: a person looks (notePooled). A second pooling is never released on its own, and a locked player's games aren't read.
  * Read at the rating they had when pooled. The newest `release.read` pool games since the pooling are read, however old, so short games
  * can be passed over and a player who plays rarely still gets out (the delta review's D1).
  */
@@ -1311,6 +1311,8 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
   if (read.action === "release") {
     return (await setCase(sql, userId, "watch", "anticheat", read.why, now, null, null, c)) === "set" ? "release" : "none";
   }
+  // (Only 1 v 1's own first pooling: the crowd's has its own rule, and a second one is a person's from the start.)
+  if (pool.mode === "1v1" && !pool.again && read.readable >= FAIRPLAY.anticheat.release.personAfterGames) await notePooled(sql, userId, pool.since, read.readable, now);
   return "none";
 }
 

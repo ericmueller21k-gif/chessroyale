@@ -8,17 +8,18 @@
  *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/life-read.ts tables <n>
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { duelLevel, duelLockSettings, mixtureFit, type DuelSettings } from "@chessroyale/anticheat";
+import { mulberry32 } from "@chessroyale/core";
+import { duelLevel, mixtureFit, type DuelSettings } from "@chessroyale/anticheat";
 import { CACHE, fnv1a } from "./common.ts";
+import { BEFORE, NO_GUARD, duelLockSettings } from "./before.ts";
 import { gameInput, replay } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { counted, own, plant, PLANTS, PREPS, valued } from "./adding-read.ts";
 import { cleanStay, stayGame, without, type Read, type StayGame } from "./release-rule.ts";
 
-const D = FAIRPLAY.duel;
+const D = NO_GUARD;
 const LIFE = 100;
-const RELEASE = FAIRPLAY.anticheat.release;
+const RELEASE = BEFORE.release;
 const HALF = process.env.LIFE_HALF ?? "all";
 const PEOPLE = Number(process.env.LIFE_PEOPLE ?? 9999);
 const HOUR = 3_600_000;
@@ -191,7 +192,7 @@ class Life {
     return r;
   }
 }
-const LOCK = duelLockSettings(FAIRPLAY.anticheat.lockTimes, D) as DuelSettings;
+const LOCK = duelLockSettings(BEFORE.lockTimes, D) as DuelSettings;
 const stamped = (g: StayGame, t: number): StayGame => {
   const on = <T extends Read>(r: T): T => ({ ...r, input: { ...r.input, at: 1.75e12 + t * HOUR, id: String(t) } });
   return { ...on(g), after: { 4: on(g.after[4]), 8: on(g.after[8]) } };
@@ -233,7 +234,7 @@ async function part(i: number, n: number): Promise<void> {
       continue;
     }
     // (Honest players who are pooled are the ones who look most like an engine: marked by how near their own games come to a review.)
-    const r = replay(p.games.map((g, x) => gameInput(g.side, base[x]!)));
+    const r = replay(p.games.map((g, x) => gameInput(g.side, base[x]!)), D);
     const near = Math.max(r.fastMax / D.fast.one, r.runMax / D.levels.review);
     const h = rowOf(p, "honest at random", true, mine, mine, seed);
     rows.push(h, { ...h, kind: `near ${near.toFixed(4)}` });

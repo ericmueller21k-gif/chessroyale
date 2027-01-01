@@ -928,7 +928,7 @@ describe("nobody sits pooled forever (Fable 2)", () => {
     const env = { DB: d1, ADMIN_EMAILS: "eric@example.com", FAIRPLAY_REVIEW_TOKEN: "t".repeat(32) };
     const cookie = `hc_session=${await createSession(sql, eric.id, now)}`;
     const page = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay", { headers: { cookie } }), env))!.text();
-    const block = page.slice(page.indexOf(`<h2>Pooled ${n} days or more, no lock (2): a person decides</h2>`), page.indexOf("<h2>Cases</h2>"));
+    const block = page.slice(page.indexOf(`<h2>Pooled ${n} days or ${FAIRPLAY.anticheat.release.personAfterGames} games, no lock (2): a person decides</h2>`), page.indexOf("<h2>Cases</h2>"));
     expect(block).toContain(`>Long</a></td><td>${n + 6} days</td><td class="wrap">level ban: Long</td>`);
     expect(block.indexOf(">Long<")).toBeLessThan(block.indexOf(">Just<"));
     for (const name of ["Fresh", "Locked", "Rev"]) expect(block).not.toContain(`>${name}<`);
@@ -938,7 +938,7 @@ describe("nobody sits pooled forever (Fable 2)", () => {
     // (The reviewer never decides a pooled case: they're on none of its lists.)
     const api = (await (await handleAdmin(new Request("https://hunchess.test/api/admin/fairplay/cases?status=open", { headers: { authorization: `Bearer ${"t".repeat(32)}` } }), env))!.json()) as { cases: { name: string }[] };
     expect(api.cases.map((c) => c.name)).toEqual(["Rev"]);
-    expect(await fairPlayDigest(sql, now)).toContain(`Engine pool: 4; locked, for a person to review for a ban, 1: <https://hunchess.com/admin/fairplay/case/${locked.id}>; pooled ${n} days or more with no lock, for a person to decide, 2: <https://hunchess.com/admin/fairplay/case/${long.id}> <https://hunchess.com/admin/fairplay/case/${just.id}> <`);
+    expect(await fairPlayDigest(sql, now)).toContain(`Engine pool: 4; locked, for a person to review for a ban, 1: <https://hunchess.com/admin/fairplay/case/${locked.id}>; pooled ${n} days or ${FAIRPLAY.anticheat.release.personAfterGames} games, no lock, for a person to decide, 2: <https://hunchess.com/admin/fairplay/case/${long.id}> <https://hunchess.com/admin/fairplay/case/${just.id}> <`);
     // Never released on its own: still pooled.
     for (const u of [long, just, fresh]) expect((await caseOf(sql, u.id))?.status).toBe("pool");
   });
@@ -959,7 +959,7 @@ describe("nobody sits pooled forever (Fable 2)", () => {
     expect(api.cases.map((c) => c.name)).toEqual(["Rev"]);
     const cookie = `hc_session=${await createSession(sql, eric.id, now)}`;
     const page = await (await handleAdmin(new Request("https://hunchess.test/admin/fairplay", { headers: { cookie } }), env))!.text();
-    const block = page.slice(page.indexOf(`<h2>Pooled ${FAIRPLAY.anticheat.personAfterDays} days or more, no lock (101): a person decides</h2>`), page.indexOf("<h2>Cases</h2>"));
+    const block = page.slice(page.indexOf(`<h2>Pooled ${FAIRPLAY.anticheat.personAfterDays} days or ${FAIRPLAY.anticheat.release.personAfterGames} games, no lock (101): a person decides</h2>`), page.indexOf("<h2>Cases</h2>"));
     expect(block.match(/<td>20 days<\/td>/g)?.length).toBe(20);
     expect(block).toContain(`<a href="/admin/fairplay?status=pool">81 more: the pool tab</a>`);
     expect(page.slice(page.indexOf("<h2>Cases</h2>"))).toContain(">Rev<");

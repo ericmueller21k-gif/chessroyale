@@ -7,15 +7,15 @@
  *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/guard-read.ts tables <n>
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { FAIRPLAY } from "@chessroyale/core";
 import { duelLevel, duelMixture, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
 import { CACHE, fnv1a } from "./common.ts";
+import { NO_GUARD } from "./before.ts";
 import { gameInput } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { counted, own, plant, PLANTS, PREPS, valued } from "./adding-read.ts";
 import { without } from "./release-rule.ts";
 
-const D = FAIRPLAY.duel;
+const D = NO_GUARD;
 const LATER: Record<string, (ms: DuelMove[]) => DuelMove[]> = {
   "after 4": (ms) => without(ms, 4),
   "after 6": (ms) => without(ms, 6),
@@ -35,7 +35,7 @@ interface Out {
 }
 function readAll(p: Person, moves: DuelMove[][]): Out {
   const inputs = p.games.map((g, i) => gameInput(g.side, moves[i]!));
-  const review = (gs: typeof inputs) => gs.map((_, k) => duelLevel(gs.slice(0, k + 1), gs[k]!.rating, gs[k]!.at + 1000).level === "review");
+  const review = (gs: typeof inputs) => gs.map((_, k) => duelLevel(gs.slice(0, k + 1), gs[k]!.rating, gs[k]!.at + 1000, D).level === "review");
   const live = review(inputs);
   const first = (f: (k: number) => boolean) => {
     const k = inputs.findIndex((_, i) => f(i));
