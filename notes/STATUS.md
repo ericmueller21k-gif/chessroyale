@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 15:20Z. VERSION 1 OF THE ANTI-CHEAT IS STAMPED: main 7d40bb853** (live, host on it, whole run 2,629 passed, 0 failed, 1 known retry). Told Eric with the numbers and limits, and asked once more for his OK on the five test fixes (one of them is that retry). #2027 merged (0b4a53f2f, tests only; 67 passed, 0/0). **Next (1.1):** the way out (two helpers on it); the 1 v 1 re-score (2 clashes with main, fresh reviewer); the lock for mixers; short games (8 or fewer counted moves); the 3-minute wait; Squads; the climb's new runs.
+
 - **Jan 1, 15:10Z. The way out, first real numbers** (claude/way-out 75459ea92, `two-games-release.ts`): best rule so far **b4**: the pool games say "a person" 7 to 1 on both readings (won positions and exact moves too), 4 games, 15 counted moves, no game looking like an engine's. Honest out within 5/10/20: 8/66/94% today, 45/90/99%; read 1.5 times too low: 6/34/65, 12/43/69. Cheaters as today (always best 0, top 3 1% by 20, only 2nd or 3rd 9%); the part-time ones sooner (best move on 3 in 10: 44 to 52% by 20; 3 clean games then 1: 24 to 27%). The plain sum is out (frees 80% of those who play clean first). A second run is coming; then a pass mark written first and one run on unseen people.
 - Proof helper done (session_01JuCWRuU8tbdwAr9hVjSthq); its tests-only PR for claude/pool-deep-read e6cc4691b is open.
 

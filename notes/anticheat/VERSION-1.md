@@ -1,5 +1,9 @@
 # HunChess anti-cheat, version 1 (Eric, Jan 1, 08:50Z)
 
+**STAMPED Jan 1, 2027, 15:20Z: version 1 is main 7d40bb853bfee682c78092ac66182ec42f68fbcc.** All five below are in it, it's live (0 errors), our host's
+program runs it. Main's whole run 53151946747: 2,629 passed, 0 failed, 1 retry (the languages guard in Chess Town: a boss spoke in the town chat while
+the page was measured; its fix waits for Eric's OK on claude/test-retries-guards). The page: docs/areas/anticheat-v1.md.
+
 His words: "I want something like that's implemented in the game, that is like actually all wired together, that's working, that's combined all of these ideas, that we can kind of put a stamp on it and be like, this is version 1 of our anti-cheat." "We're also just like losing scope." "I don't think we need to worry about weaker engines." "the top 3 strongest moves probably need to be treated the same. I don't want you to like go back and change a bunch of shit."
 
 **What version 1 must do:** a deliberate cheater in 1 v 1 is caught within a few games and moved to the cheater queue with nobody touching anything; an honest player isn't, and gets out by playing if we're wrong.
@@ -23,4 +27,5 @@ Squads' second reading (J7) and the 1 v 1 re-score (reviewed and merged right af
 3. The 3-minute wait for a device that left.
 4. Squads' second reading (J7), by its final table.
 
+(Jan 1, 14:55Z: measured, even games barely help; the work is now a release that reads more of each game, claude/way-out.)
 **1.1, first (Jan 1, 12:00Z): a faster way out for honest players.** 22 of 97 are out within 10 pool games, 35 of 86 within 20. Lopsided games give too few counted moves, so pooled players should meet residents near their own rating.
