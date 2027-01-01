@@ -448,8 +448,9 @@ export function playerLevel(matches: readonly LevelInput[], now: number, lv: Lev
   const strong = sustainedStrength(recent, lv);
   if (strong !== null) return { level: "ban", path: "strength", reasons: [`strength: ${strong.toLocaleString("en-US")} average over ${lv.poolStrengthMatches} matches`] };
   const read = reviewAverage(inWindow, lv);
-  const held = atReview(read, lv) ? squadsHold(inWindow, lv) : null;
-  if (atReview(read, lv) && held === null) return { level: "review", reasons: [averageLine(read, lv)] };
+  const human = atReview(read, lv) ? squadsHold(inWindow, lv) : null;
+  if (atReview(read, lv) && (human === null || !lv.squadsHold)) return { level: "review", reasons: [averageLine(read, lv), ...(human === null ? [] : [`${WOULD_HOLD}: ${human}`])] };
+  const held = human === null ? null : `${HELD_LINE}: ${averageLine(read, lv)}, but ${human}`;
   const room = roomRecord(inWindow.map((m) => m.room));
   const watch = [...(held === null ? [] : [held]), ...(top >= lv.watch ? [`a match scored ${top}`] : []), ...(atRoomWatch(room) ? [roomLine(room)] : [])];
   if (!watch.length) return { level: "none", reasons: [] };
@@ -458,22 +459,23 @@ export function playerLevel(matches: readonly LevelInput[], now: number, lv: Lev
 
 /** How a review held back reads in the log and on the case page (squadsHold); the digest counts these lines. */
 export const HELD_LINE = "review held back";
+/** What a review's own reason adds while `levels.squadsHold` is off: it opens, and Squads' rule would have held it. */
+export const WOULD_HOLD = "would be held back (only logged)";
 
 /**
- * Squads' rule (Jan 1; `levels.squadsHold`): a review that rests on Squads matches opens only while Squads' own reading of the matches
- * averaged leans to an engine (above 0). The reason it's held, or null: it opens. It always opens when the other modes' matches are at the bar
+ * Squads' rule (Jan 1; `levels.squadsHold`, off: only logged): a review that rests on Squads matches opens only while Squads' own reading of
+ * the matches averaged leans to an engine (above 0). Why it would be held, or null: it opens. It always opens when the other modes' matches are at the bar
  * by themselves, or when the reading can't be made (a match with no counts kept, too few picks): a missing reading protects nobody.
  * `matches` newest first, already in the window.
  */
 export function squadsHold(matches: readonly LevelInput[], lv: Levels = FAIRPLAY.levels): string | null {
-  if (!lv.squadsHold) return null;
   const read = matches.filter((m) => m.counted >= lv.reviewCounted).slice(0, lv.windowMatches);
   const squads = read.filter((m) => m.squads !== undefined);
   if (!squads.length || atReview(reviewAverage(read.filter((m) => m.squads === undefined), lv), lv)) return null;
   const kept = squads.flatMap((m) => (m.squads ? [{ at: m.at, tally: m.squads }] : []));
   const lean = kept.length < squads.length ? null : squadsLean(kept);
   if (lean === null || !(lean <= 0)) return null;
-  return `${HELD_LINE}: ${averageLine(reviewAverage(read, lv), lv)}, but pick by pick their ${kept.length} Squads matches there don't lean to an engine (evidence ${lean})`;
+  return `pick by pick their ${kept.length} Squads matches there don't lean to an engine (evidence ${lean})`;
 }
 
 /** A player's average (reviewAverage): over how many matches, and how many of them at the watch bar (`high`). */

@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAIRPLAY, SQUADS, SQUADS_LOBBY } from "@chessroyale/core";
-import { HELD_LINE, foundBest, matchSignals, skipReason, type FairMove } from "@chessroyale/anticheat";
+import { HELD_LINE, WOULD_HOLD, foundBest, matchSignals, skipReason, type FairMove } from "@chessroyale/anticheat";
 import { applyMove, type MoveScore } from "@chessroyale/chess";
 import { halfDuties, squadsLegalMoves, type SquadsMatch } from "@chessroyale/chess/squads";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
@@ -594,6 +594,9 @@ describe("Squads fair play, written with each result and read by the existing sc
   });
 
   describe("a Squads review opens only while Squads' own reading leans to an engine (squadsHold, Jan 1)", () => {
+    const set = (on: boolean) => void Object.assign(FAIRPLAY.levels as object, { squadsHold: on });
+    beforeEach(() => set(true));
+    afterEach(() => set(false));
     /** Picks the match score reads as strong, and the reading as a strong person's: close positions, often the 2nd or 3rd move. */
     const person = (n = 20): FairMove[] => engine(n).map((m, i) => ({ ...m, ply: 30 + i, gap: 1, near: 3, loss: [0, 4, 0, 4, 9][i % 5]!, move: i % 5 ? "a1b1" : "a1a2" }));
     /** A stored Squads match at `score`, as the schedule would find it. */
@@ -619,6 +622,20 @@ describe("Squads fair play, written with each result and read by the existing sc
       expect(await fairPlayDigest(sql, now + 2)).toContain(`Squads reviews held back in the last day: 1: <https://hunchess.com/admin/fairplay/case/${cheat.id}>.`);
       const d = (await caseDetail(sql, cheat.id))!;
       expect(caseLine(d, null, false, now + 2)).toMatch(/review held back: 5 matches averaged 6.* A review was held back after 1 match since the last decision\./s);
+    });
+
+    it("with the setting off, as it ships, the review opens, and its log, the case page and the digest say it would have been held", async () => {
+      set(false);
+      const { sql, cheat } = await world();
+      const now = Date.now();
+      for (let i = 0; i < 5; i++) await store(sql, cheat.id, i, person(), now - 5000 + i);
+      expect((await relevel(sql, cheat.id, now)).acted).toBe("review");
+      expect((await caseOf(sql, cheat.id))?.status).toBe("review");
+      expect((await log(sql, cheat.id)).at(-1)!.reason.startsWith(`5 matches averaged 6; ${WOULD_HOLD}: pick by pick`)).toBe(true);
+      expect(caseLine((await caseDetail(sql, cheat.id))!, null, false, now + 2)).toContain(WOULD_HOLD);
+      const digest = await fairPlayDigest(sql, now + 2);
+      expect(digest).toContain(`Squads reviews the hold would have kept back in the last day (only logged): 1: <https://hunchess.com/admin/fairplay/case/${cheat.id}>.`);
+      expect(digest).not.toContain("Squads reviews held back");
     });
 
     it("once the reading crosses 0 it opens, from the matches already scored", async () => {

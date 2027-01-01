@@ -1,5 +1,5 @@
 /**
- * Squads' own reading (pure: no database, no clock; the full file shows it, and fairplay.ts squadsHold keeps a review from opening by it): a person's picks over their Squads matches against an
+ * Squads' own reading (pure: no database, no clock; the full file shows it, and fairplay.ts squadsHold logs the reviews it would hold back): a person's picks over their Squads matches against an
  * honest person of any strength, and against somebody who takes an engine's move in a share of them. Squads has no crowd to measure a pick
  * against, and its picks are deleted after a few days (FAIRPLAY.evidenceDaysUnflagged), so each match keeps one small tally, which is all
  * the reading needs: how often each kind of position got each kind of pick. The chances are 1 v 1's own (FAIRPLAY.duel `honest`, `cheat`),

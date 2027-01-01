@@ -8351,10 +8351,11 @@ export const FAIRPLAY = {
     reviewCounted: 4,
     reviewMatches: 2,
     /**
-     * Squads (Jan 1; anticheat squadsHold; docs/decisions/2027-01-01-squads-hold.md): a review that rests on Squads matches opens only while
-     * Squads' own reading of them leans to an engine. Held at watch until then, and logged. False: reviews open on the scores alone.
+     * Squads (Jan 1; anticheat squadsHold; docs/decisions/2027-01-01-squads-hold.md). True: a review that rests on Squads matches opens only
+     * while Squads' own reading of them leans to an engine, and is held at watch until then. False, as now: it opens on the scores alone, and
+     * its log says the rule would have held it (it would miss 4 of 92 people using an engine on 20% of their picks).
      */
-    squadsHold: true as boolean,
+    squadsHold: false as boolean,
     /**
      * Auto-ban: only overwhelming evidence, and only from matches the deep re-check has gone through (`banMatchChecked`
      * moves or more each). Either at least `banMatches` such matches in the window whose evidence adds up to `banEvidence`, with `banDeepChecked` moves
