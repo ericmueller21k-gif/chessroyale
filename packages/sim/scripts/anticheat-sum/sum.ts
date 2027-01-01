@@ -41,11 +41,12 @@
  *    takes an opening for an engine. August sets its key and bar; the verdict is on October's players (and the edge lane's, if they can be
  *    read), frozen. It passes if it finds more of the faint kinds than refit 5+ with the range above 0 at 10 or at 20 games, and with 2 and
  *    with 4 prepared moves no more than three times as many honest people are over as with none. Nothing else is tried on these people.
- * VERDICT ON `two keys` (02:26 UTC, this lane's 70 honest people of October, read frozen; 58 with 20 games, engine users on 18 of those):
- *    FAILED. Against refit 5+ it finds -2 points (-8 to 5) at 10 games and 11 (-2 to 20) at 20. With 2 and with 4 prepared moves 8 of 70 honest
- *    people are over at 10 games and 7 of 58 at 20, against 1 with none. With a flat "which good move" table: 3 (0 to 18) and 13 (1 to 20), and
- *    6 of 70 and 11 of 58 over, so the prepared moves fail it there too. `added` fails again on these people: -9 (-13 to 2) and 18 (-18 to 22).
- *    (Read at 02:24 with 68 of the 70, the last shard still judging, and once more with all: the same verdict both times.)
+ * VERDICT ON `two keys` (02:28 UTC, this lane's 70 honest people of October, read frozen; 59 with 20 games, engine users on 17 of those):
+ *    FAILED. Against refit 5+ it finds -3 points (-8 to 6) at 10 games and 6 (-1 to 15) at 20. With 2 and with 4 prepared moves 8 of 70 honest
+ *    people are over at 10 games and 7 of 59 at 20, against 1 with none. With a flat "which good move" table: 3 (-1 to 19) and 15 (1 to 24), and
+ *    6 of 70 and 11 of 59 over, so the prepared moves fail it there too. `added` fails again on these people: -9 (-14 to 0) and 11 (-17 to 15).
+ *    (Third reading, the same verdict each time. At 02:24 and 02:26 the cache lacked 39 of 1,554 sides: `data.ts open` skips players it already
+ *    has, so opening a batch while it still runs drops the games later shards add for them. Open a batch once, whole.)
  *
  *   npx tsx packages/sim/scripts/anticheat-sum/sum.ts <rows file> [more files]     (N=5,10,20 DRAWS=2 OVER=0.01 FREEZE=<file> FROZEN=<file,file>)
  */
