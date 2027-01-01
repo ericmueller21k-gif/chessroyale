@@ -134,7 +134,7 @@
 
 .ch-work {
   display: grid;
-  grid-template-rows: 60px minmax(0, 1fr) auto auto;
+  grid-template: 60px minmax(0, 1fr) auto auto / minmax(0, 1fr);
 }
 .ch-options,
 .ch-view {
@@ -147,8 +147,9 @@
   border-bottom: 1px solid var(--fd-line);
 }
 .ch-options .ch-btn {
-  padding: 0 9px;
-  font-size: 14px;
+  flex: none;
+  padding: 0 8px;
+  font-size: 13px;
 }
 .ch-hint {
   color: var(--fd-sub);
@@ -259,8 +260,9 @@
 }
 .ch-view .ch-btn,
 .ch-view select {
-  min-height: 40px;
+  flex: none;
   min-width: 40px;
+  min-height: 40px;
   padding: 0 8px;
   font-size: 14px;
 }

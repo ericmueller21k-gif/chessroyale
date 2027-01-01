@@ -13,8 +13,10 @@ export interface ElementNote {
   classes: string[];
   /** Its aria-label, alt or title. */
   label?: string;
-  /** Its words (what's drawn in it, 120 letters at most). */
+  /** Its words (what's drawn in it, 120 letters at most): compared when it's looked for again. */
   text: string;
+  /** The same words as a person reads them, a space where the page starts a new line or column. */
+  said: string;
   /** What it sits in, the nearest first: "div#app", "button.fd-play", "section[home-card]". */
   path: string[];
   /** Which one of those just like it on the page (0 the first), of how many. */
@@ -75,6 +77,7 @@ export function noteOf(el: Element): ElementNote {
     classes: classesOf(el),
     ...(label ? { label: words(label) } : {}),
     text: words(el.textContent),
+    said: words((el as HTMLElement).innerText ?? el.textContent),
     path: pathOf(el),
     nth: same.indexOf(el),
     of: same.length,
@@ -146,8 +149,8 @@ export function findAgain(doc: Document, n: ElementNote): Found | null {
 /** What a person would call it: its words, else its label, else what kind of thing it is. */
 export function nameOf(n: ElementNote): string {
   const kind = n.tag === "button" ? " button" : n.tag === "canvas" ? " drawing" : n.tag === "img" || n.tag === "svg" ? " picture" : "";
-  const said = n.text.length > 0 && n.text.length <= 40 ? n.text : (n.label ?? (n.text ? `${n.text.slice(0, 38).trimEnd()}…` : ""));
-  if (said) return `“${said}”${kind}`;
+  const said = n.said.length > 0 && n.said.length <= 40 ? n.said : (n.label ?? (n.said ? `${n.said.slice(0, 38).trimEnd()}…` : ""));
+  if (said) return kind ? `the “${said}”${kind}` : `“${said}”`;
   return kind ? `a${kind}` : "a part of the screen";
 }
 

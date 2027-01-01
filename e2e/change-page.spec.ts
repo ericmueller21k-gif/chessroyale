@@ -49,7 +49,7 @@ test("draw on a screen, pin a note, type new words, move a thing: all of it is i
   const home = game.getByRole("button", { name: "Home", exact: true });
   const was = (await home.boundingBox())!;
   await drag(page, home, 0, -30);
-  await page.getByRole("button", { name: "Bigger" }).click();
+  await page.getByRole("button", { name: "Bigger", exact: true }).click();
   await expect.poll(async () => (await home.boundingBox())!.y).toBeLessThan(was.y - 20);
 
   const { changes } = await draft(page);

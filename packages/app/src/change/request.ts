@@ -43,9 +43,9 @@ const where = (dx: number, dy: number): string =>
   [dx ? `${Math.abs(dx)} px ${dx > 0 ? "right" : "left"}` : "", dy ? `${Math.abs(dy)} px ${dy > 0 ? "down" : "up"}` : ""].filter(Boolean).join(" and ");
 
 /** One change in plain words: his list, and the first thing a helper reads. */
-export function sayMark(m: Mark): string {
+export function sayMark(m: Mark, all: readonly Mark[]): string {
   const on = m.on ? nameOf(m.on.el) : "";
-  if (m.kind === "note") return `Note${on ? ` on ${on}` : ""}: ${m.text || "(empty)"}`;
+  if (m.kind === "note") return `Note ${all.filter((x) => x.kind === "note").indexOf(m) + 1}${on ? ` on ${on}` : ""}: ${m.text || "(empty)"}`;
   if (m.kind === "arrow") return `An arrow${on ? ` to ${on}` : ""}`;
   if (m.kind === "box") return `A box${on ? ` around ${on}` : ""}`;
   return `A drawing${on ? ` on ${on}` : ""}`;
@@ -57,7 +57,8 @@ export function sayEdit(e: Edit): string {
     e.scale !== 1 ? `${e.scale > 1 ? "bigger" : "smaller"} (${Math.round(e.scale * 100)}%)` : "",
     e.dx || e.dy ? `moved ${where(e.dx, e.dy)}` : "",
   ].filter(Boolean);
-  return `${nameOf(e.el)}: ${did.join(", ") || "picked"}${e.say ? `. ${e.say}` : ""}`;
+  const name = nameOf(e.el);
+  return `${name[0]!.toUpperCase()}${name.slice(1)}: ${did.join(", ") || "picked"}${e.say ? `. ${e.say}` : ""}`;
 }
 /** An edit that changes nothing any more (made bigger, then smaller again). */
 export const isNothing = (e: Edit): boolean => (e.kind === "words" ? e.now === e.was : !e.dx && !e.dy && e.scale === 1 && !e.hidden && !e.say);

@@ -43,7 +43,7 @@ const Icon = ({ d }: { d: string }) => (
 );
 
 /** A scene's name without what's only for its address ("(&focus: in Focus mode)"). */
-const plainName = (name: string) => name.replace(/\s*\([^)]*&[^)]*\)/g, "");
+const plainName = (name: string) => name.replace(/\s*\((?:[^)]*&[^)]*|the same)\)/g, "");
 const nameOfScene = (id: string | null) => (id ? plainName(sceneOf(id)?.name ?? id) : "The game");
 const round = (n: number) => Math.round(n * 10) / 10;
 
@@ -207,7 +207,9 @@ export function ChangePage() {
       const el = edits.element(d, m.id, m.on.el);
       if (!el) continue;
       const b = boxOf(el);
-      if (b.w || b.h) by[m.id] = [b.x - m.on.el.box.x, b.y - m.on.el.box.y];
+      const was = m.on.el.box;
+      // (Its middle: a thing made bigger stays where it is.)
+      if (b.w || b.h) by[m.id] = [b.x + b.w / 2 - was.x - was.w / 2, b.y + b.h / 2 - was.y - was.h / 2];
     }
     const p = now.current.edits.find((e) => e.id === picked);
     const el = p && edits.element(d, p.id, p.el);
@@ -560,7 +562,7 @@ export function ChangePage() {
             <h2>Your changes</h2>
             <ol class="ch-list">
               {real.marks.map((m) => (
-                <Row key={m.id} text={sayMark(m)} onDrop={() => drop(m.id)} />
+                <Row key={m.id} text={sayMark(m, real.marks)} onDrop={() => drop(m.id)} />
               ))}
               {real.edits.map((e) => (
                 <Row key={e.id} text={sayEdit(e)} onDrop={() => drop(e.id)} />
@@ -627,7 +629,7 @@ function Sent({ sent, say, photos, onBack }: { sent: { shown: Shown; changes: Ch
       </p>
       <ol class="ch-list">
         {changes.marks.map((m) => (
-          <li key={m.id}>{sayMark(m)}</li>
+          <li key={m.id}>{sayMark(m, changes.marks)}</li>
         ))}
         {changes.edits.map((e) => (
           <li key={e.id}>{sayEdit(e)}</li>
