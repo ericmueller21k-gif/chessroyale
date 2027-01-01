@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
-import { duelAnchor, duelAnchorLevel, duelAboveBar, duelAboveDrift, duelCheat, duelClocks, duelDeepOrder, duelDeepTier, duelFastGame, duelFinds, duelFullTop, duelGameAbove, duelGameAnchored, duelGameLevel, duelGameSignals, duelHonest, duelHumanClasses, duelKeep, duelLevel, duelLockSettings, duelMistakes, duelRatios, duelMixture, duelMoveRatio, duelOutcome, duelReviewTop, duelSecondChances, duelSecondRatio, duelSkip, duelSlowTotal, duelSpeedOf, duelTiming, mixtureFit, type DuelDeepCandidate, type DuelGameInput, type DuelMove, type DuelSettings } from "../src/index.ts";
+import { duelAnchor, duelAnchorLevel, duelAboveBar, duelAboveDrift, duelCheat, duelClocks, duelDeepOrder, duelDeepTier, duelFastGame, duelFinds, duelFullTop, duelGameAbove, duelGameAnchored, duelGameLevel, duelGameSignals, duelHonest, duelHumanClasses, duelKeep, duelLaterAgrees, duelLevel, duelMistakes, duelRatios, duelMixture, duelMoveRatio, duelOutcome, duelReviewTop, duelSecondChances, duelSecondRatio, duelSkip, duelSlowTotal, duelSpeedOf, duelTiming, mixtureFit, type DuelDeepCandidate, type DuelGameInput, type DuelMove, type DuelSettings } from "../src/index.ts";
 
 /**
  * Ranked 1 v 1's fair play (Eric, Dec 1; FAIRPLAY.duel; docs/decisions/2026-12-01-duel-detection.md and -v2.md): each game's checked moves
@@ -34,10 +34,10 @@ const game = (k: number, losses: number[], o: Partial<DuelGameInput> = {}, mv: P
 const engineGame = (k: number, n = 24, o: Partial<DuelGameInput> = {}) => game(k, Array.from({ length: n }, () => 0), { id: `E${k}`, ...o }, rare);
 /** A person's game: near the best, good and mistakes about as often as a person at their level plays them. */
 const humanGame = (k: number, n = 24, o: Partial<DuelGameInput> = {}) => game(k, Array.from({ length: n }, (_, i) => [0, 4, 12, 0, 2, 25, 0, 3, 8, 0][i % 10]!), o, plain);
-/** A person's game with the engine's move, where a person almost never finds it, on `rare` of its moves (the first ones). */
+/** A person's game with the engine's move, where a person almost never finds it, on `rare` of its moves (the last ones: a game's first moves alone never make a review, `guard`). */
 const mixGame = (k: number, rareMoves: number, n = 24, o: Partial<DuelGameInput> = {}): DuelGameInput => {
   const g = humanGame(k, n, { id: `M${k}`, ...o });
-  return { ...g, moves: g.moves.map((m, i) => (i < rareMoves ? { ...m, loss: 0, rank: 1, best: m.move, ...rare } : m)) };
+  return { ...g, moves: g.moves.map((m, i) => (i >= n - rareMoves ? { ...m, loss: 0, rank: 1, best: m.move, ...rare } : m)) };
 };
 /** Part-time: the engine's move in the rare positions on every `every`th move, a person's moves the rest. */
 const partGame = (k: number, every: number, n = 24, o: Partial<DuelGameInput> = {}): DuelGameInput => {
@@ -379,12 +379,11 @@ describe("a player's 1 v 1 level", () => {
       const pool = (k: number) => engineGame(k, 24, { rating: 1950 + 10 * k, rd: 60, level: 1920, record });
       expect(duelGameAnchored(pool(0))).toBe(false);
       expect(duelReviewTop(pool(0))).toBeNull();
-      // (Against the live rating it read as anchored: nothing for a review, so nothing for the lock, until priced a second time.)
+      // (Against the live rating it read as anchored: nothing for a review, until priced a second time.)
       const live = (k: number) => ({ ...pool(k), record: undefined });
       expect(duelGameAnchored(live(0))).toBe(true);
-      const lock = duelLockSettings();
-      expect(duelLevel([pool(0), pool(1)], 1800, NOW, lock).level).toBe("review");
-      expect(duelLevel([live(0), live(1)], 1800, NOW, lock).level).toBe("watch");
+      expect(duelLevel([pool(0), pool(1)], 1800, NOW).level).toBe("review");
+      expect(duelLevel([live(0), live(1)], 1800, NOW).level).toBe("watch");
       // (Pooled while anchored by a climb: the review level is the top of the pooled record, whatever the live rating.)
       const climbed = engineGame(0, 24, { rating: 2100, rd: 60, level: 1770, record });
       expect(duelGameAnchored(climbed)).toBe(true);
@@ -777,6 +776,44 @@ describe("the slow total (Fable's 1.1, Dec 2): the run over the games going on p
       const old = career(d.slow.games - d.windowGames, (k) => engineGame(k)).map((g) => cleared({ ...g, at: g.at - (d.slow.days + 1) * 24 * HOUR }));
       expect(duelLevel([...old, ...career(d.windowGames, (k) => humanGame(k))], 1500, NOW).level).toBe("none");
     });
+  });
+});
+
+describe("a game's first moves alone never make a review (`guard`, Jan 1)", () => {
+  /** A person's game with the engine's move, where a person almost never finds it, from its `from`th counted move to before its `to`th. */
+  const between = (k: number, from: number, to: number, o: Partial<DuelGameInput> = {}): DuelGameInput => {
+    const g = humanGame(k, 24, o);
+    return { ...g, moves: g.moves.map((m, i) => (i >= from && i < to ? { ...m, loss: 0, rank: 1, best: m.move, ...rare } : m)) };
+  };
+  const games = (from: number, to: number, o?: Partial<DuelGameInput>) => Array.from({ length: 10 }, (_, k) => between(k, from, to, o));
+  const off = { ...d, guard: { ...d.guard, evidence: 0 } } as unknown as typeof d;
+
+  it("a prepared opening in every game: a watch, however long it goes on; without the guard, a review", () => {
+    const v = duelLevel(games(0, d.guard.after), 1500, NOW);
+    expect(v.level).toBe("watch");
+    expect(v.signals.reviewEvidence).toBeGreaterThanOrEqual(d.levels.review);
+    expect(v.reasons.join("\n")).toMatch(/not enough on the later moves alone/);
+    expect(duelLevel(games(0, d.guard.after), 1500, NOW, off).level).toBe("review");
+  });
+
+  it("the same moves a little later, or an engine all game: a review as before", () => {
+    const later = games(d.guard.after, 2 * d.guard.after);
+    expect(duelLevel(later, 1500, NOW).level).toBe("review");
+    expect(duelLevel(later, 1500, NOW).signals.reviewEvidence).toBe(duelLevel(later, 1500, NOW, off).signals.reviewEvidence);
+    expect(duelLevel([engineGame(1)], 1500, NOW).level).toBe("review");
+  });
+
+  it("the later moves are read as a review reads them: an anchored game's at the top of their rating, and not at all until priced there", () => {
+    const up = { rating: 1800, rd: 60, level: 1600, top: 1920 };
+    expect(duelLaterAgrees([engineGame(0, 24, up)])).toBe(false);
+    const priced = engineGame(0, 24, up);
+    expect(duelLaterAgrees([{ ...priced, moves: priced.moves.map((m) => ({ ...m, humanTop: [0.06, 0.24] as const })) }])).toBe(true);
+  });
+
+  it("the deep check's read that made the review has to agree by itself", () => {
+    // (The devices read an engine's later moves; the deep check reads only the prepared ones as one. Its read is the one that counts.)
+    const g = games(0, d.guard.after).map((x) => ({ ...x, deep: x.moves, moves: engineGame(0).moves }));
+    expect(duelLevel(g, 1500, NOW).level).toBe("watch");
   });
 });
 

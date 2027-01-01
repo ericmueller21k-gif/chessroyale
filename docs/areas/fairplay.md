@@ -38,13 +38,18 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     (the pool tab says so), and their own moves are never scored again: 1 v 1 still asks their device, as anyone's, and drops its answer (any
     device is told only that its numbers came, Dec 29), then treats them as a resident (nothing priced or deep-read, the opponent's moves scored by our program); the crowd's deep
     re-check skips them. A person reviews them for a ban.
-  - **1 v 1's release** (a "1v1" row): their newest `release.games` (10) *solid* pool games (`release.minCounted` (12) counted moves each
-    and the deep check's read) below watch together, nothing waiting for prices or the deep check. Short games (a resignation, a quick
-    loss, a decided game, one the deep check gave up on) are passed over: never counted and never in the way (before, one short game among
-    the newest 10 started the count again). The newest `release.read` (60) pool games since the pooling are read for it, however old
-    (the delta review's D1: at 68% short sides ten solid games take about 31 pool games, so a player who plays less than about a game a
-    day never got out of a 30-day read); the lock reads only the last 30 days of them. With real games' length (68% of sides short) the
-    sim releases honest players after a median 30 pool games, 6 days (`reports/anticheat-pool.md`).
+  - **1 v 1's release** (a "1v1" row; `FAIRPLAY.anticheat.release`): once their pool games are likelier a person's than any of three engine
+    users' (`engine`: 3 moves in 10, 1 game in 3 from start to end, 2nd and 3rd choices 3 moves in 10), by `evidence` 2 (7 to 1)
+    over at least `games` (4) games with a counted move and `moves` (30) counted moves, and below watch together. (At these odds the sums
+    need five games by themselves.) A player whose first moves keep the sum up is released on the moves past
+    each game's first `after` (4) alone, at stricter odds (`later` 3.5, 33 to 1). Every counted move adds up, so a short game counts for what it
+    has; a game the deep check gave up on counts on the devices' numbers, and the player is read again as it gives up. The newest `release.read` (60) pool games since the pooling are read, however
+    old (the delta review's D1). Or the newest `release.long.games` (10) deep-checked games of `long.minCounted` (12) counted moves or more, below
+    watch together, whatever the sums say (the rule before Jan 2027; here a game the deep check gave up on is passed over). Nothing is decided while a game waits for prices or the deep check.
+  - **Still pooled after `release.personAfterGames` (20) read games**, neither locked nor released: a person decides. One log line a stay
+    (`notePooled`) puts them in the "nobody sits pooled forever" list below; nothing changes for the player.
+    Why all of this: [the decision](../decisions/2027-01-01-duel-pool-rules.md). The rules before Jan 2027 are kept for the
+    simulations in `packages/sim/scripts/anticheat-real/before.ts`.
   - **The crowd's release** (a "crowd" row, a first pooling): "Looks human now" (core `looksHuman`, `FAIRPLAY.release`: the newest 10
     of 8+ counted moves, each deep-checked, human together) applied automatically, once, to their first `release.lookAt` (20) pool
     matches (`crowdPoolAct`: a fixed set, read when every one of them is deep-checked; the delta review's D2). First the lock over them
@@ -94,8 +99,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     kept and no person has decided it since; the identity is all the evidence there is (#1177's review, S1 b).
     Network addresses are never used (the privacy page says we never keep them).
   - **Nobody sits pooled forever** (Fable 2, Dec 2; [-pooled-no-end.md](../decisions/2026-12-02-anticheat-pooled-no-end.md)): a pooled
-    player with no lock `personAfterDays` (14) after going in (the pool row's `since`) is listed in the review page's own block above the
-    cases, "Pooled 14 days or more, no lock: a person decides", the longest first, 20 of them and a link to the pool tab for the rest
+    player with no lock `personAfterDays` (14) after going in (the pool row's `since`), or after `release.personAfterGames` (20) read pool games,
+    is listed in the review page's own block above the cases, "Pooled 14 days or 20 games, no lock: a person decides", the longest first, 20 of them and a link to the pool tab for the rest
     (admin.ts `longPooled`), and the morning digest counts and links them. The open list keeps reviews, watches and appeals only, so they
     never push those off it (the #1169 review's M2), and its SQL orders appeals, then reviews, then watches before its limit of 500, so
     many watches never do either (the delta review's S2). Never an automatic release. An account deleted while pooled isn't one: there's no one
@@ -466,6 +471,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       evidence, no moves), so the total reads all its games for all its days; the newest ten are always whole games.
       A summary keeps the settings of the day it was made, and `signals.slow.summaries` counts the ones read. Results
       as evidence were measured and left out (they reviewed an honest improver wherever they added catch): a fact on the case page.
+    - **The guard** (Jan 2027; `guard`, anticheat `duelLaterAgrees`): a review stands only if the moves past each game's first `guard.after`
+      (4) counted ones say an engine by themselves too, critical moments given their own share as above, by `guard.evidence` (4, 55 to 1) over
+      some run of the newest games; without that it's a watch. A person can know a line's first moves by heart; nobody knows the rest. On every
+      path, past Maia's range too.
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.
     - **Past Maia's range** (`above`): every run of their games there in a row (a short game between two others passed over), their
@@ -632,13 +641,13 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   striking each account once, a lone answer's its own, a host that's behind striking no one, a deleted account never struck).
 - Unit: HunChess AntiCheat's `packages/anticheat/test/` (`adapters.test.ts`: the crowd's and Squads' picks and their skips;
   `room-record.test.ts`: a person's and an engine's picks, an easy position, known openings, what's kept and for how long, a watch and nothing more, the full file's Reader;
-  `decide.test.ts`: a second pooling, the lock's bars, the lock, the release, short games never counting and passed over, the ten read
-  together however old while the lock keeps 30 days (D1), waiting for the deep check and prices, only 1 v 1's own pooling released, a
-  locked player not read; and the moved `fairplay.test.ts`,
+  `decide.test.ts`: a second pooling, the lock's bars, the lock, the release on the sum and on
+  the later moves alone, short games counting for what they have, however old, waiting for the deep check and prices, only 1 v 1's own
+  pooling released, a locked player not read; and the moved `fairplay.test.ts`,
   `duel-fairplay.test.ts`, `boss-guard.test.ts`); the pool on the server in `fairplay-duel-detection.test.ts` ("the silent pool": entry,
   its mode and the level kept, the lock and a locked player's moves never scored (their device still asked, its answer dropped), the
-  release with the 1 v 1 record put back and `undone` events, ten solid games four days apart released (D1), two locked players'
-  devices never told "settled" early (D4), short games passed over, a crowd's or a person's pooling not released by 1 v 1, a review
+  release with the 1 v 1 record put back and `undone` events, games nine days apart released (D1), the line after `release.personAfterGames` games, two locked players'
+  devices never told "settled" early (D4), short games counted, a crowd's or a person's pooling not released by 1 v 1, a review
   staying a review, a second pooling, two releases at once, an adopted row), the crowd's release, its one look (D2), the look waiting for
   every one deep-checked and the lock over them before it (m1), "Pooled by" past the look or pooled again (n1) and its second pooling in
   `fairplay-bosses.test.ts` ("the way out of the engine pool"), the crowd's lock in `engine-pool.test.ts` ("the level path"), a case in

@@ -347,7 +347,8 @@ async function scanChunk(i: number, size: number): Promise<void> {
 
 async function child(k: number, of: number): Promise<void> {
   const size = fileSize();
-  const n = Math.ceil(size / CHUNK);
+  // (SCAN_RANGES: only the month's first ranges, for a sample that needs no more.)
+  const n = Math.min(Math.ceil(size / CHUNK), Number(process.env.SCAN_RANGES ?? Infinity));
   for (let i = k; i < n; i += of) {
     if (existsSync(CACHE + `done-${i}`)) continue;
     for (let attempt = 0; ; attempt++) {
