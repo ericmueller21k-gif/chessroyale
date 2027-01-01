@@ -99,6 +99,7 @@ import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
+import { dungeonOpen } from "./town/dungeon-gate.ts";
 import { forgetHiddenFight, keptHiddenFight } from "./town/hidden-fight.ts";
 import { keepFightResult, keepMazeMatch, keptFightResult, keptMazeMatch, type KeptMazeMatch } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaJustUnlocked, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
@@ -3846,8 +3847,9 @@ export function App() {
   };
   // Watching a ranked game from the town (its table's Spectate, Nov 27): the town is left meanwhile; Back to town puts you where you stood.
   if (!match && watching) return <DuelWatch session={watching.session} onBack={backFromWatch} />;
-  // The dungeon is for admins and the test switches for now (docs/areas/dungeon-tokens.md): its page, and the town gate's Enter with it.
-  const dungeonAllowed = testSwitchesAllowed();
+  // The dungeon is for anyone signed in while it's open (docs/areas/dungeon-gate.md), and always for admins and the test switches: its page,
+  // and the town gate's Enter with it.
+  const dungeonAllowed = testSwitchesAllowed() || (!!profile && dungeonOpen(null, new Date()));
   // (Opened once the account is known, as the splash below waits: the maze's run is the account's, and another's is never shown. #1522.)
   if (!match && dungeonTokens && (config === null || (config.accounts && !profile))) return pageLoading;
   const maze = showingMaze && (

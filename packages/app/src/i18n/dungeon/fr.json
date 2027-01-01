@@ -25,7 +25,7 @@
   "dungeon.startOverAsk": "Recommencer ?",
   "dungeon.startOverNote": "Vous revenez au début du donjon, et cette aventure est perdue.",
   "dungeon.noLoad": "Le donjon n'a pas pu se charger sur cet appareil.",
-  "dungeon.adminsOnly": "Cette page est réservée aux admins.",
+  "dungeon.signIn": "Connectez-vous pour entrer dans le donjon.",
   "dungeon.alwaysFree": "toujours gratuit",
   "dungeon.unlimited": "illimité",
   "dungeon.yourTokens": "Vos jetons",

@@ -21,15 +21,15 @@ type Days = { readonly from: string; readonly until: string };
  * The dungeon open now: `asked` (the test switch `?dungeon=`, test-switches.ts `dungeonAsked`) "1" forces it open and "0" shut; otherwise
  * open wherever its page is allowed (`allowed`: admins and the test switches, App's `dungeonAllowed`; the director, Dec 19:
  * docs/decisions/2026-12-19-dungeon-gate-admins.md), and for everyone from `w.from` to `w.until`, both days included, by the date in
- * Central time; either date empty: shut.
+ * Central time. No first day: shut. No last day: open from the first on.
  */
 export function dungeonOpen(asked: string | null, now: Date, w: Days = HOLIDAY_DUNGEON, allowed = false): boolean {
   if (asked === "1") return true;
   if (asked === "0") return false;
   if (allowed) return true;
-  if (!w.from || !w.until) return false;
+  if (!w.from) return false;
   const d = centralDay(now);
-  return d >= w.from && d <= w.until;
+  return d >= w.from && (!w.until || d <= w.until);
 }
 
 /** The west gate's dress as the town loads: the holidays' while the dungeon is open (for this visitor: `allowed`, as `dungeonOpen`). */
@@ -41,8 +41,7 @@ const dayNumber = (day: string): number => {
 };
 
 /**
- * Whole days left to `w.until`, by the date in Central time: 0 on the last day; null with no last day set (the test switch alone holds
- * it open) or once it has passed.
+ * Whole days left to `w.until`, by the date in Central time: 0 on the last day; null with no last day set or once it has passed.
  */
 export function dungeonDaysLeft(now: Date, w: Days = HOLIDAY_DUNGEON): number | null {
   if (!w.until) return null;

@@ -50,9 +50,10 @@ describe("when the Holiday Dungeon is open (settings.ts HOLIDAY_DUNGEON; `?dunge
     expect(dungeonOpen(null, new Date("2026-12-20T05:59:00Z"), WINDOW)).toBe(false);
     expect(dungeonOpen(null, new Date("2026-12-20T06:00:00Z"), WINDOW)).toBe(true);
   });
-  it("with either date empty it is shut for everyone; the test switch forces it either way", () => {
+  it("with no first day it is shut, with no last day it stays open from the first on; the test switch forces it either way", () => {
     expect(dungeonOpen(null, noon("2026-12-25"), { from: "", until: "2027-02-17" })).toBe(false);
-    expect(dungeonOpen(null, noon("2026-12-25"), { from: "2026-12-20", until: "" })).toBe(false);
+    expect(dungeonOpen(null, noon("2026-12-19"), { from: "2026-12-20", until: "" })).toBe(false);
+    expect(dungeonOpen(null, noon("2026-12-25"), { from: "2026-12-20", until: "" })).toBe(true);
     expect(dungeonOpen("1", noon("2026-06-01"), { from: "", until: "" })).toBe(true);
     expect(dungeonOpen("0", noon("2026-12-25"), WINDOW)).toBe(false);
     expect(gateDress("1", noon("2026-06-01"), { from: "", until: "" })).toBe("holiday");

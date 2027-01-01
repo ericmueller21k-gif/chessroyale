@@ -25,7 +25,7 @@
   "dungeon.startOverAsk": "Начать заново?",
   "dungeon.startOverNote": "Ты вернёшься в начало подземелья, а этот забег пропадёт.",
   "dungeon.noLoad": "Подземелье не загрузилось на этом устройстве.",
-  "dungeon.adminsOnly": "Эта страница только для админов.",
+  "dungeon.signIn": "Войди в аккаунт, чтобы попасть в подземелье.",
   "dungeon.alwaysFree": "всегда бесплатно",
   "dungeon.unlimited": "без ограничений",
   "dungeon.yourTokens": "Твои жетоны",
