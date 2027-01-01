@@ -25,7 +25,7 @@ Follows #2015.
 
 New: `fitted-readers.test.ts`; four crowd matches around a 1 v 1 release: unread from the pool, unread from before it, unread from before a person's last decision, already read (`fairplay-duel-detection.test.ts`); "back to none" (`room-watch.test.ts`). None guards a rule in `docs/rules/eric.md`.
 
-**Tests:** every unit test of `packages/server` (4,254) and `packages/anticheat` (193) and both their typechecks pass on tree 762ce691a. `packages/app` (5,704, 4 skipped), `packages/core` and `packages/sim` passed just before its last commit, which changes one server line. Each new check of the live rules fails without its fix. `packages/chess`'s own tests and the e2e suite haven't run on it: the PR runs both.
+**Tests:** on 775a08e5f, from main 79847e82f: the typecheck and every unit test of `packages/server` (4,349), `packages/app` (5,708, 4 skipped), `packages/core` and `packages/anticheat` (924 together) pass. Each new check of the live rules fails without its fix. `packages/chess`, `packages/sim` and e2e weren't run on it: this PR runs them.
 
 **Lane:** full (`full-e2e`): fair play, live rules. Independent review: ship, nothing to fix first (`reports/review-full-file-follow-up.md` on `review/anticheat-join`). Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`.
 

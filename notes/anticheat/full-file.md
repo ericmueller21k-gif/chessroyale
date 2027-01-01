@@ -1,8 +1,8 @@
 # The full file (J1)
 
-**Handoff (Jan 1, 06:00Z).** Two pieces of work: the join (#2015) and the follow-up.
-1. **The join** is `claude/anticheat-full-file` at `7d6b959e0`, PR #2015: the full file, the quick moves, 50 v 50's room record and 1 v 1's new rules, with main 636c8a001. Reviewed: ship. The whole unit suite passes on add33f1ee (13,771; only a note changed after it). Where the pieces met: `notes/patches/full-file/JOIN.md`. Push nothing there until it has merged, unless the director asks.
-2. **The follow-up** is six commits on #2015's head, saved in `notes/patches/full-file/follow-up/` (`git am`; the README there has the tree). PR body: `notes/pr-body-full-file-readers.md`. Reviewed: ship (`reports/review-full-file-follow-up.md` on `review/anticheat-join`, 056f5b6e8). The sixth commit came after that review (an unread crowd match from before the pooling counts too) and is reviewed as well: ship. After #2015 merges, the same branch starts again from main with these on it.
+**Handoff (Jan 1, 08:00Z).** The join is in main and live (#2015, 79847e82f). The follow-up is its own PR.
+1. **The join** (#2015): the full file, the quick moves, 50 v 50's room record and 1 v 1's new rules. Where the pieces met: `notes/patches/full-file/JOIN.md`.
+2. **The follow-up** is `claude/anticheat-full-file`, started again from main 79847e82f: six commits, head `775a08e5f`. All six are reviewed: ship (`reports/review-full-file-follow-up.md` on `review/anticheat-join`). The typecheck and the server, app, core and anticheat units pass on it. PR body: `notes/pr-body-full-file-readers.md`. The director opens the PR.
 3. What it does to live rules, from the join's review (`reports/review-anticheat-join.md` on `review/anticheat-join`): pool matches nobody had read when 1 v 1 releases a player count once read, and read ones never twice; 1 v 1's "back to none" line is no evidence against a room-only watch; the pool's look leaves the room record out.
 4. What it does to the file: three checks on trial (`hardMoves`, `everyMove`, `duelQuick`); the 1 v 1 checks start at each game's 5th judged move; readings of the same games average their odds; the sentence about short crowd matches is right.
 5. Not measured: whether the sum finds more than the best single reading. On public games J2 couldn't show that it does, and the page says so.
