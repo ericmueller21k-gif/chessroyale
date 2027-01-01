@@ -132,13 +132,15 @@ function share(part: string, slot: number): void {
   const rnd = rndOf(7000 + slot);
   const one = <T>(v: readonly T[]): T => v[Math.floor(rnd() * v.length)]!;
   const all = people();
-  const mine = all.filter((_, i) => i % SHARES === slot);
+  // (GROUPS: only honest people of these kinds, in their own games: many more careers of the few.)
+  const groups = process.env.GROUPS?.split(",");
+  const mine = all.filter((p) => !groups || p.kinds.some((k) => groups.includes(k))).filter((_, i) => i % SHARES === slot);
   const out: string[] = [];
   for (const p of mine) {
     const own = p.games.filter((g) => g.spots.length);
     const c = withChoices(p);
     // (Under 10 different games, the same odd game comes back too often: version 1 found twice as many 4-in-5 spike users by game 20 drawing from 6 games as from 12.)
-    const cheats = c.games.length >= 10;
+    const cheats = c.games.length >= 10 && !groups;
     const head = { who: p.id, set: p.set, level: p.level };
     if (part === "v1") {
       const career = (games: readonly PersonGame[], engine: Engine | null, plan: Plan, of = 40) => v1(Array.from({ length: of }, () => { const g = one(games); return play(g, engine, plan(g, rnd)); }));

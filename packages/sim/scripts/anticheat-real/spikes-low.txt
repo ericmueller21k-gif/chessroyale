@@ -1,0 +1,165 @@
+725 honest people, 40 careers of 100 games each; 268 light users (3 moves in 10, each with both engines). Only moves past each game's first 8.
+A chance for a person 400 stronger is on file for 31% of the 300's and the 246's moves there (the counted ones), and for nobody else's.
+
+
+**Read at their level, everybody** (725 people)
+| Bar | | Honest per 1,000 over 100 games | improver (55) | new (52) | new and strong (16) | one speed (15) | control (14) | back (12) | mouse-slow (12) | premove (10) | very fast (10) | one opening (10) | theory (10) | tactics (9) | very slow (8) | prepared (8) | Light users found within 10 / 20 / 40 (within 20, range) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 4 in 1,000 of everybody | 8.9 | 4.0 | 11.8 (to 33; 2 people) | 2.4 (to 6; 2 people) | 14.1 (to 42; 1 people) | 25.0 (to 75; 1 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 2.5 (to 8; 0 people) | 0.0 (to 0; 0 people) | 27.5 (to 55; 3 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 9.7% / 31% / 64% (30% to 33%) |
+| 2 in 1,000 of everybody | 10.3 | 2.4 | 7.3 (to 21; 1 people) | 0.5 (to 2; 0 people) | 10.9 (to 44; 1 people) | 16.7 (to 50; 1 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 2.5 (to 8; 0 people) | 0.0 (to 0; 0 people) | 7.5 (to 17; 1 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 6.0% / 23% / 54% (21% to 25%) |
+| no group over 10 in 1,000 | 11.1 | 1.2 | 5.5 (to 16; 1 people) | 0.0 (to 0; 0 people) | 4.7 (to 14; 1 people) | 10.0 (to 30; 1 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 2.5 (to 8; 0 people) | 0.0 (to 0; 0 people) | 2.5 (to 8; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 4.4% / 19% / 48% (18% to 21%) |
+| no group over 5 in 1,000 | 12.1 | 0.9 | 3.6 (to 11; 1 people) | 0.0 (to 0; 0 people) | 4.7 (to 14; 1 people) | 5.0 (to 15; 1 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 0.0 (to 0; 0 people) | 3.2% / 15% / 42% (14% to 17%) |
+
+**Read at their level, the 300 and the 246 alone** (469 people)
+| Bar | | Honest per 1,000 over 100 games | new (52) | improver (42) | prepared (8) | Light users found within 10 / 20 / 40 (within 20, range) |
+|---|---|---|---|---|---|---|
+| 4 in 1,000 of everybody | 8.3 | 4.2 | 3.8 (to 9; 3 people) | 1.8 (to 5; 1 people) | 0.0 (to 0; 0 people) | 12% / 36% / 68% (34% to 37%) |
+| 2 in 1,000 of everybody | 9.5 | 2.1 | 0.5 (to 1; 0 people) | 0.6 (to 2; 0 people) | 0.0 (to 0; 0 people) | 7.7% / 27% / 59% (25% to 29%) |
+| no group over 10 in 1,000 | 8.3 | 4.2 | 3.8 (to 9; 3 people) | 1.8 (to 5; 1 people) | 0.0 (to 0; 0 people) | 12% / 36% / 68% (34% to 38%) |
+| no group over 5 in 1,000 | 8.3 | 4.2 | 3.8 (to 9; 3 people) | 1.8 (to 5; 1 people) | 0.0 (to 0; 0 people) | 12% / 36% / 68% (34% to 37%) |
+
+**Read at 400 above their level, the 300 and the 246** (469 people)
+| Bar | | Honest per 1,000 over 100 games | new (52) | improver (42) | prepared (8) | Light users found within 10 / 20 / 40 (within 20, range) |
+|---|---|---|---|---|---|---|
+| 4 in 1,000 of everybody | 8.3 | 3.9 | 5.3 (to 14; 2 people) | 0.6 (to 2; 0 people) | 0.0 (to 0; 0 people) | 9.7% / 30% / 59% (28% to 32%) |
+| 2 in 1,000 of everybody | 9.6 | 2.2 | 2.4 (to 6; 2 people) | 0.6 (to 2; 0 people) | 0.0 (to 0; 0 people) | 6.0% / 22% / 49% (20% to 23%) |
+| no group over 10 in 1,000 | 8.3 | 3.9 | 5.3 (to 17; 2 people) | 0.6 (to 2; 0 people) | 0.0 (to 0; 0 people) | 9.7% / 30% / 59% (28% to 32%) |
+| no group over 5 in 1,000 | 8.5 | 3.7 | 4.3 (to 10; 2 people) | 0.6 (to 2; 0 people) | 0.0 (to 0; 0 people) | 9.1% / 28% / 57% (26% to 30%) |
+
+"(to n; k people)": the top of the 95% range with other people of the group drawn, and how many of them pass in 1 career of 20 or more.
+
+=== beside version 1, by the sum's own rate (spikes-read.ts beside)
+--- RATE=0.0012
+
+Version 1 by every check, and the ideas beside it. An idea's bar: 1.2 honest people in 1,000 over 100 games by itself. Range: cheaters drawn again, bars held.
+| | Honest per 1,000 over 100 games (range) | spikes of 2 to 8, 4 games in 5: within 5 / 10 / 20 / 40 (within 20, range) | spikes of 2 to 8, half the games: within 5 / 10 / 20 / 40 (within 20, range) | the best move on 3 moves in 10: within 5 / 10 / 20 / 40 (within 20, range) |
+|---|---|---|---|---|
+| version 1 today | 6.2 (2.1 to 11.7) | 0.3% / 1.1% / 3.1% / 5.2% (2.0% to 4.4%) | 0.3% / 0.6% / 1.6% / 2.4% (0.8% to 2.4%) | 1.3% / 2.7% / 9.1% / 21% (7.2% to 12%) |
+| version 1, its two-game bars 1.5 higher | 4.1 (0.7 to 8.3) | 0.3% / 0.7% / 2.4% / 4.1% (1.5% to 3.5%) | 0.3% / 0.4% / 1.3% / 2.1% (0.7% to 2.1%) | 1.2% / 2.3% / 8.6% / 20% (6.7% to 11%) |
+| version 1 today and 1. best run, summed: every move (bar 17.8) | 6.2 (2.1 to 11.7) | 0.6% / 4.2% / 19% / 49% (17% to 22%) | 0.3% / 1.1% / 4.4% / 13% (3.1% to 5.8%) | 1.4% / 4.1% / 25% / 70% (22% to 28%) |
+| version 1 today and 2. light use, 3 in 10, summed: every move (bar 13.1) | 6.2 (1.4 to 11.7) | 0.6% / 1.7% / 5.3% / 10% (4.0% to 6.7%) | 0.3% / 0.7% / 1.9% / 3.3% (0.9% to 3.0%) | 1.7% / 10% / 42% / 77% (38% to 45%) |
+| version 1 today and 3. a run somewhere in 4 games of 5, summed: every move (bar 17.1) | 6.9 (2.1 to 12.4) | 0.4% / 2.4% / 13% / 45% (11% to 15%) | 0.3% / 0.9% / 2.8% / 9.9% (1.7% to 4.0%) | 1.3% / 2.7% / 11% / 48% (9.2% to 14%) |
+| version 1 today and 1. best run, summed: past each game's first 4 (bar 18.8) | 6.2 (1.4 to 10.3) | 0.3% / 2.1% / 9.7% / 29% (7.7% to 12%) | 0.3% / 0.7% / 2.8% / 6.3% (1.8% to 4.0%) | 1.3% / 3.2% / 14% / 48% (12% to 17%) |
+| version 1 today and 2. light use, 3 in 10, summed: past each game's first 4 (bar 12.0) | 6.2 (1.4 to 11.7) | 0.6% / 1.8% / 4.9% / 10% (3.5% to 6.3%) | 0.3% / 0.6% / 1.9% / 3.1% (1.1% to 2.9%) | 1.9% / 7.9% / 32% / 67% (29% to 36%) |
+| version 1 today and 3. a run somewhere in 4 games of 5, summed: past each game's first 4 (bar 17.0) | 6.9 (2.1 to 13.1) | 0.3% / 1.7% / 7.8% / 27% (5.9% to 9.7%) | 0.3% / 0.7% / 2.1% / 5.4% (1.2% to 3.1%) | 1.3% / 2.7% / 10% / 33% (8.2% to 13%) |
+| version 1 today and 1. best run, summed: past each game's first 8 (bar 15.7) | 6.2 (2.1 to 11.0) | 0.4% / 1.9% / 6.4% / 17% (4.8% to 8.2%) | 0.3% / 0.7% / 2.1% / 4.1% (1.2% to 3.2%) | 1.3% / 3.3% / 14% / 41% (12% to 17%) |
+| version 1 today and 2. light use, 3 in 10, summed: past each game's first 8 (bar 12.0) | 6.2 (2.1 to 11.0) | 0.4% / 1.4% / 3.9% / 7.7% (2.6% to 5.3%) | 0.3% / 0.7% / 1.8% / 2.7% (0.9% to 2.8%) | 1.6% / 5.0% / 23% / 52% (20% to 26%) |
+| version 1 today and 3. a run somewhere in 4 games of 5, summed: past each game's first 8 (bar 16.4) | 6.9 (2.1 to 13.1) | 0.3% / 1.3% / 4.2% / 10% (3.1% to 5.7%) | 0.3% / 0.6% / 1.9% / 3.1% (1.1% to 3.1%) | 1.3% / 2.7% / 9.7% / 25% (7.7% to 12%) |
+| its two-game bars 1.5 higher and 1. best run, summed: every move | 4.8 (1.4 to 10.3) | 0.6% / 4.0% / 19% / 49% (16% to 21%) | 0.3% / 0.9% / 4.2% / 13% (3.2% to 5.6%) | 1.3% / 3.7% / 24% / 70% (22% to 28%) |
+| its two-game bars 1.5 higher and 2. light use, 3 in 10, summed: every move | 4.1 (0.7 to 8.3) | 0.6% / 1.4% / 4.9% / 9.3% (3.3% to 6.3%) | 0.3% / 0.5% / 1.6% / 3.0% (0.9% to 2.4%) | 1.6% / 9.8% / 41% / 77% (39% to 45%) |
+| its two-game bars 1.5 higher and 3. a run somewhere in 4 games of 5, summed: every move | 4.8 (1.4 to 9.7) | 0.4% / 2.2% / 12% / 45% (10% to 14%) | 0.3% / 0.7% / 2.6% / 9.8% (1.8% to 3.6%) | 1.2% / 2.3% / 11% / 47% (8.9% to 13%) |
+| its two-game bars 1.5 higher and 1. best run, summed: past each game's first 4 | 4.1 (0.7 to 8.3) | 0.3% / 1.9% / 9.2% / 29% (7.6% to 11%) | 0.3% / 0.6% / 2.5% / 6.0% (1.5% to 3.9%) | 1.2% / 2.8% / 14% / 48% (12% to 17%) |
+| its two-game bars 1.5 higher and 2. light use, 3 in 10, summed: past each game's first 4 | 4.1 (0.7 to 8.3) | 0.6% / 1.4% / 4.4% / 9.4% (3.0% to 6.1%) | 0.3% / 0.4% / 1.6% / 2.8% (0.9% to 2.3%) | 1.8% / 7.6% / 32% / 67% (29% to 35%) |
+| its two-game bars 1.5 higher and 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 4.8 (1.4 to 9.7) | 0.3% / 1.4% / 7.3% / 26% (5.6% to 9.3%) | 0.3% / 0.5% / 1.9% / 5.1% (1.0% to 2.9%) | 1.2% / 2.3% / 9.8% / 33% (7.6% to 12%) |
+| its two-game bars 1.5 higher and 1. best run, summed: past each game's first 8 | 4.1 (0.7 to 8.3) | 0.4% / 1.5% / 5.9% / 16% (4.3% to 7.6%) | 0.3% / 0.5% / 1.9% / 3.8% (1.0% to 2.8%) | 1.2% / 2.9% / 14% / 41% (11% to 16%) |
+| its two-game bars 1.5 higher and 2. light use, 3 in 10, summed: past each game's first 8 | 4.1 (0.7 to 8.3) | 0.4% / 1.0% / 3.3% / 6.6% (2.2% to 4.4%) | 0.3% / 0.5% / 1.5% / 2.4% (0.7% to 2.3%) | 1.5% / 4.7% / 22% / 51% (19% to 25%) |
+| its two-game bars 1.5 higher and 3. a run somewhere in 4 games of 5, summed: past each game's first 8 | 4.8 (1.4 to 9.7) | 0.3% / 0.9% / 3.6% / 9.6% (2.4% to 5.0%) | 0.3% / 0.4% / 1.6% / 2.8% (0.8% to 2.5%) | 1.2% / 2.3% / 9.1% / 25% (6.9% to 11%) |
+
+A person's moves put in the same places (an idea that fires here reads the putting in, not the engine): over each bar within 20 games
+| Put in | 1. best run, summed: every move | 2. light use, 3 in 10, summed: every move | 3. a run somewhere in 4 games of 5, summed: every move | 1. best run, summed: past each game's first 4 | 2. light use, 3 in 10, summed: past each game's first 4 | 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 1. best run, summed: past each game's first 8 | 2. light use, 3 in 10, summed: past each game's first 8 | 3. a run somewhere in 4 games of 5, summed: past each game's first 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| 3 moves in 10 drawn as a person's (a check), 268 people | 0% | 0% | 0% | 0.0% | 0.0% | 0.1% | 0% | 0% | 0% |
+| spikes drawn as a person's (a check), 268 people | 0.1% | 0% | 0.0% | 0.1% | 0% | 0.0% | 0.0% | 0% | 0% |
+
+Honest people in their own games, in their real order (nothing drawn again): over each bar
+| People, games | 1. best run, summed: every move | 2. light use, 3 in 10, summed: every move | 3. a run somewhere in 4 games of 5, summed: every move | 1. best run, summed: past each game's first 4 | 2. light use, 3 in 10, summed: past each game's first 4 | 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 1. best run, summed: past each game's first 8 | 2. light use, 3 in 10, summed: past each game's first 8 | 3. a run somewhere in 4 games of 5, summed: past each game's first 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| 725, 11650 | 0 (bar 17.8; highest 9.7, 9.4, 8.8) | 0 (bar 13.1; highest 11.7, 9.6, 7.4) | 0 (bar 17.1; highest 9.7, 8.9, 8.7) | 0 (bar 18.8; highest 10.4, 9.1, 8.1) | 1 (bar 12.0; highest 12.1, 10.0, 6.9) | 0 (bar 17.0; highest 9.4, 8.5, 8.4) | 0 (bar 15.7; highest 7.9, 7.2, 7.2) | 0 (bar 12.0; highest 9.4, 8.4, 8.4) | 0 (bar 16.4; highest 8.6, 7.3, 5.8) |
+--- RATE=0.002
+
+Version 1 by every check, and the ideas beside it. An idea's bar: 2 honest people in 1,000 over 100 games by itself. Range: cheaters drawn again, bars held.
+| | Honest per 1,000 over 100 games (range) | spikes of 2 to 8, 4 games in 5: within 5 / 10 / 20 / 40 (within 20, range) | spikes of 2 to 8, half the games: within 5 / 10 / 20 / 40 (within 20, range) | the best move on 3 moves in 10: within 5 / 10 / 20 / 40 (within 20, range) |
+|---|---|---|---|---|
+| version 1 today | 6.2 (2.1 to 11.7) | 0.3% / 1.1% / 3.1% / 5.2% (2.0% to 4.4%) | 0.3% / 0.6% / 1.6% / 2.4% (0.8% to 2.4%) | 1.3% / 2.7% / 9.1% / 21% (7.2% to 12%) |
+| version 1, its two-game bars 1.5 higher | 4.1 (0.7 to 8.3) | 0.3% / 0.7% / 2.4% / 4.1% (1.5% to 3.5%) | 0.3% / 0.4% / 1.3% / 2.1% (0.7% to 2.1%) | 1.2% / 2.3% / 8.6% / 20% (6.7% to 11%) |
+| version 1 today and 1. best run, summed: every move (bar 16.1) | 6.2 (2.1 to 11.7) | 0.9% / 5.7% / 24% / 57% (21% to 26%) | 0.3% / 1.7% / 6.2% / 16% (4.9% to 7.6%) | 1.4% / 4.9% / 32% / 76% (29% to 35%) |
+| version 1 today and 2. light use, 3 in 10, summed: every move (bar 11.7) | 6.2 (1.4 to 11.7) | 0.7% / 2.1% / 5.8% / 12% (4.5% to 7.3%) | 0.3% / 0.7% / 2.1% / 3.5% (1.2% to 3.2%) | 2.3% / 15% / 48% / 82% (45% to 52%) |
+| version 1 today and 3. a run somewhere in 4 games of 5, summed: every move (bar 15.3) | 7.6 (2.8 to 14.5) | 0.5% / 4.1% / 17% / 54% (15% to 19%) | 0.3% / 1.0% / 3.9% / 14% (2.7% to 5.1%) | 1.3% / 2.9% / 14% / 54% (11% to 16%) |
+| version 1 today and 1. best run, summed: past each game's first 4 (bar 16.9) | 6.2 (1.4 to 10.3) | 0.4% / 3.0% / 12% / 35% (9.9% to 14%) | 0.3% / 0.7% / 3.7% / 9.0% (2.6% to 5.1%) | 1.3% / 3.5% / 17% / 55% (15% to 20%) |
+| version 1 today and 2. light use, 3 in 10, summed: past each game's first 4 (bar 10.8) | 6.2 (1.4 to 11.7) | 0.7% / 2.1% / 6.3% / 13% (4.9% to 7.7%) | 0.4% / 0.7% / 2.1% / 3.5% (1.2% to 3.1%) | 2.1% / 11% / 39% / 72% (36% to 42%) |
+| version 1 today and 3. a run somewhere in 4 games of 5, summed: past each game's first 4 (bar 15.2) | 7.6 (2.8 to 14.5) | 0.4% / 2.1% / 10% / 33% (8.1% to 12%) | 0.3% / 0.7% / 3.2% / 8.2% (2.1% to 4.3%) | 1.3% / 2.7% / 11% / 39% (9.1% to 14%) |
+| version 1 today and 1. best run, summed: past each game's first 8 (bar 14.3) | 6.9 (2.8 to 11.7) | 0.6% / 2.1% / 7.6% / 20% (5.9% to 9.4%) | 0.3% / 0.7% / 2.8% / 6.1% (1.8% to 3.9%) | 1.4% / 3.5% / 16% / 46% (13% to 19%) |
+| version 1 today and 2. light use, 3 in 10, summed: past each game's first 8 (bar 10.9) | 6.9 (2.8 to 11.7) | 0.4% / 1.5% / 4.2% / 8.7% (2.9% to 5.8%) | 0.3% / 0.7% / 1.8% / 2.7% (0.9% to 2.8%) | 1.8% / 6.6% / 26% / 56% (23% to 29%) |
+| version 1 today and 3. a run somewhere in 4 games of 5, summed: past each game's first 8 (bar 14.6) | 9.0 (2.8 to 15.2) | 0.3% / 1.5% / 4.9% / 12% (3.5% to 6.5%) | 0.3% / 0.6% / 1.9% / 3.6% (1.1% to 3.1%) | 1.3% / 2.8% / 10% / 29% (8.5% to 13%) |
+| its two-game bars 1.5 higher and 1. best run, summed: every move | 4.8 (1.4 to 10.3) | 0.9% / 5.5% / 23% / 57% (21% to 26%) | 0.3% / 1.6% / 6.1% / 16% (4.8% to 7.7%) | 1.3% / 4.6% / 32% / 76% (28% to 35%) |
+| its two-game bars 1.5 higher and 2. light use, 3 in 10, summed: every move | 4.8 (1.4 to 9.7) | 0.7% / 1.9% / 5.3% / 11% (3.7% to 6.9%) | 0.3% / 0.6% / 1.8% / 3.2% (1.0% to 2.5%) | 2.2% / 15% / 48% / 82% (45% to 52%) |
+| its two-game bars 1.5 higher and 3. a run somewhere in 4 games of 5, summed: every move | 6.2 (1.4 to 11.0) | 0.5% / 3.9% / 17% / 53% (15% to 19%) | 0.3% / 0.9% / 3.7% / 14% (2.6% to 5.2%) | 1.2% / 2.5% / 14% / 54% (11% to 17%) |
+| its two-game bars 1.5 higher and 1. best run, summed: past each game's first 4 | 4.8 (0.7 to 9.7) | 0.4% / 2.8% / 12% / 35% (9.8% to 14%) | 0.3% / 0.6% / 3.5% / 8.8% (2.1% to 4.9%) | 1.2% / 3.1% / 17% / 55% (14% to 20%) |
+| its two-game bars 1.5 higher and 2. light use, 3 in 10, summed: past each game's first 4 | 4.8 (1.4 to 9.7) | 0.7% / 1.8% / 5.9% / 12% (4.4% to 7.7%) | 0.4% / 0.5% / 1.8% / 3.3% (1.0% to 2.5%) | 2.0% / 11% / 39% / 72% (36% to 42%) |
+| its two-game bars 1.5 higher and 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 5.5 (1.4 to 10.3) | 0.4% / 1.8% / 9.7% / 33% (7.7% to 12%) | 0.3% / 0.6% / 2.9% / 7.9% (2.0% to 4.2%) | 1.2% / 2.3% / 11% / 39% (9.1% to 14%) |
+| its two-game bars 1.5 higher and 1. best run, summed: past each game's first 8 | 4.8 (1.4 to 9.7) | 0.6% / 1.9% / 7.0% / 19% (5.4% to 8.8%) | 0.3% / 0.5% / 2.5% / 5.8% (1.7% to 3.5%) | 1.3% / 3.2% / 16% / 45% (14% to 19%) |
+| its two-game bars 1.5 higher and 2. light use, 3 in 10, summed: past each game's first 8 | 4.8 (1.4 to 9.0) | 0.4% / 1.1% / 3.6% / 7.6% (2.4% to 4.9%) | 0.3% / 0.6% / 1.5% / 2.4% (0.7% to 2.3%) | 1.7% / 6.3% / 25% / 56% (22% to 29%) |
+| its two-game bars 1.5 higher and 3. a run somewhere in 4 games of 5, summed: past each game's first 8 | 6.9 (2.8 to 11.7) | 0.3% / 1.2% / 4.3% / 12% (2.9% to 5.8%) | 0.3% / 0.4% / 1.6% / 3.4% (0.8% to 2.5%) | 1.2% / 2.4% / 9.8% / 29% (7.4% to 12%) |
+
+A person's moves put in the same places (an idea that fires here reads the putting in, not the engine): over each bar within 20 games
+| Put in | 1. best run, summed: every move | 2. light use, 3 in 10, summed: every move | 3. a run somewhere in 4 games of 5, summed: every move | 1. best run, summed: past each game's first 4 | 2. light use, 3 in 10, summed: past each game's first 4 | 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 1. best run, summed: past each game's first 8 | 2. light use, 3 in 10, summed: past each game's first 8 | 3. a run somewhere in 4 games of 5, summed: past each game's first 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| 3 moves in 10 drawn as a person's (a check), 268 people | 0% | 0% | 0% | 0.0% | 0.1% | 0.1% | 0% | 0% | 0.0% |
+| spikes drawn as a person's (a check), 268 people | 0.1% | 0% | 0.1% | 0.2% | 0% | 0.1% | 0.0% | 0% | 0.0% |
+
+Honest people in their own games, in their real order (nothing drawn again): over each bar
+| People, games | 1. best run, summed: every move | 2. light use, 3 in 10, summed: every move | 3. a run somewhere in 4 games of 5, summed: every move | 1. best run, summed: past each game's first 4 | 2. light use, 3 in 10, summed: past each game's first 4 | 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 1. best run, summed: past each game's first 8 | 2. light use, 3 in 10, summed: past each game's first 8 | 3. a run somewhere in 4 games of 5, summed: past each game's first 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| 725, 11650 | 0 (bar 16.1; highest 9.7, 9.4, 8.8) | 0 (bar 11.7; highest 11.7, 9.6, 7.4) | 0 (bar 15.3; highest 9.7, 8.9, 8.7) | 0 (bar 16.9; highest 10.4, 9.1, 8.1) | 1 (bar 10.8; highest 12.1, 10.0, 6.9) | 0 (bar 15.2; highest 9.4, 8.5, 8.4) | 0 (bar 14.3; highest 7.9, 7.2, 7.2) | 0 (bar 10.9; highest 9.4, 8.4, 8.4) | 0 (bar 14.6; highest 8.6, 7.3, 5.8) |
+--- RATE=0.004
+
+Version 1 by every check, and the ideas beside it. An idea's bar: 4 honest people in 1,000 over 100 games by itself. Range: cheaters drawn again, bars held.
+| | Honest per 1,000 over 100 games (range) | spikes of 2 to 8, 4 games in 5: within 5 / 10 / 20 / 40 (within 20, range) | spikes of 2 to 8, half the games: within 5 / 10 / 20 / 40 (within 20, range) | the best move on 3 moves in 10: within 5 / 10 / 20 / 40 (within 20, range) |
+|---|---|---|---|---|
+| version 1 today | 6.2 (2.1 to 11.7) | 0.3% / 1.1% / 3.1% / 5.2% (2.0% to 4.4%) | 0.3% / 0.6% / 1.6% / 2.4% (0.8% to 2.4%) | 1.3% / 2.7% / 9.1% / 21% (7.2% to 12%) |
+| version 1, its two-game bars 1.5 higher | 4.1 (0.7 to 8.3) | 0.3% / 0.7% / 2.4% / 4.1% (1.5% to 3.5%) | 0.3% / 0.4% / 1.3% / 2.1% (0.7% to 2.1%) | 1.2% / 2.3% / 8.6% / 20% (6.7% to 11%) |
+| version 1 today and 1. best run, summed: every move (bar 13.8) | 9.0 (3.4 to 15.9) | 2.7% / 9.9% / 33% / 66% (30% to 35%) | 0.7% / 2.8% / 10% / 23% (8.7% to 13%) | 1.8% / 7.9% / 42% / 83% (38% to 45%) |
+| version 1 today and 2. light use, 3 in 10, summed: every move (bar 9.9) | 7.6 (2.8 to 13.1) | 1.1% / 3.1% / 8.1% / 16% (6.5% to 9.7%) | 0.4% / 1.1% / 2.8% / 4.8% (1.7% to 4.0%) | 4.4% / 23% / 59% / 88% (56% to 62%) |
+| version 1 today and 3. a run somewhere in 4 games of 5, summed: every move (bar 12.8) | 7.6 (2.8 to 14.5) | 1.3% / 6.6% / 27% / 66% (24% to 29%) | 0.5% / 1.7% / 7.3% / 20% (5.6% to 9.1%) | 1.3% / 4.2% / 23% / 66% (20% to 26%) |
+| version 1 today and 1. best run, summed: past each game's first 4 (bar 14.3) | 8.3 (3.4 to 14.5) | 1.1% / 4.8% / 19% / 46% (16% to 21%) | 0.4% / 1.4% / 6.2% / 14% (4.5% to 7.8%) | 1.4% / 4.8% / 25% / 65% (22% to 28%) |
+| version 1 today and 2. light use, 3 in 10, summed: past each game's first 4 (bar 9.2) | 9.7 (4.1 to 15.9) | 0.7% / 2.9% / 8.7% / 17% (6.9% to 10%) | 0.5% / 0.9% / 2.9% / 5.8% (1.8% to 4.1%) | 3.3% / 16% / 47% / 79% (44% to 51%) |
+| version 1 today and 3. a run somewhere in 4 games of 5, summed: past each game's first 4 (bar 12.7) | 9.0 (4.1 to 15.2) | 0.8% / 3.9% / 17% / 46% (14% to 19%) | 0.3% / 1.1% / 5.0% / 13% (3.6% to 6.3%) | 1.3% / 3.5% / 16% / 50% (13% to 18%) |
+| version 1 today and 1. best run, summed: past each game's first 8 (bar 12.5) | 9.0 (3.4 to 14.5) | 0.8% / 3.7% / 11% / 26% (9.0% to 13%) | 0.4% / 1.3% / 4.8% / 9.5% (3.5% to 6.4%) | 1.6% / 4.9% / 21% / 54% (18% to 23%) |
+| version 1 today and 2. light use, 3 in 10, summed: past each game's first 8 (bar 9.3) | 9.7 (4.1 to 15.9) | 0.5% / 2.0% / 5.7% / 11% (4.1% to 7.6%) | 0.3% / 0.9% / 2.3% / 4.2% (1.4% to 3.4%) | 2.5% / 9.2% / 33% / 63% (30% to 36%) |
+| version 1 today and 3. a run somewhere in 4 games of 5, summed: past each game's first 8 (bar 12.3) | 10.3 (4.1 to 17.9) | 0.5% / 1.8% / 6.6% / 17% (5.1% to 8.3%) | 0.3% / 0.8% / 3.2% / 6.2% (2.1% to 4.7%) | 1.3% / 3.0% / 12% / 35% (10% to 14%) |
+| its two-game bars 1.5 higher and 1. best run, summed: every move | 7.6 (3.4 to 13.1) | 2.7% / 9.7% / 33% / 66% (30% to 36%) | 0.7% / 2.7% / 10% / 23% (8.5% to 12%) | 1.7% / 7.7% / 42% / 83% (39% to 45%) |
+| its two-game bars 1.5 higher and 2. light use, 3 in 10, summed: every move | 6.9 (2.8 to 11.7) | 1.1% / 3.0% / 7.8% / 15% (6.1% to 9.6%) | 0.4% / 0.9% / 2.5% / 4.5% (1.4% to 3.5%) | 4.3% / 23% / 59% / 88% (56% to 63%) |
+| its two-game bars 1.5 higher and 3. a run somewhere in 4 games of 5, summed: every move | 6.2 (1.4 to 11.0) | 1.3% / 6.4% / 26% / 66% (24% to 29%) | 0.5% / 1.6% / 7.2% / 20% (5.6% to 9.0%) | 1.2% / 3.8% / 23% / 66% (20% to 26%) |
+| its two-game bars 1.5 higher and 1. best run, summed: past each game's first 4 | 6.9 (1.4 to 12.4) | 1.1% / 4.6% / 18% / 46% (16% to 21%) | 0.4% / 1.2% / 5.9% / 14% (4.4% to 7.6%) | 1.3% / 4.5% / 25% / 65% (22% to 28%) |
+| its two-game bars 1.5 higher and 2. light use, 3 in 10, summed: past each game's first 4 | 8.3 (2.8 to 13.8) | 0.7% / 2.7% / 8.2% / 17% (6.5% to 10%) | 0.5% / 0.7% / 2.6% / 5.5% (1.7% to 3.6%) | 3.2% / 16% / 47% / 79% (44% to 50%) |
+| its two-game bars 1.5 higher and 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 7.6 (2.8 to 12.4) | 0.8% / 3.8% / 17% / 46% (14% to 19%) | 0.3% / 0.9% / 4.8% / 12% (3.6% to 6.4%) | 1.2% / 3.2% / 16% / 50% (13% to 18%) |
+| its two-game bars 1.5 higher and 1. best run, summed: past each game's first 8 | 6.9 (2.8 to 12.4) | 0.8% / 3.5% / 10% / 25% (8.7% to 12%) | 0.4% / 1.1% / 4.5% / 9.2% (3.1% to 5.8%) | 1.5% / 4.5% / 20% / 54% (18% to 23%) |
+| its two-game bars 1.5 higher and 2. light use, 3 in 10, summed: past each game's first 8 | 7.6 (2.8 to 13.1) | 0.5% / 1.6% / 5.1% / 9.6% (3.8% to 6.5%) | 0.3% / 0.7% / 2.1% / 3.9% (1.3% to 2.9%) | 2.4% / 8.9% / 33% / 63% (29% to 37%) |
+| its two-game bars 1.5 higher and 3. a run somewhere in 4 games of 5, summed: past each game's first 8 | 8.3 (3.4 to 14.5) | 0.5% / 1.5% / 6.1% / 17% (4.8% to 7.7%) | 0.3% / 0.7% / 2.9% / 6.0% (1.8% to 4.0%) | 1.2% / 2.6% / 12% / 35% (9.0% to 14%) |
+
+A person's moves put in the same places (an idea that fires here reads the putting in, not the engine): over each bar within 20 games
+| Put in | 1. best run, summed: every move | 2. light use, 3 in 10, summed: every move | 3. a run somewhere in 4 games of 5, summed: every move | 1. best run, summed: past each game's first 4 | 2. light use, 3 in 10, summed: past each game's first 4 | 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 1. best run, summed: past each game's first 8 | 2. light use, 3 in 10, summed: past each game's first 8 | 3. a run somewhere in 4 games of 5, summed: past each game's first 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| 3 moves in 10 drawn as a person's (a check), 268 people | 0% | 0% | 0% | 0.1% | 0.1% | 0.1% | 0.0% | 0% | 0.1% |
+| spikes drawn as a person's (a check), 268 people | 0.2% | 0.0% | 0.1% | 0.3% | 0% | 0.1% | 0.1% | 0% | 0.1% |
+
+Honest people in their own games, in their real order (nothing drawn again): over each bar
+| People, games | 1. best run, summed: every move | 2. light use, 3 in 10, summed: every move | 3. a run somewhere in 4 games of 5, summed: every move | 1. best run, summed: past each game's first 4 | 2. light use, 3 in 10, summed: past each game's first 4 | 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 1. best run, summed: past each game's first 8 | 2. light use, 3 in 10, summed: past each game's first 8 | 3. a run somewhere in 4 games of 5, summed: past each game's first 8 |
+|---|---|---|---|---|---|---|---|---|---|
+| 725, 11650 | 0 (bar 13.8; highest 9.7, 9.4, 8.8) | 1 (bar 9.9; highest 11.7, 9.6, 7.4) | 0 (bar 12.8; highest 9.7, 8.9, 8.7) | 0 (bar 14.3; highest 10.4, 9.1, 8.1) | 2 (bar 9.2; highest 12.1, 10.0, 6.9) | 0 (bar 12.7; highest 9.4, 8.5, 8.4) | 0 (bar 12.5; highest 7.9, 7.2, 7.2) | 1 (bar 9.3; highest 9.4, 8.4, 8.4) | 0 (bar 12.3; highest 8.6, 7.3, 5.8) |
+
+=== the groups (spikes-read.ts groups)
+Light use's bar: 8.9. Per 1,000 honest people over 100 games (range with others of the group drawn; people with any such career)
+| Group | People | Careers each | Version 1 today | The sum by itself | Either |
+|---|---|---|---|---|---|
+| one speed | 15 | 16 | 33.3 (0 to 79; 3) | 54.2 (0 to 142; 3) | 87.5 (13 to 196; 5) |
+| improver | 55 | 16 | 4.5 (0 to 11; 2) | 10.2 (0 to 26; 2) | 12.5 (0 to 33; 3) |
+| theory | 10 | 16 | 37.5 (0 to 94; 3) | 12.5 (0 to 25; 2) | 50.0 (6 to 113; 4) |
+| new | 52 | 16 | 2.4 (0 to 7; 1) | 6.0 (0 to 16; 2) | 8.4 (0 to 19; 3) |
+| new and strong | 16 | 16 | 3.9 (0 to 12; 1) | 19.5 (0 to 59; 1) | 23.4 (0 to 70; 1) |
+Light use's bar: 11.1. Per 1,000 honest people over 100 games (range with others of the group drawn; people with any such career)
+| Group | People | Careers each | Version 1 today | The sum by itself | Either |
+|---|---|---|---|---|---|
+| one speed | 15 | 16 | 33.3 (0 to 79; 3) | 16.7 (0 to 42; 2) | 50.0 (8 to 96; 5) |
+| improver | 55 | 16 | 4.5 (0 to 11; 2) | 4.5 (0 to 14; 1) | 6.8 (0 to 18; 2) |
+| theory | 10 | 16 | 37.5 (0 to 94; 3) | 0.0 (0 to 0; 0) | 37.5 (0 to 88; 3) |
+| new | 52 | 16 | 2.4 (0 to 7; 1) | 0.0 (0 to 0; 0) | 2.4 (0 to 7; 1) |
+| new and strong | 16 | 16 | 3.9 (0 to 12; 1) | 7.8 (0 to 23; 1) | 11.7 (0 to 35; 1) |
+Light use's bar: 12. Per 1,000 honest people over 100 games (range with others of the group drawn; people with any such career)
+| Group | People | Careers each | Version 1 today | The sum by itself | Either |
+|---|---|---|---|---|---|
+| one speed | 15 | 16 | 33.3 (0 to 79; 3) | 8.3 (0 to 25; 1) | 41.7 (4 to 88; 4) |
+| improver | 55 | 16 | 4.5 (0 to 11; 2) | 4.5 (0 to 14; 1) | 6.8 (0 to 18; 2) |
+| theory | 10 | 16 | 37.5 (0 to 94; 3) | 0.0 (0 to 0; 0) | 37.5 (0 to 88; 3) |
+| new | 52 | 16 | 2.4 (0 to 7; 1) | 0.0 (0 to 0; 0) | 2.4 (0 to 7; 1) |
+| new and strong | 16 | 16 | 3.9 (0 to 12; 1) | 0.0 (0 to 0; 0) | 3.9 (0 to 12; 1) |

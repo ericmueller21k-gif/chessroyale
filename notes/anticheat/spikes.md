@@ -3,6 +3,83 @@
 Branch claude/anticheat-spikes. Scripts and full tables: `packages/sim/scripts/anticheat-real/spikes*.ts`, `spikes-*.txt`. Newest first.
 No live rule is changed.
 
+## Step 2a (Jan 1): 3 moves in 10, and honest people read too low
+
+**In short**
+- **It can be done, as far as used people can show.** Add up light use over games, past each game's first 8 readable moves, with the bar at 12. The
+  sum itself then flags under 10 in 1,000 honest people in every group, over 100 games.
+- Beside version 1 as it stands, it pools about 23% of 3-in-10 users within 20 games and 52% within 40. Version 1 alone: 9% and 21%.
+- **No special rule for people read too low is needed.** Reading everybody against a person 400 stronger finds fewer light users at the same honest rate.
+- **Version 1 itself is over 10 in 1,000 for two small groups** in redrawn careers: players of one speed (33, range 0 to 79) and theory players
+  (38, range 0 to 94). In their real order, none of the 725 was pooled.
+- The groups have 8 to 55 people, so one person often makes the whole number. Used people can't settle "no group over 10".
+
+**The sum.** For each readable move past the game's first 8: how much likelier it is from somebody with an engine on 3 moves in 10 than from a person of
+their level, by version 1's own numbers. It needs no new engine time. The best total of up to 40 games in a row is held against one bar.
+
+### 1. The sum by itself, per 1,000 honest people over 100 games (725 people, 40 careers each)
+| Bar | Everybody | Improvers (55) | New (52) | New and strong (16) | One speed (15) | Theory (10) | Light users found within 10 / 20 / 40 |
+|---|---|---|---|---|---|---|---|
+| 8.9 | 4.0 | 12 | 2.4 | 14 | 25 | 28 | 10 / 31 / 64% |
+| 10.3 | 2.4 | 7.3 | 0.5 | 11 | 17 | 7.5 | 6 / 23 / 54% |
+| 11.1 | 1.2 | 5.5 | 0 | 4.7 | 10 | 2.5 | 4 / 19 / 48% |
+| **12** | 0.9 | 3.6 | 0 | 4.7 | 5 | 0 | 3 / 15 / 42% |
+
+- With other careers drawn, one speed gives 17 at a bar of 11.1 and 8 at 12. That's why 12 is proposed and not 11.1.
+- The nine other groups (8 to 14 people each) are at 0 to 2.5 at every bar.
+
+### 2. Beside version 1, which stays as it is
+| | Honest per 1,000 (range) | 3 in 10, within 5 / 10 / 20 / 40 | Within 20, range | Spikes in 4 games of 5, within 20 / 40 |
+|---|---|---|---|---|
+| Version 1 today | 6.2 (2.1 to 11.7) | 1 / 3 / 9 / 21% | 7 to 12% | 3.1 / 5.2% |
+| and the sum at 12.0 | 6.2 (2.1 to 11.0) | 2 / 5 / 23 / 52% | 20 to 26% | 3.9 / 7.7% |
+| and the sum at 10.9 | 6.9 (2.8 to 11.7) | 2 / 7 / 26 / 56% | 23 to 29% | 4.2 / 8.7% |
+| and the sum at 9.3 | 9.7 (4.1 to 15.9) | 3 / 9 / 33 / 63% | 30 to 36% | 5.7 / 11% |
+
+Two careers an honest person here, so the honest column is rough. Version 1's rate is high because a career draws the same 6 to 20 games again and again.
+
+### 3. Each group, 16 careers a person, per 1,000 (range with other people of the group; people with any such career)
+| Group | Version 1 today | The sum at 12 | Either |
+|---|---|---|---|
+| One speed (15) | 33 (0 to 79; 3) | 8.3 (0 to 25; 1) | 42 (4 to 88; 4) |
+| Theory (10) | 38 (0 to 94; 3) | 0 | 38 (0 to 88; 3) |
+| Improvers (55) | 4.5 (0 to 11; 2) | 4.5 (0 to 14; 1) | 6.8 (0 to 18; 2) |
+| New and strong (16) | 3.9 (0 to 12; 1) | 0 | 3.9 (0 to 12; 1) |
+| New (52) | 2.4 (0 to 7; 1) | 0 | 2.4 (0 to 7; 1) |
+
+### 4. Read against a stronger person (the 300 and the 246: 469 people)
+| Read at | Bar for 4 in 1,000 | New (52) | Improvers (42) | Light users found within 10 / 20 / 40 |
+|---|---|---|---|---|
+| Their own level | 8.3 | 3.8 | 1.8 | 12 / 36 / 68% |
+| 400 above it | 8.3 | 5.3 | 0.6 | 10 / 30 / 59% |
+
+Maia's chances 400 up are on file for 31% of these moves only, and for none of J4's groups, so this is a weak test of the idea.
+
+### 5. If whoever the sum flags goes to a person and not to the pool
+Honest people flagged by the sum alone, a week, at 1,000 players a day. Nobody knows our games a day yet, so two guesses:
+| Bar | 3 games a day each | 10 games a day each | Light users found within 20 / 40, beside version 1 |
+|---|---|---|---|
+| 12 | 0.2 | 0.6 | 23 / 52% |
+| 9.3 | 0.7 | 2.4 | 33 / 63% |
+| 8.9 | 0.8 | 2.8 | not read beside version 1 |
+
+- Cheaters come on top. At 9.3, each 10 light users bring about 3 cases in their first 20 games and 6 in their first 40.
+- So with a person looking, the bar can come down to about 9 for 1 to 3 honest cases a week, and finds about 10 points more light users.
+- One speed and theory players would be most of those honest cases, so the page should say when somebody's rating comes from another speed.
+
+### 6. A pass mark, as a proposal only
+Commit before any fresh person is read: the sum at 12, cut at 8, up to 40 games in a row, beside version 1 unchanged.
+1. **Honest, everybody:** at least 300 fresh people with 12 games or more, 40 careers of 100 each. The sum adds at most 2 in 1,000 to version 1.
+2. **Honest, read too low:** at least 60 fresh people in all from improvers, one speed, new and strong, and prepared, with 15 or more in each. The sum
+   flags at most 10 in 1,000 of each group, and nobody in their real order.
+3. **Light use:** 3 moves in 10, each engine: at least 18% pooled within 20 games and 42% within 40, with version 1.
+4. Any miss, and it isn't built. 60 people can only rule out a large problem. To show 10 in 1,000 in one group would take about 300 of that group.
+
+**Could be wrong:** the bar was chosen on these people, so fresh ones will likely do a little worse. Careers redraw 6 to 20 games, and each person's
+average is moved toward everybody's by the share that is luck (without that, step 1 had 23% where it now has 29%).
+
+Scripts: `spikes-low.ts`, `spikes-read.ts` (`beside`, `groups`), tables in `spikes-low.txt`.
+
 ## Step 2b, set before anything was measured (Jan 1): can we read each move better?
 
 A trial on used people only. Nothing here can ship: a reading that passes still has to meet fresh people once.

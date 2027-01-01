@@ -212,14 +212,35 @@ function beside(): void {
   const line = (name: string, h: (x: (typeof own)[number][number]) => boolean, c: (x: C, n: number) => boolean) => console.log(`| ${name} | ${per(own, h).toFixed(1)} (${range(h)}) | ${MAIN.map((_, k) => cell(k, c)).join(" | ")} |`);
   line("version 1 today", (x) => x.now, (x, n) => x.now <= n);
   line("version 1, its two-game bars 1.5 higher", (x) => x.raised, (x, n) => x.raised <= n);
-  IDEAS.forEach(([name], i) => line(`the same and ${name}`, (x) => x.raised || x.idea[i]! >= bars[i]!, (x, n) => x.raised <= n || x.idea[i]![n - 1]! >= bars[i]!));
+  IDEAS.forEach(([name], i) => line(`version 1 today and ${name} (bar ${bars[i]!.toFixed(1)})`, (x) => x.now || x.idea[i]! >= bars[i]!, (x, n) => x.now <= n || x.idea[i]![n - 1]! >= bars[i]!));
+  IDEAS.forEach(([name], i) => line(`its two-game bars 1.5 higher and ${name}`, (x) => x.raised || x.idea[i]! >= bars[i]!, (x, n) => x.raised <= n || x.idea[i]![n - 1]! >= bars[i]!));
   // The checks on the script: a person's moves put in the same places, at the same bars.
   console.log(`\nA person's moves put in the same places (an idea that fires here reads the putting in, not the engine): over each bar within 20 games\n| Put in | ${IDEAS.map((x) => x[0]).join(" | ")} |\n|---|${IDEAS.map(() => "---|").join("")}`);
   for (const kind of ["3 moves in 10 drawn as a person's (a check)", "spikes drawn as a person's (a check)"]) { const v = of("", kind); console.log(`| ${kind}, ${v.length} people | ${IDEAS.map(([, f], i) => pc(mean(v.flatMap((p) => { const g = p.games.map(f); return Array.from({ length: 10 }, () => +(best(Array.from({ length: 20 }, () => one(g))).at(-1)! >= bars[i]!)); })))).join(" | ")} |`); }
   console.log(`\nHonest people in their own games, in their real order (nothing drawn again): over each bar\n| People, games | ${IDEAS.map((x) => x[0]).join(" | ")} |\n|---|${IDEAS.map(() => "---|").join("")}`);
   console.log(`| ${honest.length}, ${honest.reduce((t, p) => t + p.games.length, 0)} | ${IDEAS.map(([, f], i) => { const t = honest.map((p) => best(p.games.map(f)).at(-1)!).sort((a, b) => b - a); return `${t.filter((x) => x >= bars[i]!).length} (bar ${bars[i]!.toFixed(1)}; highest ${t.slice(0, 3).map((x) => x.toFixed(1)).join(", ")})`; }).join(" | ")} |`);
 }
+/** The groups read too low, by version 1 and by light use past the first 8 beside it at a fixed bar (BAR): careers from spikes.ts with GROUPS, in CAREERS. */
+function groups(): void {
+  const bar = Number(process.env.BAR ?? 11.1);
+  const light = IDEAS.findIndex(([n]) => n.startsWith("2.") && n.endsWith("first 8"));
+  const moved = steady(honest, IDEAS[light]![1]);
+  const rs = readdirSync(process.env.CAREERS!).filter((f) => f.startsWith("beside-")).flatMap((f) => readFileSync(`${process.env.CAREERS}/${f}`, "utf8").split("\n").filter(Boolean)).map((l) => JSON.parse(l) as Career);
+  const by = new Map<string, Map<string, [boolean, boolean][]>>();
+  for (const r of rs) {
+    const v = moved[honest.findIndex((p) => p.who === r.who)]!;
+    const hit: [boolean, boolean] = [r.now !== null, best(r.picks!.map((n) => v[n]!)).at(-1)! >= bar];
+    for (const k of r.kinds) { const g = by.get(k) ?? by.set(k, new Map()).get(k)!; (g.get(r.who) ?? g.set(r.who, []).get(r.who)!).push(hit); }
+  }
+  console.log(`Light use's bar: ${bar}. Per 1,000 honest people over ${CAREER} games (range with others of the group drawn; people with any such career)\n| Group | People | Careers each | Version 1 today | The sum by itself | Either |\n|---|---|---|---|---|---|`);
+  for (const [k, g] of by) if (g.size >= 8) {
+    const people = [...g.values()];
+    const cell = (f: (x: [boolean, boolean]) => boolean) => { const s = people.map((v) => mean(v.map((x) => +f(x)))); const t = Array.from({ length: 500 }, () => 1000 * mean(s.map(() => one(s)))).sort((a, b) => a - b); return `${(1000 * mean(s)).toFixed(1)} (${t[12]!.toFixed(0)} to ${t[487]!.toFixed(0)}; ${s.filter(Boolean).length})`; };
+    console.log(`| ${k} | ${g.size} | ${people[0]!.length} | ${cell((x) => x[0])} | ${cell((x) => x[1])} | ${cell((x) => x[0] || x[1])} |`);
+  }
+}
 const step = process.argv[2];
+if (step === "groups") groups();
 if (!step || step === "ceiling") ceiling();
 if (!step || step === "ideas") ideas();
 if (!step || step === "beside") beside();

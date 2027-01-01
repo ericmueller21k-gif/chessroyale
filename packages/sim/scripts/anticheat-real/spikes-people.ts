@@ -21,6 +21,8 @@ export interface Spot {
   /** Any move read in its place (`more`: scores our judge gave later). Null: our judge has no score for it. */
   play: (move: string, more?: readonly Score[]) => DuelMove | null;
   own: DuelMove;
+  /** Maia's chance of a move for a person about 400 stronger, where she was asked (the 300 and the 246, their counted moves). */
+  up: ((move: string) => number) | null;
   /** Our judge's own first choice here: what somebody who learned the opening at home would play. */
   learned: DuelMove;
   /** A move a person of their level might have played here instead: drawn by Maia's chances (`u`, 0 to 1), among the moves our judge scored. */
@@ -42,7 +44,7 @@ export function kept(ply: number, move: string, scores: readonly Score[], maia: 
   return { ply, move, best: top[0]![0], loss: 100 * (e[0]! - mine), rank: 1 + e.filter((x) => x > mine + 1e-9).length, bestExp: e[0]!, gap: e.length > 1 ? 100 * (e[0]! - e[1]!) : null, near: 1, legal, place: own ? list.indexOf(own) : 8, ties: own ? e.filter((x) => Math.abs(x - mine) < 1e-9).length : 1, thinkMs: 0, humanPlayed: maia.find((x) => x[0] === move)?.[1] ?? 0 };
 }
 
-type Ply = { ply: number; why?: string; lost?: boolean; played?: string; legal?: number; m?: { move: string; legal: number } & Partial<DuelMove>; scores?: Score[]; more?: Score[]; human?: [number, number, number?]; maia?: [string, number][] };
+type Ply = { ply: number; why?: string; lost?: boolean; played?: string; legal?: number; m?: { move: string; legal: number } & Partial<DuelMove>; scores?: Score[]; more?: Score[]; human?: [number, number, number?]; maia?: [string, number][]; up?: [string, number][] };
 const rows = <T>(f: string): T[] => (existsSync(f) ? readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as T) : []);
 let gaps = 0;
 /** A position as a spot: the move played, and the engines' first choices where they were asked. Null: nothing version 1 reads. */
@@ -70,7 +72,7 @@ function spot(x: Ply, asked: AskedGame | undefined): Spot | null {
   const person = (u: number) => { let t = u * all; return play((likely.find((y) => (t -= y[1]) <= 0) ?? [move])[0]); };
   const any: Spot["play"] = (mv, more = []) => (list.some((z) => z[0] === mv) ? play(mv) : more.some((z) => z[0] === mv) ? { ...play(mv), ...placed(mv, more) } : null);
   const placed = (mv: string, more: readonly Score[]) => { const { rank, loss, place, ties, bestExp, gap } = kept(x.ply, mv, [...list, ...more.filter((y) => !list.some((z) => z[0] === y[0]))], x.maia!, legal); return { rank, loss, place, ties, bestExp, gap }; };
-  return { at: x.ply >> 1, ply: x.ply, play: any, person, own: play(move), learned: play(list[0]![0]), best };
+  return { at: x.ply >> 1, ply: x.ply, play: any, up: x.up ? (mv) => x.up!.find((y) => y[0] === mv)?.[1] ?? 0 : null, person, own: play(move), learned: play(list[0]![0]), best };
 }
 function gameOf(n: number, plies: readonly Ply[], asked: AskedGame | undefined): PersonGame {
   const v = [...plies].sort((a, b) => a.ply - b.ply);
@@ -114,7 +116,7 @@ export function people(dir = process.env.FILES!, key = process.env.KEY!): Person
       const plies = g.plies.map((x): Ply => {
         const y = more.get(x.ply);
         // (Priced apart means passed over at first: the judge's own order stands, so it's named as such.)
-        return { ply: x.ply, lost: y?.lost, m: (y?.m ?? x.m) as Ply["m"], scores: y?.scores ?? x.scores, maia: y?.maia ?? x.maia?.[g.lv.indexOf(g.level)], ...(x.m && x.human ? { human: x.human } : { why: "won" }) };
+        return { ply: x.ply, lost: y?.lost, m: (y?.m ?? x.m) as Ply["m"], scores: y?.scores ?? x.scores, maia: y?.maia ?? x.maia?.[g.lv.indexOf(g.level)], up: x.maia?.[g.lv.indexOf(g.level) + 1], ...(x.m && x.human ? { human: x.human } : { why: "won" }) };
       });
       const a = asked.get(`${g.p}|${g.n}`);
       add(`${set}:${g.p}`, set, g.tags?.length ? g.tags : ["no tag"], g.level, gameOf(g.n, plies, a && !a.error && a.at ? a : undefined));
