@@ -1,0 +1,169 @@
+const root = process.argv[2]!;
+const { getPlatformProxy } = await import(`${root}/node_modules/wrangler/wrangler-dist/cli.js`).then((m: any) => m.getPlatformProxy ? m : m.default);
+const { FAIRPLAY, RANKED_1V1 } = await import(`${root}/packages/core/src/index.ts`);
+const { START_FEN, applyMove, legalMoves } = await import(`${root}/packages/chess/src/index.ts`);
+const { duelJudgePlies, duelJudgeVersion, duelPositions } = await import(`${root}/packages/chess/src/duel/index.ts`);
+const { createGuest, ensureSchema, signInWithIdentity } = await import(`${root}/packages/server/src/accounts.ts`);
+const fp = await import(`${root}/packages/server/src/fairplay.ts`);
+const { acceptJudging, duelRun, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } = await import(`${root}/packages/server/src/fairplay-duel.ts`);
+const { recordDuel } = await import(`${root}/packages/server/src/ranked.ts`);
+const ac = await import(`${root}/packages/anticheat/src/index.ts`);
+const file = await import(`${root}/packages/server/src/fairplay-file.ts`).catch(() => null);
+Object.assign(RANKED_1V1.pair, { gamesPerDay: Infinity, pointsPerDay: Infinity });
+type JudgeReport = any;
+const T0 = 1_800_000_000_000;
+const MIN = 60_000;
+
+/** A long legal game (no early end), the same for a seed: a move picked from the legal ones by a simple generator. */
+function line(seed: number, plies = 60): string[] {
+  let x = seed;
+  const moves: string[] = [];
+  let fen = START_FEN;
+  for (let i = 0; i < plies; i++) {
+    const legal = legalMoves(fen);
+    if (!legal.length) break;
+    x = (x * 1103515245 + 12345) % 2147483648;
+    const m = legal[x % legal.length]!;
+    moves.push(m);
+    fen = applyMove(fen, m);
+  }
+  return moves;
+}
+
+/**
+ * A device's report for one ply, as the judge's job makes one: the top 8 moves (each legal move's score from `score`), then the pick if
+ * outside them. `score(move, played)`: the mover's expected score.
+ */
+function report(fen: string, played: string, score: (m: string, played: boolean) => number): JudgeReport {
+  const all = legalMoves(fen).map((m) => ({ move: m, expected: score(m, m === played) }));
+  const top = [...all].sort((a, b) => b.expected - a.expected).slice(0, 8);
+  return { top, extra: top.some((t) => t.move === played) ? [] : [all.find((a) => a.move === played)!] };
+}
+const hash = (m: string) => [...m].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+/** An engine user's numbers: the played move the best by 5+ points (not an only move), the rest spread below. */
+const engine = (m: string, played: boolean) => (played ? 0.56 : 0.5 - (hash(m) % 30) / 100);
+/** An honest player's: the played move 6 points behind the best in every other position of theirs. */
+const human = (ply: number) => (m: string, played: boolean) => (played ? (Math.floor(ply / 2) % 2 === 0 ? 0.5 : 0.56) : 0.56 - (hash(m) % 30) / 100);
+
+/** The build a device's numbers come from (chess duelJudgeVersion): two devices are compared only on the same one. */
+const BUILD = { app: "test", engine: duelJudgeVersion() };
+const OLD = { app: "old", engine: "an older build" };
+
+/** Both devices' reports for a game: `w` scores White's moves this way, `b` Black's. */
+function reports(moves: string[], who: { w: (ply: number) => (m: string, p: boolean) => number; b: (ply: number) => (m: string, p: boolean) => number }) {
+  const fens = duelPositions(moves);
+  return Object.fromEntries(duelJudgePlies(moves).map((p) => [String(p), report(fens[p]!, moves[p]!, (p % 2 === 0 ? who.w : who.b)(p))]));
+}
+
+/** Maia's chances as our residents' program would price a side: [near the engine's best, good] (a person almost never finds it, or plays it plainly). */
+const RARE = [0.03, 0.12] as const;
+const PLAIN = [0.5, 0.3] as const;
+
+/** Our residents' program pricing every side waiting (the human-move check), each side's moves at the chances given for it. */
+async function price(sql: any, at: { w: readonly [number, number]; b: readonly [number, number] }, now: number) {
+  for (let i = 0; i < 50; i++) {
+    const { sides } = await residentsHumanList(sql, 20);
+    if (!sides.length) return;
+    for (const s of sides) await residentHuman(sql, { game: s.game, side: s.side, level: s.level, prices: Object.fromEntries(s.plies.map((p) => [p.ply, [at[s.side][0], at[s.side][1], at[s.side][0]]])) }, now);
+  }
+}
+
+const row = (sql: any, id: string) =>
+  sql.first<{ checked: string | null; judged: string | null; fair_at: number | null; server_wait: number; pre: string | null }>("SELECT checked, judged, fair_at, server_wait, pre FROM ranked_1v1_games WHERE id = ?", id);
+
+type Sql = any;
+type Who = { w: (ply: number) => (m: string, p: boolean) => number; b: (ply: number) => (m: string, p: boolean) => number };
+const side = async (sql: Sql, id: string, c: "w" | "b") => JSON.parse((await row(sql, id))!.checked ?? "{}")[c] ?? {};
+const post = (sql: Sql, user: { id: string }, id: string, r: Record<string, JudgeReport>, at: number, version: { app: string; engine: string } | undefined = BUILD) => acceptJudging(sql, user, { game: id, reports: r, ...(version ? { version } : {}) }, at);
+/** Our residents' program: every game its list names, scored as `who` says, for the plies listed. */
+async function program(sql: Sql, games: Record<string, string[]>, who: Who, at: number) {
+  for (let i = 0; i < 20; i++) {
+    const { games: list } = await residentsJudgeList(sql, 20, at);
+    if (!list.length) return;
+    for (const g of list) {
+      const all = reports(games[g.game] ?? g.moves, who);
+      await residentJudging(sql, { game: g.game, reports: Object.fromEntries(g.plies.map((p) => [String(p), all[String(p)]!])), version: { engine: duelJudgeVersion() } }, at);
+    }
+  }
+}
+/** The deep check: every side its list names (or only `only`'s), each ply's group scored by `score`, priced at `at` chances. */
+async function deep(sql: Sql, score: (ply: number) => (m: string, p: boolean) => number, chances: readonly [number, number], at: number, only?: "w" | "b") {
+  for (let i = 0; i < 20; i++) {
+    const { sides } = (await residentsDeepList(sql, 20, at)) as { sides: { game: string; side: "w" | "b"; moves: string[]; level: number; top?: number; plies: { ply: number; best: string | null }[] }[] };
+    const mine = only ? sides.filter((x) => x.side === only) : sides;
+    if (!mine.length) return;
+    for (const s of mine) {
+      const fens = duelPositions(s.moves);
+      const scores = Object.fromEntries(
+        s.plies.map((p) => {
+          const played = s.moves[p.ply]!;
+          const group = [...new Set([played, ...(p.best ? [p.best] : []), ...legalMoves(fens[p.ply]!)])].slice(0, FAIRPLAY.duel.deep.group);
+          return [String(p.ply), group.map((m) => [m, score(p.ply)(m, m === played)])];
+        }),
+      );
+      const prices = Object.fromEntries(s.plies.map((p) => [String(p.ply), [chances[0], chances[1], chances[0]]]));
+      await residentDeep(sql, { game: s.game, side: s.side, level: s.level, scores, prices, ...(s.top !== undefined ? { topPrices: prices } : {}) }, at);
+    }
+  }
+}
+/** Both devices agree on a game on one build: Ann (White) the engine's moves, Bob a person's. */
+async function agreed(s: any, moves: string[], at: number, who: Who = { w: () => engine, b: human }) {
+  const id = await s.play(moves, at);
+  const r = reports(moves, who);
+  await post(s.sql, s.ann, id, r, at + MIN);
+  await post(s.sql, s.bob, id, r, at + MIN);
+  return id;
+}
+const due = T0 + (FAIRPLAY.duel.settleMinutes + 1) * MIN;
+
+
+const mf = await getPlatformProxy({ configPath: "/tmp/claude-0/s/766500109234/scratchpad/p/wrangler.json", persist: false });
+const db = (mf.env as any).DB;
+const C = { calls: 0, read: 0, written: 0 };
+const note = (r: any) => { C.read += r.meta?.rows_read ?? 0; C.written += r.meta?.rows_written ?? 0; return r.results; };
+const sql: any = {
+  run: async (q: string, ...p: any[]) => { C.calls++; note(await db.prepare(q).bind(...p).run()); },
+  first: async (q: string, ...p: any[]) => { C.calls++; return note(await db.prepare(q).bind(...p).all())[0] ?? null; },
+  all: async (q: string, ...p: any[]) => { C.calls++; return note(await db.prepare(q).bind(...p).all()); },
+  batch: async (st: any[]) => { if (!st.length) return; C.calls++; for (const r of await db.batch(st.map((s) => db.prepare(s.sql).bind(...s.params)))) note(r); },
+};
+const cost = async (name: string, f: () => Promise<any>) => { Object.assign(C, { calls: 0, read: 0, written: 0 }); const t = performance.now(); const r = await f(); console.log(name.padEnd(58), `calls ${String(C.calls).padStart(4)}  read ${String(C.read).padStart(6)}  written ${String(C.written).padStart(4)}  ${Math.round(performance.now() - t)} ms`, r === undefined ? "" : JSON.stringify(r).slice(0, 160)); return r; };
+await ensureSchema(sql);
+const who: any[] = [];
+for (let i = 0; i < 6; i++) { const g = await createGuest(sql, T0 - 90 * 86400000, `P${i}`); who.push(await signInWithIdentity(sql, g.user, "email", `p${i}@example.com`, {}, T0 - 90 * 86400000)); }
+const [ann, bob, cat] = who;
+let n = 0;
+const play = async (moves: string[], endedAt: number, players = { w: ann.id, b: bob.id }) => { const id = `G${"ABCDEFGHJKLMNPQRSTUVWXYZ"[n++ % 24]}AAA-${endedAt}`; await recordDuel(sql, { id, players, control: "blitz", result: "1-0", reason: "resign", moves, times: moves.map(() => 2000), startedAt: endedAt - 5 * MIN, endedAt }); return id; };
+const s: any = { sql, ann, bob, play };
+for (const u of [ann, bob]) await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 1900, 60, 60, 30, 30, 0, ?)", u.id, T0 - 86400000);
+const OPENF = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+const room = (said: string) => said.split("").map((c, i) => { const [move, loss] = ({ b: ["f1b5", 0], s: ["d2d4", 2], g: ["b1c3", 4], a: ["a2a3", 12] } as any)[c]; return { ply: 22 + 2 * i, fen: OPENF, move, best: "f1b5", loss, bestExp: 0.55, near: 2, gap: 2, crowd: 40, crowdFound: 22, thinkMs: 6000, away: 0, legal: 27, top: ["f1b5", "d2d4", "f1c4"], room: { f1b5: [10, 16000, 0], d2d4: [8, 12160, 2], b1c3: [10, 14800, 4], a2a3: [12, 17040, 12] } }; });
+console.log("== " + root);
+for (let k = 0; k < 12; k++) { const at = T0 + k * 10 * MIN; await agreed(s, line(500 + k, 60), at, { w: human, b: human }); await price(sql, { w: PLAIN, b: PLAIN }, at + 2 * MIN); }
+const t1 = T0 + 200 * MIN, mv = line(900, 60);
+const r = reports(mv, { w: human, b: human });
+let id = "";
+await cost("1 v 1: the game recorded", async () => { id = await play(mv, t1); });
+await cost("1 v 1: first device's numbers", () => post(sql, ann, id, r, t1 + MIN));
+await cost("1 v 1: second device's, settles", () => post(sql, bob, id, r, t1 + 2 * MIN));
+const list = await cost("1 v 1: Maia's list", () => residentsHumanList(sql, 20).then((x: any) => x.sides.map((y: any) => ({ side: y.side, plies: y.plies.length, quick: y.plies.filter((p: any) => p.quick).length, low: y.low }))));
+await cost("1 v 1: prices posted", () => price(sql, { w: PLAIN, b: PLAIN }, t1 + 3 * MIN));
+await cost("1 v 1: the deep check's list", () => residentsDeepList(sql, 20, t1 + 4 * MIN).then((x: any) => x.sides.length));
+const deepRows = () => sql.first("SELECT COUNT(*) AS n FROM ranked_1v1_games WHERE server_wait > 0");
+console.log("waiting for the deep check:", JSON.stringify(await deepRows()));
+// crowd
+for (let i = 0; i < 35; i++) await fp.recordFairPlay(sql, cat.id, { lobby: `L${i}`, mode: "crowd", moves: room("bagsagbas"), since: T0 - 1 }, T0 - 30 * 86400000 + i * 3600000 * 12);
+await cost("crowd match, a clean player with 35 before", () => fp.recordFairPlay(sql, cat.id, { lobby: "LX", mode: "crowd", moves: room("bagsagbas"), since: T0 - 1 }, T0).then((x: any) => x.verdict));
+const dan = who[3];
+for (let i = 0; i < 35; i++) await fp.recordFairPlay(sql, dan.id, { lobby: `D${i}`, mode: "crowd", moves: room("bbsbbbbbs"), since: T0 - 1 }, T0 - 20 * 86400000 + i * 3600000 * 12);
+await cost("crowd match, one over the room's bar with 35 before", () => fp.recordFairPlay(sql, dan.id, { lobby: "DX", mode: "crowd", moves: room("bbsbbbbbs"), since: T0 - 1 }, T0).then((x: any) => [x.verdict.level, x.acted]));
+console.log("crowd matches queued for the deep check:", JSON.stringify(await sql.all("SELECT user_id = ? AS dan, COUNT(*) AS n FROM fairplay_matches WHERE deep_queued = 1 GROUP BY 1", dan.id)));
+// a pooled player's game
+await fp.setCase(sql, ann.id, "pool", "detection", "1 v 1: a test", t1 + 5 * MIN, null, "1v1");
+for (let k = 0; k < 3; k++) { const at = t1 + (10 + 10 * k) * MIN; await agreed(s, line(700 + k, 60), at, { w: human, b: human }); await price(sql, { w: PLAIN, b: PLAIN }, at + 2 * MIN); await deep(sql, human, PLAIN, at + 3 * MIN); }
+const t2 = t1 + 60 * MIN; await agreed(s, line(710, 60), t2, { w: human, b: human }); await price(sql, { w: PLAIN, b: PLAIN }, t2 + 2 * MIN);
+await cost("pooled player's 4th pool game: the deep check's list+read", () => deep(sql, human, PLAIN, t2 + 3 * MIN));
+console.log("case:", JSON.stringify(await sql.first("SELECT status, reason FROM fairplay_cases WHERE user_id = ?", ann.id)));
+await cost("15 minutes: 1 v 1's run", () => duelRun(sql, t2 + 10 * MIN));
+if (file) { await cost("15 minutes: full files, first", () => file.filesRun(sql, t2 + 10 * MIN)); await cost("15 minutes: full files, nothing due", () => file.filesRun(sql, t2 + 25 * MIN)); }
+await mf.dispose();

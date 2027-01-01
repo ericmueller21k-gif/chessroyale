@@ -1,0 +1,36 @@
+const M = "/home/user/cr-main", J = "/home/user/chessroyale";
+const load = async (r: string) => ({ acc: await import(`${r}/packages/server/src/accounts.ts`), fp: await import(`${r}/packages/server/src/fairplay.ts`), duel: await import(`${r}/packages/server/src/fairplay-duel.ts`), data: await import(`${r}/packages/server/src/account-data.ts`), file: await import(`${r}/packages/server/src/fairplay-file.ts`).catch(() => null) });
+const [m, j] = [await load(M), await load(J)];
+const { memoryDb } = await import(`${J}/packages/server/test/memory-db.ts`);
+const { sql } = memoryDb();
+const T = 1_800_000_000_000, DAY = 86400000;
+const tables = async () => { const t = await sql.all("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"); const o: any = {}; for (const { name } of t as any[]) { o[name] = JSON.stringify(await sql.all(`SELECT * FROM "${name}"`)); } return o; };
+const objs = async () => (await sql.all("SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name") as any[]).map((x) => `${x.type} ${x.name} ${x.sql}`);
+const diff = (a: any, b: any) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => a[k] !== b[k]);
+const key = () => ({}); // a new Worker instance each time
+await m.acc.ensureSchema(sql, key());
+const ids: string[] = [];
+for (let i = 0; i < 8; i++) { const g = await m.acc.createGuest(sql, T - 90 * DAY, `P${i}`); ids.push((await m.acc.signInWithIdentity(sql, g.user, "email", `p${i}@example.com`, {}, T - 90 * DAY)).id); }
+const [a, b, c, d, e] = ids;
+await m.fp.setCase(sql, a, "watch", "detection", "a match scored 4", T - 5 * DAY);
+await m.fp.setCase(sql, b, "review", "detection", "an average", T - 5 * DAY);
+await m.fp.setCase(sql, c, "pool", "detection", "1 v 1: a test", T - 5 * DAY, null, "1v1");
+await m.fp.setCase(sql, d, "banned", "admin:x", "a ban", T - 5 * DAY);
+for (const u of [a, b, c]) for (let i = 0; i < 25; i++) await sql.run("INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, perf, score, level, summary, moves, keep_until) VALUES (?, ?, 'crowd', ?, 12, 1500, 1, 'none', ?, '[]', ?)", u, `L${i}`, T - i * DAY - 1, JSON.stringify({ evidence: 0, score: 1 }), T + 20 * DAY);
+const o0 = await objs(), t0 = await tables();
+await j.acc.ensureSchema(sql, key()); const o1 = await objs(), t1 = await tables();
+console.log("main -> join: objects added", o1.filter((x) => !o0.includes(x)).map((x) => x.split(" ").slice(0, 2).join(" ")), "lost", o0.filter((x) => !o1.includes(x)).length, "rows changed in", diff(t0, t1));
+await j.acc.ensureSchema(sql, key()); console.log("again: rows changed in", diff(t1, await tables()), "objects same", JSON.stringify(await objs()) === JSON.stringify(o1));
+await j.file.filesRun(sql, T); console.log("files:", JSON.stringify(await sql.all("SELECT user_id = ? AS c, why FROM fairplay_files", c)));
+await j.fp.letGoOld(sql, T); await j.duel.duelRun(sql, T);
+console.log("cases after a schedule's run:", JSON.stringify(await sql.all("SELECT status, COUNT(*) AS n FROM fairplay_cases GROUP BY 1")));
+const t2 = await tables();
+await m.acc.ensureSchema(sql, key()); console.log("undone deploy (main again): rows changed in", diff(t2, await tables()));
+await m.duel.duelRun(sql, T + 1); await m.fp.letGoOld(sql, T + 1);
+const del = async (v: any, id: string) => { const u = await v.acc.getUser(sql, id); await v.data.deleteAccount(sql, u, T + 2).catch((x: any) => console.log("delete:", String(x))); };
+await del(m, b);
+console.log("deleted by main's code, file rows left:", JSON.stringify(await sql.first("SELECT COUNT(*) AS n FROM fairplay_files WHERE user_id = ?", b)));
+await j.acc.ensureSchema(sql, key()); console.log("join again: objects same", JSON.stringify(await objs()) === JSON.stringify(o1));
+await j.file.filesRun(sql, T + 31 * DAY); console.log("31 days on, that file:", JSON.stringify(await sql.first("SELECT COUNT(*) AS n FROM fairplay_files WHERE user_id = ?", b)), "their kept case:", JSON.stringify(await sql.first("SELECT status FROM fairplay_cases WHERE user_id = ?", b)));
+await del(j, c); console.log("deleted by the join's code, file rows left:", JSON.stringify(await sql.first("SELECT COUNT(*) AS n FROM fairplay_files WHERE user_id = ?", c)));
+const dl = JSON.stringify(await j.data.accountDownload(sql, await j.acc.getUser(sql, a), T)); console.log("download names the file/room/quick numbers:", /fairplay_files|readings|"room"|askedAt/.test(dl));
