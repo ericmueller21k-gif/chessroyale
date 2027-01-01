@@ -18,6 +18,7 @@
 - walkthrough.spec: 13 slides → 12. The Handbook slide lit nothing → lights the Handbook (Settings on a phone).
 - walkthrough.spec, box heights: Handbook 67/100 px, Play anywhere 83/120 px, crates 161 px (computer/phone) → the two picture cards at most 300 px, in the middle, whole on the screen and clear of what's lit.
 - walkthrough.spec, "Tap anywhere": outside the box in gold on every slide → inside the card, in dark gold, on the two cards.
+- no-english.test: the list of names kept in English gains the walkthrough picture's "HunChess".
 - Removed with the crates slide: walkthrough.spec's two Welcome Crates and "Go to your inventory" checks; tutorial.test's "crate progress", its crate labels and "the last slide's Welcome Crates".
 
 ## Lane
