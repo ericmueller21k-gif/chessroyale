@@ -6,7 +6,7 @@
 3. **What it gains on real people:** with prepared openings it flags 15% of honest players where the match scores flag 71%. It finds about as many engine users as they do over 3 matches. The large gains in my simulation did not show at that length.
 4. **Maia's prices find clearly more** (the engine on 30% of picks: 42% against 27%), but our host must price Squads picks first.
 5. **Next:** the fix in 1, then the 18 counts once `claude/fair-reviews` and `claude/anticheat-full-file` are in, then Maia's prices.
-6. The wiring was tried in a throwaway copy on top of `claude/anticheat-full-file`: 6 lines in two files and the exports; the 232 tests I ran there passed. That was before the flat-position change.
+6. The wiring was tried in a throwaway copy on top of `claude/anticheat-full-file`: 6 lines in two files and the exports; the 233 tests I ran there pass. The patch: `notes/tools/squads-wiring.patch`.
 
 ## What a Squads match stores today
 | Stored per pick | Note |
