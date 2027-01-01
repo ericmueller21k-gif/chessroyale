@@ -11,9 +11,9 @@ const at = (p: Point) => (d: DuelDemo) => d.show(p);
 
 type DuelStep = Step<DuelDemo>;
 
-/** Your move: the piece glows, then the square it goes to, then `play`. */
+/** Your move: the piece glows (his box off the square it goes to), then that square, then `play`. */
 const yourMove = (id: string, line: string, uci: string, from: Point, play: (d: DuelDemo) => void | Promise<void>): DuelStep[] => [
-  { id, say: say(line), only: `square:${uci.slice(0, 2)}`, before: at(from) },
+  { id, say: say(line), only: `square:${uci.slice(0, 2)}`, clear: [`square:${uci.slice(2, 4)}`], before: at(from) },
   { id: `${id}-to`, only: `square:${uci.slice(2, 4)}`, before: at(from), after: play },
 ];
 
@@ -35,14 +35,15 @@ const STEPS: readonly DuelStep[] = [
   { id: "draw", say: say("draw"), light: "duel-draw", before: at("nc6") },
   { id: "resign", say: say("resign"), light: ["match-gear", "duel-resign"], before: at("nc6") },
   { id: "chat", say: say("chat"), light: "duel-chat", before: at("nc6") },
-  // (Their answer is the impossible move, a beat after yours; he speaks once it has landed.)
-  ...yourMove("qf3", "qf3", "d1f3", "nc6", (d) => d.exchange("qf3", "cheat", 1_400)),
-  { id: "impossible", say: say("stop", "saw", "rooks"), light: "duel-board", before: at("cheat") },
-  { id: "undo", say: say("undo"), only: "square:f3", before: at("cheat"), after: async (d) => (d.show("qf3"), d.pause(700)) },
-  { id: "staged", say: say("staged", "servers"), light: "duel-board", before: at("qf3") },
-  { id: "anticheat", say: say("anticheat"), light: "duel-board", before: at("qf3") },
+  // (Their answer is the engine's first choice; he speaks once it has landed.)
+  ...yourMove("qf3", "qf3", "d1f3", "nc6", (d) => d.exchange("qf3", "best")),
+  { id: "strong", say: say("wait", "strong"), light: "duel-board", before: at("best") },
+  { id: "report", say: say("seems", "report"), only: "duel-their-name", before: at("best"), after: (d) => d.open("report") },
+  { id: "sheet", say: say("sheet", "reads"), light: "report-sheet", before: (d) => d.open("report") },
+  { id: "deeper", say: say("deeper", "anticheat"), light: "duel-board", before: at("best") },
+  // (The board goes back to before their move, its three choices drawn.)
   { id: "engine", say: say("engine"), light: "duel-board", before: (d) => d.helped() },
-  { id: "third", say: say("third", "away"), light: "duel-board", before: (d) => d.third() },
+  { id: "third", say: say("third", "looks", "away"), light: "duel-board", before: (d) => d.third() },
   { id: "scored", say: say("scored"), skipAhead: true, clear: ["check", "check-board"], under: "check-board", before: (d) => d.file("agree") },
   { id: "wrong", say: say("wrong", "judged"), clear: ["check", "check-board"], under: "check-board", before: (d) => d.file("differ") },
   { id: "case", say: say("example"), skipAhead: true, clear: ["case-games", "case-one"], before: (d) => d.file("case") },
@@ -50,11 +51,10 @@ const STEPS: readonly DuelStep[] = [
   { id: "one", say: say("one"), light: ["case-game", "case-one"], before: (d) => d.file("case") },
   { id: "flagged", say: say("ten"), light: ["case-stamp", "case-games"], before: (d) => d.file("flagged") },
   { id: "acts", say: say("acts", "sooner"), clear: ["case-games", "case-one", "case-stamp"], before: (d) => d.file("flagged") },
-  { id: "report", say: say("report"), skipAhead: true, only: "duel-their-name", before: at("qf3"), after: (d) => d.open("report") },
-  { id: "sheet", say: say("sheet", "reads"), light: "report-sheet", before: (d) => d.open("report") },
-  { id: "protect", say: say("protect"), only: "duel-your-rank", before: at("qf3"), after: (d) => d.open("ranks") },
+  { id: "protect", say: say("protect"), skipAhead: true, only: "duel-your-rank", before: at("qf3"), after: (d) => d.open("ranks") },
   { id: "back", say: say("back"), light: "ranks-protect", before: (d) => d.open("ranks") },
   { id: "ranks", say: say("ranks", "divisions"), light: "ranks-list", before: (d) => d.open("ranks") },
+  { id: "game", say: say("game"), light: "square:d5", before: at("d5") },
   // (Your first capture: what you've taken is pointed at; Eric, Dec 30.)
   ...yourMove("take", "take", "c4d5", "d5", async (d) => (d.show("bxd5"), d.pause(700))),
   { id: "taken", say: say("taken"), light: "duel-your-taken", before: at("bxd5") },
