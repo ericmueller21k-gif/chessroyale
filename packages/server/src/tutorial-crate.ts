@@ -18,14 +18,14 @@ export type TutorialCrateOpened = { part: TutorialPartId; item: string };
 
 /** The account's opened ones, in one read. (A finished part that isn't in it has its crate waiting, those from before the crates too.) */
 export async function tutorialCratesOpened(sql: Sql, userId: string): Promise<TutorialCrateOpened[]> {
-  const me = await ledgerAccount(sql, userId);
-  if (!me) return [];
-  const ops = TUTORIAL.parts.map((part) => ({ part, id: keyFor(opKeys.tutorialCrate(part), me) }));
+  // (The account's ledger id is joined in, so the app's load asks for this with its first reads: locker.ts `ahead`.)
+  const keys = TUTORIAL.parts.map((part) => keyFor(opKeys.tutorialCrate(part), { user: "", account: "|" }).split("|"));
   const rows = await sql.all<{ op_id: string; asset_id: string }>(
-    `SELECT op_id, asset_id FROM ledger WHERE op_id IN (${ops.map(() => "?").join(", ")}) AND leg = 0 ORDER BY created_at, op_id`,
-    ...ops.map((o) => o.id),
+    `SELECT l.op_id, l.asset_id FROM ledger_accounts a JOIN ledger l ON l.op_id IN (${keys.map(() => "? || a.account || ?").join(", ")}) AND l.leg = 0 WHERE a.user_id = ? ORDER BY l.created_at, l.op_id`,
+    ...keys.flat(),
+    userId,
   );
-  return rows.map((r) => ({ part: ops.find((o) => o.id === r.op_id)!.part, item: r.asset_id }));
+  return rows.map((r) => ({ part: TUTORIAL.parts[keys.findIndex(([, end]) => r.op_id.endsWith(end!))]!, item: r.asset_id }));
 }
 
 /**

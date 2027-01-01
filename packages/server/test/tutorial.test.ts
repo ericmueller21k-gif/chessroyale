@@ -143,11 +143,10 @@ describe("the routes", () => {
     expect(await w.sql.all("SELECT part FROM tutorials")).toEqual([{ part: "crowd" }]);
   });
 
-  it("while they're off, admins and test servers only; a guest never", async () => {
+  it("everyone signed in; a guest never", async () => {
     const w = await world(Date.now());
-    expect(TUTORIAL.live).toBe(false);
-    expect((await post(w, "/api/tutorial/start", { part: "crowd" }, { token: w.b.token })).status).toBe(404);
-    expect((await post(w, "/api/tutorial/start", { part: "crowd" }, { token: w.b.token, user: w.b.user.id, env: { TEST_SWITCHES: "1" } })).status).toBe(200);
+    expect(TUTORIAL.live).toBe(true);
+    expect((await post(w, "/api/tutorial/start", { part: "crowd" }, { token: w.b.token, user: w.b.user.id })).status).toBe(200);
     // (Said for Ann as Bo is signed in, another tab's: refused, and nothing is written.)
     expect((await post(w, "/api/tutorial/start", { part: "duel" }, { token: w.b.token, env: { TEST_SWITCHES: "1" } })).status).toBe(409);
     expect(await w.sql.all("SELECT part FROM tutorials")).toEqual([{ part: "crowd" }]);

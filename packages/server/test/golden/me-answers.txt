@@ -73,7 +73,8 @@
    "status": "ready",
    "notice": true,
    "capsule": {}
-  }
+  },
+  "tutorialCrates": []
  },
  "stats": {
   "all": {
@@ -309,7 +310,8 @@
    "status": "ready",
    "notice": true,
    "capsule": {}
-  }
+  },
+  "tutorialCrates": []
  },
  "stats": {
   "all": {
@@ -605,7 +607,8 @@
    "notice": true,
    "item": "it1-full",
    "capsule": {}
-  }
+  },
+  "tutorialCrates": []
  },
  "stats": {
   "all": {
@@ -1088,7 +1091,8 @@
    "notice": true,
    "item": "it1-full",
    "capsule": {}
-  }
+  },
+  "tutorialCrates": []
  },
  "stats": {
   "all": {

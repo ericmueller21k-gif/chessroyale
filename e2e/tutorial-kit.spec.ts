@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from "@playwright/test";
 import { FRIENDS, TUTORIAL } from "@chessroyale/core";
 import { asSignedIn, historyGo, localSql, named, pickMode, tapInTown, test } from "./helpers.ts";
-import { WALK_TEST_MS, noteFrames, noteSteps, walkTutorial } from "./tutorial-walk.ts";
+import { WALK_TEST_MS, noteSteps, walkTutorial } from "./tutorial-walk.ts";
 
 /**
  * The tutorials' kit (docs/areas/tutorial.md), played on its own sample by tapping only what glows. The admins' switch (`/?tutorial=<part>`) is on
@@ -443,84 +443,55 @@ test.describe("a new account", () => {
     await expect(root(page)).toHaveCount(0);
   };
 
-  test("goes straight into the first tutorial, once ever: home isn't seen for a frame before it and the walkthrough never comes; a guest has the walkthrough alone", async ({ page }) => {
+  test("has the walkthrough, and the tutorials' list opens by itself as it closes, once ever; its button is on your card (Eric, Jan 1); a guest has the walkthrough alone", async ({ page }) => {
     const tour = page.getByRole("dialog", { name: "Welcome walkthrough" });
+    const list = page.getByTestId("tutorials");
+    const again = () => page.evaluate(() => localStorage.removeItem("hunchess.tutorial.dismissed"));
     await page.goto("/?nolanding");
     await page.locator(".wt-skip").click({ timeout: 30_000 });
     await page.waitForTimeout(1500);
-    await expect(root(page)).toHaveCount(0);
-    await page.evaluate(() => localStorage.removeItem("hunchess.tutorial.dismissed"));
+    await expect(list).toHaveCount(0);
+    await again();
     await asSignedIn(page, "taken-in");
-    const frames = await noteFrames(page);
     await page.goto("/?nolanding");
-    await expect(page.locator('.tut-root[data-tutorial="crowd"] .tut-stage')).toHaveCount(1, { timeout: 30_000 });
+    await expect(tour).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await expect(list).toHaveCount(0);
+    await page.locator(".wt-skip").click();
+    await expect(list).toBeVisible({ timeout: 15_000 });
+    await expect(tour).toHaveCount(0);
+    // (Nothing of home's own opens over it or with it.)
+    await page.waitForTimeout(1500);
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    // The first one plays from it; left, home has its button, and the list doesn't come back by itself.
+    await list.locator('li[data-part="crowd"] .tl-play').click();
     await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
-    const seen = await frames();
-    expect(seen).toContain("dark");
-    expect(seen).not.toContain("home");
-    // (Back, in the opening too, asks to skip and then keeps going; it never leaves the page.)
-    for (const n of [1, 0]) {
-      await historyGo(page, -1);
-      await expect(page.getByTestId("tut-skip-ask")).toHaveCount(n);
-      await expect(root(page)).toHaveCount(1);
-    }
     await skip(page);
     await expect(page.getByTestId("home-tutorials")).toBeVisible();
     await page.waitForTimeout(1500);
-    await expect(tour).toHaveCount(0);
+    await expect(list).toHaveCount(0);
     // (By the server's word on any device: this one's own note is cleared.)
     await page.evaluate(() => localStorage.removeItem("hunchess.tutorials.taken"));
     await page.goto("/?nolanding");
     await expect(page.getByTestId("home-tutorials")).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(1500);
-    await expect(root(page)).toHaveCount(0);
+    await expect(list).toHaveCount(0);
     await expect(tour).toHaveCount(0);
-    // (Settings' own button still brings the walkthrough back.)
-    await page.goto("/settings");
-    await page.getByRole("button", { name: /Show the walkthrough again/ }).click();
-    await page.goto("/?nolanding");
-    await expect(tour).toBeVisible({ timeout: 30_000 });
   });
 
-  test("whose first tutorial doesn't load has home as ever, with the walkthrough @phone-only", async ({ page }) => {
-    await page.goto("/faq");
-    await asSignedIn(page, "no-code");
-    await page.route(/\/assets\/Stage-[^/]*\.js$/, (r) => r.abort("connectionreset"));
-    const frames = await noteFrames(page);
+  test("closes the list without playing: it doesn't open by itself again on that device, and home's button opens it @phone-only", async ({ page }) => {
+    await signedIn(page, "closes-list");
     await page.goto("/?nolanding");
-    await expect(page.getByRole("dialog", { name: "Welcome walkthrough" })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId("home-dark")).toHaveCount(0);
-    await expect(root(page)).toHaveCount(0);
-    // (And the frames say so: what "home isn't seen" above goes by.)
-    expect(await frames()).toContain("home");
+    const list = page.getByTestId("tutorials");
+    await expect(list).toBeVisible({ timeout: 30_000 });
+    await list.getByRole("button", { name: "Close" }).click();
+    await page.goto("/?nolanding");
+    await expect(page.getByTestId("home-tutorials")).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await expect(list).toHaveCount(0);
+    await page.getByTestId("home-tutorials").click();
+    await expect(list).toBeVisible();
   });
-
-  for (const during of [true, false])
-    test(`whose first tutorial's code hangs isn't left in the dark: home and the walkthrough come, and code landing ${during ? "under it" : "after it"} opens nothing over them @phone-only`, async ({ page }) => {
-      const tour = page.getByRole("dialog", { name: "Welcome walkthrough" });
-      await page.goto("/faq");
-      await asSignedIn(page, "hangs");
-      let land = () => undefined as void;
-      const held = new Promise<void>((ok) => (land = ok));
-      await page.route(/\/assets\/Stage-[^/]*\.js$/, async (r) => (await held, r.continue()));
-      await page.goto("/?nolanding");
-      await expect(page.getByTestId("home-dark")).toBeVisible({ timeout: 30_000 });
-      await expect(tour).toBeVisible({ timeout: TUTORIAL.firstWaitMs + 5000 });
-      const frames = () => page.evaluate(() => [".fd-dark", ".tut-root"].filter((s) => document.querySelector(s)));
-      const skipTour = () => page.locator(".wt-skip").click();
-      if (!during) await skipTour();
-      await page.waitForTimeout(1000);
-      expect(await frames()).toEqual([]);
-      const landed = page.waitForResponse(/\/assets\/Stage-[^/]*\.js$/);
-      land();
-      await landed;
-      await page.waitForTimeout(2000);
-      expect(await frames()).toEqual([]);
-      // (Here as the walkthrough closes, it opens then, as ever. Too late for that, it's the next visit's.)
-      if (during) await skipTour();
-      else await page.goto("/?nolanding");
-      await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
-    });
 
   test("meets the tower's tutorial the first time it walks into the tower @phone-only", async ({ page }) => {
     test.setTimeout(180_000);
@@ -545,18 +516,21 @@ test.describe("a new account", () => {
   const waits = async (page: Page) => {
     await page.waitForTimeout(2500);
     await expect(root(page)).toHaveCount(0);
+    await expect(page.getByTestId("tutorials")).toHaveCount(0);
     expect(await page.evaluate(() => localStorage.getItem("hunchess.tutorials.taken"))).toBeNull();
   };
   const opens = (page: Page, part: string) => expect(page.locator(`.tut-root[data-tutorial="${part}"]`)).toBeVisible({ timeout: 15_000 });
+  /** What a new account meets first on home: the tutorials' list. */
+  const listOpens = (page: Page) => expect(page.getByTestId("tutorials")).toBeVisible({ timeout: 15_000 });
   /** Signed in, home's walkthrough behind it. */
   const signedIn = async (page: Page, name: string) => {
     await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
-    // (On a page that isn't home: its first tutorial would open there and then.)
+    // (On a page that isn't home: the tutorials' list would open there and then.)
     await page.goto("/faq");
     await asSignedIn(page, name);
   };
 
-  test("in a 1 v 1 search, and on home with it going on: the first tutorial waits, a moderator's warning doesn't wait for it, and it opens as the search is canceled", async ({ page }) => {
+  test("in a 1 v 1 search, and on home with it going on: the tutorials' list waits, a moderator's warning doesn't wait for it, and it opens as the search is canceled", async ({ page }) => {
     await signedIn(page, "searching");
     const me = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
     await localSql(page, "INSERT INTO chat_mod_log (user_id, at, action, until, by, reason, note, seen) VALUES (?, ?, 'warn', NULL, 'e2e', '', '', 0)", me, Date.now());
@@ -571,20 +545,20 @@ test.describe("a new account", () => {
     await waits(page);
     await cancel.click();
     await page.getByRole("button", { name: /^Yes/ }).click();
-    await opens(page, "crowd");
+    await listOpens(page);
   });
 
-  test("at a party's link: the first tutorial waits, and opens as its sheet is closed", async ({ page }) => {
+  test("at a party's link: the tutorials' list waits, and opens as its sheet is closed", async ({ page }) => {
     await signedIn(page, "party");
     await page.goto("/squads/party/ABCDE?nolanding");
     const sheet = page.getByRole("dialog", { name: "Squads party" });
     await expect(sheet).toBeVisible({ timeout: 30_000 });
     await waits(page);
     await sheet.getByRole("button", { name: "Close" }).click();
-    await opens(page, "crowd");
+    await listOpens(page);
   });
 
-  test("at a lobby's invite: the first tutorial waits, and opens as its sheet is closed", async ({ page, browser }) => {
+  test("at a lobby's invite: the tutorials' list waits, and opens as its sheet is closed", async ({ page, browser }) => {
     await signedIn(page, "lobby");
     const host = await (await browser.newContext({ ...test.info().project.use })).newPage();
     await host.goto("/?nolanding");
@@ -594,7 +568,7 @@ test.describe("a new account", () => {
     await expect(sheet).toBeVisible({ timeout: 30_000 });
     await waits(page);
     await sheet.getByRole("button", { name: "Close" }).click();
-    await opens(page, "crowd");
+    await listOpens(page);
   });
 
   /** The tower's clerk tapped, until his card shows. */
@@ -665,10 +639,10 @@ test.describe("a new account", () => {
     });
     await closed.accept.click();
     await waits(other);
-    await opens(other, "crowd");
+    await listOpens(other);
   });
 
-  test("a battle that comes back after Try again loads the page again (Dec 23): nothing opens on the way in, and the first tutorial opens once it's left @phone-only", async ({ page }) => {
+  test("a battle that comes back after Try again loads the page again (Dec 23): nothing opens on the way in, and the tutorials' list opens once it's left @phone-only", async ({ page }) => {
     test.setTimeout(120_000);
     // (Its files fail until the page is asked for again, as in a browser that keeps a failed file.)
     let loads = 0;
@@ -688,7 +662,7 @@ test.describe("a new account", () => {
     // (New to the tutorials from here on; any that opens is noted.)
     await page.evaluate(() => localStorage.removeItem("hunchess.tutorials.taken"));
     await page.addInitScript(() => {
-      new MutationObserver(() => document.querySelector(".tut-root") && ((window as any).__tutOpened = true)).observe(document, { childList: true, subtree: true });
+      new MutationObserver(() => document.querySelector('.tut-root, [data-testid="tutorials"]') && ((window as any).__tutOpened = true)).observe(document, { childList: true, subtree: true });
     });
     await again.click();
     await expect(page.locator(".board-area .board-wrap").first()).toBeVisible({ timeout: 40_000 });
@@ -698,17 +672,17 @@ test.describe("a new account", () => {
     await page.locator(".mm-more").first().click();
     await page.locator(".mm-list").getByText(/^(Resign|Leave the match)$/).click();
     await page.locator(".mm-confirm .mm-go").click();
-    await opens(page, "crowd");
+    await listOpens(page);
   });
 
-  test("the friends list never comes: the first tutorial doesn't wait on it for long @phone-only", async ({ page }) => {
+  test("the friends list never comes: the tutorials' list doesn't wait on it for long @phone-only", async ({ page }) => {
     await signedIn(page, "no-list");
     await page.route("**/api/friends", () => undefined);
     await page.goto("/?nolanding");
-    await opens(page, "crowd");
+    await listOpens(page);
   });
 
-  test("another tutorial open as the wait ends: the first one opens once that's over @phone-only", async ({ page, browser }) => {
+  test("the list opened by your own tap before it was due doesn't open by itself after @phone-only", async ({ page, browser }) => {
     test.setTimeout(120_000);
     // (An invite's pop-up holds it, and goes by itself after FRIENDS.toastMs, under the tutorial picked from the list.)
     await invited(page, browser, "from-list", "tower");
@@ -717,8 +691,9 @@ test.describe("a new account", () => {
     await page.locator('li[data-part="duel"] .tl-play').click();
     await opens(page, "duel");
     await page.waitForTimeout(FRIENDS.toastMs + 1000);
-    await skipTo(page);
-    await opens(page, "crowd");
+    await skip(page);
+    await page.waitForTimeout(2500);
+    await expect(page.getByTestId("tutorials")).toHaveCount(0);
   });
 });
 

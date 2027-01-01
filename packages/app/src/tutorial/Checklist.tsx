@@ -11,7 +11,7 @@ import { ChestPicture } from "./ChestPicture.tsx";
 import { anyCrateWaits, crateComing, crateItems, crateWaits } from "./crates.ts";
 import { hideHomeLink, matchOn, openTutorial, showTutorials, useHomeLinkHidden } from "./open.ts";
 import { placeIn } from "./place.ts";
-import { finishedTutorials } from "./progress.ts";
+import { finishedTutorials, listSeen } from "./progress.ts";
 import { useHoldTutorials } from "./take-in.ts";
 import { walkWith } from "../welcome-chest/got.ts";
 import { chestOpened, chestWaits } from "../welcome-chest/unseen.ts";
@@ -47,6 +47,7 @@ function Picture({ part }: { part: TutorialPartId }) {
  */
 export function Checklist() {
   useHoldTutorials();
+  useEffect(listSeen, []);
   useAccount();
   const first = useRef<HTMLButtonElement>(null);
   const close = () => showTutorials(false);

@@ -338,8 +338,8 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/api/quests", who: "player" },
   { method: "POST", path: "/api/quests/reroll", who: "player", body: { quest: "@quest" }, first: [["GET", "/api/quests"]], fields: { quest: field("one of today's quests", none("That quest can't be swapped now.", 409)) } },
   { method: "POST", path: "/api/quests/test", who: "test", body: { quests: "x" }, ok: 400, others: [403, "Not allowed"] },
-  { method: "POST", path: "/api/tutorial/start", who: "admin", body: { part: "@part", user: "@me" }, stale: "in", fields: { part: field("one of the tutorials", none("Bad part")), user: field("your own id", none(SERVER_LINES.otherAccount, 409)) } },
-  { method: "POST", path: "/api/tutorial/finish", who: "admin", body: { part: "@part", user: "@me" }, stale: "in", fields: { part: field("one of the tutorials", none("Bad part")), user: field("your own id", none(SERVER_LINES.otherAccount, 409)) } },
+  { method: "POST", path: "/api/tutorial/start", who: "player", body: { part: "@part", user: "@me" }, fields: { part: field("one of the tutorials", none("Bad part")), user: field("your own id", none(SERVER_LINES.otherAccount, 409)) } },
+  { method: "POST", path: "/api/tutorial/finish", who: "player", body: { part: "@part", user: "@me" }, fields: { part: field("one of the tutorials", none("Bad part")), user: field("your own id", none(SERVER_LINES.otherAccount, 409)) } },
   { method: "POST", path: "/api/engine/score", who: "player", body: { fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", moves: ["e2e4"], boards: 1 }, ok: 503, fields: { fen: field("a position the engine takes", refused([...NOT_TEXT, "", "x"], 400, "Bad request")), moves: field("1 to 8 moves", refused([null, true, 5, "e2e4", [], [5], {}], 400, "Bad request")), boards: field("1 to 8", unread([null, "x", -5, 1e300, {}])) } },
   { method: "POST", path: "/api/engine/ping", who: "player", body: {} },
 

@@ -234,12 +234,12 @@ describe("an admin's rolls, buys and lists", () => {
     await w.sql.run("UPDATE users SET test_ladder = NULL");
   });
 
-  it("what isn't open to players yet: Auto chess, the scoresheets, the tutorials' crates, trading", async () => {
-    expect([TRACKERS.enabled, TUTORIAL.live, TRADES.enabled]).toEqual([false, false, false]);
+  it("what isn't open to players yet: Auto chess, the scoresheets, trading; and what is: the tutorials' crates", async () => {
+    expect([TRACKERS.enabled, TUTORIAL.live, TRADES.enabled]).toEqual([false, true, false]);
     const open = async (c: string) => [(await w.call(c, "/api/autochess/open")).body.open, (await w.call(c, "/api/trades")).body.off, (await w.call(c, "/api/locker/open", { crate: "welcome-chest" })).status !== 404];
     expect(await open(w.tools)).toEqual([true, false, true]);
-    expect(await open(w.player)).toEqual([false, true, false]);
-    expect(await open(w.ann.cookie)).toEqual([false, true, false]);
+    expect(await open(w.player)).toEqual([false, true, true]);
+    expect(await open(w.ann.cookie)).toEqual([false, true, true]);
   });
 
   it("the ladder's own row, and a public profile: your own as you wear it, an admin's worn copy still shown to others", async () => {

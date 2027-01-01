@@ -1993,7 +1993,7 @@ Every boss moment that speaks has at least 3 lines (4 for an ultimate's and a po
 `packages/app/test/boss-lines-count.test.ts`. Exempt: tower banter, the clerk, Zebra's opening, the Stranger's floor pairs, Recluse's chant.
 Decision: `docs/decisions/2026-12-13-boss-line-variety.md`.
 
-## The Boss Battle tutorial (Dec 23, admins only until `TUTORIAL.live`)
+## The Boss Battle tutorial (Dec 23)
 
 A scripted fight with Hollow in `packages/app/src/tutorial/boss/`: `fight.ts` (the script, on `SoloMatch`'s `demo`), `steps.ts`, the lines in
 `words/`; `tutorial/BattleView.tsx` draws any scripted battle. A change to his powers, seed order or Lights Out can break the script:

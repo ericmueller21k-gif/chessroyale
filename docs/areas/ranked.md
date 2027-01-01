@@ -470,7 +470,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   you want" at the foot of the board, the first time a device meets a pawn vote (`brc.voteHintSeen`), until the pawn is
   dropped or the vote ends.
 
-- **The tutorial's match** (Dec 23; admins only until `TUTORIAL.live`; `packages/app/src/tutorial/duel/`): the real screens over a scripted `DuelSession` on
+- **The tutorial's match** (Dec 23; `packages/app/src/tutorial/duel/`): the real screens over a scripted `DuelSession` on
   this device (`demo.ts`), its moments played by the game's own rules, its clock standing still at each. Nothing is sent, paid or kept; your rank there is a borrowed
   Wood III. Your opponent's strong moves lead to the report sheet, then to how we look for a cheater (Jan 1). His fair play lines say only what the code does: an engine's three choices on
   the board (drawn by the `arrows` prop of `DuelFront`), then two pages of its own: how a move is checked

@@ -125,7 +125,9 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
   // the items, what's worn and the old crates' move (with `before`, a write the holdings must see: the profile's Welcome Crate);
   // then the holdings. (`ahead`, the profile's: the holdings are asked for with the first wave, and used if nothing is written in between:
   // reads.ts readTogether, Dec 21.)
-  if (ahead) stockRows(sql, userId, "series").catch(() => undefined);
+  const chestOf = () => (TUTORIAL.live || admin ? orElse(chestState(sql, userId), null) : null);
+  const tutorialCratesOf = () => (TUTORIAL.crates && (TUTORIAL.live || admin) ? orElse(tutorialCratesOpened(sql, userId), null) : null);
+  if (ahead) for (const read of [stockRows(sql, userId, "series"), chestOf(), tutorialCratesOf()]) read?.catch(() => undefined);
   const [stored, wear] = await Promise.all([
     // (Its crate and the top spin, Dec 17: only for the Forge's picker's `blocks` below and, with no_trade, its `noTrade` mark (Dec 18);
     // not answered with the items.)
@@ -175,8 +177,8 @@ export async function lockerState(sql: Sql, userId: string, admin = false, befor
     open ? etchingsOf(sql, userId) : null,
     open ? forgesOf(sql, userId) : null,
     open ? forgeCrateOf(sql, userId) : null,
-    TUTORIAL.live || admin ? orElse(chestState(sql, userId), null) : null,
-    TUTORIAL.crates && (TUTORIAL.live || admin) ? orElse(tutorialCratesOpened(sql, userId), null) : null,
+    chestOf(),
+    tutorialCratesOf(),
   ]);
   const crates = Object.values(seriesCrates).reduce((s, n) => s + n, 0);
   const bonusCrates = { ...seriesBonus, ...boss.bonus };

@@ -67,28 +67,36 @@ describe("who has tutorials", () => {
 });
 
 describe("a new account", () => {
-  it("is taken into a part once: not over an open one, not while a match is on, and not again though the server never heard of it", async () => {
-    const { closeTutorial, openTutorial, realMatches, tutorialOpen } = await import("../src/tutorial/open.ts");
+  it("has the tutorials' list once: not over an open one, not while a match is on, and not again though the server never heard of it", async () => {
+    const { closeTutorial, openTutorial, realMatches, showTutorials, tutorialOpen, tutorialsListed } = await import("../src/tutorial/open.ts");
     const { takeIn, tutorialWaits } = await import("../src/tutorial/progress.ts");
     const waiting = () => (profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] });
     waiting();
     openTutorial("duel");
     takeIn("crowd");
-    expect(tutorialOpen()?.part).toBe("duel");
+    expect([tutorialOpen()?.part, tutorialsListed()]).toEqual(["duel", false]);
     closeTutorial();
     const match = { closed: false };
     realMatches.add(match);
     takeIn("crowd");
-    expect([tutorialOpen(), tutorialWaits("crowd")]).toEqual([null, false]);
+    expect([tutorialsListed(), tutorialWaits("crowd")]).toEqual([false, false]);
     match.closed = true;
     expect(tutorialWaits("crowd")).toBe(true);
     takeIn("crowd");
-    expect(tutorialOpen()?.part).toBe("crowd");
-    closeTutorial();
+    // (The list alone: the first part waits for its Play.)
+    expect([tutorialsListed(), tutorialOpen()]).toEqual([true, null]);
+    showTutorials(false);
     waiting();
     expect([tutorialWaits("crowd"), tutorialWaits("tower")]).toEqual([false, true]);
     profile = { ...waiting(), user: { id: "bo", signedIn: true } };
     expect(tutorialWaits("crowd")).toBe(true);
+  });
+
+  it("that opened the list itself doesn't have it opened again", async () => {
+    const { listSeen, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] };
+    listSeen();
+    expect([tutorialWaits("crowd"), tutorialWaits("tower")]).toEqual([false, true]);
   });
 });
 
@@ -171,14 +179,14 @@ describe("a new account that's busy", () => {
     expect(tutorialsHeld()).toBe(false);
   });
 
-  it("isn't taken in where tutorials aren't live, whatever the server says", async () => {
+  it("on the real site: has the list only once tutorials are live, whatever the server says", async () => {
     vi.stubEnv("DEV", false);
     vi.stubGlobal("location", { search: "" });
-    const { tutorialOpen } = await import("../src/tutorial/open.ts");
-    const { takeIn, tutorialWaits } = await import("../src/tutorial/progress.ts");
+    const { tutorialsListed } = await import("../src/tutorial/open.ts");
+    const { takeIn } = await import("../src/tutorial/progress.ts");
     profile = { user: { id: "ann", signedIn: true }, tutorials: [], tutorialsWaiting: ["crowd", "tower"] };
     takeIn("crowd");
-    expect([tutorialWaits("crowd"), tutorialOpen()?.part ?? null]).toEqual([TUTORIAL.live, TUTORIAL.live ? "crowd" : null]);
+    expect(tutorialsListed()).toBe(TUTORIAL.live);
     vi.unstubAllEnvs();
     vi.stubGlobal("location", undefined);
   });

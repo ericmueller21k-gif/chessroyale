@@ -1,7 +1,7 @@
 # The tutorials
 
 Five parts, each a scripted game on the game's own screens, with one narrator (Eric, Dec 23): 50 v 50, 1 v 1, Boss Battle, Squads, Battle Tower.
-While `TUTORIAL.live` is false, only admins and test servers have them.
+On for everyone signed in since Jan 1 (`TUTORIAL.live`); guests have none.
 
 ## How it works
 
@@ -39,10 +39,9 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **The music** under a tutorial plays at half its level (`TUTORIAL.musicDip`), so the narrator's hum is clearly heard over it. A part's battle has its
   boss's own (`demoMusic`), one song through the script's jumps.
 - **Never over a real match:** `openTutorial` does nothing while a match's connection is open (`realMatches`, `link.ts`), and the checklist says why.
-- **New accounts** (made since `TUTORIAL.newFrom`) are taken in once: into the first part as they reach home, and into the tower's as they first walk in (`useTakeIn`, `take-in.ts`).
-  Home is dark (`fd-dark`) from its first drawing until the part's own black, and the walkthrough counts as seen on that device (`useStraightIn`, Dec 30;
-  [2026-12-30-tutorial-start.md](../decisions/2026-12-30-tutorial-start.md)). "Confirm your email" shows over the dark first. With anything else in the way on that page load (the next paragraph's list), or the part's code not
-  loading within `TUTORIAL.firstWaitMs` (a card's time aside), it's home as ever: the walkthrough, then the first part as that closes, with home's pop-ups waiting. The tower's opens for any other account that has never climbed too,
+- **New accounts** (made since `TUTORIAL.newFrom`) meet them once: as home's walkthrough closes, the tutorials' list opens by itself (Eric, Jan 1;
+  [2027-01-01-tutorials-on.md](../decisions/2027-01-01-tutorials-on.md)), and the tower's part as they first walk in (`useTakeIn`, `take-in.ts`; `takeIn`, `progress.ts`).
+  The order on home is "Confirm your email", the walkthrough, the list, then home's own pop-ups. The list seen once, by itself or by a tap, doesn't open by itself again on that device (`listSeen`). The tower's opens for any other account that has never climbed too,
   once the tutorials are live: `tower/door.ts` asks the server each visit until it's settled (never once it was started on any device: `towerTutorialBegun`), and the rest here holds for it as well. A part started once, played or skipped, never opens by itself again.
   It waits while you're busy (`tutorialsHeld`, `open.ts`): a match, a search or lobby (stepped out of too), a party or its sheet, an invite, or
   joining one. App.tsx says so with `setBusy`. A pop-up or a card that one mustn't cover holds them with `useHoldTutorials` (home's own). A room's
@@ -76,14 +75,11 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 
 `/?tutorial=<part>&at=<step>` opens a part at a step (no place is kept, and it doesn't count), and `&quick` shortens the scenes' waits. Admins and test servers only.
 
-## Going live
+## Before the public opening
 
 1. Eric has played all five and the chest.
-2. The lines are in every language, checked at 360 px. The kit's own are in English, French and Russian: Spanish, German and Brazilian Portuguese
-   still need them, `tutorials.inMatch` ("Finish your match first.") too.
-3. `TUTORIAL.live` is true, `TUTORIAL.newFrom` is that moment, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
-   Until `newFrom` is set, no account counts as new on the live site.
-4. One try on a real Android phone: a tutorial opens by itself as the page loads, and after it Chrome's own Back works before any tap.
+2. `UPDATED` in `screens/Legal.tsx` is that day's date.
+3. One try on a real Android phone: Chrome's own Back works after a tutorial opened from the list.
 
 ## Settings and tests
 
