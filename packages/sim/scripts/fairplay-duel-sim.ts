@@ -208,6 +208,8 @@ function checked(pos: Pos, move: string, level: number | null, top: number | nul
     thinkMs: 0,
     // (The judge's top moves near the best or good: core duelFullTop leaves the ply out when all 8 are.)
     sound: pos.cls.near.size + pos.cls.good.size,
+    // (The two-game rule's: its place in the judge's own order and its ties. Only for way-out-level.ts: this sim's own reports were run without that rule.)
+    ...(process.env.POOL_LEVELS ? { place: pos.top.includes(move) ? pos.top.indexOf(move) : 8, ties: [...scored].filter((m) => Math.abs((pos.exp.get(m) ?? -1) - mine) < 1e-9).length } : {}),
     ...(h ? { human: h.human, humanPlayed: h.played } : {}),
     ...(t ? { humanTop: t.human } : {}),
   };
@@ -639,6 +641,13 @@ if (process.env.POOL) {
   // The silent pool's simulation (fairplay-pool-sim.ts), with this sim's bank, players and checks.
   const { runPool } = await import("./fairplay-pool-sim.ts");
   runPool({ bankGames, setSeed: (seed: number) => (draw = mulberry32(seed)), rng, gauss, skillMove, maiaPick, engineMove, humanMistake, gameOf, deepOf, withSet, root } as unknown as import("./fairplay-pool-sim.ts").PoolLib);
+  process.exit(0);
+}
+
+if (process.env.POOL_LEVELS) {
+  // The way out by the level a pooled player's games are read at (anticheat-real/way-out-level.ts), with this sim's bank, players and checks.
+  const { runLevels } = await import("./anticheat-real/way-out-level.ts");
+  runLevels({ bankGames, setSeed: (seed: number) => (draw = mulberry32(seed)), rng, gauss, skillMove, maiaPick, engineMove, humanMistake, gameOf, deepOf, withSet, root } as unknown as import("./fairplay-pool-sim.ts").PoolLib);
   process.exit(0);
 }
 
