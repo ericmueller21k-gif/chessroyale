@@ -7,7 +7,7 @@
  *
  *   FITS=<frozen.json> npx tsx packages/sim/scripts/anticheat-edge/read-edge.ts <work dir> <dir of sealed files> [more dirs]
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelLevel, duelMoveRatio, duelSecondRatio, duelSkip, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
 import { duelMove, gameInput, ranked, replaced } from "../anticheat-real/analyze.ts";
@@ -45,7 +45,9 @@ function career(c: Chosen, as?: "own" | "weak"): Career | null {
     const s = { ...plan, key: String(c.p), group: "clean", split: 1, title: "", g: `${c.p}-${n}`, at: g.ts, moves: toUci(g.san.split(" "))!, think: [], clock: [], ev: null } as unknown as Side;
     const [base, inc] = g.tc.split("+").map(Number) as [number, number];
     s.clock = g.clk.map((_, i) => (i >= 2 ? g.clk[i - 2]! : base));
-    s.think = g.clk.map((v, i) => Math.max(0, Math.round((s.clock[i]! - v + (i >= 2 ? inc : 0)) * 1000)));
+    // (A tournament's "berserk" is half the clock and no increment.)
+    const gave = [0, 1].map((i) => g.clk[i]! <= base * 0.55);
+    s.think = g.clk.map((v, i) => Math.max(0, Math.round((s.clock[i]! - v + (i >= 2 && !gave[i % 2] ? inc : 0)) * 1000)));
     if (as === "own") Object.assign(s, { level: s.top!, above: !!s.topAbove });
     if (as === "weak" && c.as !== undefined) Object.assign(s, { rating: c.as, then: null });
     if (as === "weak" && c.idle !== undefined) Object.assign(s, { rd: 60 });
@@ -143,6 +145,23 @@ function readOne(c: Career, swap?: Swap): Out {
 }
 
 const careers = chosen.flatMap((c) => (c.as !== undefined || c.idle !== undefined ? [career(c, "own"), career(c, "weak")] : [career(c)])).filter((c): c is Career => c !== null);
+if (process.env.SIDES_OUT) {
+  // (The ideas lane's format, for the sum's script: a folder a kind, and all of them together. No second engine's reading: a move that can't be played, so nobody's an engine user there.)
+  const own = careers.filter((c) => !c.kind.includes("("));
+  const fewest = Number(process.env.FEWEST ?? 30);
+  const sizes = new Map<string, number>();
+  for (const c of own) sizes.set(c.kind, (sizes.get(c.kind) ?? 0) + 1);
+  const name = (k: string) => (k === "everybody" ? k : sizes.get(k)! >= fewest ? k.replaceAll(" ", "-") : "the-small-kinds");
+  for (const k of new Set([...own.map((c) => name(c.kind)), "everybody"])) {
+    const to = `${process.env.SIDES_OUT}/${k}/ideas/`;
+    mkdirSync(to, { recursive: true });
+    const in_ = own.filter((c) => k === "everybody" || name(c.kind) === k);
+    writeFileSync(to + "sides.jsonl", in_.flatMap((c) => c.games.map((g) => JSON.stringify({ ...g.s, set: c.kind === "improver" ? "I" : "R" }))).join("\n") + "\n");
+    writeFileSync(to + "judged-0.jsonl", in_.flatMap((c) => c.games.map((g, n) => JSON.stringify({ key: String(c.who.p), g: g.s.g, plies: judged.get(`${c.who.p}|${n}`)!.map((p) => ({ ...p, maia: p.maia?.[s_lv(sidesOf.get(`${c.who.p}|${n}`)!).indexOf(g.s.level)], other: (p as { other?: string[] }).other?.length ? (p as { other?: string[] }).other : ["none"] })) }))).join("\n") + "\n");
+    writeFileSync(to + "labels.json", JSON.stringify(Object.fromEntries(in_.map((c) => [String(c.who.p), { tos: false }]))));
+    console.log(`written: ${k}, ${in_.length} people`);
+  }
+}
 const out = careers.map((c) => readOne(c));
 writeFileSync(`${dir}/read.json`, JSON.stringify(out));
 const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
@@ -169,6 +188,15 @@ for (const k of [...names, "everybody, as the game reads them"]) {
   const r = out.filter((o) => (k.startsWith("everybody") ? !o.kind.includes("(") : o.kind === k) && !o.above);
   const cell = (key: "hard" | "all") => `${r.length}: ${[1, 2, 3, 5].map((b) => r.filter((o) => o[key] > b).length).join(" / ")}; ${r.map((o) => o[key]).sort((a, b) => b - a).slice(0, 5).map((v) => v.toFixed(1)).join(", ")}`;
   console.log(`| ${k} | ${cell("hard")} | ${cell("all")} |`);
+}
+// How often real people start the way a prepared game would: the first 4, 6 and 8 counted moves all near the best, against what Maia expects of their level.
+console.log("\nGames whose first 4 / 6 / 8 counted moves are all near the best: share played (share expected); people who do the first 6 in over a quarter / half of their games\n| Kind | 4 | 6 | 8 | people |\n|---|---|---|---|---|");
+for (const k of [...names, "everybody, as the game reads them"]) {
+  const who = careers.filter((c) => !c.above && (k.startsWith("everybody") ? !c.kind.includes("(") : c.kind === k));
+  const run = (c: Career, n: number) => c.games.filter((g) => g.counted.length >= n).map((g) => ({ did: g.counted.slice(0, n).every((x) => duelMoveRatio(x.m, x.s.level).outcome === 0), p: g.counted.slice(0, n).reduce((t, x) => t * x.m.human![0], 1) }));
+  const cell = (n: number) => { const g = who.flatMap((c) => run(c, n)); return `${(100 * g.filter((x) => x.did).length / Math.max(1, g.length)).toFixed(1)}% (${(100 * avg(g.map((x) => x.p))).toFixed(1)}%)`; };
+  const often = (bar: number) => who.filter((c) => { const g = run(c, 6); return g.length >= 5 && g.filter((x) => x.did).length > bar * g.length; }).length;
+  console.log(`| ${k} | ${cell(4)} | ${cell(6)} | ${cell(8)} | ${often(0.25)} / ${often(0.5)} of ${who.length} |`);
 }
 if (process.env.USERS) {
   // Engine users planted on the people the second engine read: what each reading, and each rule, still finds.
