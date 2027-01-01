@@ -14,13 +14,16 @@
  * threshold sets to compare; FAIRPLAY_GRID=1 prints one line per set instead of the report; FAIRPLAY_USE_FITTED=1 uses
  * the models fitted in this run instead of settings.ts's; FAIRPLAY_DIAG / DIAG2 / DIAG3 / DIAG4 print distributions
  * and the model's calibration; FAIRPLAY_BANNED=1 lists the honest players a set would ban, match by match.
+ * FAIRPLAY_DEEP_BOTH='<files>' (deep-one-search.ts's, comma-separated) plays every match once and reads it twice, the deep re-check as
+ * groups of 8 and as one search: each player whose level differs, and how far each match's score and evidence move.
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { CROWD_KNOCKOUTS, CROWD_STAGE_ROUNDS, FAIRPLAY, RATING_CURVE, mulberry32 } from "@chessroyale/core";
-import { looksHuman, honestChance, matchSignals, moveEvidence, playerLevel, referenceStrength, skipReason, crowdRate, type FairLevel, type FairLevels, type FairMove, type FairScore, type FairSignals, type FairSummary } from "@chessroyale/anticheat";
+import { deepResult, outside, looksHuman, honestChance, matchSignals, moveEvidence, nearBest, playerLevel, referenceStrength, skipReason, crowdRate, type FairLevel, type FairLevels, type FairMove, type FairScore, type FairSignals, type FairSummary } from "@chessroyale/anticheat";
 import { pickDepth, randUint, skillPick } from "../src/skill.ts";
+import type { BothWays } from "./deep-one-search.ts";
 import type { BankGame, BankPosition } from "./fairplay-bank.ts";
 import { MAIA_FILE, MAIA_RATINGS, type MaiaEntry } from "./fairplay-maia.ts";
 
@@ -341,9 +344,28 @@ const rank: Record<FairLevel, number> = { none: 0, watch: 1, review: 2, ban: 3 }
  * pick other than its best loses what the judges see between the two either way round (Nov 11): where the judges prefer the pick,
  * the two engines disagree by about that much (before, such a pick lost nothing: every other engine's top move "near the best").
  */
+const both = new Map((process.env.FAIRPLAY_DEEP_BOTH ?? "").split(",").filter(Boolean).flatMap((f) => JSON.parse(readFileSync(f, "utf8")) as BothWays[]).map((x) => [x.fen, x]));
+/** Which of the two a match is read with (FAIRPLAY_DEEP_BOTH), and the one search's picks outside its 8. */
+let way: "groups" | "one" | null = null;
+/** A pick by the real engine's search of its position, in groups or in one (null: a position nobody searched). */
+function read(m: FairMove, how: "groups" | "one"): FairMove["deep"] | null {
+  const x = both.get(m.fen);
+  if (!x) return null;
+  if (how === "groups") return deepResult(m.move, x.groups);
+  if (x.top.some((t) => t.move === m.move)) return deepResult(m.move, x.top);
+  const two = x.more.find((y) => y.move === m.move)?.two;
+  // (Not searched again: far from the best by the groups, so its loss there stands.)
+  const best = Math.max(...x.top.map((t) => t.expected));
+  const expected = two ? outside(m.move, x.top, two)! : best - deepResult(m.move, x.groups)!.loss / 100;
+  return deepResult(m.move, [...x.top, { move: m.move, expected }]);
+}
 function deepCheck(moves: FairMove[], st: Settings): FairMove[] {
   return moves.map((m) => {
     if (skipReason(m, st.signals) !== null) return m;
+    if (way) {
+      const deep = read(m, way);
+      return deep ? { ...m, deep } : m;
+    }
     const pos = byFen.get(m.fen)! as Pos;
     const order = [...new Set([pos.cheat[0]!, ...pos.cheat.slice(1), ...pos.top])];
     const at = order.indexOf(m.move);
@@ -600,6 +622,37 @@ for (const extra of (process.env.FAIRPLAY_SETS ?? "").split(";").filter(Boolean)
     else (st as unknown as Record<string, Record<string, unknown>>)[a!]![b] = value;
   }
   SETS.push({ name: name!, st });
+}
+
+if (both.size) {
+  const all = [...honest, ...maiaHonest, ...honestFew, ...cheaters, ...cheatersSame, ...cheatersFew];
+  const read2 = (w: "groups" | "one") => {
+    way = w;
+    evaluate(all, base);
+    return all.map((x) => ({ levels: [...x.levels], sums: x.summaries.map((m) => ({ score: m.score, evidence: m.evidence, checked: m.deepChecked, match: m.deepMatch })) }));
+  };
+  const a = read2("groups");
+  const b = read2("one");
+  const unread = all.reduce((t, x) => t + x.movesByMatch.flat().filter((m) => skipReason(m) === null && !both.has(m.fen)).length, 0);
+  console.log(`${both.size} positions; ${all.length} players of ${MATCHES} matches; ${unread} counted moves with no search`);
+  console.log("kind | players | at review or more, in the pool's place: groups, one (only groups / only one) | matches read deep: moves near the best, groups, one | score moved: middle, 99th, most | evidence moved: mean, 99th");
+  for (const kind of new Set(all.map((x) => x.kind))) {
+    const ix = all.flatMap((x, i) => (x.kind === kind ? [i] : []));
+    const over = (l: FairLevel[]) => rank[l.at(-1)!] >= rank.review;
+    const A = ix.filter((i) => over(a[i]!.levels));
+    const B = ix.filter((i) => over(b[i]!.levels));
+    const pairs = ix.flatMap((i) => a[i]!.sums.map((x, m) => [x, b[i]!.sums[m]!] as const)).filter(([x, y]) => x.checked && y.checked);
+    const ds = pairs.map(([x, y]) => Math.abs(x.score - y.score));
+    const de = pairs.map(([x, y]) => y.evidence - x.evidence);
+    const near = (k: 0 | 1) => (100 * pairs.reduce((t, x) => t + x[k].match, 0)) / Math.max(1, pairs.reduce((t, x) => t + x[k].checked, 0));
+    console.log(`${kind.name} | ${ix.length} | ${A.length}, ${B.length} (${A.filter((i) => !B.includes(i)).length} / ${B.filter((i) => !A.includes(i)).length}) | ${pairs.length}: ${near(0).toFixed(1)}%, ${near(1).toFixed(1)}% | ${quant(ds, 0.5).toFixed(2)}, ${quant(ds, 0.99).toFixed(2)}, ${Math.max(0, ...ds).toFixed(2)} | ${(de.reduce((t, x) => t + x, 0) / Math.max(1, de.length)).toFixed(2)}, ${quant(de.map(Math.abs), 0.99).toFixed(2)}`);
+  }
+  const picks = all.flatMap((x) => x.movesByMatch.flat()).filter((m) => skipReason(m) === null && both.has(m.fen)).map((m) => [read(m, "groups")!, read(m, "one")!] as const);
+  const differ = (f: (d: NonNullable<FairMove["deep"]>) => boolean) => `${((100 * picks.filter(([x, y]) => f(x) !== f(y)).length) / picks.length).toFixed(2)}%`;
+  console.log(`picks read differently: the best ${differ((d) => d.rank === 1)}, among the first 3 ${differ((d) => d.rank <= 3)}, near the best ${differ((d) => nearBest(d))}; of ${picks.length}`);
+  const pos = [...both.values()];
+  console.log(`searches a position: groups ${(pos.reduce((t, x) => t + x.searches, 0) / pos.length).toFixed(2)}; one, for each pick ${(1 + picks.length ** -1 * all.flatMap((x) => x.movesByMatch.flat()).filter((m) => skipReason(m) === null && both.has(m.fen) && !both.get(m.fen)!.top.some((t) => t.move === m.move)).length).toFixed(3)}`);
+  process.exit(0);
 }
 
 if (process.env.FAIRPLAY_DIAG) {

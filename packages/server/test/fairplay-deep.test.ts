@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
-import { matchSignals, type FairMove } from "@chessroyale/anticheat";
+import { deepResult, matchSignals, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { banCheck, caseOf, decide, isLinked, purgeEvidence, queueDeep, recordFairPlay, relevel, setCase, type CaseMailer } from "../src/fairplay.ts";
-import { deepCheckRun, deepResult, offPeak, type DeepSearch } from "../src/fairplay-deep.ts";
+import { deepCheckRun, offPeak, type DeepSearch } from "../src/fairplay-deep.ts";
 import { memoryDb } from "./memory-db.ts";
 
 const HOUR = 3_600_000;

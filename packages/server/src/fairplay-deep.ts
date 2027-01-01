@@ -15,7 +15,7 @@
  */
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
-import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
+import { deepResult, matchSignals, outside, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import { databaseDown, type Sql } from "./accounts.ts";
 import { LINKED_SQL, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 import { ENGINE_MOVES_MAX } from "./judges.ts";
@@ -98,13 +98,6 @@ async function saveKept(sql: Sql, kept: KeptAnswers, now: number): Promise<void>
   );
 }
 
-/** A pick outside the engine's best moves, searched beside the first of them (`two`): its score on the first search's scale, as far from the best as it was there. */
-export function outside(pick: string, top: Scores, two: Scores): number | null {
-  const own = two.find((x) => x.move === pick);
-  const rest = two.filter((x) => x.move !== pick);
-  return own && rest.length && top.length ? Math.max(...top.map((x) => x.expected)) + own.expected - Math.max(...rest.map((x) => x.expected)) : null;
-}
-
 /**
  * A position's scores: the engine's own best moves and the pick, from the kept answers or searched (at most `most` searches, each from the
  * budget; an answer paid for is kept even when the next can't be). `scores` null when it can't be finished now: `silent`, the server gave no
@@ -153,20 +146,6 @@ export function offPeak(now: number): boolean {
   const h = new Date(now).getUTCHours();
   const [from, to] = FAIRPLAY.deep.offPeakUtc;
   return from <= to ? h >= from && h < to : h >= from || h < to;
-}
-
-/** The deep re-check of one move: the search's best of the candidates, the pick's rank among them, its loss, the top 3. */
-export function deepResult(pick: string, scores: readonly { move: string; expected: number }[]): FairMove["deep"] | null {
-  const own = scores.find((x) => x.move === pick);
-  if (!own) return null;
-  const sorted = [...scores].sort((a, b) => b.expected - a.expected);
-  const best = sorted[0]!;
-  return {
-    best: best.move,
-    rank: 1 + sorted.filter((x) => x.expected > own.expected + 1e-9).length,
-    loss: Math.round(Math.max(0, (best.expected - own.expected) * 100) * 100) / 100,
-    top: sorted.slice(0, 3).map((x) => x.move),
-  };
 }
 
 /**

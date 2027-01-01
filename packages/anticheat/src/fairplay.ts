@@ -83,6 +83,30 @@ export interface FairMove {
  */
 export const nearBest = (d: Pick<NonNullable<FairMove["deep"]>, "rank" | "loss">, near: number = FAIRPLAY.deep.nearBestLoss): boolean => d.rank === 1 || d.loss <= near;
 
+/** A move and its expected score for the mover, as the deep re-check's engine gives it. */
+type MoveScore = { move: string; expected: number };
+
+/** The deep re-check of one move: the search's best of the candidates, the pick's rank among them, its loss, the top 3. */
+export function deepResult(pick: string, scores: readonly MoveScore[]): FairMove["deep"] | null {
+  const own = scores.find((x) => x.move === pick);
+  if (!own) return null;
+  const sorted = [...scores].sort((a, b) => b.expected - a.expected);
+  const best = sorted[0]!;
+  return {
+    best: best.move,
+    rank: 1 + sorted.filter((x) => x.expected > own.expected + 1e-9).length,
+    loss: Math.round(Math.max(0, (best.expected - own.expected) * 100) * 100) / 100,
+    top: sorted.slice(0, 3).map((x) => x.move),
+  };
+}
+
+/** A pick outside the engine's best moves, searched beside the first of them (`two`): its score on the first search's scale, as far from the best as it was there. */
+export function outside(pick: string, top: readonly MoveScore[], two: readonly MoveScore[]): number | null {
+  const own = two.find((x) => x.move === pick);
+  const rest = two.filter((x) => x.move !== pick);
+  return own && rest.length && top.length ? Math.max(...top.map((x) => x.expected)) + own.expected - Math.max(...rest.map((x) => x.expected)) : null;
+}
+
 export type SkipReason = "book" | "forced" | "only" | "recapture" | "decided" | "powerUp" | "engineToken" | "teammate" | "bossPower";
 
 /** A settings group with its numbers widened (FAIRPLAY is `as const`), so tests and the simulation can try others. */
