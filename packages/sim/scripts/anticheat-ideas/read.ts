@@ -22,7 +22,7 @@
  *
  *   ANTICHEAT_MONTH=2026-08 [FRESH=1] [CHECKS=1] npx tsx packages/sim/scripts/anticheat-ideas/read.ts [maxGames=24]
  */
-import { gameRatios, whichMove } from "./reading.ts";
+import { gameRatios, whichMove, whichStored } from "./reading.ts";
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelHumanClasses, duelLevel, duelMoveRatio, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
@@ -173,7 +173,9 @@ const fitRaw = (from: Player[]): Raw => {
   return { plain: of(false), timed: of(true), seat: process.env.SEAT === "flat" ? seat.map(() => 1) : seat };
 };
 const modelOf = (raw: Raw): Model => {
-  const { plain, timed, seat } = raw;
+  const { plain, timed } = raw;
+  // (SEAT=flat here too: a frozen file brings its own.)
+  const seat = process.env.SEAT === "flat" ? raw.seat.map(() => 1) : raw.seat;
   const sig = (x: number) => 1 / (1 + Math.exp(-x));
   const floor = D.human.floor;
   const classes = (p: Pos, m: DuelMove, time: boolean, shift = 0): [number, number, number] => {
@@ -190,6 +192,8 @@ const modelOf = (raw: Raw): Model => {
     classes,
     shifted: (p, m, shift) => classes(p, m, false, shift),
     within: (p, m) => {
+      // (STORED=1: from the fields the live check keeps, alone.)
+      if (process.env.STORED) return whichStored(seat, m, p.j.m!.classes);
       const cls = duelOutcome(m);
       if (cls === 2) return 1;
       const same = p.order.filter((x) => classOf(p, x.move) === cls);
@@ -483,6 +487,12 @@ if (process.env.CHECKS) {
     const pure = gameRatios(f, { level: g[0]?.s.level ?? 0, moves: g.map((p) => ({ m: p.real, which: whichMove(f.seat, p.real, p.order, (mv) => maiaChance(p.maia, mv, p.real.legal)) })) }, GUARD);
     g.forEach((p, i) => (n++, (most = Math.max(most, Math.abs(Math.log(pure[i]!.r / ratioOf("refit+move after", Mx, p, p.real).r))))));
   }
+  const gaps = people.flatMap((pl) => pl.games.flat().flatMap((p) => [p.real, ...(p.j.other?.length ? [replaced(p.s, p.j, p.j.other[0]!) ?? p.real] : [])].map((m) => {
+    const seat = M[pl.half].raw.seat;
+    return Math.abs(Math.log(whichStored(seat, m, p.j.m!.classes) / whichMove(seat, m, p.order, (mv) => maiaChance(p.maia, mv, p.real.legal))));
+  }))).sort((a, b) => a - b);
+  const q = (x: number) => gaps[Math.min(gaps.length - 1, Math.floor(x * gaps.length))]!.toFixed(4);
+  console.log(`which move, from the stored fields alone: ${gaps.length} moves, apart in log ratio: middle ${q(0.5)}, 90% ${q(0.9)}, 99% ${q(0.99)}, most ${q(1)}; over 0.05: ${gaps.filter((v) => v > 0.05).length}`);
   console.log(`reading.ts against this file: ${n} moves, at most ${most.toExponential(1)} apart in log ratio`);
 }
 if (process.env.MOVES_OUT) {

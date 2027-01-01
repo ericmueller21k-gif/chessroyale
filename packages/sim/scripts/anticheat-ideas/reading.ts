@@ -2,11 +2,11 @@
  * `refit+move` as a pure function, for the sum (J2) and for a live version later: no files, no clock, no fitted number inside (`Fits` is
  * handed in). read.ts has the same reading for its tables; its CHECKS compare the two on every move.
  *
- * A move needs what the live check already stores (DuelMove with `human`) and ONE more number, `which`: the residents' program knows the
- * judge's scored moves and Maia's list when it prices a position, and nothing after it does, so that's where it has to be worked out.
+ * A move needs what the live check already stores (DuelMove with `human`) and `which`, worked out from the full lists (whichMove) or from
+ * the stored row (whichStored).
  */
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelMoveRatio, duelOutcome, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
+import { duelFullTop, duelMoveRatio, duelOutcome, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
 
 const D = FAIRPLAY.duel;
 export type Fit = { w: number[]; mu: number[]; sigma: number[] };
@@ -36,6 +36,24 @@ export function whichMove(seat: number[], m: DuelMove, scored: Scored[], maiaCha
   const all = sum(h);
   // (Maia gives none of them any chance: then a person is as likely to pick one as another.)
   return e[i]! / sum(e) / (0.9 * (all > 0 ? h[i]! / all : 1 / same.length) + 0.1 / same.length);
+}
+
+/**
+ * The same from what the live check already stores, so nothing new is stored and past games can be read: the move's place in its class's
+ * packed list (`packedClasses`: the judge's order, which also settles ties that share a `rank`), and Maia's chances of the class (`human`)
+ * and of the move (`humanPlayed`). Where the judge's top moves are all sound (duelFullTop) the class's chance also covers moves the list
+ * doesn't have: nothing is said there (1).
+ */
+export function whichStored(seat: number[], m: DuelMove, classes: { near: readonly string[]; good: readonly string[] }): number {
+  const cls = duelOutcome(m);
+  if (cls === 2 || !m.human || m.humanPlayed === undefined || duelFullTop(m)) return 1;
+  const list = cls === 0 ? classes.near : classes.good;
+  const i = list.indexOf(m.move);
+  if (list.length < 2 || i < 0) return 1;
+  const all = m.human[cls];
+  const share = all > 0 ? Math.min(1, m.humanPlayed / all) : 1 / list.length;
+  const e = list.map((_, k) => seat[Math.min(7, k)]!);
+  return e[i]! / e.reduce((a, b) => a + b, 0) / (0.9 * share + 0.1 / list.length);
 }
 
 /** A move in numbers: the person's log odds (near the best; good or better), the engine user's chances, what was played, today's ratio. */

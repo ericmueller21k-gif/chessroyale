@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DuelMove } from "@chessroyale/anticheat";
-import { CUT, MIN_GAMES, everyMove, hardMoves, shareEvidence, whichMove, type FiledGame, type Fits } from "../scripts/anticheat-ideas/reading.ts";
+import { CUT, MIN_GAMES, everyMove, hardMoves, shareEvidence, whichMove, whichStored, type FiledGame, type Fits } from "../scripts/anticheat-ideas/reading.ts";
 
 // (Made-up numbers: the person's chances are Maia's own, and no move is preferred inside a class.)
 const plain = (j: number) => ({ w: Array.from({ length: 8 }, (_, i) => (i === j + 1 ? 1 : 0)), mu: Array(7).fill(0) as number[], sigma: Array(7).fill(1) as number[] });
@@ -51,5 +51,16 @@ describe("the two Readers over many games", () => {
     // (Maia gives neither any chance: the engine's 3 in 4 against a person's 1 in 2.)
     expect(whichMove(seat, e4, scored, () => 0)).toBeCloseTo(1.5);
     expect(whichMove(seat, e4, scored.slice(0, 1), () => 0)).toBe(1);
+  });
+  it("which good move, from the stored row: the same number, and nothing where the class's chance covers more than the list", () => {
+    const seat = [3, 1, 1, 1, 1, 1, 1, 1];
+    const classes = { near: ["e2e4", "d2d4"], good: ["g1f3"] };
+    const e4 = { ...move(0, 0, EASY_ONE), near: 2, sound: 3, legal: 20, human: [0.6, 0.1] as const, humanPlayed: 0.1 };
+    const scored = [{ move: "e2e4", exp: 0.55, rank: 1 }, { move: "d2d4", exp: 0.548, rank: 2 }, { move: "g1f3", exp: 0.52, rank: 3 }];
+    expect(whichStored(seat, e4, classes)).toBeCloseTo(whichMove(seat, e4, scored, (m) => (m === "e2e4" ? 0.1 : 0.5)));
+    // (A tie: the second by the list, though both rank 1.)
+    expect(whichStored(seat, { ...e4, move: "d2d4", rank: 1 }, classes)).toBeLessThan(whichStored(seat, e4, classes));
+    expect(whichStored(seat, { ...e4, sound: 12, legal: 30 }, classes)).toBe(1);
+    expect(whichStored(seat, { ...e4, humanPlayed: undefined }, classes)).toBe(1);
   });
 });
