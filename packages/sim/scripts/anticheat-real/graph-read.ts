@@ -18,7 +18,7 @@ import { counted, own, plant, PLANTED, READS, valued } from "./adding-read.ts";
 
 const GAMES = 30;
 /** The counted moves of each game that can't make a review by themselves. */
-const CUTS = [4, 6, 8];
+const CUTS = [4, 8];
 /** Every rating Maia reads: all the players in one line. */
 const ALL = "all, under 2380";
 const BANDS: [string, number, number][] = [["800", 600, 1000], ["1500", 1350, 1650], ["2000", 1850, 2150], ["2500", 2400, 2600]];
@@ -31,6 +31,8 @@ const KINDS = [
 ] as Parameters<typeof plant>[1][];
 
 interface Line {
+  /** The half of the players: the held-out one's engine moves come from another engine than the judge (choice.ts `alt`), as a real one's do. */
+  split: 0 | 1;
   band: string;
   kind: string;
   watch: number | null;
@@ -42,6 +44,7 @@ interface Line {
   games: { engine: number; judged: number; odd: boolean }[];
 }
 const ODD = 3;
+const HALF = process.env.GRAPH_HALF;
 async function part(i: number, n: number): Promise<void> {
   // (GRAPH_EXTRA: a local module's own kinds, `KINDS`.)
   const extra = process.env.GRAPH_EXTRA ? ((await import(process.env.GRAPH_EXTRA)) as { KINDS: { name: string; moves: (p: Person, seed: number) => ReturnType<typeof own> }[] }).KINDS : [];
@@ -72,14 +75,14 @@ async function part(i: number, n: number): Promise<void> {
         const ms = counted([...g.input.moves]);
         return { engine: ms.filter((m) => PLANTED.has(m)).length, judged: ms.length, odd: mixtureFit(ms.map((m) => valued(m, g.input.level!)).map((v) => v.first / v.person[v.outcome])).evidence >= ODD };
       });
-      for (const band of bands) out.push({ band, games, kind: k?.name ?? "honest", watch: r.watch, review: r.review, agreed, best: addedEvidence(career.map((g) => g.sum), read) });
+      for (const band of bands) out.push({ split: p.split, band, games, kind: k?.name ?? "honest", watch: r.watch, review: r.review, agreed, best: addedEvidence(career.map((g) => g.sum), read) });
     });
   }
   writeFileSync(CACHE + `graph-${i}of${n}.json`, JSON.stringify(out));
   console.log(`part ${i}: ${out.length} lines`);
 }
 function tables(n: number): void {
-  const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `graph-${i}of${n}.json`, "utf8")) as Line[]).flat();
+  const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `graph-${i}of${n}.json`, "utf8")) as Line[]).flat().filter((r) => HALF === undefined || r.split === Number(HALF));
   const bar = Number(process.env.GRAPH_BAR ?? Infinity);
   console.log(`| band | who | players | watch by 10 / 30, median | review by 10 / 30, median | ${CUTS.map((c) => `review, moves after ${c} agreeing`).join(" | ")} | prototype by 10 / 30, median |\n|---|---|---|---|---|---|---|---|---|`);
   for (const band of [ALL, ...BANDS.map(([x]) => x)])
@@ -97,7 +100,7 @@ function tables(n: number): void {
 }
 /** The middle players by the game of their pooling (the median one and the two on each side), each game up to it. */
 function stories(n: number, cut: string): void {
-  const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `graph-${i}of${n}.json`, "utf8")) as Line[]).flat().filter((r) => r.band === ALL);
+  const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `graph-${i}of${n}.json`, "utf8")) as Line[]).flat().filter((r) => HALF === undefined || r.split === Number(HALF)).filter((r) => r.band === ALL);
   for (const kind of ["every move", "40% of moves"]) {
     const ls = rows.filter((r) => r.kind === kind).sort((a, b) => (a.agreed[cut] ?? Infinity) - (b.agreed[cut] ?? Infinity));
     const mid = Math.floor(ls.length / 2);
