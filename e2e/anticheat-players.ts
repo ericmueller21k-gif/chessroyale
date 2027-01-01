@@ -138,18 +138,19 @@ export class Player {
     this.id = (await this.ask("GET", "/api/me")).body.user.id as string;
   }
 
-  /** The ranked 1 v 1 queue `line` (a test's own, ?pool=), as the app asks it: the game's code, or null once `ms` have passed (canceled). */
+  /** The ranked 1 v 1 queue `line` (a test's own, ?pool=; "": the one everyone is in), as the app asks it: the game's code, or null once `ms` have passed (canceled). */
   async search(line: string, ms = 90_000): Promise<string | null> {
     const end = Date.now() + ms;
+    const query = (o: Record<string, string | null>) => `?${new URLSearchParams(Object.entries(o).filter((x): x is [string, string] => !!x[1]))}`;
     let ticket: string | null = null;
     while (Date.now() < end) {
-      const a = await this.ask("POST", `/api/1v1/play?pool=${line}${ticket ? `&ticket=${ticket}` : ""}`);
+      const a = await this.ask("POST", `/api/1v1/play${query({ pool: line, ticket })}`);
       if (typeof a.body?.code === "string") return a.body.code as string;
       if (a.body?.playing || a.status >= 400) throw new Error(`${this.name}'s search: ${a.status} ${JSON.stringify(a.body)}`);
       if (a.body?.expired) ticket = null;
       else if (typeof a.body?.ticket === "string") ticket = a.body.ticket;
     }
-    if (ticket) await this.ask("POST", `/api/1v1/cancel?pool=${line}&ticket=${ticket}`);
+    if (ticket) await this.ask("POST", `/api/1v1/cancel${query({ pool: line, ticket })}`);
     return null;
   }
 

@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { duelGameOdds, type DuelGameInput } from "@chessroyale/anticheat";
 import { RANKED_1V1 } from "@chessroyale/core";
@@ -9,8 +10,8 @@ import { localSql } from "./helpers.ts";
  * Version 1 of the anti-cheat, whole, on the real local server (docs/areas/anticheat-v1.md): made-up players sign up, queue for ranked
  * 1 v 1, play whole games and post their devices' numbers, our own program scores and prices them, and the server decides by itself. The
  * test writes nothing in the database but clocks: it reads the cases to see what the server did, which no player's answer may show.
- * The short one runs in CI; the two long ones (ANTICHEAT_LONG=1, about 20 and 25 minutes on four cores) add the other cheaters, the way
- * out and a Weekly Cup's prizes: `ANTICHEAT_LONG=1 npx playwright test e2e/anticheat-v1.spec.ts --project desktop --trace off`.
+ * The short one runs in CI; the long ones (ANTICHEAT_LONG=1, each 15 to 60 minutes on four cores) add the other cheaters, the way
+ * out, our residents in the pool and a Weekly Cup's prizes: `ANTICHEAT_LONG=1 npx playwright test e2e/anticheat-v1.spec.ts --project desktop --trace off`.
  */
 
 const LONG = process.env.ANTICHEAT_LONG === "1";
@@ -41,9 +42,10 @@ class World {
     console.log(`${String(Math.round((Date.now() - this.t0) / 1000)).padStart(5)}s  ${line}`);
   }
 
-  /** `engines`: how many score the devices' moves (one on CI, where a browser test runs beside this one). */
-  async start(engines?: number) {
+  /** `engines`: how many score the devices' moves (one on CI, where a browser test runs beside this one); `ours` false: the residents' whole program runs instead. */
+  async start(engines?: number, ours = true) {
     await this.engines.start(engines);
+    if (!ours) return;
     // (Our players' games alone: the list names every game waiting on this server.)
     this.helper = program(targetFrom(this.url, process.env), (id) => this.seen.has(id), this.deepNodes);
   }
@@ -86,7 +88,7 @@ class World {
     // (No id: every move was known opening theory, so nothing is scored.)
     if (g.id) this.seen.add(g.id);
     if (g.id) await expect
-      .poll(async () => (await this.sql<{ open: number }>("SELECT (fair_at IS NULL OR human_wait > 0) AS open FROM ranked_1v1_games WHERE id = ?", g.id!))[0]?.open, { message: `${a.name} v ${b.name}: scored and priced`, timeout: 150_000, intervals: [500] })
+      .poll(async () => (await this.sql<{ open: number }>("SELECT (fair_at IS NULL OR human_wait > 0) AS open FROM ranked_1v1_games WHERE id = ?", g.id!))[0]?.open, { message: `${a.name} v ${b.name}: scored and priced`, timeout: this.helper ? 150_000 : 400_000, intervals: [500] })
       .toBe(0);
     const [x, y] = [await this.state(a), await this.state(b)];
     const word = (p: Player, s: typeof x) => `${p.name.slice(0, 3)} ${p.games.length}: ${s.status}${s.locked ? " (locked)" : ""}${s.noticed ? ", noticed" : ""}`;
@@ -153,7 +155,8 @@ class World {
       for (const { from, text } of ps.flatMap((p) => p.heard)) {
         const has = all.get(from) ?? new Set<string>();
         all.set(from, has);
-        for (const f of shapeOf(text)) has.add(`field ${f}`);
+        // (Not the day's quests, drawn by the account's id: who finishes one is luck.)
+        for (const f of shapeOf(text)) if (!f.includes(".rewards.quests")) has.add(`field ${f}`);
         for (const m of text.match(TELLS) ?? []) has.add(`word ${m.toLowerCase()}`);
       }
       return all;
@@ -163,8 +166,13 @@ class World {
     expect(odd, "what only a cheater's answers have").toEqual([]);
   }
 
+  /** Never moved, watched or reviewed. (Being noticed is a guess at one game, about 1 in 150 honest ones: it changes nothing but a search's wait.) */
   async untouched(honest: Player[]) {
-    for (const p of honest) expect([p.name, await this.state(p)]).toEqual([p.name, { status: "none", reason: "", locked: false, mode: null, noticed: false }]);
+    for (const p of honest) {
+      const { noticed, ...s } = await this.state(p);
+      if (noticed) this.say(`${p.name}, who is honest, is noticed after ${p.games.length} games`);
+      expect([p.name, s]).toEqual([p.name, { status: "none", reason: "", locked: false, mode: null }]);
+    }
   }
 }
 
@@ -216,19 +224,17 @@ test("two accounts that play the engine's best moves are noticed after a game, m
   }
 });
 
-test("long: each kind of cheater, and a player moved by mistake plays their way out", async ({ request, baseURL }) => {
+test("long: two players moved by mistake play their way out", async ({ request, baseURL }) => {
   test.skip(!LONG, "ANTICHEAT_LONG=1 runs it");
   test.setTimeout(90 * 60_000);
   const w = new World(request, baseURL!, Number(process.env.DEEP || 50_000));
   await w.start();
   try {
     const people: Player[] = [];
-    for (const [i, n] of ["Hal", "Ivy", "Joy", "Kim", "Lou", "Moe", "Ned", "Oz"].entries()) people.push(await w.player(n, 1500, 20 + i));
-    const [ada, bix, cyd, wes, viv] = [await w.player("Ada", "best", 1), await w.player("Bix", "top3", 2), await w.player("Cyd", "second", 3), await w.player("Wes", "best", 7), await w.player("Viv", "best", 9)];
-    const slower = Promise.all([w.hunt(bix, people.slice(2, 4)), w.hunt(cyd, people.slice(4, 6))]);
-    slower.catch(() => undefined);
-    await Promise.all([w.hunt(wes, people.slice(6, 8)), w.hunt(viv, people.slice(0, 2))]);
-    await w.hunt(ada, [people[0]!, people[6]!]);
+    for (const [i, n] of ["Hal", "Ivy", "Joy", "Kim"].entries()) people.push(await w.player(n, 1500, 20 + i));
+    const [ada, wes, viv] = [await w.player("Ada", "best", 1), await w.player("Wes", "best", 7), await w.player("Viv", "best", 9)];
+    await Promise.all([w.hunt(wes, people.slice(2, 4)), w.hunt(viv, people.slice(0, 2))]);
+    await w.hunt(ada, [people[0]!, people[2]!]);
     for (const p of [ada, wes, viv]) expect((await w.state(p)).status, p.name).toBe("pool");
 
     // Moved by mistake, as far as anyone can tell: from here Wes and Viv play as people do, against each other (an even game, as a resident
@@ -254,7 +260,6 @@ test("long: each kind of cheater, and a player moved by mistake plays their way 
       const x = await w.state(p);
       w.say(`== ${p.name}: ${x.status}${x.locked ? ", locked" : ""} after ${p.games.length} games: ${x.reason}`);
     }
-    await slower;
     await w.untouched(people);
     // Back with everyone: they meet a person at once, and a pooled player no more.
     const line = `${w.tag}out`;
@@ -266,6 +271,59 @@ test("long: each kind of cheater, and a player moved by mistake plays their way 
     await w.untouched(people);
     expect(w.errors).toEqual([]);
   } finally {
+    await w.stop();
+  }
+});
+
+test("long: three who play any of the engine's top 3 and three who play only its 2nd and 3rd choices", async ({ request, baseURL }) => {
+  test.skip(!LONG, "ANTICHEAT_LONG=1 runs it");
+  test.setTimeout(90 * 60_000);
+  const w = new World(request, baseURL!, Number(process.env.DEEP || 50_000));
+  await w.start();
+  try {
+    const pairs: [Player, Player[]][] = [];
+    for (let i = 0; i < 6; i++) pairs.push([await w.player(["Bix", "Cyd", "Dov", "Eli", "Fay", "Gus"][i]!, i % 2 ? "second" : "top3", 2 + i), [await w.player(`H${i}a`, 1500, 20 + i), await w.player(`H${i}b`, 1500, 30 + i)]]);
+    // (How many are moved is luck over so few, so nothing is asked of it here: the measurement over 114 people says how often.)
+    const line = pairs.values();
+    await Promise.all([0, 1, 2].map(async () => { for (const [cheat, people] of line) await w.hunt(cheat, people, 6); }));
+    await w.untouched(pairs.flatMap(([, people]) => people));
+    expect(w.errors).toEqual([]);
+  } finally {
+    await w.stop();
+  }
+});
+
+test("long: a player moved by mistake, alone in the pool, meets our residents and plays their way out", async ({ request, baseURL }) => {
+  test.skip(!LONG, "ANTICHEAT_LONG=1 runs it");
+  test.setTimeout(150 * 60_000);
+  const w = new World(request, baseURL!, 0);
+  await w.start(1, false);
+  // (The residents' own program, whole, as its host runs it: it plays, scores, prices and deep-reads.)
+  const residents = spawn("npx", ["tsx", "scripts/residents/run.ts", "--base", baseURL!, "--accounts", "40", "--target-online", "10", "--flat", "--force"], { stdio: ["ignore", "pipe", "pipe"], detached: true });
+  for (const out of [residents.stdout, residents.stderr]) out.on("data", (d: Buffer) => { for (const l of String(d).split("\n")) if (/PERSON|summary|checks:|error|signed in|stopped|failed/.test(l)) w.say(`  residents: ${l.slice(0, 220)}`); });
+  try {
+    const [wes, hal, ivy] = [await w.player("Wes", "best", 7), await w.player("Hal", 1500, 26), await w.player("Ivy", 1500, 27)];
+    await w.hunt(wes, [hal, ivy]);
+    wes.style = 1500;
+    const inside = async () => (await w.state(wes)).status === "pool";
+    let games = 0;
+    while (games < 21 && (await inside())) {
+      const since = Date.now();
+      const code = await wes.search("", 6 * 60_000);
+      const waited = Math.round((Date.now() - since) / 1000);
+      expect(code, "someone to play within six minutes").toBeTruthy();
+      const g = await wes.play(code!);
+      games++;
+      const [them] = await w.sql<{ resident: number; rating: number }>("SELECT u.resident, r.rating FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.id = (SELECT CASE WHEN white_id = ?1 THEN black_id ELSE white_id END FROM ranked_1v1_games WHERE id = ?2)", wes.id, g.id ?? "");
+      w.say(`Wes's pool game ${games}: ${waited} s in line, met ${them?.resident ? "a resident" : "a person"} at ${Math.round(them?.rating ?? 0)}, ${g.you === "w" ? "White" : "Black"}, ${g.result} by ${g.reason}, ${g.plies} plies. ${JSON.stringify(await w.state(wes)).slice(0, 160)}`);
+      expect(them?.resident, "only a resident is there to meet").toBe(1);
+    }
+    // (The last games' deep reads.)
+    await expect.poll(async () => !(await inside()) || (await w.sql<{ n: number }>("SELECT COUNT(*) AS n FROM ranked_1v1_games WHERE (server_wait > 0 OR human_wait > 0 OR fair_at IS NULL) AND (white_id = ?1 OR black_id = ?1)", wes.id))[0]!.n === 0, { timeout: 40 * 60_000, intervals: [5000] }).toBe(true);
+    w.say(`== Wes after ${games} pool games: ${await w.read(wes)}: ${JSON.stringify(await w.state(wes))}`);
+    expect(await inside(), "let go by the server alone").toBe(false);
+  } finally {
+    if (residents.pid) process.kill(-residents.pid, "SIGTERM");
     await w.stop();
   }
 });
