@@ -8489,9 +8489,12 @@ export const FAIRPLAY = {
      * the last `days`, one of them scoring `bar` standard deviations or more above what the two ratings said before each game, and
      * `minShare` of the points or more (without it, a coach who lets a much weaker pupil win a game in ten was listed up to 97% of the
      * time). Shown on the review page's pairs tab and nothing more: no case, no level. `shown`: the most pairs it lists; `read`: the
-     * most it weighs.
+     * most it weighs. `many`: one account that gains from several (Jan 1): `accounts` others or more, each with `minGames` games against
+     * it and it `bar` standard deviations or more above and `minShare` of the points, so games given away in small parts by many show too;
+     * and they're `ofRegulars` or more of all the accounts it has `minGames` games with, or luck alone lists whoever plays hundreds of people.
+     * `many.read`: the most pairs this list weighs, apart from `read`, or longer pairs would crowd its short ones out.
      */
-    pairs: { days: 30, minGames: 15, bar: 3, minShare: 0.7, shown: 100, read: 1000 },
+    pairs: { days: 30, minGames: 15, bar: 3, minShare: 0.7, shown: 100, read: 1000, many: { accounts: 3, minGames: 7, bar: 2, ofRegulars: 0.1, read: 5000 } },
   },
 } as const;
 

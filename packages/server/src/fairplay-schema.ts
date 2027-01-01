@@ -106,6 +106,17 @@ export const FAIRPLAY_SCHEMA = [
     user_id TEXT PRIMARY KEY,
     trail TEXT NOT NULL
   )`,
+  // The pairs tab's rows an admin has looked at (fairplay-pairs.ts; Jan 1), and the last game they saw (`at`), so only games after it
+  // count on that list: `pair`, two accounts (`a` before `b`); `many`, an account that gains from several (`a`) and each other account its
+  // row named (`b`). Once it's past the tab's window the next press forgets it; either account's deletion does too.
+  `CREATE TABLE IF NOT EXISTS fairplay_looked (
+    list TEXT NOT NULL,
+    a TEXT NOT NULL,
+    b TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    by TEXT NOT NULL,
+    PRIMARY KEY (list, a, b)
+  )`,
   // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it;
   // "<day>:look": those made for the crowd's one look, against its share, deep.lookShare).
   `CREATE TABLE IF NOT EXISTS fairplay_budget (

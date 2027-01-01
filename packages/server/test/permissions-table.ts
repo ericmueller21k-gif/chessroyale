@@ -414,6 +414,7 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/admin/fairplay/find?q=:bob", who: "admin", ok: 303, fields: { "?q": field("a player's id or their profile's link", refused(["", "a b", LONG], 404, "Not found")) } },
   { method: "GET", path: "/admin/fairplay/case/:bob", who: "admin" },
   { method: "POST", path: "/admin/fairplay/case/:bob", who: "admin", form: true, body: { action: "x" }, ok: 303, fields: { action: field("one of the page's buttons", refused(["", "x", LONG], 303, null)) } },
+  { method: "POST", path: "/admin/fairplay/looked", who: "admin", form: true, body: { list: "many", id: ":bob", others: "x", up_to: "1" }, ok: 303, fields: { list: field("pair or many", refused(["", "x", LONG], 303, null)), id: field("an account's id", refused(["", "a b", LONG], 303, null)), others: field("the other accounts' ids", refused(["", "a b", LONG], 303, null)), up_to: field("the time of the last game the row showed", refused(["", "x", "-1", "1.5"], 303, null)) } },
   { method: "GET", path: "/api/admin/fairplay/cases", who: "admin", fields: { "?status": field("one of the lists", refused(["", "x"], 400, null)) } },
   { method: "GET", path: "/api/admin/fairplay/cases/:bob", who: "admin" },
   { method: "POST", path: "/api/admin/fairplay/cases/:bob/decision", who: "admin", body: { decision: "x", reason: "x" }, ok: 400, fields: { decision: field("one of the decisions there are", refused([...NOT_TEXT, "", LONG], 400, null)) } },

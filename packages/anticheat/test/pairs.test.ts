@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
-import { oneSided, pairRead, type PairGame } from "../src/index.ts";
+import { gainsFromMany, manyBars, oneSided, pairRead, type PairGame } from "../src/index.ts";
 
 /** One-sided pairs in ranked 1 v 1 (FAIRPLAY.duel.pairs; reports/one-sided-pairs.md). */
 const s = FAIRPLAY.duel.pairs;
@@ -29,6 +29,18 @@ describe("one-sided pairs", () => {
     const pupil = pairRead(games(60, 15, -800));
     expect(pupil.z).toBeGreaterThan(s.bar);
     expect(oneSided(pupil)).toBe(false);
+  });
+
+  it("one of several that an account gains from: fewer games, all won, pass the lower bars and not a pair's own; an even split passes neither", () => {
+    const few = pairRead(games(s.many.minGames, s.many.minGames));
+    expect([oneSided(few), oneSided(few, manyBars())]).toEqual([false, true]);
+    expect(oneSided(pairRead(games(14, 7)), manyBars())).toBe(false);
+    expect(oneSided(pairRead(games(s.many.minGames - 1, s.many.minGames - 1)), manyBars())).toBe(false);
+  });
+
+  it("several of them make a listing, unless they're a small part of everyone the account plays regularly", () => {
+    const { accounts, ofRegulars } = s.many;
+    expect([gainsFromMany(accounts - 1, accounts), gainsFromMany(accounts, accounts), gainsFromMany(accounts, accounts / ofRegulars), gainsFromMany(accounts, accounts / ofRegulars + 1)]).toEqual([false, true, true, false]);
   });
 
   it("too few games are never enough", () => {

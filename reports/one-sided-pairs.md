@@ -45,4 +45,36 @@ Share of pairs listed, by rated games a day against each other / games a day aga
   listed. The pair's daily limits (`RANKED_1V1.pair`) are what bounds it.
 - **Two accounts that play nobody else and throw only some games are missed:** their ratings move until the results look right.
 - **An honest player whose rating is far too low is the likeliest one to be listed wrongly** (up to 0.87%).
-- The read takes about 0.35 s over 300,000 games in a test database (10,000 ranked games a day for a month). It runs only when the tab opens.
+- **How long the read takes** (both lists, 300,000 games, which is 10,000 a day for a month, in a test database; people meet others near their
+  rating): 1.3 s with 3,000 people, 1.9 s with 1,000, and 2.0 s with 300. It runs only when the tab opens.
+
+# One account that gains from several (Jan 1, 2027)
+
+The same script with `list=many` (in 6 parts). The rule is `FAIRPLAY.duel.pairs.many`.
+
+**The rule:** one account with 3 or more others, each with 7 or more rated games against it in the last 30 days, where it scored 2 standard
+deviations or more above what both ratings said and won at least 70% of the points. They must also be at least 10% of all the accounts it
+has 7 or more games with.
+
+Share of accounts listed, by regular opponents / games with each / games a day with strangers:
+
+| Honest accounts (10,000 each) | 5 / 14 / 0 | 5 / 30 / 3 | 20 / 14 / 0 | 20 / 8 / 3 | 60 / 8 / 0 |
+| --- | --- | --- | --- | --- | --- |
+| An ordinary player | 0.00% | 0.00% | 0.00% | 0.02% | 0.00% |
+| The others' ratings are off by about 100 | 0.00% | 0.00% | 0.24% | 0.45% | 0.02% |
+| Gains 200 in the month | 0.00% | 0.00% | 0.24% | 0.29% | 0.00% |
+| Rated 300 too low | 0.14% | 0.00% | 0.94% | 1.63% | 0.03% |
+| A new account, 500 stronger than its first rating | 0.00% | 0.00% | 0.05% | 0.24% | 0.01% |
+| A coach of pupils 600 weaker, winning even more than ratings say | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% |
+
+| Games given away by several accounts (2,000 each) | 3 / 14 / 0 | 5 / 14 / 3 | 10 / 14 / 0 | 10 / 14 / 5 | 10 / 7 / 5 | 20 / 7 / 3 | 20 / 6 / 3 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 100% of games thrown | 15.05% | 84.25% | 63.55% | 99.50% | 91.10% | 89.45% | 0.00% |
+| 70% of games thrown | 0.10% | 17.80% | 4.40% | 56.90% | 41.15% | 47.15% | 0.00% |
+| 50% of games thrown | 0.00% | 2.25% | 0.35% | 10.15% | 10.60% | 19.25% | 0.00% |
+
+- **Giving away every game is caught most of the time** once 5 accounts do it and the winner also plays strangers. Giving away half is mostly missed.
+- **Spreading the games thinner gets past it:** 6 games with each account is never listed, however many accounts there are.
+- **The likeliest honest account to be listed is one rated 300 too low** that plays 20 regular opponents (up to 1.63%).
+- **Why 2 standard deviations and not 2.5:** at 2.5, no honest row passed 0.13% (1,500 accounts each), but 10 accounts giving away every game were
+  listed 6% of the time when the winner plays nobody else, and 45% with 7 games each.
