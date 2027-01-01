@@ -26,7 +26,9 @@ const LATER: Record<string, (ms: DuelMove[]) => DuelMove[]> = {
 const BARS = [2, 3, 4, 6, 7.2];
 /** GUARD_WAYS=1: only the first cut, with the moves as one mixture, and with the hard moments a mixture of their own (as the main check adds them up). */
 const WAYS = process.env.GUARD_WAYS === "1";
-const NAME = WAYS ? "guard-ways" : "guard";
+/** GUARD_EXTRA_ONLY=1: the extra kinds by themselves, on the held-out half. */
+const EXTRA_ONLY = process.env.GUARD_EXTRA_ONLY === "1";
+const NAME = (WAYS ? "guard-ways" : "guard") + (EXTRA_ONLY ? "-extra" : "");
 interface Out {
   /** The first game the live rules review; at each guard, the first game they do and the later moves agree; on the later moves alone. */
   first: Record<string, number | null>;
@@ -87,6 +89,7 @@ async function part(i: number, n: number): Promise<void> {
     .flatMap((p): Row[] => {
       const seed = fnv1a(p.key) % 1e6;
       const row = (kind: string, moves: DuelMove[][]): Row => ({ kind, set: p.set, split: p.split, inRange: p.rating < 2380, out: readAll(p, moves) });
+      if (EXTRA_ONLY) return p.set === "R" && p.split === 1 ? extra.map((k, j) => row(k.name, k.moves(p, seed + 6007 * (j + 1)))) : [];
       return [row("honest", own(p)), ...(p.set === "R" ? [...[...PREPS, ...PLANTS].map((k, j) => row(k.name, plant(p, k, seed + 7919 * j))), ...extra.map((k, j) => row(k.name, k.moves(p, seed + 6007 * (j + 1))))] : [])];
     });
   writeFileSync(CACHE + `${NAME}-${i}of${n}.json`, JSON.stringify(rows));
