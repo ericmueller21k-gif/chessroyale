@@ -81,3 +81,10 @@ Seen only as search results: Regan's slides ([FIDE congress](https://cse.buffalo
 - **The joint count, in place of the 143:** 181 honest people with about 25 games (62 of the ideas lane's, 81 of the people helper's, 38 of J4's), nobody over 20 to 1 on either Reader as first written. That still allows about 1 in 60. J4's 62 more people at 12 games are under too, counted apart. From move 15 it's the ideas lane's 62 alone.
 - The one honest person who went over (hard moves, 3.1) was read on purpose at the rating of their weaker speed, 400 or more too low. A rating from the wrong speed is a real risk for the hard-moves Reader, and our 1 v 1 has one rating for every clock.
 - Next, after step 3: J4's rule on unseen people: the new readings count only while the every-move Reader is above 0. On 34 simulated careers it lost nobody. Not chosen, not built.
+
+## July passes too (Jan 1, 02:38Z)
+The simpler version (cut after the first 4 judged moves, bars 9 and 14) met the rule written beforehand on both June and July. **Decided: built after the duel lane's PR, logged for the admin page only**, on the guard's final form (`duelLaterAgrees`), with July's honest and prepared rows run again first. New accounts read too high is fixed before it counts for anything.
+- Honest over: 0 in all three groups of July's 274 clean players. Highest: one game 6.9 (bar 9), a run 10.8 (bar 14).
+- Per 1,000, today to simpler: 40% of moves 214 to 460, 30% 47 to 167, 20% 5 to 12, spikes in 4 games of 5 19 to 75, every move when behind 28 to 131.
+- July planted an engine the fit knew; June's 133 to 378 is the fairer figure. Accounts Lichess marked stand out no better (7 of 104 against 8).
+- It still misses nearly all 20% users and still flags people who know 8 moves past theory, as today does.

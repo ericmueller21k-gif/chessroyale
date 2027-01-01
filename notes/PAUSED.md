@@ -84,11 +84,13 @@ Done for tonight (claude/anticheat-season 0fca55237, 13,505 tests pass; body not
 Paused at claude/anticheat-honest-edge bb17869772c4; page notes/anticheat/honest-edge.md (handoff at its top). Batch runs 53066477983 (210 people) and 53067521141 (42) may finish during the pause; its key is backed up sealed to the director. Keep its two plan files on the branch until both are read. 103 honest people of 12 hard kinds: today's check and both refits flag none. Nearest: people strong at one clock speed, read at another's rating.
 
 ## 1 v 1 (duel): session_01JuCWRroZbnvRLFgebHi6PR
-**Ready for its independent reviewer: claude/anticheat-duel 1de83c5966c56ee261855ac0c8f5ddadc71ad0da** (main merged in, suites green, no e2e). Then the PR, full-e2e. Both ways out stay ("either"): of honest players in the pool, 65 of 72 are out within 40 games, 1 is still in after 40 (the new one alone: 41 of 64 and 15); engine users freed 1 of 39. J2's July read may be finishing. Later: the lock's own PR (needs the deep check on real players), past games on first reaching watch, graph bands, spikes.
+**Ready for its independent reviewer: claude/anticheat-duel 1de83c5966c56ee261855ac0c8f5ddadc71ad0da** (main merged in, suites green, no e2e). Then the PR, full-e2e. Both ways out stay ("either"): of honest players in the pool, 65 of 72 are out within 40 games, 1 is still in after 40 (the new one alone: 41 of 64 and 15); engine users freed 1 of 39. PR body: notes/pr-body-anticheat-duel.md, title "HunChess AntiCheat: a prepared opening alone pools nobody, and a faster way out of the pool". J2's July read is done: adding up still doesn't beat the best single reading. Later: the lock's own PR (needs the deep check on real players), past games on first reaching watch, graph bands, spikes.
 The climb tutorial's real runs: every move, pooled at game 4; about half, watch at 12 and pooled at 17 (the climb helper has them in full).
 
 ## Cost and speed: session_01JuCWRuLityjszPahDDxDSW
 claude/anticheat-speed 853fa3d9a. **Decided: two PRs.** First the shared answers alone, still five searches a position (no verdict can change; by the season's sim 1,000 players need 2,800 to 9,800 searches a day in place of 43,000 to 52,000). One search a position only if real strong players show no rise: in the sim, honest 2400 to 2700 players at review go from 17.6 to 21.8 per 1,000. That test (103 real people of 2250 to 2720) may still be running on its machine; if lost: `deep-real-games.ts`, `deep-one-search.ts`, `deep-one-search-real.ts`.
+
+## Ideas, newest: July passed too. After the duel PR it builds the simpler version, logged only, on `duelLaterAgrees`; first July's honest and prepared rows again.
 
 ## Ideas: session_01JuCWRsQqeitAY9iJ8E9GAB
 1. Read July (duel helper, `STORED=1 SEAT=flat`, once) and June at 12 games against the rule in the handoff above. If either fails, drop it. If both pass, build it logged only after the duel helper's PR, by the design already sent.
