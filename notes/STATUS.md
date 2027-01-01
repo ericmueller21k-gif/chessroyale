@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 06:17Z. Two-game rule: bar B picked** (notes/anticheat/duel.md, end); the 1 v 1 helper builds it on #2015's head, then units, frozen numbers, J4's unseen half (run 53098601130), review, PR. Final table to Eric before it goes live.
+
 - **Jan 1, 06:10Z.** Main's whole run on 0e25e3803: 2,606 passed, 0 failed, 1 retry (languages guard, Chess Town: a known cause, fixed on claude/test-retries-guards). **Asked Eric at 06:08Z for his OK on those five test fixes** (question 7/c). Spare runs canceled (duel, main 636c8a001): the next merge starts main's run again.
 - J1's follow-up reviewed: SHIP; one line to add (an unread crowd match from before the pooling counts once read), then it goes on its branch after #2015.
 - **Two-game rule:** the 1 v 1 helper's odds lead (64 to 92% of every engine after two games, engines left out of the fit); plain first choice 34 to 88%; the trigger as a condition at most 69%. Open: people who learned openings (14 to 15% of honest pairs at 4 moves past the book). Final bars wait for run 53097383268.

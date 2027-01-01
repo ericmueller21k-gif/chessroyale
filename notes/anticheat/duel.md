@@ -176,3 +176,11 @@ Pooled after game 2 with no honest person over the bar: today / top-3 count afte
 our judge's own 66/36/95/81; Stockfish 19 37/16/75/64; Stockfish 16 phone 34/9/72/62; Stockfish 10 10/5/36/28; Ethereal 8/3/25/19; weak Stockfish 16 6/0/24/15; Toga 3/0/17/12; Glaurung 3/0/7/5.
 **Decided (director):** the pool rests on the odds over both games (how rarely a person of that rating plays each move). Eric's trigger picks who our server looks at first and whose every move counts. Honest people who prepared past our book are who it gets wrong (70% of pairs at 8 learned moves in both games), so the evidence must also come from later moves. A watched player's game goes to our server the moment it ends; a new search may take up to 30 s longer, silently. Bar picked once the won positions are in, from engines left out of the fit. Full tables: packages/sim/scripts/anticheat-real/two-games-first.txt on claude/anticheat-duel.
 
+### The bar is picked: B (director, Jan 1, 06:17Z)
+Odds over both games, won positions counted for everybody (phones already score and price them: no extra cost), and the moves past each game's first 8 must point to an engine too (1.5 or more). Engines left out of the fit; 118 players an engine; 501 honest people, 4,252 pairs: nobody passes (highest 2.7, bar 9.6).
+Pooled after game 2, today / B: our judge's own 66/96; Stockfish 19 37/69; Stockfish 16 phone 34/73; Stockfish 10 10/31; Ethereal 8/18; weak Stockfish 16 6/16; Toga 3/13; Glaurung 3/5. (Bar A, 1 in 10,000: 71/75/42/31/25/20/14. Bar C, 1 in 200,000: 61/68/18/15/9/5/3.)
+Wrongly pooled per 1,000 honest people over 100 games at B (a curve carried past what was seen): everybody 2, new and strong 10, improvers 11, one speed 8, one speed read at a weaker rating 65 (the risk to shrink first). Out of the pool: 41% within 20 pool games, 90% within 40.
+Learned openings: 8 moves past the book in both games 0.3%, 12 moves 17%.
+Noticed after game 1 at 1 honest game in 200: 88% of Stockfish 19 users, 36 to 75% of weaker engines'. The plain count and the trigger are dropped: at honest bars they catch less than today.
+Next: 3 to 6 games in a row for the weak engines; J4's unseen half once. Tables: two-games-rule-order.txt on claude/anticheat-duel 729eb99ea.
+
