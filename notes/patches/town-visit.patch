@@ -1,5 +1,5 @@
 diff --git a/docs/areas/hub.md b/docs/areas/hub.md
-index f875b98ac..2ed404af5 100644
+index f875b98ac..1b1c94023 100644
 --- a/docs/areas/hub.md
 +++ b/docs/areas/hub.md
 @@ -403,6 +403,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
@@ -8,13 +8,13 @@ index f875b98ac..2ed404af5 100644
  - **Friends** (Oct 15; [docs/decisions/2026-10-15-friends-and-invites.md](../decisions/2026-10-15-friends-and-invites.md); the rules and data on [accounts.md](accounts.md)):
 +  - **Visit** (Jan 1, [decision](../decisions/2027-01-01-visit-a-friend.md)): by Invite on an online friend's row on the friends page, greyed
 +    until they're in Chess Town and you're free (`InviteHost.canVisit`). It asks where they are as you tap (`/api/friends/online`'s `at`, from the town's beats) and
-+    opens the town with you beside them (`Stand.beside`, `besideStand` in `town/world.ts`); from the town (a computer's "FRIENDS ›" beside it), the town opens again there. Guard: `e2e/friends.spec.ts`, "Visit".
++    opens the town with you beside them (`Stand.beside`, `besideStand` in `town/world.ts`). From the town, a computer's "FRIENDS ›" asks "Leave Chess Town?" first, as every way out does. Guard: `e2e/friends.spec.ts`, "Visit".
    - **The friends page** (`/friends`, `screens/Friends.tsx`; Eric, Nov 11, [decision](../decisions/2026-11-11-friends-page.md): it replaced the Nov 9
      pop-up): Back, a search box (names starting with what's typed, any case, from 2 characters, 250 ms after typing stops: `GET /api/friends/search`,
      public fields only, banned, test accounts, closed accounts (seen as deleted ones, Dec 2) and, where sign-in is set up, guests left out; its own rate limit), the results in a fixed-size box over
 diff --git a/docs/decisions/2027-01-01-visit-a-friend.md b/docs/decisions/2027-01-01-visit-a-friend.md
 new file mode 100644
-index 000000000..ff96b13b2
+index 000000000..1a4b38cfd
 --- /dev/null
 +++ b/docs/decisions/2027-01-01-visit-a-friend.md
 @@ -0,0 +1,13 @@
@@ -29,10 +29,10 @@ index 000000000..ff96b13b2
 +- A tap asks the server where they are now and opens the town with you beside them, turned to them. If they are in a shop, you come to its door.
 +- If they have left, a line says so and you stay where you are.
 +
-+**My calls:** coming from the town, the town opens again at the new spot, with its usual loading card. That reuses the way back from a battle, and nothing new has
-+to load the far side of the town while you stand in it. A friend who hides their online status can't be visited.
++**My calls:** the button is on the friends page only. From the town, a computer's "FRIENDS ›" asks "Leave Chess Town?" on the way there, as every way out does
++(Nov 13), and Visit brings you back in. Where a friend stands is told only to their friends, and only while they are in the town.
 diff --git a/e2e/friends.spec.ts b/e2e/friends.spec.ts
-index 1b880a835..33996330b 100644
+index 1b880a835..95356625d 100644
 --- a/e2e/friends.spec.ts
 +++ b/e2e/friends.spec.ts
 @@ -7,7 +7,7 @@ import { plainTag } from "./plain-tag.ts";
@@ -57,11 +57,11 @@ index 1b880a835..33996330b 100644
    await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
    const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
    return { page, id };
-@@ -163,6 +163,77 @@ test("two players: a request accepted, online in each other's list, the invites
+@@ -163,6 +163,78 @@ test("two players: a request accepted, online in each other's list, the invites
  });
  
  
-+test("Visit (Eric, Jan 1: \"you should be able to go to the town they're in\"): greyed until a friend is in Chess Town; then it puts you beside them, from the friends page and from the town itself", async ({ browser }) => {
++test("Visit (Eric, Jan 1: \"you should be able to go to the town they're in\"): greyed until a friend is in Chess Town; then it puts you beside them, from home and from the town itself", async ({ browser }) => {
 +  test.setTimeout(3 * 60_000);
 +  const room = `visit-${test.info().project.name}-${Date.now().toString(36)}`;
 +  const ann = await player(browser, "Ann Visit", `?nolanding&townroom=${room}`);
@@ -114,6 +114,7 @@ index 1b880a835..33996330b 100644
 +    await expect(bo.page.locator("canvas.town-canvas")).toHaveAttribute("data-you", "30,28", { timeout: 60_000 });
 +    await bo.page.waitForTimeout(1500);
 +    await openList();
++    await ann.page.getByRole("alertdialog", { name: "Leave Chess Town?" }).getByRole("button", { name: "Leave", exact: true }).click();
 +    await expect(visit).toBeEnabled({ timeout: 25_000 });
 +    await visit.click();
 +    await beside(30, 28);
@@ -136,19 +137,10 @@ index 1b880a835..33996330b 100644
    test.setTimeout(3 * 60_000);
    // (Names of this run's own: both projects share the server, and D1 lasts the whole run, so a retry or a rerun makes another "Bo
 diff --git a/packages/app/src/App.tsx b/packages/app/src/App.tsx
-index d0bc26a39..526803571 100644
+index d0bc26a39..e7086c995 100644
 --- a/packages/app/src/App.tsx
 +++ b/packages/app/src/App.tsx
-@@ -805,6 +805,8 @@ export function App() {
-   const [townSeat, setTownSeat] = useState<string | null>(() => (location.pathname === "/town" ? new URLSearchParams(location.search).get("at") : null));
-   /** Where the town opens you, back from a boss's challenge (Pokémon-gym style): where you stood as you challenged it. */
-   const [townStand, setTownStand] = useState<Stand | null>(null);
-+  /** Visits to a friend in the town (the friends list's Visit): each opens the town anew, beside them. */
-+  const [townVisits, setTownVisits] = useState(0);
-   // A computer's side menu on a match's screen (Nov 1): its item asks Resign or Leave first (the gear's own confirm), then
-   // goes there. `sideAsk`: the game the confirm on screen is about, and the item behind it (or an invite's joining, over Auto chess); `sideNext`: the page to go to once the match is
-   // out (`maze`: a dungeon's fight, whose result goes back in first; "maze": it's back in, and the page opens once the maze has settled it).
-@@ -3452,6 +3454,21 @@ export function App() {
+@@ -3452,6 +3452,14 @@ export function App() {
        void joinParty(r.code);
        return { kind: "squads", code: r.code };
      },
@@ -156,28 +148,13 @@ index d0bc26a39..526803571 100644
 +    visit: (at) => {
 +      // (The address keeps its query, as the other ways in do; a table's seat, `at`, is left.)
 +      const search = location.search.replace(/([?&])at=[^&]*&?/, "$1").replace(/[?&]$/, "");
-+      closeProfile();
-+      // (In the town already, in a building or out: its pages close, and it opens again beside them.)
-+      if (showTown) {
-+        setTownLayer(null);
-+        setTownSeat(null);
-+        setTowerBack(null);
-+      } else nav.chessTown();
++      nav.chessTown();
 +      history.replaceState(history.state, "", `/town${search}`);
 +      setTownStand({ ...at, facing: 1, view: 0, beside: true });
-+      setTownVisits((n) => n + 1);
 +    },
      // (The invite toast's Join, over the town on a computer: "Leave Chess Town?" first, as every way out (Eric, Nov 13).)
      join: (kind, code, taken, from) => {
        // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
-@@ -3981,6 +3998,7 @@ export function App() {
-         <WorldFrame framed={townFramed} nav={match ? { ...matchNav, chessTown: () => {} } : townNav} layer={layer} slot={maze ? t("home.dungeonHead") : undefined}>
-           {maze || (
-             <TownPage
-+              key={townVisits}
-               framed={townFramed}
-               layer={layer}
-               pages={{ inventory: townNav.inventory!, quests: townNav.quests, shop: townNav.shop, friends: townNav.friends }}
 diff --git a/packages/app/src/components/Friends.tsx b/packages/app/src/components/Friends.tsx
 index 552a062a4..3cc9bf8c9 100644
 --- a/packages/app/src/components/Friends.tsx
@@ -220,7 +197,7 @@ index 552a062a4..3cc9bf8c9 100644
  export function FriendRow({ f, children }: { f: FriendEntry; children?: ComponentChildren }) {
    // (A trade of theirs waiting for you (trades.ts, Dec 16): its count by their name, as on Friends; their profile's Trade opens it.)
 diff --git a/packages/app/src/friends.ts b/packages/app/src/friends.ts
-index 79d1b5402..bd405d432 100644
+index 79d1b5402..27a351888 100644
 --- a/packages/app/src/friends.ts
 +++ b/packages/app/src/friends.ts
 @@ -2,7 +2,7 @@ import { t } from "./i18n/index.ts";
@@ -252,7 +229,7 @@ index 79d1b5402..bd405d432 100644
    join(kind: InviteKind, code: string, taken: () => void, from: string): void;
 +  /** Whether you're free to go to a friend in Chess Town (no game, search or party, not in the dungeon). */
 +  canVisit(): boolean;
-+  /** Into Chess Town beside the friend on this square (in the town already: moved there). */
++  /** Into Chess Town beside the friend on this square. */
 +  visit(at: TownSquare): void;
  }
 +/** A square of Chess Town. */
