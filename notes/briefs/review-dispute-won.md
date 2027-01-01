@@ -18,5 +18,5 @@ the diff against main and the code around it: `purchases.ts`, `checkout.ts`, `pa
 
 Try what you doubt with a small local test you don't commit. No live database, no Stripe call, no load.
 
-**Report by message to the director** (session_01JuCWRvS8s1R844zXALBNfq), never in a file or on GitHub: each finding with where it is, the exact steps, what happens, how bad, and the smallest fix; then what you checked and found right, and what
+**Report by message to the director** (session_01JuCWRvS8s1R844zXALBNfq), and save it in `notes/` on claude/director-notes: each finding with where it is, the exact steps, what happens, how bad, and the smallest fix; then what you checked and found right, and what
 you didn't check. Say plainly "merge", "merge after these", or "don't merge". Style points only if a sentence is wrong. Aim for about an hour.

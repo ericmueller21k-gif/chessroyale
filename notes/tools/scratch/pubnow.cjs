@@ -1,0 +1,2 @@
+const { chromium } = require("playwright");
+(async()=>{const b=await chromium.launch();await Promise.all(["terms","privacy","refunds","prices","contact"].map(async pg=>{const c=await b.newContext({viewport:{width:1366,height:768}});const p=await c.newPage();await p.goto("https://hunchess.com/"+pg).catch(e=>console.log(e.message));await p.waitForTimeout(12000);const t=(await p.evaluate(()=>document.body.innerText)).trim();console.log(pg,p.url(),t.length);await p.screenshot({path:`pubnow-${pg}.png`});await c.close()}));await b.close()})();

@@ -1,0 +1,6 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const c=await b.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+await c.route('https://hunchess.com/**',r=>r.continue({headers:{...r.request().headers(),'CF-Access-Client-Id':process.env.CF_ACCESS_CLIENT_ID2,'CF-Access-Client-Secret':process.env.CF_ACCESS_CLIENT_SECRET2}}));
+const p=await c.newPage();await p.goto('https://hunchess.com/',{waitUntil:'load',timeout:40000});await p.waitForTimeout(3000);
+console.log(await p.evaluate(()=>{const d=document.createElement('div');d.className='screen center';d.style.cssText='position:fixed;inset:0;display:flex;flex-direction:column';d.innerHTML='<h1>1 v 1</h1><p>That game has ended.</p><button class="btn primary">Home</button>';document.getElementById('app').append(d);const r=d.querySelector('.btn').getBoundingClientRect();const rules=[...document.styleSheets].flatMap(s=>{try{return [...s.cssRules]}catch{return[]}}).filter(r=>r.selectorText&&r.selectorText.includes('.screen.center > .btn')).map(r=>r.cssText);return JSON.stringify({w:r.width,h:r.height,rules})}));
+await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,200));process.exit(1)});

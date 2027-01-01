@@ -31,7 +31,7 @@ Newest first. Counts only: never a name, a game link or which random number belo
 - **Drawn:** 113,182 players kept from the month, 46,388 of them with 30 or more games. 5,982 drawn and looked up on Lichess on Jan 1; the marked, closed and missing ones are out of the honest sets.
 - **Honest people by set:** learn about 1,018, choose about 921, exam up to 3,646 (a few fewer as used players are taken out).
 - **Choose is smaller for everyone else: 671 people.** 250 drawn at random are kept for one clean test of the 50 v 50 rule (the director's yes, Jan 1), sealed to the crowd helper's key alone and scored only once their frozen rule is pushed. The set `kept` in `plan.ts`: no other part or table includes them. 546 of the 671 come in the plain part, the other 125 in the mixed part.
-- **Marked players** come in one mixed part per set, with 125 honest ones, so a plan on GitHub never says who is marked. Their numbers go by message only.
+- **Marked players** come in one mixed part per set, with 125 honest ones, so a plan on GitHub never says who is marked. Their numbers are saved in `notes/patches/case-people/` (Eric, Jan 1); only usernames stay out.
 - **"Prepared" now means the top 1%** by how often they repeat an opening for 16 plies (7% or more of their games). At the top 5% it meant only 3% of games.
 - **Part 1:** 100 learn players x 30 games, run 53063231357, sent 00:36Z. Its first runner started at 00:57Z. Measured here beforehand, with nothing else running: about 13 s a side per process (182 sides).
 - **Order after it:** choose, the rest of learn, the kept 250, first exam, last exam, extra rows, 60 and 90 games.

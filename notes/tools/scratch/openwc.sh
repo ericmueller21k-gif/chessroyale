@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/881837694579/scratchpad/notes && sh notes/tools/open-pr.sh claude/wide-columns "$PWD/notes/pr-body-wide-columns.md" "Boss battles: the board never shrinks as a computer's window widens"

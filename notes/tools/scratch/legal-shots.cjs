@@ -1,0 +1,7 @@
+const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
+const root='/home/user/chessroyale/packages/app/dist'; const T={'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.json':'application/json','.wasm':'application/wasm'};
+const s=http.createServer((q,r)=>{const u=q.url.split('?')[0]; if(u.startsWith('/api/')){r.writeHead(404);return r.end('{}');} let f=path.join(root,decodeURIComponent(u)); if(!f.startsWith(root)||!fs.existsSync(f)||fs.statSync(f).isDirectory())f=path.join(root,'index.html'); r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'}); fs.createReadStream(f).pipe(r);}).listen(8931,async()=>{
+ const b=await chromium.launch();
+ await Promise.all([['phone',440,786],['computer',1886,959]].map(async([n,w,h])=>{const p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:n==='phone'?2:1});
+  for(const u of ['privacy','terms','contact','copyright']){await p.goto('http://localhost:8931/'+u,{waitUntil:'load'});await p.waitForTimeout(1800);const t=await p.evaluate(()=>document.body.innerText);console.log(n,u,'brackets:',(t.match(/\[[a-z ]+\]/gi)||[]).join()||'none','draft:',/\bdraft\b/i.test(t.split('Privacy policy').slice(-1)[0]),'updated lines:',(t.match(/Last updated/g)||[]).length);if(u!=='terms')await p.screenshot({path:`lg-${n}-${u}.png`});}
+ })); await b.close(); s.close();});

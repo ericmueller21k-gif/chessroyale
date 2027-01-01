@@ -1,0 +1,2 @@
+const { chromium } = require("playwright");
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1366,height:768}});await p.goto("https://hunchess.com/prices");await p.waitForTimeout(9000);const t=await p.evaluate(()=>document.body.innerText);for(const k of ["What coins cost","$1.99","HunChess LLC","Prices"]){const i=t.indexOf(k);console.log(k,i,i<0?"":JSON.stringify(t.slice(Math.max(0,i-120),i+420)))}await b.close()})();

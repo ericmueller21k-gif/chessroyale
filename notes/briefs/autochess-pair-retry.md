@@ -20,4 +20,4 @@ with what you ruled out.
 
 **Then.** Push to your branch from main, with a decision note (≤250 words) and a PR body at `notes/pr-body-autochess-pair-retry.md` on
 claude/director-notes (≤40 lines, changed checks old → new). Don't open the PR or wait on CI. Message the director with the cause, the
-full sha, and exactly which tests you ran. If the cause could be abused on purpose, say that only in your message, never in a file.
+full sha, and exactly which tests you ran. If the cause could be abused on purpose, say so in your message and in the note.

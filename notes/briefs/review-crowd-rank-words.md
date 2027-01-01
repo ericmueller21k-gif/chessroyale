@@ -22,4 +22,4 @@ Look for:
 
 Try it for real where you can (a local server, two or three browsers). Don't wait on CI. About an hour. Report blockers first, each with how
 to see it, then worth fixing, small, what held, what you didn't try: to me and to the author, by message. Anything someone could abuse goes
-to me alone, never in a file.
+to me, and in a file on GitHub.

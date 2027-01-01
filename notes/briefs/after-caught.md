@@ -28,4 +28,4 @@ in watch, review, pool, lock x proposed.** Much of it exists already: say what d
   rewards and trades, without telling it first. The director decides the final wording.
 - The same time, size and wording of every answer to a locked player's screen as to anyone's.
 - Residents, test accounts, guests, admins: as today. Money tables, wallets and stored data: full lane, independent review.
-- Public repository: neutral words; anything on how it could be noticed or dodged goes by message only.
+- Everything goes on GitHub like all other work; the repo is treated as private (Eric, Jan 1).

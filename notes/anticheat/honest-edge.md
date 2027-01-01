@@ -6,7 +6,7 @@
 3. Two batch runs hold the rest (53066477983: 210 people; 53067521141: 42). At 02:35Z the first had started and the second was still waiting. Their output is sealed.
 4. The key that opens it is on this session's machine. The director has a sealed copy (by message, 02:25Z), and `backup.ts open` turns it into all the reading needs. Names exist only on this session's machine, and nothing needs them.
 5. When they finish: download each `report`, unzip, then `FITS=<frozen.json> MIN=25 USERS=1 npx tsx packages/sim/scripts/anticheat-edge/read-edge.ts <work dir> <dirs>`.
-6. `frozen.json` is the ideas lane's fit. It goes by message only, never on a branch.
+6. `frozen.json` is the ideas lane's fit. It goes on `claude/anticheat-honest-edge` with the rest (Eric, Jan 1).
 7. Only after both are read, take the two plan files (`packages/sim/data/anticheat-real-batch/edge-a` and `edge-b`) out again: `backup.ts` needs them. They hold public moves, clocks and random numbers.
 8. For J2's sums by kind: `SIDES_OUT` and `kinds-sum.sh`.
 9. Not done: the deep check on these people, and marks looked up again later.

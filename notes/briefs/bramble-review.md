@@ -13,4 +13,4 @@ Read first: `notes/pr-body-bramble.md`, `notes/briefs/bramble-wiring.md`, `docs/
 
 Test links: `?boss=bramble&wip=1`, `&power=honeycomb`, `&stage=4` (a bubble waiting every turn).
 Don't run whole suites (CI does), don't wait on CI, change nothing on the branch, post nothing on GitHub.
-Report by message to the director: MERGE or FIX FIRST, then each finding with file:line, how it happens and how bad it is. A way to cheat or abuse goes in the message only, never in a file.
+Report by message to the director: MERGE or FIX FIRST, then each finding with file:line, how it happens and how bad it is. A way to cheat or abuse goes in the message and the report file.
