@@ -1,7 +1,7 @@
-From f243b60728da1147d48c65f679a2575b4989ac22 Mon Sep 17 00:00:00 2001
+From ac1aef911a00c952507a41715bafc7338cc64432 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 02:15:38 +0000
-Subject: [PATCH 2/3] Full file: the two checks on trial read each game from
+Subject: [PATCH 2/5] Full file: the two checks on trial read each game from
  move 15 on
 
 Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
@@ -13,10 +13,10 @@ Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
  4 files changed, 32 insertions(+), 31 deletions(-)
 
 diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
-index 20a7dba4e..c0ff2601e 100644
+index 71c6935e9..abc52724a 100644
 --- a/docs/areas/fairplay.md
 +++ b/docs/areas/fairplay.md
-@@ -304,7 +304,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+@@ -315,7 +315,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
  - **The full file** (Jan 1, 2027; [decision](../decisions/2027-01-01-full-file.md); anticheat `full-file.ts`, server `fairplay-file.ts`, table `fairplay_files`, settings `FAIRPLAY.file`): one
    player's stored games (the newest 100 of each kind) read by every check, on the case page for a person to weigh. Two different people's cheating reports (within the limits above; two accounts on one device are one), a review or the
    pool, a 1 v 1 watch (never a crowd one: a fifth of honest people get it), or the page's button asks for it; the schedule builds it. **Logged only:** nothing reads it, and it asks for no deep reads, which would move the live levels; it's built again as the ones asked for come in. **For launch:** raise `perRun` (3, so 288 a day) at a few thousand players.
@@ -164,10 +164,10 @@ index 8407c7532..5d7e0f63a 100644
    });
  });
 diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
-index 1453b3421..445f573dc 100644
+index f44920e80..11dc96d90 100644
 --- a/packages/core/src/settings.ts
 +++ b/packages/core/src/settings.ts
-@@ -8083,6 +8083,8 @@ export const FAIRPLAY = {
+@@ -8096,6 +8096,8 @@ export const FAIRPLAY = {
      keepDays: 30,
      /** Its 1 v 1 checks leave out each game's first judged moves, where people play what they prepared. */
      skipMoves: 4,
@@ -176,3 +176,6 @@ index 1453b3421..445f573dc 100644
      /**
       * A person's chances refitted on real people, for two checks on trial (anticheat fitted-readers.ts): the weights of near the engine's
       * best and of good or better (a constant first), over 7 facts about a move, each less its mean (`mu`) and over its spread (`sigma`).
+-- 
+2.43.0
+

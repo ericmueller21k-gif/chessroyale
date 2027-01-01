@@ -1,7 +1,7 @@
-From 970f2e0bb9be106c699ec61d3e3976e325bc9871 Mon Sep 17 00:00:00 2001
+From ba2aa9716a21c29ca4e595961a9d18dd6a74933f Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 01:50:56 +0000
-Subject: [PATCH 1/3] Full file: hard moves and all games together on trial;
+Subject: [PATCH 1/5] Full file: hard moves and all games together on trial;
  the 1 v 1 checks start at the 5th judged move, and the sum averages odds
 
 Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
@@ -24,10 +24,10 @@ Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
  create mode 100644 packages/anticheat/test/fitted-readers.test.ts
 
 diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
-index a928914db..20a7dba4e 100644
+index 60fcb70ce..71c6935e9 100644
 --- a/docs/areas/fairplay.md
 +++ b/docs/areas/fairplay.md
-@@ -301,10 +301,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+@@ -312,10 +312,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
    many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
    either without the words and refuses to let it clear such a case: a moderator reads the lines first. The schedule lets go of cases open from
    before Dec 31 that rest only on the rules that ended then (`letGoOld`); one a person opened, decided or added to stays.
@@ -178,16 +178,17 @@ index 000000000..bb4bb98c1
 +export const everyMove = (f: Fits): Reader =>
 +  reader(f, "1 v 1, all games together", allEvidence, (g) => g.flat().length, (games, n, e) => `Over ${games} games, all ${n} judged moves together ${way(e)}.`);
 diff --git a/packages/anticheat/src/full-file.ts b/packages/anticheat/src/full-file.ts
-index 43cda60d2..f9e99bb58 100644
+index 0de1e5774..f24f375ae 100644
 --- a/packages/anticheat/src/full-file.ts
 +++ b/packages/anticheat/src/full-file.ts
-@@ -5,60 +5,14 @@
+@@ -5,61 +5,15 @@
   * **To add a Reader,** write it (PlayerGames in, a Reading or null out) and add one line to READERS. `trial: true` until it's proven.
   */
  import { FAIRPLAY } from "@chessroyale/core";
 -import { duelGameAbove, duelGameAnchored, duelGameLevel, duelRatios, duelReviewRatios, duelReviewTop, duelSecondRatio, duelSkip, type DuelGameInput } from "./duel-fairplay.ts";
--import { averageLine, reviewAverage, type FairMove, type FairSummary } from "./fairplay.ts";
 +import { duelGameAnchored, duelGameLevel, duelRatios, duelReviewRatios, duelReviewTop, duelSecondRatio, duelSkip, type DuelGameInput } from "./duel-fairplay.ts";
+ import { roomReader } from "./room-record.ts";
+-import { averageLine, reviewAverage, type FairMove, type FairSummary } from "./fairplay.ts";
 +import { averageLine, reviewAverage } from "./fairplay.ts";
 +import { everyMove, hardMoves } from "./fitted-readers.ts";
  import { plainAnswers } from "./plain-answers.ts";
@@ -247,7 +248,7 @@ index 43cda60d2..f9e99bb58 100644
  const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
  /** "1 game of 1 v 1" ("1 1 v 1 game" can't be read). */
  const duels = (n: number) => count(n, "game of 1 v 1", "games of 1 v 1");
-@@ -75,14 +29,14 @@ const span = (games: readonly { at: number }[]) => ({ from: Math.min(...games.ma
+@@ -76,14 +30,14 @@ const span = (games: readonly { at: number }[]) => ({ from: Math.min(...games.ma
  
  // ---------------- Today's checks as Readers ----------------
  
@@ -269,7 +270,7 @@ index 43cda60d2..f9e99bb58 100644
    return (duelGameAnchored(read) ? duelReviewRatios(read) : duelRatios(read)).filter((r) => !r.above).map((r) => r.ratio);
  }
  type Weighed = { g: DuelGameInput; weights: number[] };
-@@ -95,8 +49,7 @@ const split = (games: readonly DuelGameInput[]) => {
+@@ -96,8 +50,7 @@ const split = (games: readonly DuelGameInput[]) => {
  /** Enough to say something: three games with moves, and as many moves as the live check asks of one. */
  const enough = (xs: readonly Weighed[]) => xs.length >= FAIRPLAY.duel.minGames && xs.reduce((t, x) => t + x.weights.length, 0) >= FAIRPLAY.duel.fast.minCounted;
  const levelsOf = (xs: readonly Weighed[]): string => {
@@ -279,7 +280,7 @@ index 43cda60d2..f9e99bb58 100644
    const [lo, hi] = [Math.round(Math.min(...ls)), Math.round(Math.max(...ls))];
    return lo === hi ? `a person at ${lo}` : `a person at ${lo} to ${hi}`;
  };
-@@ -107,7 +60,7 @@ const duelLevels: Reader = ({ duel }) => {
+@@ -108,7 +61,7 @@ const duelLevels: Reader = ({ duel }) => {
    if (!enough(xs)) return null;
    const weights = xs.flatMap((x) => x.weights);
    const evidence = shareEvidence(weights);
@@ -288,7 +289,7 @@ index 43cda60d2..f9e99bb58 100644
  };
  
  /** The older games, as the slow total adds them up: less its step a game, which never takes the evidence below 0. */
-@@ -123,10 +76,9 @@ const duelSlow: Reader = ({ duel }) => {
+@@ -124,10 +77,9 @@ const duelSlow: Reader = ({ duel }) => {
  /** The same newest games against a player who takes the engine's 2nd or 3rd choice. */
  const duelSecond: Reader = ({ duel }) => {
    const xs = weigh(split(duel).window, (g) => {
@@ -300,10 +301,10 @@ index 43cda60d2..f9e99bb58 100644
        .map((m) => (top ? (m.humanTop ? duelSecondRatio({ ...m, human: m.humanTop }, top.level) : null) : duelSecondRatio(m, duelGameLevel(read))))
        .filter((r): r is number => r !== null);
    });
-@@ -178,17 +130,23 @@ export const READERS: readonly { read: Reader; of: ReadsOf; trial?: true }[] = [
-   { read: duelSlow, of: { mode: "1 v 1", part: "older" } },
+@@ -180,17 +132,23 @@ export const READERS: readonly { read: Reader; of: ReadsOf; trial?: true }[] = [
    { read: crowdScores, of: { mode: "crowd" } },
    { read: duelPlain, of: { mode: "1 v 1", part: "plain answers" }, trial: true },
+   { read: roomReader, of: { mode: "crowd" } },
 +  { read: hardMoves(FAIRPLAY.file.fits), of: { mode: "1 v 1" }, trial: true },
 +  { read: everyMove(FAIRPLAY.file.fits), of: { mode: "1 v 1" }, trial: true },
  ];
@@ -327,7 +328,7 @@ index 43cda60d2..f9e99bb58 100644
   */
  export function addUp(readings: readonly Pick<FiledReading, "of" | "evidence">[]): number {
    let sum = 0;
-@@ -227,7 +185,8 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
+@@ -229,7 +187,8 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
    const deepWait = duel.filter((g) => g.deepWait).length + crowd.filter((g) => g.deepWait).length;
    const past = duel.filter((g) => !inRange(g)).length;
    // (No weight for any of their moves: too short, none that counts, or an anchored game with no prices at the top of their rating.)
@@ -337,7 +338,7 @@ index 43cda60d2..f9e99bb58 100644
    const isShort = (g: CrowdGame) => g.summary.counted < FAIRPLAY.levels.reviewCounted;
    const cleared = crowd.filter((g) => !g.moves && !isShort(g)).length;
    const short = crowd.filter(isShort).length;
-@@ -238,7 +197,8 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
+@@ -240,7 +199,8 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
      ...(duelWaiting ? [`${duels(duelWaiting)} still waiting for some of ${duelWaiting === 1 ? "its" : "their"} numbers.`] : []),
      ...(deepWait ? [`${count(deepWait, "game")} still waiting for the deep check.`] : []),
      ...(past ? [`${duels(past)} left out: past ${FAIRPLAY.duel.human.levelMax} these checks read any strong player as an engine.`] : []),
@@ -348,15 +349,16 @@ index 43cda60d2..f9e99bb58 100644
      ...(short ? [`${count(short, "crowd match", "crowd matches")} left out: fewer than ${FAIRPLAY.levels.reviewCounted} counted moves.`] : []),
    ];
 diff --git a/packages/anticheat/src/index.ts b/packages/anticheat/src/index.ts
-index 05e2a28ac..626ec934c 100644
+index acf5ac46f..b568bd01e 100644
 --- a/packages/anticheat/src/index.ts
 +++ b/packages/anticheat/src/index.ts
-@@ -5,4 +5,5 @@ export * from "./duel-fairplay.ts";
+@@ -6,5 +6,6 @@ export * from "./quick-moves.ts";
  export * from "./adapters.ts";
  export * from "./decide.ts";
  export * from "./full-file.ts";
 +export * from "./fitted-readers.ts";
  export * from "./plain-answers.ts";
+ export * from "./room-record.ts";
 diff --git a/packages/anticheat/src/reading.ts b/packages/anticheat/src/reading.ts
 new file mode 100644
 index 000000000..218b8a411
@@ -564,10 +566,10 @@ index 1e09f01e9..ea95aee3f 100644
      expect(addUp([{ of: newest, evidence: 4 }, { of: older, evidence: 2 }, { of: all, evidence: 6 }])).toBe(6);
      expect(addUp([{ of: all, evidence: 3 }])).toBe(3);
 diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
-index 4b8c969f2..1453b3421 100644
+index 2dd5b75c3..f44920e80 100644
 --- a/packages/core/src/settings.ts
 +++ b/packages/core/src/settings.ts
-@@ -8066,14 +8066,35 @@ export const FAIRPLAY = {
+@@ -8079,14 +8079,35 @@ export const FAIRPLAY = {
      shownDays: 7,
    },
    /**
@@ -602,14 +604,14 @@ index 4b8c969f2..1453b3421 100644
 +      sigma: [2.1827, 2.2045, 0.43277, 0.49937, 0.29047, 0.9341, 0.2681],
 +    },
 +  },
-   /** Evidence (each judged move of a match): kept this many days when the player was flagged or reported, otherwise this few. */
-   evidenceDays: 30,
-   evidenceDaysUnflagged: 3,
+   /**
+    * The room record (Jan 1, 2027; packages/anticheat room-record.ts): how hard a crowd position was, by what everybody else in the room
+    * picked and their ratings, then a player's picks against it over their newest `matches` matches. At `watch` it opens a watch, and it can
 diff --git a/packages/server/src/admin.ts b/packages/server/src/admin.ts
-index 86bfd41aa..3c7bfb0d5 100644
+index 6149d17a5..de004017a 100644
 --- a/packages/server/src/admin.ts
 +++ b/packages/server/src/admin.ts
-@@ -1366,7 +1366,7 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
+@@ -1377,7 +1377,7 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
  /** The full file (fairplay-file.ts): what every check says of the games stored, for a person to weigh; nothing acts on it. */
  export function fileCard(s: StoredFile | null): string {
    const button = `<form class="row" method="post"><button name="action" value="file">${s?.file ? "Build it again now" : "Build the full file now"}</button></form>`;
@@ -631,7 +633,7 @@ index 041456e10..be510eb15 100644
   * review or the pool, when their 1 v 1 games reach watch (2.7 of 1,000 real clean players do over 30 games: reports/anticheat-real.md), or by
   * an admin's button. Never for a crowd watch: one match opens it, and about a fifth of honest people have one. The files are built by the 15-minute schedule, a few a run.
 diff --git a/packages/server/test/fairplay-duel-detection.test.ts b/packages/server/test/fairplay-duel-detection.test.ts
-index c49ed40d7..0c272598a 100644
+index 587530520..82f9c1259 100644
 --- a/packages/server/test/fairplay-duel-detection.test.ts
 +++ b/packages/server/test/fairplay-duel-detection.test.ts
 @@ -466,7 +466,7 @@ describe("a flag from the games, for a person", () => {
@@ -643,3 +645,6 @@ index c49ed40d7..0c272598a 100644
      expect(every(ann).evidence).toBeGreaterThan(10);
      expect(every(ann).said).toMatch(/^In their newest \d games of 1 v 1, \d+ moves measured against a person at \d+( to \d+)? are more than 1,000 times likelier from an engine user/);
      expect(every(bob).evidence).toBeLessThan(3);
+-- 
+2.43.0
+

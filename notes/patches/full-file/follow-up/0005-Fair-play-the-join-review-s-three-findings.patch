@@ -1,0 +1,247 @@
+From 318720eb82d4a922332b1ee4b15eca25975189b1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 05:44:26 +0000
+Subject: [PATCH 5/5] Fair play: the join review's three findings
+
+A crowd match from the pool that still waits for the deep check when 1 v 1 releases the player counts once it's read, and one already read never counts again. 1 v 1's "back to none" line is no evidence against a room-only watch. The pool's look leaves the room record's numbers out, since it never used them.
+
+Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
+---
+ docs/areas/fairplay.md                        |  3 +-
+ packages/server/src/fairplay-duel.ts          |  5 ++-
+ packages/server/src/fairplay-schema.ts        |  2 +-
+ packages/server/src/fairplay.ts               | 37 ++++++++++++++-----
+ .../test/fairplay-duel-detection.test.ts      | 22 ++++++++++-
+ packages/server/test/room-watch.test.ts       | 17 ++++++++-
+ 6 files changed, 70 insertions(+), 16 deletions(-)
+
+diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
+index 230fce13e..7fe7ccfe9 100644
+--- a/docs/areas/fairplay.md
++++ b/docs/areas/fairplay.md
+@@ -46,6 +46,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+     has; a game the deep check gave up on counts on the devices' numbers, and the player is read again as it gives up. The newest `release.read` (60) pool games since the pooling are read, however
+     old (the delta review's D1). Or the newest `release.long.games` (10) deep-checked games of `long.minCounted` (12) counted moves or more, below
+     watch together, whatever the sums say (the rule before Jan 2027; here a game the deep check gave up on is passed over). Nothing is decided while a game waits for prices or the deep check.
++    Their crowd matches from the pool that still wait for it then count once they're read; those already read don't count again (`poolLeft`, `weighed`).
+   - **Still pooled after `release.personAfterGames` (20) read games**, neither locked nor released: a person decides. One log line a stay
+     (`notePooled`) puts them in the "nobody sits pooled forever" list below; nothing changes for the player.
+     Why all of this: [the decision](../decisions/2027-01-01-duel-pool-rules.md). The rules before Jan 2027 are kept for the
+@@ -297,7 +298,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+ - **The room record** (Jan 1, 2027; [decision](../decisions/2027-01-01-room-record.md); anticheat `room-record.ts`, settings `FAIRPLAY.room`): in a crowd match everybody answers the same position at the same
+   moment, so what the others picked, with their ratings, says how hard it was. A player's own picks are then read as a person's of some strength and as an engine's on some share
+   of the moves, over their newest `room.matches` (30) matches. At `room.watch` it opens a watch with its own reason line ("the room record: …"), beside the one-match rule, and **nothing more**: no
+-  review, no pool, no prize held, no deep check asked for in any mode, and nothing for the automated reviewer to decide (`path: "room"`; server `ROOM_ONLY`: at watch by this record alone, with no other evidence in `evidenceDays`, so its lines never keep another watch's holds alive). A watch by
++  review, no pool, no prize held, no deep check asked for in any mode, and nothing for the automated reviewer to decide (`path: "room"`; server `ROOM_ONLY`: at watch by this record alone, with no other evidence in `evidenceDays` (1 v 1's "back to none" line is none), so its lines never keep another watch's holds alive). A watch by
+   anything else on the same case does all it did before. Past a player's newest 20 matches only this record reads on. A pick counts only with `room.others` (9) others in the room, and its line is logged once a day at most. It's free: the round's own numbers. Each pick keeps the room's answers (`FairMove.room`: each move's count, its pickers' ratings added up and
+   what it gave away, never a name or id; one object for everybody in the position, since a match's picks are one stored value of at most 2 MB), deleted with the moves; the match's summary keeps a few numbers a pick (`summary.room`), so the record outlives them. Squads has no crowd and isn't read. The full file reads it too (`roomReader`).
+ - **Reports** never ban anyone, and a cheating report opens no case (Dec 31, the same decision): it gives the player a place in the deep
+diff --git a/packages/server/src/fairplay-duel.ts b/packages/server/src/fairplay-duel.ts
+index 6a16d7980..341001248 100644
+--- a/packages/server/src/fairplay-duel.ts
++++ b/packages/server/src/fairplay-duel.ts
+@@ -26,7 +26,7 @@ import { legalMoves } from "@chessroyale/chess";
+ import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
+ import type { JudgeReport } from "@chessroyale/chess";
+ import type { Sql, User } from "./accounts.ts";
+-import { ROOM_ONLY, roomOnly, LINKED_SQL, PLACED, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
++import { BACK_TO_NONE, ROOM_ONLY, roomOnly, LINKED_SQL, PLACED, caseOf, isResident, logCase, poolLeft, raiseCase, setCase, type Case } from "./fairplay.ts";
+ import { adoptPool, lockPool, notePooled, setPoolLevel } from "./fairplay-pool.ts";
+ import { SERVER_WAIT_SQL, WAIT_TIERS, raiseWaits } from "./fairplay-queue.ts";
+ import { ACCOUNT_THERE } from "./ledger.ts";
+@@ -1302,7 +1302,7 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
+     // (Pooled: the pool's own read decides, HunChess AntiCheat; the level above is still kept for the page.)
+     if (c?.status === "pool") return { verdict, acted: await poolAct(sql, userId, c, now) };
+     if (was && c && (c.status === "review" || c.status === "watch") && c.reason?.startsWith("1 v 1:"))
+-      await logCase(sql, userId, "note", "detection", `1 v 1: their level is back to none (it was ${was!.level}: the deep check, or the games that raised it left the window); still ${c.status}, for a person to release`, now);
++      await logCase(sql, userId, "note", "detection", `${BACK_TO_NONE} (it was ${was!.level}: the deep check, or the games that raised it left the window); still ${c.status}, for a person to release`, now);
+     return { verdict, acted: "none" };
+   }
+   // (Watch or more: every other side of theirs already waiting goes to tier 1: the delta review, D2.)
+@@ -1361,6 +1361,7 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
+     return "lock";
+   }
+   if (read.action === "release") {
++    await poolLeft(sql, userId, pool.since, now);
+     return (await setCase(sql, userId, "watch", "anticheat", read.why, now, null, null, c)) === "set" ? "release" : "none";
+   }
+   // (Only 1 v 1's own first pooling: the crowd's has its own rule, and a second one is a person's from the start.)
+diff --git a/packages/server/src/fairplay-schema.ts b/packages/server/src/fairplay-schema.ts
+index f74a1283d..b4fb4e9c6 100644
+--- a/packages/server/src/fairplay-schema.ts
++++ b/packages/server/src/fairplay-schema.ts
+@@ -124,7 +124,7 @@ export const FAIRPLAY_SCHEMA = [
+   )`,
+   // HunChess AntiCheat's silent pool (Dec 2; fairplay-pool.ts): a pooled player's row beside their `pool` case (when, a second pooling,
+   // the lock, the detection that pooled them, their ranked 1 v 1 record when pooled and the level their pool games are read at); and the
+-  // events Rank Protection reads (a game a release undid: 'undone') and where the crowd's one look ended ('look'). Indexed by player and by opponent: an account's deletion
++  // events Rank Protection reads (a game a release undid: 'undone') and where the crowd's one look ended, or which pool matches 1 v 1's release left unread ('look'). Indexed by player and by opponent: an account's deletion
+   // clears both (the #1139 review's m6).
+   `CREATE TABLE IF NOT EXISTS anticheat_pool (
+     user_id TEXT PRIMARY KEY,
+diff --git a/packages/server/src/fairplay.ts b/packages/server/src/fairplay.ts
+index 5201fb3cf..c398870b1 100644
+--- a/packages/server/src/fairplay.ts
++++ b/packages/server/src/fairplay.ts
+@@ -263,17 +263,19 @@ function closeAppeals(userId: string, by: string, reason: string, reply: string,
+ 
+ // ---------------- Bans: identities, devices, the check ----------------
+ 
++/** What 1 v 1's line on a case starts with once their level is back to none (fairplay-duel.ts duelRelevel): for a person, and no evidence. */
++export const BACK_TO_NONE = "1 v 1: their level is back to none";
+ /** SQL over a log row `l`: a line of the room record's. */
+ const ROOM_SAID = (l: string) => `(${l}.by = 'detection' AND substr(${l}.reason, 1, ${ROOM_LINE.length}) = '${ROOM_LINE}')`;
+ /**
+  * SQL over a case row (`c`): at watch by the room record alone: a line of its since the case's last decision, and none from anything else
+- * (a place in the deep check's queue, a prize's hold and a person's note aren't evidence) in the last FAIRPLAY.evidenceDays: by then that
++ * (a place in the deep check's queue, a prize's hold, a person's note and 1 v 1's BACK_TO_NONE aren't evidence) in the last FAIRPLAY.evidenceDays: by then that
+  * watch would have closed (purgeEvidence), and the room record's lines mustn't keep it alive. It holds no prize and asks for no deep check.
+  */
+ export const ROOM_ONLY = (c: string, now: number) => {
+   const since = `rl.user_id = ${c}.user_id AND rl.at >= COALESCE(${c}.decided_at, 0) AND rl.action IN ('watch', 'note')`;
+   return `(${c}.status = 'watch' AND EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND ${ROOM_SAID("rl")})
+-    AND NOT EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND rl.at >= ${Math.floor(now - FAIRPLAY.evidenceDays * DAY)} AND NOT ${ROOM_SAID("rl")} AND NOT ${PLACE_LINE("rl")} AND rl.by NOT IN ('santa', 'snowman') AND NOT (rl.action = 'note' AND rl.by LIKE 'admin:%')))`;
++    AND NOT EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND rl.at >= ${Math.floor(now - FAIRPLAY.evidenceDays * DAY)} AND NOT ${ROOM_SAID("rl")} AND NOT ${PLACE_LINE("rl")} AND rl.by NOT IN ('santa', 'snowman') AND NOT (rl.action = 'note' AND (rl.by LIKE 'admin:%' OR substr(rl.reason, 1, ${BACK_TO_NONE.length}) = '${BACK_TO_NONE}'))))`;
+ };
+ /** Whether this account is at watch by the room record alone (ROOM_ONLY). */
+ export const roomOnly = async (sql: Sql, userId: string, now: number): Promise<boolean> => !!(await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${ROOM_ONLY("c", now)}`, userId));
+@@ -1150,22 +1152,35 @@ interface HistoryRow {
+ /**
+  * Up to when the case's last decision weighed their matches: the decision, or, for the crowd's one look (crowdPoolAct), the last match it
+  * read (`look`). Those played between the two may still wait for the deep re-check as it frees them (the look's are read first), so each
+- * counts once it's read: never on the devices' numbers alone, which would put a player just freed in review.
++ * counts once it's read: never on the devices' numbers alone, which would put a player just freed in review. `left`: 1 v 1's release, which
++ * weighs no crowd match: the ids of those that waited then (poolLeft). The pool's lock read the others, so they never count again.
+  */
+-async function weighed(sql: Sql, userId: string, c: Case | null): Promise<{ at: number; look: number }> {
++async function weighed(sql: Sql, userId: string, c: Case | null): Promise<Weighed> {
+   const at = c?.decided_at ?? 0;
+   if (c?.decided_by !== "anticheat") return { at, look: at };
+-  const look = (await sql.first<{ last: number }>("SELECT json_extract(detail, '$.last') AS last FROM anticheat_events WHERE user_id = ? AND kind = 'look' AND at = ?", userId, at))?.last ?? at;
+-  return { at, look };
++  const e = await sql.first<{ last: number; left: string | null }>("SELECT json_extract(detail, '$.last') AS last, json_extract(detail, '$.left') AS left FROM anticheat_events WHERE user_id = ? AND kind = 'look' AND at = ?", userId, at);
++  return { at, look: e?.last ?? at, ...(e?.left ? { left: new Set(JSON.parse(e.left) as number[]) } : {}) };
++}
++type Weighed = { at: number; look: number; left?: ReadonlySet<number> };
++
++/** Written as 1 v 1 releases a pooled player (fairplay-duel.ts poolAct): which of their crowd matches from the pool (`since`) still wait for the deep check (weighed). */
++export async function poolLeft(sql: Sql, userId: string, since: number, now: number): Promise<void> {
++  await sql.run(
++    `INSERT INTO anticheat_events (at, kind, user_id, detail) SELECT ?1, 'look', ?2, json_object('last', ?3, 'left', json_group_array(id)) FROM fairplay_matches
++     WHERE user_id = ?2 AND played_at > ?3 AND moves IS NOT NULL AND COALESCE(deep_done, 0) <> 1 GROUP BY user_id`,
++    now,
++    userId,
++    since,
++  );
+ }
+ 
+ /** How many of a player's newest stored matches today's rules read; past them only the room record reads on (FAIRPLAY.room.matches). */
+ const LEVEL_MATCHES = 20;
+ /** A player's stored matches as playerLevel reads them: those the case's last decision didn't weigh (weighed). */
+-function levelInputs(history: readonly HistoryRow[], w: { at: number; look: number }): LevelInput[] {
++function levelInputs(history: readonly HistoryRow[], w: Weighed): LevelInput[] {
+   // (Past the newest 20 only the room's numbers go on: a review averages the matches it's given, and mustn't reach further back for them.)
+   return history.flatMap((h, i): LevelInput[] => {
+-    if (!(h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1))) return [];
++    if (!(h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1 && (!w.left || w.left.has(h.id))))) return [];
+     const m = releaseInput(h);
+     return [i < LEVEL_MATCHES ? m : { at: m.at, score: 0, perf: null, counted: 0, ...(m.room ? { room: m.room } : {}) }];
+   });
+@@ -1337,7 +1352,9 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
+     userId,
+     pool.since,
+   );
+-  const inPool = rows.map((r) => releaseInput(r, r.deep_done === 1));
++  // (Without the room's numbers: they never lock or release anyone, and adding them up takes most of the time.)
++  const input = (r: HistoryRow): ReleaseInput => ({ ...releaseInput(r, r.deep_done === 1), room: undefined });
++  const inPool = rows.map(input);
+   const lock = async (level: LevelVerdict): Promise<"none" | "lock"> => {
+     if (!(await lockPool(sql, userId, now))) return "none";
+     const why = `locked in the pool (a pool match at the ban level): ${level.reasons.join("; ")}`;
+@@ -1357,7 +1374,7 @@ async function crowdPoolAct(sql: Sql, userId: string, c: Case, now: number): Pro
+   );
+   // (Every one deep-checked first, then the lock over them as after each of them, the sim's: the delta 2 review's m1.)
+   if (first.length < look || first.some((r) => r.deep_done !== 1)) return "none";
+-  const firstIn = first.map((r) => releaseInput(r, true));
++  const firstIn = first.map(input);
+   for (let m = 1; m <= look; m++) {
+     const then = playerLevel(firstIn.slice(0, m), firstIn[m - 1]!.at + 1, FAIRPLAY.levels);
+     if (then.level === "ban") return lock(then);
+diff --git a/packages/server/test/fairplay-duel-detection.test.ts b/packages/server/test/fairplay-duel-detection.test.ts
+index 82f9c1259..1a0d524c4 100644
+--- a/packages/server/test/fairplay-duel-detection.test.ts
++++ b/packages/server/test/fairplay-duel-detection.test.ts
+@@ -5,7 +5,7 @@ import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale
+ import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
+ import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
+ import { caseDetail, caseLine, casePage, fairPlayDigest, handleAdmin, longPooled, poolPlayers } from "../src/admin.ts";
+-import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, raiseCase, reportPlayer, roomOnly, setCase } from "../src/fairplay.ts";
++import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, raiseCase, relevel, reportPlayer, roomOnly, setCase } from "../src/fairplay.ts";
+ import { DEEP_SCAN, acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, endStaleWaits, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
+ import { fileNow } from "../src/fairplay-file.ts";
+ import { retireResidents } from "../src/residents.ts";
+@@ -1773,6 +1773,26 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
+     expect(await longPooled(s.sql, T0 + 320 * MIN)).toEqual([]);
+   });
+ 
++  // (The review of the four pieces joined, F1.)
++  for (const when of ["still waiting for the deep check", "already read"] as const)
++    it(`a crowd match from the pool, ${when} when 1 v 1 releases them, ${when === "already read" ? "never counts again" : "counts once it's read"}`, { timeout: 60_000 }, async () => {
++      const s = await pooled(T0);
++      const add = (lobby: string, score: number) =>
++        s.sql.run("INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, perf, score, level, summary, moves, deep_queued) VALUES (?, ?, 'crowd', ?, 14, 1500, ?, 'none', ?, '[]', 1)", s.ann.id, lobby, T0 + 5 * MIN, score, JSON.stringify({ evidence: score, score }));
++      const read = async (lobby: string, at: number) => {
++        await s.sql.run("UPDATE fairplay_matches SET deep_done = 1, deep_queued = 0 WHERE lobby = ?", lobby);
++        return (await relevel(s.sql, s.ann.id, at))!.verdict.level;
++      };
++      await add("POOLA", FAIRPLAY.levels.watch);
++      if (when === "already read") await read("POOLA", T0 + 6 * MIN);
++      // (One more that waits either way: with none, nothing is written down.)
++      await add("POOLB", 0);
++      for (let g = 1; (await caseOf(s.sql, s.ann.id))?.status === "pool" && g < 12; g++) await poolGame(s, 40 + g, T0 + g * 10 * MIN, "human");
++      expect(await caseOf(s.sql, s.ann.id)).toMatchObject({ status: "watch", decided_by: "anticheat" });
++      expect(await read("POOLB", T0 + 300 * MIN)).toBe("none");
++      expect(await read("POOLA", T0 + 301 * MIN)).toBe(when === "already read" ? "none" : "watch");
++    });
++
+   it("only 1 v 1's own pooling is released by its pool games: one the crowd's ban level made, or a person's, stays for its own rule or a person (the #1139 review's M1)", async () => {
+     for (const mode of ["crowd", null] as const) {
+       const s = await pooled(T0, mode);
+diff --git a/packages/server/test/room-watch.test.ts b/packages/server/test/room-watch.test.ts
+index a4133e49b..63287a31c 100644
+--- a/packages/server/test/room-watch.test.ts
++++ b/packages/server/test/room-watch.test.ts
+@@ -3,7 +3,7 @@ import { FAIRPLAY } from "@chessroyale/core";
+ import { atRoomWatch, matchSignals, roomPicks, roomRecord, type FairMove } from "@chessroyale/anticheat";
+ import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
+ import { caseDetail, caseLine, openCases } from "../src/admin.ts";
+-import { caseOf, decide, eligibleForRanked, LET_GO, letGoOld, purgeEvidence, raiseCase, recordFairPlay, roomOnly, setCase } from "../src/fairplay.ts";
++import { BACK_TO_NONE, caseOf, decide, eligibleForRanked, LET_GO, letGoOld, logCase, purgeEvidence, raiseCase, recordFairPlay, roomOnly, setCase } from "../src/fairplay.ts";
+ import { settleSantaWin } from "../src/santa-match.ts";
+ import { memoryDb } from "./memory-db.ts";
+ 
+@@ -146,6 +146,21 @@ describe("beside another watch, over time", () => {
+   it("the room record's lines don't keep that watch's holds alive past those days", async () => {
+     expect((await later(true))[2]).toBe("granted");
+   });
++  it("1 v 1's \"back to none\" line is no evidence: 30 days after 1 v 1's own watch, the room record's holds nothing (the join's review, F2)", async () => {
++    const { sql, target } = await world();
++    const from = T - 60 * DAY;
++    await setCase(sql, target.id, "watch", "detection", "1 v 1: 5 games, a test", from);
++    for (let i = 1; i <= 40; i++) {
++      await recordFairPlay(sql, target.id, { lobby: `N${++made}`, mode: "crowd", moves: room("bbsbbbbbs") }, from + i * DAY);
++      if (i === 25) {
++        // (As duelRelevel writes it.)
++        expect(await roomOnly(sql, target.id, from + i * DAY)).toBe(false);
++        await logCase(sql, target.id, "note", "detection", `${BACK_TO_NONE} (it was watch); still watch, for a person to release`, from + i * DAY + 1);
++      }
++      await purgeEvidence(sql, from + i * DAY + 2, true);
++    }
++    expect([(await caseOf(sql, target.id))?.status, await roomOnly(sql, target.id, from + 40 * DAY)]).toEqual(["watch", true]);
++  });
+   const letGo = async (withRoom: boolean) => {
+     const { sql, target } = await world();
+     await setCase(sql, target.id, "review", "detection", "a match scored 9", T - 20 * DAY);
+-- 
+2.43.0
+

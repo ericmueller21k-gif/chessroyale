@@ -1,30 +1,33 @@
-Fair play: two more checks in the full file, on trial, and its 1 v 1 checks leave out prepared moves.
+Fair play: the join review's three findings, and three more checks on trial in the full file.
 
-Follows the full file's PR. Logged only, as the file is: nothing acts on it.
+Follows #2015.
 
-**What changes**
-- **Two new checks, on trial** (stored in the file, out of the sum and off the page): a player's hard moves against their own play on the rest, and every move of their games together. Both read the newest 25 games, each from move 15 on (`FAIRPLAY.file.fromMove`). New file: `packages/anticheat/src/fitted-readers.ts`.
-- Their numbers were fitted on 236 honest public players (Lichess open database, CC0) and are in `FAIRPLAY.file.fits`.
-- **The 1 v 1 checks already there start at each game's 5th judged move** (`FAIRPLAY.file.skipMoves`), since people play their prepared moves before it. A cleared game gives no reading any more, because what's kept of it doesn't say which moves came first; the file says how many were left out.
-- **Readings of the same games average how much likelier each says**, not the logs of it, so a weak one beside a strong one no longer halves it.
-- The page says that longer preparation can still read high, and that the total isn't known to say more than the strongest single check.
-- `reading.ts` holds what the Readers share, moved out of `full-file.ts` as it was.
+**Live rules (the review's findings, all older than #2015)**
+- **Pool matches nobody had read.** When 1 v 1 releases a player from the pool, their crowd matches from the pool that still wait for the deep check now count once they're read. Before, they never did. Matches already read don't count a second time. The ids are kept in `anticheat_events`, in the same kind of line the crowd's look writes. No new table or column.
+- **1 v 1's "back to none" line is no evidence.** It kept a room-only watch from being one for up to 30 days longer, so that watch could hold a prize.
+- **The pool's look** no longer works out the room record it never used (100 to 260 ms a player, by the review's measure).
+
+**The full file (logged only)**
+- **Three checks on trial**, stored and shown nowhere: a player's hard moves against their own play on the rest, every move of their games together, and the quick moves. The first two read the newest 25 games from move 15 on. They were fitted on 236 honest public players (Lichess open database, CC0): `fitted-readers.ts`, `FAIRPLAY.file.fits`.
+- **The 1 v 1 checks start at each game's 5th judged move** (`skipMoves`), since people play prepared moves before it. A cleared game gives no reading any more, and the page says how many were left out.
+- **Readings of the same games average how much likelier each says**, not the logs, so a weak one no longer halves a strong one.
+- The page says short crowd matches are left out "of the match scores", since the room record reads them. `reading.ts` holds what the Readers share, moved as it was.
 
 **What a player sees:** nothing.
 
-**Measured** (the ideas lane, on 30 honest public players the fit never saw, over 25 games): none reads 20 to 1. With 6 moves a game known past theory, 1 of 30 does on each check; with 8, 8 and 9 do. That's why they're on trial.
+**Measured** (the fitted two, 30 honest public players the fit never saw, 25 games each): none reads 20 to 1. With 8 moves a game known past theory, 8 and 9 of 30 do. That's why they're on trial.
 
-**Changed checks (old → new)**, all in `anticheat/full-file.test.ts` and `fairplay-duel-detection.test.ts`:
+**Changed checks (old → new)**, in `full-file.test.ts` and `fairplay-duel-detection.test.ts`:
 - The reading's name: "1 v 1, every move" → "1 v 1, against their level".
 - A cleared game: read from what was kept → left out, and said so.
 - The sum's average: of the evidence → of how much likelier (30 to 1 and 2 to 1 make 16 to 1).
-- The line for games left out: "no counted move" → "no counted move past the first 4".
+- Games left out: "no counted move" → "no counted move past the first 4"; crowd matches "left out" → "left out of the match scores".
 
-New: `anticheat/fitted-readers.test.ts`, one check in `full-file.test.ts`. None guards a rule in `docs/rules/eric.md`.
+New: `fitted-readers.test.ts`; the pool match read after the release, and the one read before it (`fairplay-duel-detection.test.ts`); "back to none" (`room-watch.test.ts`). None guards a rule in `docs/rules/eric.md`.
 
-**Tests:** on the follow-up by itself (on f181a54d0), the typecheck and every unit test of `packages/server` (4,146), `packages/app` (5,648, 4 skipped), `packages/core` and `packages/anticheat` (892 together) pass. e2e has not run: the PR runs all of it.
+**Tests:** TESTS_LINE
 
-**Lane:** full (`full-e2e`): fair play. Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`.
+**Lane:** full (`full-e2e`): fair play, live rules. Needs its own review. Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

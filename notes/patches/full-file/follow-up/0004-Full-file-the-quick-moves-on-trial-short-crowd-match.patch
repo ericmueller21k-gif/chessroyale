@@ -1,0 +1,91 @@
+From 402b2687c6a2c7a648346aa2a1eaba888442e9dc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 05:33:24 +0000
+Subject: [PATCH 4/5] Full file: the quick moves on trial; short crowd matches
+ are left out of the match scores only
+
+Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
+---
+ docs/areas/fairplay.md                    | 2 +-
+ packages/anticheat/src/full-file.ts       | 4 +++-
+ packages/anticheat/test/full-file.test.ts | 9 +++++++--
+ 3 files changed, 11 insertions(+), 4 deletions(-)
+
+diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
+index 73f2010db..230fce13e 100644
+--- a/docs/areas/fairplay.md
++++ b/docs/areas/fairplay.md
+@@ -315,7 +315,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+ - **The full file** (Jan 1, 2027; [decision](../decisions/2027-01-01-full-file.md); anticheat `full-file.ts`, server `fairplay-file.ts`, table `fairplay_files`, settings `FAIRPLAY.file`): one
+   player's stored games (the newest 100 of each kind) read by every check, on the case page for a person to weigh. Two different people's cheating reports (within the limits above; two accounts on one device are one), a review or the
+   pool, a 1 v 1 watch (never a crowd one: a fifth of honest people get it), or the page's button asks for it; the schedule builds it. **Logged only:** nothing reads it, and it asks for no deep reads, which would move the live levels; it's built again as the ones asked for come in. **For launch:** raise `perRun` (3, so 288 a day) at a few thousand players.
+-  To add a check, write a `Reader` and add one line to `READERS`. The 1 v 1 ones start at each game's 5th judged move (`skipMoves`). Checks of the same games are averaged, then different games added (`addUp`). `trial: true` keeps an unproven one stored only: now [plain answers](../decisions/2027-01-01-plain-answers.md) (how fast they take back), and `fitted-readers.ts`'s two (hard moves; newest games together), which read the newest 25 games from move 15 on (`fromMove`).
++  To add a check, write a `Reader` and add one line to `READERS`. The 1 v 1 ones start at each game's 5th judged move (`skipMoves`). Checks of the same games are averaged, then different games added (`addUp`). `trial: true` keeps an unproven one stored only: now [plain answers](../decisions/2027-01-01-plain-answers.md) (how fast they take back), [quick moves](../decisions/2027-01-01-quick-move-prices.md), and `fitted-readers.ts`'s two (hard moves; newest games together), which read the newest 25 games from move 15 on (`fromMove`).
+ - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
+   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
+   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd
+diff --git a/packages/anticheat/src/full-file.ts b/packages/anticheat/src/full-file.ts
+index f24f375ae..e1bf4c677 100644
+--- a/packages/anticheat/src/full-file.ts
++++ b/packages/anticheat/src/full-file.ts
+@@ -10,6 +10,7 @@ import { roomReader } from "./room-record.ts";
+ import { averageLine, reviewAverage } from "./fairplay.ts";
+ import { everyMove, hardMoves } from "./fitted-readers.ts";
+ import { plainAnswers } from "./plain-answers.ts";
++import { duelQuick } from "./quick-moves.ts";
+ import { deepest, inRange, round2, shareEvidence, type CrowdGame, type PlayerGames, type Reader, type Reading } from "./reading.ts";
+ 
+ export * from "./reading.ts";
+@@ -134,6 +135,7 @@ export const READERS: readonly { read: Reader; of: ReadsOf; trial?: true }[] = [
+   { read: roomReader, of: { mode: "crowd" } },
+   { read: hardMoves(FAIRPLAY.file.fits), of: { mode: "1 v 1" }, trial: true },
+   { read: everyMove(FAIRPLAY.file.fits), of: { mode: "1 v 1" }, trial: true },
++  { read: ({ duel }) => duelQuick(duel), of: { mode: "1 v 1" }, trial: true },
+ ];
+ 
+ export type FiledReading = Reading & { of: ReadsOf };
+@@ -202,7 +204,7 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
+     ...(silent ? [`${duels(silent)} left out: no counted move past the first ${FAIRPLAY.file.skipMoves}, or none priced yet at the level a review reads.`] : []),
+     ...(gone ? [`${duels(gone)} left out: cleared, so their moves are deleted.`] : []),
+     ...(cleared ? [`${count(cleared, "crowd match", "crowd matches")} read from ${cleared === 1 ? "its" : "their"} summary: the moves are deleted.`] : []),
+-    ...(short ? [`${count(short, "crowd match", "crowd matches")} left out: fewer than ${FAIRPLAY.levels.reviewCounted} counted moves.`] : []),
++    ...(short ? [`${count(short, "crowd match", "crowd matches")} left out of the match scores: fewer than ${FAIRPLAY.levels.reviewCounted} counted moves.`] : []),
+   ];
+   return { readings, sum: addUp(readings), trial: onTrial, games: { duel: duel.length, crowd: crowd.length, deep: duel.filter((g) => g.deep?.length).length + crowd.filter((g) => g.moves && g.summary.deepChecked > 0).length }, missing, waiting: duelWaiting + deepWait };
+ }
+diff --git a/packages/anticheat/test/full-file.test.ts b/packages/anticheat/test/full-file.test.ts
+index ea95aee3f..c5db0cbf6 100644
+--- a/packages/anticheat/test/full-file.test.ts
++++ b/packages/anticheat/test/full-file.test.ts
+@@ -132,7 +132,7 @@ describe("the full file", () => {
+       "Too little in their crowd matches for any check to say anything.",
+       "2 games of 1 v 1 still waiting for some of their numbers.",
+       "1 game still waiting for the deep check.",
+-      "1 crowd match left out: fewer than 4 counted moves.",
++      "1 crowd match left out of the match scores: fewer than 4 counted moves.",
+     ]);
+     expect(fullFile(games({})).missing).toEqual(["No checked 1 v 1 games.", "No crowd matches."]);
+   });
+@@ -144,7 +144,7 @@ describe("the full file", () => {
+     expect(f.missing).toEqual([
+       "Too little in their 1 v 1 games for any check to say anything.",
+       "1 crowd match read from its summary: the moves are deleted.",
+-      "1 crowd match left out: fewer than 4 counted moves.",
++      "1 crowd match left out of the match scores: fewer than 4 counted moves.",
+     ]);
+     expect(f.games).toEqual({ duel: 2, crowd: 7, deep: 1 });
+   });
+@@ -177,5 +177,10 @@ describe("the full file", () => {
+     const real = fullFile(games({ duel: slow }));
+     expect(real.trial).toMatchObject([{ name: "1 v 1, plain answers", moves: 30 }]);
+     expect(real.readings.map((r) => r.name)).not.toContain("1 v 1, plain answers");
++    // Quick moves priced at the lower level too: the same.
++    const quick = list(3, (k) => duel(k, 0, { rating: 2200, level: 2320, low: 1520, moves: Array.from({ length: 20 }, (_, i) => ({ ...move(12 + 2 * i, 0, [0.06, 0.24]), clockMs: 120_000, thinkMs: 1000, humanPlayed: 0.1, humanLow: 0.3 })) }));
++    const q = fullFile(games({ duel: quick }));
++    expect(q.trial.map((r) => r.name)).toContain("1 v 1, quick moves");
++    expect(q.readings.map((r) => r.name)).not.toContain("1 v 1, quick moves");
+   });
+ });
+-- 
+2.43.0
+
