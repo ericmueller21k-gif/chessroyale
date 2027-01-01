@@ -9,7 +9,8 @@ import { CONTACT_FORM, SERVER_LINES, SUPPORT_EMAIL, type ContactTopic } from "@c
 import { cleanEmail, d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
 import { SESSION_COOKIE, isSignedIn, readCookie, type AccountEnv } from "./api.ts";
 import { readCapped } from "./body.ts";
-import { checkDuelGames } from "./fairplay-duel.ts";
+import { moreToRead } from "./fairplay-deep.ts";
+import { caseOf, onReleaseWatch } from "./fairplay.ts";
 import { TOO_MANY, callerNetwork, isSessionToken, problemLimited } from "./limits.ts";
 import { cachedUserId } from "./presence.ts";
 import { crossSite } from "./problems.ts";
@@ -30,6 +31,7 @@ export interface ContactMessage {
   answer: string | null;
   sending_at: number | null;
   tries: number;
+  key_at: number | null;
   done_at: number | null;
   done_by: string | null;
 }
@@ -97,13 +99,16 @@ export async function handleContact(request: Request, env: Pick<AccountEnv, "DB"
   return json({ ok: true });
 }
 
-/** Saves a message, unless its sender or everyone signed out has used up the day's (counted in the insert itself). Its number, or null. */
+/**
+ * Saves a message, unless its sender or everyone signed out has used up the day's (counted in the insert itself). Its number, or null. An
+ * account's messages are counted by the account, signed-out ones by address: what others send signed out never uses up an account's.
+ */
 export async function saveContact(sql: Sql, m: { topic: ContactTopic; message: string; lang: string | null; userId: string | null; email: string | null }, now: number): Promise<number | null> {
   const row = await sql.first<{ id: number }>(
     `INSERT INTO contact_messages (at, topic, message, lang, user_id, email) SELECT ?1, ?2, ?3, ?4, ?5, ?6
      WHERE (SELECT COUNT(*) FROM contact_messages WHERE user_id = ?5 AND at > ?7) < ?8
-       AND (SELECT COUNT(*) FROM contact_messages WHERE email = ?6 AND at > ?7) < ?8
-       AND (?5 IS NOT NULL OR (SELECT COUNT(*) FROM contact_messages WHERE user_id IS NULL AND at > ?7) < ?9) RETURNING id`,
+       AND (?5 IS NOT NULL OR ((SELECT COUNT(*) FROM contact_messages WHERE email = ?6 AND user_id IS NULL AND at > ?7) < ?8
+         AND (SELECT COUNT(*) FROM contact_messages WHERE user_id IS NULL AND at > ?7) < ?9)) RETURNING id`,
     now,
     m.topic,
     m.message,
@@ -118,27 +123,30 @@ export async function saveContact(sql: Sql, m: { topic: ContactTopic; message: s
 }
 
 /**
- * The fresh check a message about fair play asks for, which our answer tells the player about: their newest matches the deep check hasn't
- * read go to its queue (fairplay-deep.ts; behind the cases already waiting), and their newest 1 v 1 games to its own (fairplay-duel.ts).
- * Returns how many went. None for a player whose games the deep check passes over (locked in the pool), nor within `everyDays` of the last.
+ * The fresh check a message about fair play asks for, which our answer tells the player about: of their newest matches, those the deep check
+ * has more to read in go to its queue (fairplay-deep.ts), behind the cases already waiting. Returns how many went. None for a player with an
+ * open case or on the closer watch after a Release: a person looks at those, and the queue would read them ahead of cases already waiting
+ * (the review, 4). Nor within `everyDays` of the last. Their 1 v 1 games aren't sent: that queue drops a game days after it was played, so we might promise a check nobody makes.
  */
 export async function freshCheck(sql: Sql, userId: string, now: number): Promise<number> {
-  const c = F.check;
+  const k = F.check;
+  const c = await caseOf(sql, userId);
+  if ((c && c.status !== "cleared" && c.status !== "closed") || (await onReleaseWatch(sql, userId, now, c))) return 0;
   const skip = await sql.first(
     `SELECT 1 AS n WHERE EXISTS (SELECT 1 FROM anticheat_pool WHERE user_id = ?1 AND locked_at IS NOT NULL)
        OR EXISTS (SELECT 1 FROM contact_messages WHERE user_id = ?1 AND checks > 0 AND at > ?2)`,
     userId,
-    now - c.everyDays * DAY,
+    now - k.everyDays * DAY,
   );
   if (skip) return 0;
-  const sent = await sql.all(
-    `UPDATE fairplay_matches SET deep_queued = 1 WHERE id IN (
-       SELECT id FROM fairplay_matches WHERE user_id = ? AND moves IS NOT NULL AND COALESCE(deep_done, 0) = 0 ORDER BY played_at DESC, id DESC LIMIT ?) RETURNING id`,
+  const newest = await sql.all<{ id: number; moves: string; deep_fails: number | null }>(
+    "SELECT id, moves, deep_fails FROM fairplay_matches WHERE user_id = ? AND moves IS NOT NULL AND COALESCE(deep_done, 0) = 0 ORDER BY played_at DESC, id DESC LIMIT ?",
     userId,
-    c.matches,
+    k.among,
   );
-  const { games } = await checkDuelGames(sql, userId, { games: c.games, why: "they wrote to us about fair play", tier: 2 });
-  return sent.length + games;
+  const ids = newest.filter(moreToRead).slice(0, k.matches).map((m) => m.id);
+  if (ids.length) await sql.run(`UPDATE fairplay_matches SET deep_queued = 1 WHERE id IN (${ids.map(() => "?").join(", ")})`, ...ids);
+  return ids.length;
 }
 
 export const contactById = (sql: Sql, id: number) => sql.first<ContactMessage>("SELECT * FROM contact_messages WHERE id = ?", id);
@@ -170,52 +178,79 @@ export interface AnswerEnv {
 }
 
 /**
- * Sends a person's answer by email, once: a message being sent, answered or closed is refused, and Resend is given the message's own
- * key, so the same answer sent again after a lost reply isn't a second email. What was typed is kept whatever happens. Returns the line for the page.
+ * An earlier try to send the answer whose end we don't know: "recent" while the mail service still knows its key, so the same words sent again
+ * can't be a second email; "old" once it may have forgotten it; null with none.
  */
-export async function sendAnswer(sql: Sql, env: AnswerEnv, id: number, typed: unknown, by: string, now: number, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; said: string }> {
+export const earlierTry = (m: Pick<ContactMessage, "key_at">, now: number): "recent" | "old" | null => (m.key_at === null ? null : now - m.key_at < F.mailKeyMs ? "recent" : "old");
+export const OLD_TRY = "An earlier try may have reached them, and it's too long ago for the mail service to stop a second email. Look for it in the mail service's list first. To send it anyway, press Send again.";
+
+/**
+ * Sends a person's answer by email, once: a message being sent, answered or closed is refused, and the mail service (Resend) is given the
+ * message's own key, so the same answer sent again after a lost reply isn't a second email. It knows a key for a day: after that a person
+ * has to say `again`. A new key starts only when the last one surely sent nothing, or the person was told it may have. What was typed is
+ * kept whatever happens. Returns the line for the page.
+ */
+export async function sendAnswer(sql: Sql, env: AnswerEnv, id: number, typed: unknown, by: string, now: number, fetcher: typeof fetch = fetch, again = false): Promise<{ ok: boolean; said: string }> {
   const no = (said: string) => ({ ok: false, said });
   const m = await contactById(sql, id);
-  if (!m) return no("That message isn't here any more.");
+  if (!m) return no("That message isn't here anymore.");
   const user = m.user_id ? await getUser(sql, m.user_id) : null;
   const text = cleanText(typed, F.maxAnswer);
   const to = user?.email ?? m.email;
   if (!to) return no("There's no address to answer.");
   if (!text || (m.topic !== "fairplay" && text === answerDraft(m, user?.name ?? null))) return no("Write your answer first.");
-  if (!env.RESEND_API_KEY) {
+  const earlier = earlierTry(m, now);
+  if (!env.RESEND_API_KEY || (earlier === "old" && !again)) {
     // (Their words are kept, as in every send that fails.)
-    await sql.run("UPDATE contact_messages SET answer = ? WHERE id = ? AND status = 'open' AND sending_at IS NULL", text, id);
-    return no("Email isn't set up here.");
+    await sql.run("UPDATE contact_messages SET answer = ? WHERE id = ? AND status = 'open' AND (sending_at IS NULL OR sending_at < ?)", text, id, now - F.sendingMs);
+    return no(env.RESEND_API_KEY ? OLD_TRY : "Email isn't set up here.");
   }
+  const tries = m.tries + (earlier === "old" ? 1 : 0);
   const mine = await sql.first(
-    "UPDATE contact_messages SET sending_at = ?, answer = ? WHERE id = ? AND status = 'open' AND (sending_at IS NULL OR sending_at < ?) RETURNING id",
+    `UPDATE contact_messages SET sending_at = ?, answer = ?, tries = ?, key_at = ?
+     WHERE id = ? AND status = 'open' AND (sending_at IS NULL OR sending_at < ?) AND tries = ? AND key_at IS ? RETURNING id`,
     now,
     text,
+    tries,
+    earlier === "recent" ? m.key_at : now,
     id,
     now - F.sendingMs,
+    m.tries,
+    m.key_at,
   );
   if (!mine) return no("It's already answered, closed or being sent.");
+  /** Open again, with the same key (it may have sent something) or the next one. */
+  const reopen = (next: boolean) => sql.run(`UPDATE contact_messages SET sending_at = NULL${next ? ", tries = tries + 1, key_at = NULL" : ""} WHERE id = ?`, id);
   const domain = (env.EMAIL_FROM ?? SUPPORT_EMAIL).match(/@([^>\s]+)/)![1]!;
   let res: Response | null = null;
   try {
     res = await fetcher("https://api.resend.com/emails", {
       method: "POST",
-      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": `contact-${id}-${m.at}-${m.tries}` },
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": `contact-${id}-${m.at}-${tries}` },
       body: JSON.stringify({ from: `HunChess <${SUPPORT_EMAIL.split("@")[0]}@${domain}>`, to: [to], reply_to: SUPPORT_EMAIL, subject: "Your message to HunChess", text }),
     });
   } catch (e) {
     console.error(`contact: no reply from the mail service for message ${id}: ${String(e)}`);
   }
   if (!res || res.status >= 500) {
-    // (It may have gone out. The key stays the same, so sending the same words again can't send a second one.)
-    await sql.run("UPDATE contact_messages SET sending_at = NULL WHERE id = ?", id);
-    return no("The mail service didn't answer as it should, so we don't know if it went out. Press Send again without changing the words: it won't go out twice.");
+    await reopen(false);
+    return no("The mail service didn't answer as it should, so we don't know if it went out. Press Send again today without changing the words: it won't go out twice.");
   }
   if (!res.ok) {
+    // (409 is one of two: the key's first request still running, or the key already used for other words or another address.)
+    const name = res.status === 409 ? ((await res.json().catch(() => null)) as { name?: unknown } | null)?.name : null;
     console.error(`contact: the mail service refused message ${id}'s answer: ${res.status}`);
-    // (409: this key was already used with other words, so an earlier answer went out.)
-    await sql.run("UPDATE contact_messages SET sending_at = NULL, tries = tries + 1 WHERE id = ?", id);
-    return no(res.status === 409 ? "An earlier try already went out with other words. Send again only if they need this one too." : `The email wasn't sent (the mail service answered ${res.status}). Your words are kept. Try again.`);
+    if (name === "invalid_idempotent_request") {
+      await reopen(true);
+      return no("The mail service already has an earlier try, with other words or to another address. Send again only if they need this one too.");
+    }
+    if (res.status === 409) {
+      await reopen(false);
+      return no("An earlier try is still being sent. Wait a minute, then press Send again without changing the words: it won't go out twice.");
+    }
+    // (A refusal says nothing about an earlier try with the same key.)
+    await reopen(earlier !== "recent");
+    return no(`The email wasn't sent (the mail service answered ${res.status}). Your words are kept. Try again.`);
   }
   await sql.run("UPDATE contact_messages SET status = 'answered', sending_at = NULL, done_at = ?, done_by = ? WHERE id = ?", now, by, id);
   return { ok: true, said: "Sent." };

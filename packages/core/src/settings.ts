@@ -6960,13 +6960,15 @@ export const CONTACT_FORM = {
   perUser: { limit: 10, windowMs: 3_600_000 },
   perSenderDay: 5,
   signedOutDay: 200,
-  /** A message about fair play sends this many of the player's newest matches, and of their 1 v 1 games, to the deep check, at most once in `everyDays`. */
-  check: { matches: 5, games: 5, everyDays: 7 },
+  /** A message about fair play sends this many of the player's newest matches to the deep check, looked for `among` so many, at most once in `everyDays`. */
+  check: { matches: 5, among: 20, everyDays: 7 },
   /** Kept this long after our answer, or after it was closed as spam. */
   keepDays: 365,
   spamDays: 30,
   /** A send that never came back holds the message this long; then it can be sent again. */
   sendingMs: 120_000,
+  /** The mail service knows a try by its key for 24 hours (Resend's docs); past this, sending again could be a second email. */
+  mailKeyMs: 23 * 3_600_000,
 } as const;
 export type ContactTopic = (typeof CONTACT_FORM.topics)[number]["id"];
 

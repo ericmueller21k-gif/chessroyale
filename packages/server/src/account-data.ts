@@ -496,12 +496,13 @@ export const ACCOUNT_STORES: AccountStore[] = [
     ],
   },
   {
-    // Messages sent to us from the form at /contact, and our answers (contact.ts), those written signed out from the account's email too.
+    // Messages sent to us from the form at /contact, and our answers (contact.ts), those sent signed out with the account's email too
+    // (never another account's that typed this address).
     // Not in the download: who answered, and what we did about it. Deleting: they go.
     name: "contactMessages",
     tables: ["contact_messages"],
-    export: async (sql, u) => all(sql, "SELECT at, topic, message, email, CASE WHEN status = 'answered' THEN answer END AS answer, CASE WHEN status = 'answered' THEN done_at END AS answered_at FROM contact_messages WHERE user_id = ? OR email = ? ORDER BY at", u.id, u.email),
-    erase: (u) => [stmt("DELETE FROM contact_messages WHERE user_id = ? OR email = ?", u.id, u.email)],
+    export: async (sql, u) => all(sql, "SELECT at, topic, message, email, CASE WHEN status = 'answered' THEN answer END AS answer, CASE WHEN status = 'answered' THEN done_at END AS answered_at FROM contact_messages WHERE user_id = ? OR (user_id IS NULL AND email = ?) ORDER BY at", u.id, u.email),
+    erase: (u) => [stmt("DELETE FROM contact_messages WHERE user_id = ? OR (user_id IS NULL AND email = ?)", u.id, u.email)],
   },
   {
     // Chat moderation (chat-mod.ts; docs/areas/chat.md, "What's stored"). The download has the decisions about the

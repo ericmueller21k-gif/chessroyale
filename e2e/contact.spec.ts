@@ -43,3 +43,27 @@ test("a message from /contact: Send waits for a topic and words, the form keeps 
   await expect(admin.getByText("Email isn't set up here.")).toBeVisible();
   await expect(answer).toHaveValue("Thanks, we're on it.");
 });
+
+test("every topic's words stay inside its button, picked or not, in each language on the smallest phone", { tag: "@phone-only" }, async ({ browser, baseURL }) => {
+  for (const lang of ["es", "pt-BR", "fr", "de", "ru"]) {
+    const ctx = await browser.newContext({ baseURL, viewport: { width: 360, height: 640 } });
+    await ctx.addInitScript((l) => localStorage.setItem("brc.lang", l), lang);
+    const page = await ctx.newPage();
+    await page.goto("/contact");
+    const topics = page.locator(".contact-form").getByRole("radio");
+    await expect(topics).toHaveCount(6);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    for (let i = 0; i < 6; i++) {
+      await topics.nth(i).click();
+      await expect(topics.nth(i)).toHaveAttribute("aria-checked", "true");
+      const past = await topics.nth(i).evaluate((b) => {
+        const r = document.createRange();
+        r.selectNodeContents(b);
+        const [words, box] = [r.getBoundingClientRect(), b.getBoundingClientRect()];
+        return Math.max(box.left - words.left, words.right - box.right);
+      });
+      expect(past, `${lang}: topic ${i + 1}`).toBeLessThanOrEqual(0);
+    }
+    await ctx.close();
+  }
+});

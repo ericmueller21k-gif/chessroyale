@@ -288,7 +288,7 @@ export function Privacy() {
         what={
           <p>
             What you write in the form at <a href="#hb-contact">Contact</a>, its topic, when you sent it, the language you use the game in, your
-            account if you're signed in or the email address you type if you aren't, and our answer. If you write about fair play, we may also
+            account if you're signed in, the email address you type if the form asks for one, and our answer. If you write about fair play, we may also
             send your newest matches for a fresh check.
           </p>
         }

@@ -1163,16 +1163,16 @@ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
 
 /**
  * The case page's press (admin.ts, "Send their 1 v 1 games to the deep check"): the player's 20 newest settled sides it hasn't read go to
- * it at tier 0 (a person is waiting). Returns how many were sent. `opts`: fewer, and less urgent (a message about fair play: contact.ts).
+ * it at tier 0 (a person is waiting). Returns how many were sent.
  */
-export async function checkDuelGames(sql: Sql, userId: string, opts: { games: number; why: string; tier: number } = { games: 20, why: "a person asked for it", tier: 0 }): Promise<{ games: number }> {
-  const rows = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND fair_at IS NOT NULL ORDER BY ended_at DESC LIMIT ?2`, userId, opts.games);
+export async function checkDuelGames(sql: Sql, userId: string): Promise<{ games: number }> {
+  const rows = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND fair_at IS NOT NULL ORDER BY ended_at DESC LIMIT 20`, userId);
   let games = 0;
   for (const row of rows) {
     const c: Color = row.white_id === userId ? "w" : "b";
     const s = (parseJson<Checks>(row.checked) ?? {})[c];
     if (!s?.done || s.dm || (s.src ?? "server") === "server" || s.L === undefined) continue;
-    await want(sql, row.id, c, opts.why, opts.tier);
+    await want(sql, row.id, c, "a person asked for it", 0);
     games++;
   }
   return { games };

@@ -228,7 +228,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   meta: "key value",
   ops_errors: "fingerprint hour source kind message version count first_seen last_seen sample",
   ops_reports: "id at kind account version note diag",
-  contact_messages: "id at topic message lang user_id email status checks answer sending_at tries done_at done_by",
+  contact_messages: "id at topic message lang user_id email status checks answer sending_at tries key_at done_at done_by",
   name_keys: "key user_id at",
   password_tries: "who n since",
   claim_tries: "email n since",

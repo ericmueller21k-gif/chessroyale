@@ -3,7 +3,7 @@ import { CHAT_MOD, CONTACT_FORM, FAIRPLAY, NEEDS, SERVER_LINES, SUPPORT_EMAIL } 
 import type { FairMove } from "@chessroyale/anticheat";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { createGuest, createSession, ensureSchema, getUser, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
-import { answerDraft, contactById, freshCheck, handleContact, markSpam, pruneContact, saveContact, sendAnswer } from "../src/contact.ts";
+import { OLD_TRY, answerDraft, contactById, freshCheck, handleContact, markSpam, pruneContact, saveContact, sendAnswer } from "../src/contact.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { raiseCase, recordFairPlay } from "../src/fairplay.ts";
 import { NEED_SOURCES, needsDigest, needsYou } from "../src/needs.ts";
@@ -47,6 +47,36 @@ async function world() {
   };
   return { sql, d1, now, ann, boss, post, admin, mails, fetcher, player, answers: (f: () => Response) => void (reply = f) };
 }
+/** Resend as its docs describe a key: known 24 hours; the same body gets the first answer and no second email, another body a 409, and so does a first request still running. */
+function resend(now: number) {
+  const keys = new Map<string, { body: string; at: number; running: boolean }>();
+  const s = {
+    now,
+    sent: [] as { to: string; text: string }[],
+    /** What becomes of the next request: "lost" is sent with no reply, "slow" has no reply and is still running, a number is refused. */
+    next: "ok" as "ok" | "lost" | "slow" | number,
+    finish: () => undefined as void,
+    fetcher: (async (_url: string, init: RequestInit) => {
+      if (typeof s.next === "number") return new Response("{}", { status: s.next });
+      const key = new Headers(init.headers).get("idempotency-key")!;
+      const body = String(init.body);
+      const had = keys.get(key);
+      if (had && s.now - had.at < DAY && s.next === "lost") throw new Error("no reply");
+      if (had && s.now - had.at < DAY) return had.running ? Response.json({ name: "concurrent_idempotent_requests" }, { status: 409 }) : had.body !== body ? Response.json({ name: "invalid_idempotent_request" }, { status: 409 }) : new Response("{}");
+      const mine = { body, at: s.now, running: true };
+      keys.set(key, mine);
+      s.finish = () => {
+        mine.running = false;
+        const { to, text } = JSON.parse(body) as { to: string[]; text: string };
+        s.sent.push({ to: to[0]!, text });
+      };
+      if (s.next !== "slow") s.finish();
+      if (s.next !== "ok") throw new Error("no reply");
+      return new Response("{}");
+    }) as unknown as typeof fetch,
+  };
+  return s;
+}
 const add = (sql: Sql, now: number, m: Partial<Parameters<typeof saveContact>[1]> = {}) => saveContact(sql, { topic: "purchase", message: "Where are my coins?", lang: null, userId: null, email: "pat@example.com", ...m }, now) as Promise<number>;
 
 describe("POST /api/contact", () => {
@@ -84,6 +114,8 @@ describe("POST /api/contact", () => {
     for (let i = CONTACT_FORM.perSenderDay; i < CONTACT_FORM.signedOutDay; i++) expect(await add(w.sql, w.now, { email: `p${i}@example.com` })).toBeTruthy();
     expect(await add(w.sql, w.now, { email: "last@example.com" })).toBeNull();
     expect(await add(w.sql, w.now, { userId: w.boss.id, email: null })).toBeTruthy();
+    // (Nor does an address typed signed out five times stop an account that types it.)
+    expect(await add(w.sql, w.now, { userId: w.boss.id, email: "pat@example.com" })).toBeTruthy();
     expect(await add(w.sql, w.now + DAY + 1)).toBeTruthy();
   });
 
@@ -102,7 +134,7 @@ describe("the fresh check a message about fair play asks for", () => {
     for (let i = 0; i < n; i++)
       await sql.run(
         "INSERT INTO fairplay_matches (user_id, lobby, mode, played_at, counted, score, level, summary, moves, deep_queued, deep_done) VALUES (?, ?, 'crowd', ?, 5, 0, 'none', '{}', ?, 0, 0)",
-        id, `F${i}`, at + i, JSON.stringify([{ fen: FEN, move: "g8f6" }]),
+        id, `F${i}`, at + i, JSON.stringify([{ ply: 20, legal: 30, bestExp: 0.5, gap: 1, fen: FEN, move: "g8f6" }]),
       );
   };
   const queued = async (sql: Sql, id: string) => (await sql.all<{ lobby: string }>("SELECT lobby FROM fairplay_matches WHERE user_id = ? AND deep_queued = 1 ORDER BY played_at", id)).map((r) => r.lobby);
@@ -146,6 +178,34 @@ describe("the fresh check a message about fair play asks for", () => {
     expect(await freshCheck(w.sql, w.ann.id, w.now)).toBe(0);
     expect(await queued(w.sql, w.ann.id)).toEqual([]);
   });
+
+  it("nor to a player with an open case or just released, whose games would go ahead of cases already waiting", async () => {
+    for (const status of ["watch", "review", "pool", "released", "cleared"]) {
+      const w = await world();
+      await played(w.sql, w.ann.id, 2, w.now - DAY);
+      await w.sql.run("INSERT INTO fairplay_cases (user_id, status, opened_at, updated_at) VALUES (?, ?, ?, ?)", w.ann.id, status === "released" ? "cleared" : status, w.now, w.now);
+      if (status === "released") await w.sql.run("INSERT INTO fairplay_log (user_id, at, action, by, reason) VALUES (?, ?, 'cleared', 'admin:a', 'released from the engine pool: fine')", w.ann.id, w.now - 1000);
+      expect([status, await freshCheck(w.sql, w.ann.id, w.now)]).toEqual([status, status === "cleared" ? 2 : 0]);
+    }
+  });
+
+  it("a long match read as far as the check goes isn't promised again; one with more to read still is", async () => {
+    const w = await world();
+    const T = Date.UTC(2026, 11, 20, 12);
+    const fen = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+    const moves = Array.from({ length: 20 }, (_, i): FairMove => ({ ply: 14 + 2 * i, fen, move: "a2a3", best: "f1b5", loss: 12, bestExp: 0.55, near: 1, gap: 3, crowd: 40, crowdFound: 24, thinkMs: 6000, away: 0, legal: 27, top: ["f1b5", "f1c4", "d2d4"] }));
+    await recordFairPlay(w.sql, w.ann.id, { lobby: "REAL1", mode: "crowd", moves }, T);
+    // (The engine finds the move played poor, so no case opens.)
+    const poor: DeepSearch = async (_fen, list) => list.map((m) => ({ move: m, expected: m === "a2a3" ? 0.1 : 0.5 }));
+    const seen: [number, boolean][] = [];
+    for (const t of [T, T + 8 * DAY]) {
+      const checks = await freshCheck(w.sql, w.ann.id, t);
+      seen.push([checks, (await deepCheckRun(w.sql, poor, t, { all: true, perRun: 1000 })).searches > 0]);
+    }
+    expect(seen).toEqual([[1, true], [0, false]]);
+    await played(w.sql, w.ann.id, 1, T - DAY);
+    expect(await freshCheck(w.sql, w.ann.id, T + 16 * DAY)).toBe(1);
+  });
 });
 
 describe("our answer", () => {
@@ -178,29 +238,89 @@ describe("our answer", () => {
     expect(await contactById(w.sql, id)).toMatchObject({ status: "open", answer: "Hello" });
   });
 
-  it("a send that failed stays open with the words kept: the same key after no answer, a new one after a refusal", async () => {
+  it("a send that failed stays open with the words kept", async () => {
     const w = await world();
     const id = await add(w.sql, w.now);
-    const send = () => sendAnswer(w.sql, env0, id, "Hello <b>", "admin:a", w.now, w.fetcher);
-    const failing: (() => Response)[] = [() => { throw new Error("no reply"); }, () => new Response("", { status: 502 }), () => new Response("", { status: 422 }), () => new Response("", { status: 409 })];
+    const failing: (() => Response)[] = [() => new Response("", { status: 422 }), () => { throw new Error("no reply"); }, () => new Response("", { status: 502 }), () => new Response("", { status: 409 })];
     for (const f of failing) {
       w.answers(f);
-      expect((await send()).ok).toBe(false);
+      expect((await sendAnswer(w.sql, env0, id, "Hello <b>", "admin:a", w.now, w.fetcher)).ok).toBe(false);
       expect(await contactById(w.sql, id)).toMatchObject({ status: "open", answer: "Hello <b>", sending_at: null });
     }
     expect((await w.admin(`/admin/needs/message/${id}`)).html).toContain("Hello &lt;b&gt;</textarea>");
-    w.answers(() => new Response("{}"));
-    expect((await send()).ok).toBe(true);
-    // (The first try threw before it was noted: the 502 has its key, the 422 too, and each refusal starts another.)
-    const keys = w.mails.map((m) => m.key);
-    expect(keys[0]).toBe(keys[1]);
-    expect(new Set(keys).size).toBe(3);
+  });
+
+  const trying = async (to: Partial<Parameters<typeof saveContact>[1]> = {}) => {
+    const w = await world();
+    const r = resend(w.now);
+    const id = await add(w.sql, w.now, to);
+    const send = (next: typeof r.next, text = "Same words", again = false) => ((r.next = next), sendAnswer(w.sql, env0, id, text, "admin:a", r.now, r.fetcher, again));
+    return { w, r, id, send };
+  };
+
+  it("no reply, then the same words: one email, whatever the tries between them were told", async () => {
+    for (const between of [[], ["lost"], [429], [429, 403]] as ("lost" | number)[][]) {
+      const { r, send } = await trying();
+      expect((await send("lost")).said).toMatch(/don't know if it went out/);
+      for (const next of between) expect((await send(next)).ok).toBe(false);
+      expect((await send("ok")).ok).toBe(true);
+      expect(r.sent).toHaveLength(1);
+    }
+  });
+
+  it("the first try still on its way at the mail service: it says to wait, and the same words are one email", async () => {
+    const { r, send } = await trying();
+    await send("slow");
+    expect((await send("ok")).said).toMatch(/still being sent/);
+    r.finish();
+    expect((await send("ok")).ok).toBe(true);
+    expect(r.sent).toHaveLength(1);
+  });
+
+  it("no reply, and the mail service has forgotten it since: nothing more goes until a person says to send it again", async () => {
+    const { w, r, id, send } = await trying();
+    await send("lost");
+    r.now += CONTACT_FORM.mailKeyMs - 1;
+    expect((await send("lost")).said).toMatch(/won't go out twice/);
+    r.now += DAY;
+    const open = async () => ((await w.sql.run("UPDATE contact_messages SET key_at = ? WHERE id = ?", w.now - DAY, id)), (await w.admin(`/admin/needs/message/${id}`)).html);
+    expect(await send("ok", "New words")).toEqual({ ok: false, said: OLD_TRY });
+    expect((await contactById(w.sql, id))!.answer).toBe("New words");
+    expect(r.sent).toHaveLength(1);
+    const page = await open();
+    expect(page).toContain("An earlier try may have reached them");
+    expect(page).toContain('value="again"');
+    // (Two presses at once: one of them.)
+    const both = await Promise.all([send("ok", "New words", true), send("ok", "New words", true)]);
+    expect(both.filter((x) => x.ok)).toHaveLength(1);
+    expect(r.sent.map((m) => m.text)).toEqual(["Same words", "New words"]);
+  });
+
+  it("a send that never came back counts as a try: days later it warns too", async () => {
+    const { w, r, send } = await trying();
+    void sendAnswer(w.sql, env0, 1, "Same words", "admin:a", w.now, (() => new Promise(() => undefined)) as unknown as typeof fetch);
+    await new Promise((done) => setTimeout(done, 20));
+    r.now += 2 * DAY;
+    expect((await send("ok")).said).toBe(OLD_TRY);
+  });
+
+  it("no reply, then other words or another address: it says an earlier try is there, and sends the new one only when asked again", async () => {
+    const { w, r, send } = await trying({ userId: null });
+    await send("lost");
+    expect((await send("ok", "Other words")).said).toMatch(/already has an earlier try/);
+    expect(r.sent).toHaveLength(1);
+    expect((await send("ok", "Other words")).ok).toBe(true);
+    const id = await add(w.sql, w.now, { userId: w.ann.id, email: null });
+    const to = (next: typeof r.next) => ((r.next = next), sendAnswer(w.sql, env0, id, "One", "admin:a", r.now, r.fetcher));
+    await to("lost");
+    await w.sql.run("UPDATE users SET email = 'ann.new@example.com' WHERE id = ?", w.ann.id);
+    expect((await to("ok")).said).toMatch(/to another address/);
   });
 
   it("spam: closed with no email, and it can be opened again", async () => {
     const w = await world();
     const id = await add(w.sql, w.now);
-    expect((await w.admin(`/admin/needs/message/${id}`, { action: "spam" })).said).toBe("Closed as spam. Nothing was sent.");
+    expect((await w.admin(`/admin/needs/message/${id}`, { action: "spam" })).said).toBe("Closed as spam.");
     expect((await needsYou(w.sql, w.now)).items).toEqual([]);
     expect((await w.admin("/admin/needs/answered")).html).toContain("spam");
     await w.admin(`/admin/needs/message/${id}`, { action: "reopen" });
@@ -266,6 +386,16 @@ describe("Needs you", () => {
     expect((await needsYou(w.sql, w.now)).items.map((i) => i.title)).toEqual(["1 chat report"]);
   });
 
+  it("a parent's message is listed first however many others wait, and the count says there are more", async () => {
+    const w = await world();
+    for (let i = 0; i < NEEDS.perKind; i++) await add(w.sql, w.now - DAY - i, { topic: "other", email: `p${i}@example.com` });
+    const id = await add(w.sql, w.now, { topic: "family", message: "My child" });
+    const { items, cut } = await needsYou(w.sql, w.now);
+    expect([items.length, items[0]!.href, cut]).toEqual([NEEDS.perKind, `/admin/needs/message/${id}`, ["messages"]]);
+    expect(await needsDigest(w.sql, w.now)).toContain("100 or more waiting");
+    expect((await w.admin("/admin/needs")).html).toContain("Needs you (100 or more)");
+  });
+
   it("nothing waiting says so, and the digest has no line", async () => {
     const w = await world();
     expect((await w.admin("/admin/needs")).html).toContain("Nothing needs you right now.");
@@ -322,5 +452,16 @@ describe("what's kept", () => {
     expect(await file()).not.toContain("boss@");
     await deleteAccount(w.sql, (await getUser(w.sql, w.ann.id))!, w.now);
     expect((await w.sql.all<{ id: number }>("SELECT id FROM contact_messages")).map((r) => r.id)).toEqual([other]);
+  });
+
+  it("another account's message that typed this address is neither in the download nor deleted", async () => {
+    const w = await world();
+    const bob = await w.player("bob");
+    await w.sql.run("UPDATE users SET email = NULL, pass_at = 1 WHERE id = ?", bob.id);
+    const his = await add(w.sql, w.now, { userId: bob.id, email: "ann@example.com", message: "Bob's private words" });
+    const ann = (await getUser(w.sql, w.ann.id))!;
+    expect(JSON.stringify((await accountDownload(w.sql, ann, w.now)).contactMessages)).not.toContain("Bob's private words");
+    await deleteAccount(w.sql, ann, w.now);
+    expect(await contactById(w.sql, his)).not.toBeNull();
   });
 });

@@ -6,9 +6,9 @@ import { CONTACT_FORM } from "@chessroyale/core";
 import { d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
 import { adminPage, adminSession, esc, staleAdmin, type AdminEnv } from "./admin.ts";
 import { central } from "./alerts.ts";
-import { answerDraft, contactById, contactDue, markSpam, sendAnswer, topicOf, type AnswerEnv, type ContactMessage } from "./contact.ts";
+import { OLD_TRY, answerDraft, contactById, contactDue, earlierTry, markSpam, sendAnswer, topicOf, type AnswerEnv, type ContactMessage } from "./contact.ts";
 import { caseOf } from "./fairplay.ts";
-import { needsYou, type NeedItem } from "./needs.ts";
+import { howMany, needsYou, type NeedItem } from "./needs.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -51,11 +51,11 @@ export async function handleNeedsAdmin(request: Request, env: AdminEnv & AnswerE
     const by = `admin:${session.user.email!.toLowerCase()}`;
     const action = String(form.get("action") ?? "");
     const said =
-      action === "send"
-        ? (await sendAnswer(sql, env, id, form.get("answer"), by, now, fetcher)).said
+      action === "send" || action === "again"
+        ? (await sendAnswer(sql, env, id, form.get("answer"), by, now, fetcher, action === "again")).said
         : action === "spam" || action === "reopen"
           ? (await markSpam(sql, id, action === "spam", by, now))
-            ? action === "spam" ? "Closed as spam. Nothing was sent." : "Open again."
+            ? action === "spam" ? "Closed as spam." : "Open again."
             : "It's already answered, closed or being sent."
           : "Nothing was changed.";
     return Response.redirect(`${url.origin}/admin/needs/message/${id}?${new URLSearchParams({ said })}`, 303);
@@ -74,7 +74,7 @@ export async function handleNeedsAdmin(request: Request, env: AdminEnv & AnswerE
   const { items, unread, cut } = await needsYou(sql, now);
   return adminPage(
     "Needs you",
-    `<h1>Needs you (${items.length})</h1>${unread.length ? `<p class="card"><b class="banned">Couldn't read: ${esc(unread.join(", "))}.</b> Reload the page. Anything of that kind is missing from the list.</p>` : ""}${needsTable(items, now)}${cut.length ? `<p class="muted">${esc(`Only the oldest are shown of: ${cut.join(", ")}. More come up as you finish them.`)}</p>` : ""}
+    `<h1>Needs you (${howMany(items.length, cut)})</h1>${unread.length ? `<p class="card"><b class="banned">Couldn't read: ${esc(unread.join(", "))}.</b> Reload the page. Anything of that kind is missing from the list.</p>` : ""}${needsTable(items, now)}${cut.length ? `<p class="muted">${esc(`Only the oldest are shown of: ${cut.join(", ")}. More come up as you finish them.`)}</p>` : ""}
 <p><a href="/admin/needs/answered">Answered messages</a></p>`,
     "needs",
   );
@@ -95,13 +95,16 @@ async function messagePage(sql: Sql, m: ContactMessage, said: string | null, now
   const open = m.status === "open";
   const sending = open && m.sending_at !== null && m.sending_at > now - CONTACT_FORM.sendingMs;
   const mine = m.answer ?? answerDraft(m, user?.name ?? null);
+  const earlier = earlierTry(m, now);
+  // (Just tried: the line atop the page says it already.)
+  const tried = said || sending || !earlier ? "" : earlier === "old" ? OLD_TRY : "We don't know if the last try went out. Send the same words again and it won't go out twice.";
   const answer = open
-    ? `<div class="card"><p class="muted">${m.answer ? "Your last words are kept here." : m.topic === "fairplay" ? "Draft: the standard fair play answer. Read it and change what doesn't fit." : "Write your answer between the greeting and our name."} ${to ? `It goes to ${esc(to)}, and a reply comes to support@.` : "There's no address to answer."}</p>
+    ? `<div class="card"><p class="muted">${m.answer ? "Your last words are kept here." : m.topic === "fairplay" ? "Draft: the standard fair play answer. Read it and change what doesn't fit." : "Write your answer between the greeting and our name."} ${to ? `It goes to ${esc(to)}, and a reply comes to support@.` : "There's no address to answer."}</p>${tried ? `<p><b>${esc(tried)}</b></p>` : ""}
 <form method="post"><textarea name="answer" rows="10" maxlength="${CONTACT_FORM.maxAnswer}" aria-label="Answer">${"\n"}${esc(mine)}</textarea>
-<div class="btns"><button class="clear" name="action" value="send" data-confirm="Send this answer by email?"${to && !sending ? "" : " disabled"}>Send to their email</button><button name="action" value="spam" data-confirm="Close it as spam? They get no answer."${sending ? " disabled" : ""}>Close as spam</button></div></form></div>`
+<div class="btns"><button class="clear" name="action" value="${earlier === "old" ? "again" : "send"}" data-confirm="${earlier === "old" ? "They may already have an answer. Send this one too?" : "Send this answer by email?"}"${to && !sending ? "" : " disabled"}>${earlier === "old" ? "Send again" : "Send to their email"}</button><button name="action" value="spam" data-confirm="Close it as spam? They get no answer."${sending ? " disabled" : ""}>Close as spam</button></div></form></div>`
     : m.status === "answered"
       ? `<div class="card said">${esc(m.answer)}</div>`
-      : `<div class="card"><p class="muted">Closed as spam. Nothing was sent.</p><form method="post"><button name="action" value="reopen">Open it again</button></form></div>`;
+      : `<div class="card"><p class="muted">Closed as spam.${m.key_at === null ? " Nothing was sent." : " An earlier try to answer may have reached them."}</p><form method="post"><button name="action" value="reopen">Open it again</button></form></div>`;
   const log: [number, string, string][] = [[m.at, "sent from /contact", "player"]];
   if (m.checks) log.push([m.at, `${plural(m.checks, "game")} sent to the deep check`, "auto"]);
   if (!open && m.done_at) log.push([m.done_at, m.status === "spam" ? "closed as spam" : "answered by email", m.done_by ?? ""]);

@@ -5,7 +5,7 @@
  * `user_id`: the account it was sent from, or NULL when signed out. `email`: the address typed in the form (signed out, or an account with no
  * confirmed email); an account's own address is read when we answer. `status`: "open", "answered" or "spam". `checks`: how many of the
  * player's games the message sent to the deep check. `answer`: ours, kept as typed even when the email failed. `sending_at`: a send on
- * its way; `tries`: sends the mail service refused (each starts a new idempotency key). `done_at`, `done_by`: when it was answered or closed,
+ * its way; `tries`: counts the idempotency keys used up; `key_at`: when the one in use was first sent, NULL when it surely sent nothing. `done_at`, `done_by`: when it was answered or closed,
  * and by whom.
  */
 export const CONTACT_SCHEMA = [
@@ -22,6 +22,7 @@ export const CONTACT_SCHEMA = [
     answer TEXT,
     sending_at INTEGER,
     tries INTEGER NOT NULL DEFAULT 0,
+    key_at INTEGER,
     done_at INTEGER,
     done_by TEXT
   )`,

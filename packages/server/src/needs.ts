@@ -5,7 +5,7 @@
  * To add a kind: write a NeedSource and put it in NEED_SOURCES. It answers what waits now, read from its own tables: nothing is written
  * here, so an item leaves the list when the thing itself is done.
  */
-import { FAIRPLAY, NEEDS } from "@chessroyale/core";
+import { CONTACT_FORM, FAIRPLAY, NEEDS } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { longPooled } from "./admin.ts";
 import { chatReportedPlayers } from "./chat-reports.ts";
@@ -40,8 +40,11 @@ const casePage = (userId: string) => `/admin/fairplay/case/${encodeURIComponent(
 /** Every kind, by its name in plain words (the page says it when one can't be read). */
 export const NEED_SOURCES: Record<string, NeedSource> = {
   messages: async (sql) => {
+    // (What goes first is read first, however many others wait.)
+    const first = CONTACT_FORM.topics.filter((t) => "first" in t).map((t) => t.id);
     const rows = await sql.all<Pick<ContactMessage, "id" | "at" | "topic"> & { user_id: string | null; name: string | null }>(
-      "SELECT m.id, m.at, m.topic, m.user_id, u.name FROM contact_messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.status = 'open' ORDER BY m.at LIMIT ?",
+      "SELECT m.id, m.at, m.topic, m.user_id, u.name FROM contact_messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.status = 'open' ORDER BY m.topic IN (SELECT value FROM json_each(?)) DESC, m.at LIMIT ?",
+      JSON.stringify(first),
       MAX,
     );
     return rows.map((m) => {
@@ -125,11 +128,14 @@ export async function needsYou(sql: Sql, now: number, sources: Record<string, Ne
   return { items, unread, cut };
 }
 
+/** "7", or "104 or more" when a kind has more than the list holds. */
+export const howMany = (n: number, cut: readonly string[]): string => `${n}${cut.length ? " or more" : ""}`;
+
 /** The morning digest's line (alerts.ts): counts only, never a name or a word a player wrote. Null when nothing waits. */
 export async function needsDigest(sql: Sql, now: number): Promise<string | null> {
-  const { items, unread } = await needsYou(sql, now);
+  const { items, unread, cut } = await needsYou(sql, now);
   if (!items.length && !unread.length) return null;
   const late = items.filter((i) => i.due !== null && i.due < now).length;
   const oldest = items.length ? Math.floor((now - Math.min(...items.map((i) => i.at))) / DAY) : 0;
-  return `**Needs you:** ${items.length} waiting${late ? `, ${late} late` : ""}${oldest ? `, the oldest for ${oldest} ${oldest === 1 ? "day" : "days"}` : ""}${unread.length ? `; couldn't read ${unread.join(", ")}` : ""}.`;
+  return `**Needs you:** ${howMany(items.length, cut)} waiting${late ? `, ${late} late` : ""}${oldest ? `, the oldest for ${oldest} ${oldest === 1 ? "day" : "days"}` : ""}${unread.length ? `; couldn't read ${unread.join(", ")}` : ""}.`;
 }
