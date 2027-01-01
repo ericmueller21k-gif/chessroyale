@@ -34,6 +34,8 @@ interface Out {
   cap?: number;
   /** The counted moves of each game that can't bring anybody back by themselves (left out: 8). */
   cut?: number;
+  /** How much of the lock's evidence must come from after each game's first 8 counted moves (left out: 2). */
+  lockLater?: number;
   /** The second or third choice story's own bar (left out: the same). */
   other?: number;
 }
@@ -90,31 +92,26 @@ class Stay {
 }
 
 const e = (games: number, moves: number, bar = 2): Out => ({ games, moves, bar });
+/** The way in, the way out and the lock changed together: back in only when the later moves agree, the lock on nearly every move. */
+const TOGETHER = "together: ";
+const NEW: Out = { ...e(4, 30), later: 3.5, cap: 20, cut: 4 };
 /** Each stay's release; past the last, a person. */
 const LADDERS: Record<string, Out[]> = {
   "today: 10 solid, then a person": [TODAY],
-  "8 games 60 moves, then a person": [e(8, 60)],
-  "3 games 20 moves, then a person": [e(3, 20)],
   "4 games 30 moves, then a person": [e(4, 30)],
-  "4 games 30 moves, 3.5 on later moves, then a person": [{ ...e(4, 30), later: 3.5 }],
-  "4 games 30 moves, never on later moves, then a person": [{ ...e(4, 30), later: Infinity }],
-  "3 games 20 moves, 8 games 60 moves, a person": [e(3, 20), e(8, 60)],
-  "4 games 30 moves, 8 games 60 moves, a person": [e(4, 30), e(8, 60)],
-  "4 games 30 moves, today's, a person": [e(4, 30), TODAY],
-  "4 games 30 moves at 1, 8 games 60 moves, a person": [e(4, 30, 1), e(8, 60)],
+  [`${TOGETHER}4 games 30 moves, 3.5 on later moves, a person after 20 games`]: [NEW],
+  [`${TOGETHER}the same, 3 games 20 moves`]: [{ ...NEW, games: 3, moves: 20 }],
+  [`${TOGETHER}the same, a person after 30 games`]: [{ ...NEW, cap: 30 }],
+  [`${TOGETHER}the same, no limit`]: [{ ...NEW, cap: undefined }],
+  [`${TOGETHER}the same, later from 8`]: [{ ...NEW, cut: 8 }],
+  [`${TOGETHER}the same, the lock with 4 of it after the first 8`]: [{ ...NEW, lockLater: 4 }],
 };
-/** These run once more with the other two changes too: the lock on nearly every move, and the way back in only when the later moves agree. */
-const TOGETHER = "together: ";
-for (const x of ["4 games 30 moves, then a person", "4 games 30 moves, 3.5 on later moves, then a person", "4 games 30 moves, never on later moves, then a person"]) LADDERS[TOGETHER + x] = LADDERS[x]!;
-for (const [x, later] of [["3.5", 3.5], ["never", Infinity]] as [string, number][])
-  for (const cap of [20, 30]) LADDERS[`${TOGETHER}${x} on later moves, a person after ${cap} games`] = [{ ...e(4, 30), later, cap }];
-for (const cut of [4, 6]) LADDERS[`${TOGETHER}3.5 on later moves, a person after 20 games, later from ${cut}`] = [{ ...e(4, 30), later: 3.5, cap: 20, cut }];
 /** What a game's moves after its first 8 counted ones must say by themselves, over the newest games, for a review to stand. */
 const AGREE = 3;
-const GRID: [string, Out][] = [3, 4, 6, 8].flatMap((g) => [20, 30, 40, 60].flatMap((m) => [1, 2].map((b): [string, Out] => [`${g} games, ${m} moves, ${b} toward a person`, e(g, m, b)])));
+const GRID: [string, Out][] = [3, 4, 6].flatMap((g) => [20, 30].flatMap((m) => [2].map((b): [string, Out] => [`${g} games, ${m} moves, ${b} toward a person`, e(g, m, b)])));
 const LOCKS: [string, (s: Stay) => number][] = [
-  ...[2, 1.5, 1.25, 1].map((t): [string, (s: Stay) => number] => [`the shipped lock at ${t} times`, (s) => s.lockAt(t)]),
-  ...[3, 4].flatMap((g) => [8, 12, 16, 20].map((b): [string, (s: Stay) => number] => [`nearly every move, ${b}, ${g}+ games`, (s) => s.nearlyAt(b, g)])),
+  ...[2].map((t): [string, (s: Stay) => number] => [`the shipped lock at ${t} times`, (s) => s.lockAt(t)]),
+  ...[3].flatMap((g) => [12].map((b): [string, (s: Stay) => number] => [`nearly every move, ${b}, ${g}+ games`, (s) => s.nearlyAt(b, g)])),
   ...([[4, 4], [4, 8], [8, 2], [8, 4], [8, 8]] as [4 | 8, number][]).map(([a, l]): [string, (s: Stay) => number] => [`nearly every move, 12, 3+ games, ${l} of it after the first ${a}`, (s) => s.nearlyAt(12, 3, a, l)]),
 ];
 
@@ -153,14 +150,14 @@ class Watched {
 }
 /** A player's nth stay in the pool and nth time out of it: the same games whatever the ladder, so the ladders differ only by their rules. */
 class Life {
-  private readonly stays: { s: Stay; lock: Watched; nearly: number }[] = [];
+  private readonly stays: { s: Stay; lock: Watched; nearly: Record<number, number> }[] = [];
   private readonly outs: { ds: Drawn[]; back: Watched; guarded: Record<number, Watched> }[] = [];
   constructor(private readonly draw: (inPool: boolean) => Drawn) {}
   stay(n: number) {
     return (this.stays[n] ??= (() => {
       const gs = Array.from({ length: LIFE }, (_, t) => stamped(this.draw(true).game, t));
       const s = new Stay(gs);
-      return { s, lock: new Watched(gs, LOCK), nearly: s.nearlyAt(12, 3, 8, 2) };
+      return { s, lock: new Watched(gs, LOCK), nearly: { 2: s.nearlyAt(12, 3, 8, 2), 4: s.nearlyAt(12, 3, 8, 4) } };
     })());
   }
   out(n: number) {
@@ -179,7 +176,7 @@ class Life {
       let k = 1;
       // (The lock over this stay, as the pool reads it: before the release.)
       for (; k <= LIFE - t; k++) {
-        if ((together ? nearly : lock.by(k)) === k) return { ...r, inside: r.inside + k, person: t + k };
+        if ((together ? nearly[rule.lockLater ?? 2]! : lock.by(k)) === k) return { ...r, inside: r.inside + k, person: t + k };
         if (s.released(rule, k)) break;
         if (k === rule.cap) return { ...r, inside: r.inside + k, person: t + k };
       }
