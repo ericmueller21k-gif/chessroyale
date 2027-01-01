@@ -37,10 +37,15 @@
  *    august.json. 6 and 8 prepared moves were added to the table after that (the ideas lane: 2 and 4 can't fail); they have no pass mark.
  *
  * VERDICT ON `added` (01:23 UTC, July's held-out half, 267 honest people at 10 games, read frozen): FAILED. 5 points over refit 5+ (-17 to 10).
- * WRITTEN BEFORE ITS RESULT WAS SEEN (Jan 1, 01:28 UTC), one more try: `two keys`. In both months `refit` found at least as much as the sums but
+ * WRITTEN BEFORE ITS RESULT WAS SEEN (Jan 1, about 01:25 UTC), one more try: `two keys`. In both months `refit` found at least as much as the sums but
  *    takes an opening for an engine. August sets its key and bar; the verdict is on October's players (and the edge lane's, if they can be
  *    read), frozen. It passes if it finds more of the faint kinds than refit 5+ with the range above 0 at 10 or at 20 games, and with 2 and
  *    with 4 prepared moves no more than three times as many honest people are over as with none. Nothing else is tried on these people.
+ * VERDICT ON `two keys` (02:26 UTC, this lane's 70 honest people of October, read frozen; 58 with 20 games, engine users on 18 of those):
+ *    FAILED. Against refit 5+ it finds -2 points (-8 to 5) at 10 games and 11 (-2 to 20) at 20. With 2 and with 4 prepared moves 8 of 70 honest
+ *    people are over at 10 games and 7 of 58 at 20, against 1 with none. With a flat "which good move" table: 3 (0 to 18) and 13 (1 to 20), and
+ *    6 of 70 and 11 of 58 over, so the prepared moves fail it there too. `added` fails again on these people: -9 (-13 to 2) and 18 (-18 to 22).
+ *    (Read at 02:24 with 68 of the 70, the last shard still judging, and once more with all: the same verdict both times.)
  *
  *   npx tsx packages/sim/scripts/anticheat-sum/sum.ts <rows file> [more files]     (N=5,10,20 DRAWS=2 OVER=0.01 FREEZE=<file> FROZEN=<file,file>)
  */
