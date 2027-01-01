@@ -47,7 +47,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     old (the delta review's D1). Or the newest `release.long.games` (10) deep-checked games of `long.minCounted` (12) counted moves or more, below
     watch together, whatever the sums say (the rule before Jan 2027; here a game the deep check gave up on is passed over). Nothing is decided while a game waits for prices or the deep check,
     or has ended and isn't settled (`release.settleHours`, 48 for each game: the schedule settles it by 24 h and reads the player again).
-    `release.odds` (**off** until its one test on unread people passes: `anticheat-real/WAY-OUT-PASS.md`): or the two-game rule's reading of
+    `release.odds` (on since Jan 1, 2027: [why](../decisions/2027-01-01-way-out-faster.md)): or the two-game rule's reading of
     them (`poolOdds`: won positions too), 4 games, 15 counted moves, 7 to 1, no game leaning to an engine or
     with a number missing (`unread`); in practice 5 games at the least. Known limit: five short
     games thrown with a plain mistake each pass it too; nobody is told they're pooled, and a second pooling goes to a person.
@@ -528,8 +528,19 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       2400, past Maia's range). Both readings together: about 4 per 1,000 wrongly over 100 games, 9 to 10 for the hard kinds.
       It keeps mixers in the pool: of those on any of the top 3, 1.6% are let out within 40 games (9.2% with the first reading alone); only the 2nd
       or 3rd, 12% (64%). People on their own moves get out as before (`two-games-mix-pool.ts`).
-      **How soon a wrongly moved player gets out:** expect about 1 in 4 within 10 pool games and 4 in 10 within 20 (the pool simulation, 22 of 97 and
-      35 of 86, wrongly pooled players only); the 77% and 95% in `two-games-mix-pool.txt` are everybody, most of whom would never be pooled.
+      **How soon a wrongly moved player gets out:** the one test on 211 people nobody had tuned on (`anticheat-real/WAY-OUT-PASS.md`; all 28 lines passed):
+
+      | Out within 10 / 20 pool games | Before `release.odds` | With it |
+      |---|---|---|
+      | Everybody | 83 / 97% | 97 / 99% |
+      | The tenth likeliest to be moved by mistake (21 people) | 79 / 95% | 95 / 100% |
+      | That tenth, on half-length games | 62 / 89% | 76 / 93% |
+      | An engine on 3 moves in 10 | 15 / 47% | 27 / 54% |
+      | The best move in their first 8 moves alone | 1 / 19% | 8 / 22% |
+      | Any of the top 3; the best move always | 0.2 / 0.5%; 0 / 0% | the same |
+
+      Of its people 2 are improvers, and nobody is prepared or titled. The pool simulation's made-up players got out slower before it (22 of 97 within 10, 35 of 86
+      within 20) and haven't been run with it.
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.
     - **Past Maia's range** (`above`): every run of their games there in a row (a short game between two others passed over), their

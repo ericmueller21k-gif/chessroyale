@@ -4,6 +4,10 @@
 changed one line since (below), before anybody opened the people. No other number changes.** The run is
 `way-out-unseen.ts`, and it reads the 246 people once.
 
+**The answer (Jan 1, 2027): it passed, all 28 lines, on the one read.** 211 of the 246 counted, 21 of them the likeliest tenth, with no gaps. The
+changed line got 0.00 points over today's, and the old "nobody" would have passed too. The whole table is `way-out-246.txt`. It is never run on
+them again. `release.odds` has been on since.
+
 ## The option, frozen
 "b4" in `release-options.ts`, `three(2, 4, 15, "third", -1)`, beside today's release, which still lets out everybody it lets out now.
 Pool games are read as the two-game rule reads them (won positions, the exact move, both readings, the worse one counting). A player is let

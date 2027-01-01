@@ -244,8 +244,8 @@ describe("a pooled player's pool games", () => {
   });
 });
 
-describe("the release by the two-game rule's reading (release.odds: off until its one test on unread people passes)", () => {
-  const on = { ...s, release: { ...R, odds: { ...R.odds, on: true } } } as typeof s;
+describe("the release by the two-game rule's reading (release.odds)", () => {
+  const off = { ...s, release: { ...R, odds: { ...R.odds, on: false } } } as typeof s;
   const o = R.odds;
   /** A person's own first choice, the judge's fourth; and the judge's first, which a person at the level plays 1 time in 10. */
   const own: Partial<DuelMove> = { rank: 4, place: 3, ties: 1, loss: 3, humanPlayed: 0.5, ...plain };
@@ -254,13 +254,13 @@ describe("the release by the two-game rule's reading (release.odds: off until it
   /** (A clean game says at most this much against somebody who cheats in `engine.some` of theirs, so a few games more than `games` may be needed.) */
   const need = Math.max(o.games, Math.ceil(o.evidence / -Math.log(1 - R.engine.some)));
   const some = (n: number, each = 5) => Array.from({ length: n }, (_, k) => g(k, each, own));
-  const at = (games: DuelGameInput[], settings = on, pricing = 0, pool: Parameters<typeof poolRead>[3] = pooled) => poolRead(games, 1500, NOW, pool, pricing, settings);
+  const at = (games: DuelGameInput[], settings = s, pricing = 0, pool: Parameters<typeof poolRead>[3] = pooled) => poolRead(games, 1500, NOW, pool, pricing, settings);
 
-  it("is off, and off it changes nothing", () => {
-    expect(o.on).toBe(false);
-    expect(at(some(need), s).action).toBe("none");
+  it("is on; off, the same games wait for the other rule's counted moves", () => {
+    expect(o.on).toBe(true);
+    expect(at(some(need), off).action).toBe("none");
   });
-  it("lets a person out on fewer counted moves than today's rule, but never under its own games or counted moves", () => {
+  it("lets a person out on fewer counted moves than the other rule, but never under its own games or counted moves", () => {
     expect(need * 5).toBeLessThan(R.moves);
     expect(at(some(need))).toMatchObject({ action: "release", why: expect.stringMatching(/games-in-a-row/) });
     expect(at(some(need - 1)).action).toBe("none");
@@ -284,11 +284,11 @@ describe("the release by the two-game rule's reading (release.odds: off until it
   it("still waits for the deep check and for prices, and never for a second pooling or the crowd's", () => {
     const games = some(need);
     expect(at([{ ...games[0]!, deep: undefined, deepWait: true }, ...games.slice(1)]).action).toBe("none");
-    expect(at(games, on, 1).action).toBe("none");
-    expect(at(games, on, 0, { ...pooled, again: true }).action).toBe("none");
-    expect(at(games, on, 0, { ...pooled, mode: "crowd" }).action).toBe("none");
-    expect(at(games, on, 0, { ...pooled, mode: null }).action).toBe("none");
-    expect(at(games, on, 0, { ...pooled, locked: true }).action).toBe("none");
+    expect(at(games, s, 1).action).toBe("none");
+    expect(at(games, s, 0, { ...pooled, again: true }).action).toBe("none");
+    expect(at(games, s, 0, { ...pooled, mode: "crowd" }).action).toBe("none");
+    expect(at(games, s, 0, { ...pooled, mode: null }).action).toBe("none");
+    expect(at(games, s, 0, { ...pooled, locked: true }).action).toBe("none");
   });
   it("a game with a move whose number is missing holds it: no price, no place, or only its won positions unpriced (the review's finding 1)", () => {
     const games = some(need);
@@ -300,13 +300,13 @@ describe("the release by the two-game rule's reading (release.odds: off until it
       expect(poolOdds([...games, x]).unread).toBe(1);
       expect(at([...games, x]).why).not.toMatch(/games-in-a-row/);
     }
-    // (Today's rule still lets them out beside a game that never gets its number, so it holds nobody for good.)
+    // (The other rule still lets them out beside a game that never gets its number, so it holds nobody for good.)
     const never = gone((m) => ({ ...m, human: undefined, humanPlayed: undefined }));
     expect(at([...clean(ENOUGH), { ...never, deep: undefined }]).action).toBe("release");
     // (A lost position and a forced move are never read, so nothing is missing there.)
     expect(poolOdds([...games, { ...full, moves: [...full.moves, { ...won[0]!, bestExp: 0.02 }, { ...won[1]!, legal: 1 }] }]).unread).toBe(0);
   });
-  it("lets out everybody today's rule does, at the same game", () => {
-    for (let n = 1; n <= ENOUGH; n++) if (poolRead(clean(n), 1500, NOW, pooled).action === "release") expect(at(clean(n)).action).toBe("release");
+  it("lets out everybody the other rule does, at the same game", () => {
+    for (let n = 1; n <= ENOUGH; n++) if (at(clean(n), off).action === "release") expect(at(clean(n)).action).toBe("release");
   });
 });

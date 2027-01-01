@@ -74,7 +74,7 @@ export function poolSays(games: readonly DuelGameInput[], after = 0, s: AntiChea
  * What some games say as the two-game rule reads them (duel-odds.ts; `release.odds`), by both its fits, the worse one counting. `person`: the
  * person over the likeliest of three engine users: on every move, on `release.engine.share` of them, and on every move of
  * `release.engine.some` of the games. `most`: the game nearest an engine's. `games`: those it reads; `counted`: their counted, priced moves.
- * `unread`: games with a move whose number is missing, which could hide an engine's game, so one holds this release (not today's).
+ * `unread`: games with a move whose number is missing, which could hide an engine's game, so one holds this release (not the other).
  */
 export interface PoolOdds {
   games: number;
