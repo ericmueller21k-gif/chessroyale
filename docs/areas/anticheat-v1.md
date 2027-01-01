@@ -45,7 +45,7 @@ moved. Together they move about 4 honest people in 1,000 by mistake over 100 gam
 - **Weak or old engines, and an engine on a few moves a game,** are caught much less often. Someone who mixes choices is seldom locked.
 - **Short, one-sided games say little:** 1 to 3 moves each for the lock and the way out. So getting out takes time: in simulated pool games 22 of
   97 honest players were out within 10 games, 35 of 86 within 20 (when a person looks) and 65 of 72 within 40.
-- **An honest player can be noticed** after about 1 game in 150. It costs them at most the longer search.
+- **An honest player can be noticed** after about 1 game in 130 (both readings together), mostly games where few of their moves can be read.
 - **The Weekly Cup** pairs moved players with everyone, and a friend can see that a moved player is missing from the leaderboard.
 
 ## Which modes have what
