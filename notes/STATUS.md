@@ -17,6 +17,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, ~01:45Z. Eric, on fair play's fitted numbers staying out of the public repo: "We can put it anywhere. Like, I thought that I've said that a million times. Like, we don't have a choice."** So the Readers' fitted numbers go in the settings file: no server secret. Told J1, ideas, crowd. Don't bring up keeping fair play's numbers private again. (Keys, passwords, real names and player emails still never.)
+  - People helper: the crowd's extra reading is frozen by fingerprint; it's scored only once the director holds the file and it matches.
+  - Judges: fix the review's 1, 2 and 4, then the exact re-run, then a last look.
+  - Counting opponents who stayed: built, waits for #2003, then its own review. The patch is in the helper's message eb51d3f5.
 - **Jan 1, 01:40Z.** Main ec2607d7d (#1995 merged on its own green). #1997 conflicts with it (uci.ts): session_01JuCWRw4sDP5AffUKfTMS5u merges main and pushes.
   - **THE OPENING CHECK (Eric, 01:30 to 01:38Z), brief notes/briefs/opening-check.md:** O1 session_01JuCWRvw8doRqoRv6uGwf2j (claude/opening-check-honest), O2 session_01JuCWRunJJ1aj2nCnRY216b (claude/opening-check-weaker), O3 session_01JuCWRtc7qDU2HwmiyXSkFC (claude/opening-check-play). Weight: own moves of this game first, then own proven openings, then popular ones. Low ranks: both have it on; from about Radiant (2200): one is enough, the other told before the game. Then a tutorial step with real numbers. Meant for the person with a second monitor, not for programs that play by themselves.
   - #2005 opened: the two checks to play against a bot, with the bench (claude/opt-in-checks 32f6c17db). On green: merge, live look at /bench, send Eric the link hunchess.com/bench ("Try an extra check", bottom of the page).
