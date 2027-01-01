@@ -345,8 +345,9 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
     </>
   );
   const theirName = snap.players[them].name;
-  const rows = useMoveRows(snap.moves);
   const check = snap.check;
+  // (An extra check's opening has moves of its own.)
+  const rows = useMoveRows(check?.moves ?? snap.moves);
   const side = (c: Color) => ({ p: snap.players[c], c, you: c === you, ranked: !snap.town && !snap.bot, ms: clockAt(snap, c, now), running: snap.running && toMove === c && !over, clockShownNow: set, taken: taken[c], check: check && check.seconds[c] });
   const offered = !over && snap.drawOffer === them;
   // (A dropped socket, or your move waiting on the server (F04, Dec 17): the status line says so in its own place, so nothing moves; the

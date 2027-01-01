@@ -2,6 +2,7 @@ import { EXTRA_CHECKS as E } from "@chessroyale/core";
 import { START_FEN, applyMove, type MoveScore } from "@chessroyale/chess";
 import { other, type Color } from "@chessroyale/chess/duel";
 import type { DuelCheckView } from "./checks.ts";
+import { fenOf, plain, type OpeningSpot } from "./checks-openings.ts";
 import type { BotDuel } from "./duel.ts";
 
 /**
@@ -10,10 +11,15 @@ import type { BotDuel } from "./duel.ts";
  * game that answers by itself. The screen never says which move number it is: that would tell somebody where to look it up.
  */
 export interface CheckSettings {
-  kind: "jump" | "back";
+  kind: "jump" | "back" | "open";
   back: number;
   spots: number;
   spotSeconds: number;
+  openings: number;
+  openMoves: number;
+  openSeconds: number;
+  /** The opening's name is shown. */
+  named: boolean;
   fast: number;
   fastSeconds: number;
   /** It comes by itself from a random one of these moves of yours (null: only when asked for), so many times in the game. */
@@ -21,11 +27,13 @@ export interface CheckSettings {
   times: number;
   startMs: readonly [number, number];
 }
-export const CHECK_TRY: CheckSettings = { kind: "jump", back: E.back, spots: E.spots, spotSeconds: E.spotSeconds, fast: E.fast, fastSeconds: E.fastSeconds, from: E.tryMoves, times: 1, startMs: E.startMs };
+export const CHECK_TRY: CheckSettings = { kind: "jump", back: E.back, spots: E.spots, spotSeconds: E.spotSeconds, openings: E.openings, openMoves: E.openMoves, openSeconds: E.openSeconds, named: true, fast: E.fast, fastSeconds: E.fastSeconds, from: E.tryMoves, times: 1, startMs: E.startMs };
 
 /** What a check needs of a game: the bot game's (duel.ts). */
 export type CheckGame = Pick<BotDuel, "snapshot" | "subscribe" | "move" | "hold" | "release">;
 export type CheckEvent = (kind: string, data: Record<string, number | string | boolean>) => void;
+/** The openings to ask in this game (checks-openings.ts `pickSpots`), none of them one of `used`. */
+export type CheckOpenings = (used: ReadonlySet<string>) => readonly OpeningSpot[];
 /** The engine's best moves in a position, best first. */
 export type CheckLook = (fen: string) => Promise<MoveScore[]>;
 
@@ -40,8 +48,16 @@ export class DuelChecks {
   /** The position shown, by how many of the game's moves lead there. */
   private ply = 0;
   private result: ("done" | "missed")[] = [];
-  /** Playing back: a different move just made, the right one is played for you in a moment. */
+  /** Playing back, or an opening: a different move just made, the right one is played for you in a moment. */
   private wrong = false;
+  /** An opening: the move just made is known too, but nothing after it is, so the usual one is played. */
+  private aside = false;
+  /** The openings asked, which one is on, and the moves and the position on its board. */
+  private lines: readonly OpeningSpot[] = [];
+  private lineNo = 0;
+  private line: string[] = [];
+  private lineFen = START_FEN;
+  private readonly asked = new Set<string>();
   /** The jump's spots (the ply of your move in each), and how far the one on now is: the position, their move, yours played. */
   private at: number[] = [];
   private spotAt: "still" | "asked" | "played" = "still";
@@ -73,6 +89,7 @@ export class DuelChecks {
     private readonly event: CheckEvent = () => undefined,
     private readonly look: CheckLook = ownLook,
     private readonly spots: readonly number[] | null = null,
+    private readonly openings: CheckOpenings = () => [],
   ) {
     this.you = game.snapshot().you!;
     if (set.from) this.from = Math.round(rnd(set.from));
@@ -134,7 +151,7 @@ export class DuelChecks {
     const s = this.game.snapshot();
     if (this.step || this.due || s.end || s.phase !== "play") return false;
     if (Math.min(s.clocks.w, s.clocks.b) < E.minClockMs) return false;
-    return this.set.kind === "back" ? s.moves.length >= 2 * E.spotFrom : (this.spots ?? this.choices()).length >= this.set.spots;
+    return this.set.kind !== "jump" ? s.moves.length >= 2 * E.spotFrom : (this.spots ?? this.choices()).length >= this.set.spots;
   }
 
   /** Asks for a check: it begins a moment into your turn. False: not possible yet. */
@@ -177,14 +194,16 @@ export class DuelChecks {
     this.due = false;
     this.missed = 0;
     clearTimeout(this.beat);
-    [this.result, this.fastDone, this.wrong, this.answered] = [[], 0, false, null];
-    this.at = this.spots ? [...this.spots] : this.choices().sort(() => Math.random() - 0.5).slice(0, this.set.spots);
+    [this.result, this.fastDone, this.wrong, this.aside, this.answered] = [[], 0, false, false, null];
+    this.lines = this.set.kind === "open" ? this.openings(this.asked) : [];
+    for (const l of this.lines) this.asked.add(l.name);
+    this.at = this.set.kind !== "jump" ? [] : this.spots ? [...this.spots] : this.choices().sort(() => Math.random() - 0.5).slice(0, this.set.spots);
     for (const p of this.at) this.used.add(p);
     this.ply = ply;
     this.game.hold();
-    this.event("check", { check: this.set.kind, ply, spotSeconds: this.set.spotSeconds, back: this.set.back, fast: this.set.fast, fastSeconds: this.set.fastSeconds });
+    this.event("check", { check: this.set.kind, ply, spotSeconds: this.set.spotSeconds, back: this.set.back, openMoves: this.set.openMoves, openSeconds: this.set.openSeconds, named: this.set.named, fast: this.set.fast, fastSeconds: this.set.fastSeconds });
     this.go("notice");
-    this.next(E.noticeMs, () => (this.set.kind === "jump" ? this.jump(0) : this.playBack()));
+    this.next(E.noticeMs, () => (this.set.kind === "jump" ? this.jump(0) : this.set.kind === "open" ? this.opening(0) : this.playBack()));
   }
 
   // ---------------- Jump around ----------------
@@ -258,6 +277,69 @@ export class DuelChecks {
     if (this.ply < this.fens.length - 1) this.next(E.outMs, () => this.outOfTime());
   }
 
+  // ---------------- Openings ----------------
+
+  private opening(i: number) {
+    const spot = this.lines[i];
+    if (!spot) return this.allBack();
+    this.lineNo = i;
+    this.line = [...spot.moves];
+    this.lineFen = fenOf(this.line);
+    this.result = [];
+    this.spotAt = "still";
+    this.go("open");
+    this.next(E.stillMs, () => {
+      this.spotAt = "asked";
+      this.moveAt = Date.now();
+      this.go("open");
+      this.within(this.set.openSeconds, () => this.openingOut());
+    });
+  }
+
+  private openingEvent(move: string | null): { known: boolean; usual: string } {
+    const spot = this.lines[this.lineNo]!;
+    const moves = spot.next(this.lineFen);
+    const [usual] = moves as [string];
+    const known = !!move && moves.includes(move);
+    this.event("open", {
+      n: this.lineNo + 1, step: this.result.length + 1, name: spot.name, own: spot.own, seen: spot.seen, ply: this.line.length, was: usual, played: move ?? "", out: !move, same: move === usual, known,
+      choices: moves.length, plain: plain(this.line, usual), ms: Date.now() - this.moveAt,
+    });
+    return { known, usual };
+  }
+
+  private openingMove(move: string) {
+    const { known, usual } = this.openingEvent(move);
+    const lastOne = this.result.length + 1 === this.set.openMoves;
+    if (known && (lastOne || move === usual || this.lines[this.lineNo]!.next(applyMove(this.lineFen, move)).length)) return this.openingOn(move, "done");
+    [this.wrong, this.aside] = [!known, known];
+    this.tell();
+    this.next(E.wrongMs, () => this.openingOn(usual, known ? "done" : "missed"));
+  }
+
+  /** This move is played on the opening's board. */
+  private openingOn(move: string, how: "done" | "missed") {
+    this.result = [...this.result, how];
+    this.wrong = this.aside = false;
+    this.line.push(move);
+    this.lineFen = applyMove(this.lineFen, move);
+    this.moveAt = Date.now();
+    this.tell();
+    if (this.result.length < this.set.openMoves) return;
+    clearTimeout(this.limit);
+    this.next(E.openLandMs, () => this.opening(this.lineNo + 1));
+  }
+
+  /** Out of time: the rest play themselves. */
+  private openingOut() {
+    if (this.step !== "open" || this.result.length >= this.set.openMoves) return;
+    const answered = this.wrong || this.aside;
+    const { usual } = answered ? { usual: this.lines[this.lineNo]!.next(this.lineFen)[0]! } : this.openingEvent(null);
+    this.spotAt = "played";
+    this.openingOn(usual, this.aside ? "done" : "missed");
+    if (this.result.length < this.set.openMoves) this.next(E.outMs, () => this.openingOut());
+  }
+
   // ---------------- Back in the real game: the fast moves ----------------
 
   private allBack() {
@@ -308,6 +390,8 @@ export class DuelChecks {
         this.tell();
         this.next(E.wrongMs, () => this.replay("missed"));
       }
+    } else if (this.step === "open" && this.spotAt === "asked" && !this.wrong && !this.aside && this.result.length < this.set.openMoves) {
+      this.openingMove(uci);
     } else if (this.step === "fast" && this.fens.length - 1 === this.ply) {
       const ms = Date.now() - this.since;
       const n = this.fastDone + 1;
@@ -337,36 +421,44 @@ export class DuelChecks {
     if (!step || step === "done") return undefined;
     const s = this.game.snapshot();
     const last = this.fens.length - 1;
-    const ply = step === "fast" ? last : this.ply;
+    const open = step === "open" ? this.lines[this.lineNo]! : null;
+    const ply = step === "fast" ? last : open ? this.line.length : this.ply;
     const toMove: Color = ply % 2 ? "b" : "w";
     const left = (seconds: number) => Math.max(0, seconds - (now - this.since) / 1000);
     const asked = step === "jump" && this.spotAt === "asked";
     const live = step === "fastNotice" || step === "fast";
-    const replaying = step === "back" && !this.wrong && ply < last;
+    const replaying = (step === "back" && !this.wrong && ply < last) || (!!open && this.spotAt === "asked" && !this.wrong && !this.aside && result.length < set.openMoves);
     const mine = step === "fast" && toMove === you;
-    const secs = asked ? left(set.spotSeconds) : step === "back" ? left(this.backSeconds) : step === "fast" ? left(set.fastSeconds) : null;
+    const secs = open ? (this.spotAt === "asked" ? left(set.openSeconds) : this.spotAt === "played" ? 0 : set.openSeconds) : asked ? left(set.spotSeconds) : step === "back" ? left(this.backSeconds) : step === "fast" ? left(set.fastSeconds) : null;
     const seconds = { w: null, b: null } as DuelCheckView["seconds"];
-    if (asked || step === "back" || mine) seconds[you] = secs;
+    if (asked || step === "back" || open || mine) seconds[you] = secs;
     else if (step === "fast") seconds[other(you)] = secs;
     const answered = step === "jump" ? this.answered : null;
     const fast = WORD[set.fast]!;
     return {
       step,
       count: step === "notice" ? Math.max(1, Math.ceil(left(E.noticeMs / 1000))) : null,
-      earlier: step === "back" || step === "jump",
-      fen: answered?.fen ?? (step === "wait" ? this.fens[last]! : this.fens[ply]!),
-      lastMove: answered?.move ?? (asked ? s.moves[ply - 1]! : step === "fast" && ply > 0 && (this.fastDone || !mine) ? s.moves.at(-1)! : null),
+      earlier: step === "back" || step === "jump" || !!open,
+      ...(open ? { moves: [...this.line] } : {}),
+      fen: open ? this.lineFen : answered?.fen ?? (step === "wait" ? this.fens[last]! : this.fens[ply]!),
+      lastMove: open ? this.line.at(-1)! : answered?.move ?? (asked ? s.moves[ply - 1]! : step === "fast" && ply > 0 && (this.fastDone || !mine) ? s.moves.at(-1)! : null),
       ply,
       yours: asked || replaying || mine,
       seconds,
-      line: step === "jump" ? "An earlier position" : step === "back" ? (this.wrong ? "Not that one" : ply < last ? `${toMove === "w" ? "White" : "Black"}'s move` : "All done") : step === "fast" ? (mine ? "Your move" : "Their move") : "Clocks stopped",
-      title: live ? "Fast moves" : set.kind === "jump" ? "Jump around" : "Play it back",
+      line: step === "jump" ? "An earlier position" : this.aside ? "That works too" : step === "back" || open ? (this.wrong ? "Not that one" : (open ? result.length < set.openMoves : ply < last) ? `${toMove === "w" ? "White" : "Black"}'s move` : "All done") : step === "fast" ? (mine ? "Your move" : "Their move") : "Clocks stopped",
+      title: live ? "Fast moves" : open && set.named ? open.name : set.kind === "open" ? "Openings" : set.kind === "jump" ? "Jump around" : "Play it back",
       words: live
         ? `${fast[0]!.toUpperCase()}${fast.slice(1)} fast moves each, with ${WORD[set.fastSeconds]} seconds for each.`
         : step === "wait"
           ? `Waiting for ${s.players[other(you)].name}…`
           : step === "jump"
             ? "Play the move you played here."
+            : set.kind === "open" && !open
+              ? `You'll see ${WORD[set.openings]} openings. Play the next ${WORD[set.openMoves]} moves of each, for both sides.`
+            : this.aside
+              ? "We'll play the most common move and go on."
+            : open && !this.wrong
+              ? `Opening ${this.lineNo + 1} of ${this.lines.length}. Play the next ${WORD[set.openMoves]} moves, for both sides.`
             : set.kind === "jump"
               ? `The board jumps to ${WORD[set.spots]} earlier positions. Play your own moves again.`
               : this.wrong
@@ -374,7 +466,7 @@ export class DuelChecks {
                 : `Play the last ${WORD[set.back]} moves again, for both sides.`,
       steps: live
         ? Array.from({ length: set.fast }, (_, i) => (i < this.fastDone ? "done" : mine && i === this.fastDone ? "now" : "next"))
-        : Array.from({ length: set.kind === "jump" ? set.spots : set.back }, (_, i) => result[i] ?? (this.step !== "notice" && i === result.length ? "now" : "next")),
+        : Array.from({ length: set.kind === "jump" ? set.spots : set.kind === "open" ? set.openMoves : set.back }, (_, i) => result[i] ?? (this.step !== "notice" && i === result.length ? "now" : "next")),
     };
   }
 }

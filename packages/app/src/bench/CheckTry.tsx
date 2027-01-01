@@ -1,10 +1,14 @@
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { EXTRA_CHECKS as E } from "@chessroyale/core";
 import { account } from "../account.ts";
-import { CHECK_TRY, DuelChecks, type CheckEvent, type CheckSettings } from "../checks-run.ts";
+import type { Opening } from "@chessroyale/chess";
+import { ownSpots, pickSpots, type PastGame } from "../checks-openings.ts";
+import { CHECK_TRY, DuelChecks, type CheckEvent, type CheckOpenings, type CheckSettings } from "../checks-run.ts";
 import { DuelScreen } from "../components/DuelScreen.tsx";
 import { GameFrame, type FrontNav } from "../components/FrontMenu.tsx";
 import { BotDuel, type DuelSnapshot } from "../duel.ts";
+import { loadOpenings } from "../solo.ts";
 import { Pick } from "./Bench.tsx";
 
 /**
@@ -20,18 +24,29 @@ interface Try {
 const KEY = "hunchess.bench.checks";
 /** Games kept, the newest. */
 const KEPT = 40;
+/** The openings of your games here, so that a check can ask your own (never in the copied times). */
+const GAMES_KEY = "hunchess.bench.games";
+const GAMES_KEPT = 100;
 
 /** The practice bot's game with the check over it: a move goes to the check while one is on. */
 export class CheckDuel extends BotDuel {
   private check: DuelChecks;
 
-  constructor(rating: number, set: CheckSettings, event: CheckEvent) {
+  constructor(rating: number, set: CheckSettings, event: CheckEvent, openings: (game: PastGame, used: ReadonlySet<string>) => ReturnType<CheckOpenings>) {
     super(rating, null, { you: Math.random() < 0.5 ? "w" : "b", control: "blitz-rapid" });
     this.check = new DuelChecks(
       { snapshot: () => super.snapshot(), subscribe: (f) => super.subscribe(f), move: (m) => super.move(m), hold: (think) => this.hold(think), release: (cost, floor) => this.release(cost, floor) },
       set,
       event,
+      undefined,
+      null,
+      (used) => openings(this.past(), used),
     );
+  }
+
+  past(): PastGame {
+    const s = super.snapshot();
+    return { you: s.you, moves: s.moves };
   }
 
   override snapshot(): DuelSnapshot {
@@ -54,56 +69,68 @@ export class CheckDuel extends BotDuel {
   }
 }
 
-function load(): Try[] {
+function load<T>(key: string, ok: (x: T) => boolean): T[] {
   try {
-    const kept = JSON.parse(localStorage.getItem(KEY) ?? "[]") as Try[];
-    return Array.isArray(kept) ? kept.filter((k) => Array.isArray(k?.lines)) : [];
+    const kept = JSON.parse(localStorage.getItem(key) ?? "[]") as T[];
+    return Array.isArray(kept) ? kept.filter((k) => k && ok(k)) : [];
   } catch {
     return [];
   }
 }
-function keep(tries: Try[]): void {
+function keep(key: string, list: readonly unknown[]): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(tries));
+    localStorage.setItem(key, JSON.stringify(list));
   } catch {
     /* No storage: it lasts as long as the page. */
   }
 }
 
+const WORD = ["", "one", "two", "three", "four", "five"];
 const two = (a: string, b: string) => [["a", a], ["b", b]] as const;
-const STEP: Record<string, string> = { spot: "Earlier position", back: "Played back", fast: "Fast move" };
-const answer = (l: Line) => (l.out ? "Out of time" : l.kind === "fast" ? "Played" : l.same ? "The same move" : l.good ? "Another good move" : "A different move");
+/** The table's rows; an opening's by where it came from. */
+const STEP: Record<string, string> = { spot: "Earlier position", back: "Played back", own: "Opening from your games", popular: "Popular opening", fast: "Fast move" };
+const rowOf = (l: Line) => (l.kind === "open" ? (l.own ? "own" : "popular") : l.kind);
+const nameOf = (l: Line) => (l.kind === "open" ? `${l.name} (${l.own ? `you played it ${l.seen} times` : "a popular opening"})` : STEP[l.kind]);
+const answer = (l: Line) => (l.out ? "Out of time" : l.kind === "open" ? (l.same ? (l.own ? "Your usual move" : "The most common move") : l.known ? "Another known move" : "Not a known move") : l.kind === "fast" ? "Played" : l.same ? "The same move" : l.good ? "Another good move" : "A different move");
 const secs = (x: number) => `${(x / 1000).toFixed(1)} s`;
 /** The middle time of the answers given, of one kind of step. */
 function middle(tries: Try[], how: How, kind: string): string {
-  const t = tries.filter((x) => x.how === how).flatMap((x) => x.lines.filter((l) => l.kind === kind && !l.out).map((l) => Number(l.ms))).sort((a, b) => a - b);
+  const t = tries.filter((x) => x.how === how).flatMap((x) => x.lines.filter((l) => rowOf(l) === kind && !l.out).map((l) => Number(l.ms))).sort((a, b) => a - b);
   return t.length ? `${secs((t[(t.length - 1) >> 1]! + t[t.length >> 1]!) / 2)} (${t.length})` : "–";
 }
 
 export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => VNode): { screen: VNode | null; section: VNode } {
   const [set, setSet] = useState<CheckSettings>(CHECK_TRY);
   const [how, setHow] = useState<How>("own");
-  const [tries, setTries] = useState(load);
+  const [tries, setTries] = useState(() => load<Try>(KEY, (k) => Array.isArray(k.lines)));
+  const games = useRef(load<PastGame>(GAMES_KEY, (g) => Array.isArray(g.moves)));
+  const library = useRef<readonly Opening[]>([]);
   const [said, setSaid] = useState("");
   const [game, setGame] = useState<CheckDuel | null>(null);
   const live = useRef<{ game: CheckDuel; lines: Line[] } | null>(null);
-  useEffect(() => () => live.current?.game.dispose(), []);
+  useEffect(() => {
+    // (Only the names of your own openings need it.)
+    void loadOpenings().then((l) => void (library.current = l), () => undefined);
+    return () => live.current?.game.dispose();
+  }, []);
 
   const finish = () => {
     const was = live.current;
     live.current = null;
+    const past = was?.game.past();
     was?.game.dispose();
     setGame(null);
+    if (past && past.moves.length > E.openFrom) keep(GAMES_KEY, (games.current = [...games.current, { you: past.you, moves: past.moves.slice(0, E.openTo + 4) }].slice(-GAMES_KEPT)));
     if (!was) return;
     if (!was.lines.length) return setSaid("That game ended before a check came. One comes after about 12 to 15 moves.");
     const next = [...tries, { how, lines: was.lines }].slice(-KEPT);
     setSaid("");
     setTries(next);
-    keep(next);
+    keep(KEY, next);
   };
   const play = () => {
     const lines: Line[] = [];
-    const g = new CheckDuel(account().profile?.rating ?? 1500, set, (kind, data) => void lines.push({ kind, ...data }));
+    const g = new CheckDuel(account().profile?.rating ?? 1500, set, (kind, data) => void lines.push({ kind, ...data }), (now, used) => pickSpots(set.openings, set.openMoves, ownSpots(games.current, library.current, set.openMoves), now, used));
     live.current = { game: g, lines };
     setGame(g);
   };
@@ -116,20 +143,22 @@ export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => 
     }
   };
   const change = (part: Partial<CheckSettings>) => setSet({ ...set, ...part });
-  const jump = set.kind === "jump";
-  const last = tries.at(-1)?.lines.filter((l) => l.kind in STEP) ?? [];
+  const [jump, open] = [set.kind === "jump", set.kind === "open"];
+  const last = tries.at(-1)?.lines.filter((l) => rowOf(l) in STEP) ?? [];
 
   return {
     screen: game && <DuelScreen queue={null} session={game} frame={frame} gameFrame={(board) => <GameFrame nav={nav}>{board}</GameFrame>} onCancel={finish} onBot={() => undefined} onAway={() => undefined} onHome={finish} onAgain={finish} />,
     section: (
       <section class="bn-col bn-check" data-testid="check-try">
         <h2>Try an extra check</h2>
-        <p class="bn-intro">Play the practice bot. A check comes after about 12 to 15 moves, and then your game goes on. Resign or finish the game to see your times here.</p>
+        <p class="bn-intro">Play the practice bot. A check comes after about 12 to 15 moves, and then your game goes on. Resign or finish the game to see your times here. Openings come from your own games on this page once you've made the same move in a position {WORD[E.openSeen]} times. Until then, they're popular ones.</p>
         <div class="bn-cols">
           <div class="bn-col">
-            <Pick label="The check" options={two("Jump around", "Play it back")} at={jump ? "a" : "b"} onPick={(id) => change({ kind: id === "a" ? "jump" : "back" })} />
+            <Pick label="The check" options={[["jump", "Jump around"], ["back", "Play it back"], ["open", "Openings"]]} at={set.kind} onPick={(id) => change({ kind: id as CheckSettings["kind"] })} />
             <Pick label="Seconds for each earlier position" disabled={!jump} options={two("4 seconds", "5 seconds")} at={set.spotSeconds === 4 ? "a" : "b"} onPick={(id) => change({ spotSeconds: id === "a" ? 4 : 5 })} />
-            <Pick label="Moves to play back" disabled={jump} options={["3", "4", "5"].map((n) => [n, n] as const)} at={String(set.back)} onPick={(n) => change({ back: Number(n) })} />
+            <Pick label="Moves to play back" disabled={set.kind !== "back"} options={["3", "4", "5"].map((n) => [n, n] as const)} at={String(set.back)} onPick={(n) => change({ back: Number(n) })} />
+            <Pick label="Moves in each opening" disabled={!open} options={["2", "3", "4"].map((n) => [n, n] as const)} at={String(set.openMoves)} onPick={(n) => change({ openMoves: Number(n) })} />
+            <Pick label="The opening's name" disabled={!open} options={two("Shown", "Hidden")} at={set.named ? "a" : "b"} onPick={(id) => change({ named: id === "a" })} />
             <Pick label="Fast moves" options={two("2", "3")} at={set.fast === 2 ? "a" : "b"} onPick={(id) => change({ fast: id === "a" ? 2 : 3 })} />
             <Pick label="Checks in a game" options={two("One", "Three")} at={set.times === 1 ? "a" : "b"} onPick={(id) => change({ times: id === "a" ? 1 : 3 })} />
             <Pick label="How you play" options={two("On your own", "Through a second board")} at={how === "own" ? "a" : "b"} onPick={(id) => setHow(id === "a" ? "own" : "copy")} />
@@ -168,7 +197,7 @@ export function useCheckTry(nav: FrontNav, frame: (stage: ComponentChildren) => 
                 {last.length ? (
                   last.map((l, i) => (
                     <tr key={i}>
-                      <th scope="row">{STEP[l.kind]}</th>
+                      <th scope="row">{nameOf(l)}</th>
                       <td>{answer(l)}</td>
                       <td>{secs(Number(l.ms))}</td>
                     </tr>
