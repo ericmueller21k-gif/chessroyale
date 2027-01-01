@@ -153,6 +153,14 @@ export interface Rules {
    * Only within a match here, since the bank's games come back in other matches and real ones hardly do.
    */
   reuse?: boolean;
+  /** One search a position in place of one for every 8 legal moves (its numbers taken to be as good, which this sim can't tell). */
+  oneSearch?: boolean;
+  /**
+   * A cheaper watch: a player with no case or on watch has only the matches scoring this much read, or only their this many highest of the
+   * newest 10. In review, in the pool or closely watched everything is read, as today.
+   */
+  watchMin?: number;
+  watchTop?: number;
   /** Real people in one 50 v 50 match at most (100: everyone in the slot together, the most a saving from `reuse` can be). */
   lobby?: number;
 }
@@ -182,6 +190,26 @@ const RULES: Rules[] = [
   { ...CROWD, name: "crowdallreuseroom20", crowdSearches: Infinity, reuse: true, lobby: 20 },
   { ...CROWD, name: "crowdallall3", crowdSearches: Infinity, reuse: true, fairReview: true },
   { ...CROWD, name: "crowdallall3room20", crowdSearches: Infinity, reuse: true, fairReview: true, lobby: 20 },
+  // (Today with the first fix, with both, and with a cheaper watch: with no limit, for the number a day, then at today's limit.)
+  ...[Infinity, 500].flatMap((n) =>
+    [100, 20].flatMap((lobby): Rules[] => {
+      const o = { ...CROWD, crowdSearches: n, lobby };
+      const at = (x: string) => `crowd${n === Infinity ? "all" : n}.${x}.${lobby}`.replaceAll(".", "-");
+      return [
+        { ...o, name: at("today") },
+        { ...o, name: at("reuse"), reuse: true },
+        { ...o, name: at("one"), oneSearch: true },
+        { ...o, name: at("both"), reuse: true, oneSearch: true },
+        { ...o, name: at("both-min2"), reuse: true, oneSearch: true, watchMin: 2 },
+        { ...o, name: at("both-min3"), reuse: true, oneSearch: true, watchMin: 3 },
+        { ...o, name: at("both-top3"), reuse: true, oneSearch: true, watchTop: 3 },
+        { ...o, name: at("min2"), watchMin: 2 },
+        { ...o, name: at("top3"), watchTop: 3 },
+        { ...o, name: at("both-min2-fair"), reuse: true, oneSearch: true, watchMin: 2, fairReview: true },
+        { ...o, name: at("both-min2-fair-best2"), reuse: true, oneSearch: true, watchMin: 2, fairReview: true, crowdOrder: "best2" },
+      ];
+    }),
+  ),
   { ...CROWD, name: "crowd500person", desk: 10 },
   { ...CROWD, name: "crowdallperson", crowdSearches: Infinity, desk: 10 },
   { ...TODAY, name: "fair", fairReview: true },
@@ -502,11 +530,15 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
     const capOf = (p: Player, m: Match, close: boolean) => (p.status === "review" || p.status === "pool" || close || (o.fairReview && m.sum.score >= FAIRPLAY.levels.reviewOne) ? Infinity : FAIRPLAY.levels.banMatchChecked);
     const queueAll = (p: Player) => {
       if (p.locked) return;
+      const cheap = (o.watchMin || o.watchTop) && p.status !== "review" && p.status !== "pool" && !(p.lastRelease !== null && p.crowd.at(-1) && p.crowd.at(-1)!.at - p.lastRelease < FAIRPLAY.release.watchDays * DAY);
+      const top = cheap && o.watchTop ? new Set(p.crowd.slice(-10).sort((a, b) => b.sum.score - a.sum.score).slice(0, o.watchTop)) : null;
+      const passed = (m: Match) => cheap && (m.sum.score < (o.watchMin ?? 0) || (top !== null && !top.has(m)));
       for (const m of p.crowd)
-        if (m.moves && !m.done && !m.queued) {
+        if (passed(m)) m.queued = false;
+        else if (m.moves && !m.done && !m.queued) {
           m.queued = true;
           const full = capOf(p, m, false);
-          for (const x of m.moves.filter((y) => skipReason(y) === null).slice(0, full)) if (!x.deep) today.crowdAsked += byFen.get(x.fen)!.groups;
+          for (const x of m.moves.filter((y) => skipReason(y) === null).slice(0, full)) if (!x.deep) today.crowdAsked += o.oneSearch ? 1 : byFen.get(x.fen)!.groups;
           queue.add(p);
         }
     };
@@ -994,7 +1026,7 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
             break;
           }
           const c = byFen.get(x.fen)!;
-          const cost = o.reuse && m.known.has(x.fen) ? 0 : c.groups;
+          const cost = o.reuse && m.known.has(x.fen) ? 0 : o.oneSearch ? 1 : c.groups;
           if (spent + cost > Math.min(can, run)) {
             whole = false;
             break;
