@@ -124,7 +124,8 @@ if (mode === "run") {
         if (i >= 11 && i % 2 !== side && offers(fen, m) && moves[i + 1]?.slice(2, 4) === m.slice(2, 4)) backs++;
         fen = applyMove(fen, m);
       });
-      const at = by.get(speedOf(g[2])) ?? by.set(speedOf(g[2]), { plies: [], backs: [] }).get(speedOf(g[2]))!;
+      const speed = speedOf(g[2]) ?? "other";
+      const at = by.get(speed) ?? by.set(speed, { plies: [], backs: [] }).get(speed)!;
       at.plies.push(moves.length);
       at.backs.push(backs);
     }

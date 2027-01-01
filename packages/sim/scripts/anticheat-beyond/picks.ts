@@ -6,7 +6,8 @@
  * Maia LOW's chance of the move over Maia HIGH's.
  *
  * `people <level> <people>`: 24 moves each (over 20 s left, at least three games) of some people of one rating: how much honest people of
- * one rating differ from each other in this reading, beyond luck.
+ * one rating differ from each other in this reading, beyond luck. With `quick <slot> <slots>`, only moves made within PACE seconds with over
+ * 60 s left; `read-people quick` reads them.
  *
  *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-beyond/picks.ts run <slow|fast|quick> <positions a group> | people <level> <people> | read | read-people
  */
@@ -25,7 +26,7 @@ const LOW = Number(process.env.LOW ?? 1400);
 const HIGH = Number(process.env.HIGH ?? 2200);
 const PACE = 3;
 type Row = [number, number, number];
-const [mode, pace, n] = process.argv.slice(2);
+const [mode, pace, n, only, slot = "0", slots = "1"] = process.argv.slice(2);
 
 async function run(): Promise<void> {
   mkdirSync(DIR, { recursive: true });
@@ -93,15 +94,20 @@ async function run(): Promise<void> {
 const EACH = 24;
 async function people(level: number, want: number): Promise<void> {
   const by = new Map<string, [string, string, number[]][]>();
-  const tmp = tmpdir() + `/beyond-people-${level}.zst`;
+  const tmp = tmpdir() + `/beyond-people-${level}-${slot}.zst`;
   for (let c = 140; c < 140 + Number(process.env.RANGES ?? 2); c++) await chunkGames(c, fileSize(), tmp, (g) => {
-    if (Number(g[2].split("+")[0]) < 180) return;
+    const [base, inc] = g[2].split("+").map(Number) as [number, number];
+    if (base < 180) return;
     for (const side of [0, 1] as const) {
       if (Math.abs((g[5 + side] as number) - level) > 100) continue;
-      const plies: number[] = [];
-      for (let p = 16 + side; p < g[12].length; p += 2) if (g[12][p - 2]! > 20) plies.push(p);
-      if (plies.length < 8) continue;
       const k = (g[3 + side] as string).toLowerCase();
+      if (fnv1a(k) % Number(slots) !== Number(slot)) continue;
+      const plies: number[] = [];
+      for (let p = 16 + side; p < g[12].length; p += 2) {
+        const left = g[12][p - 2]!;
+        if (only === "quick" ? left > 60 && left - g[12][p]! + inc <= PACE : left > 20) plies.push(p);
+      }
+      if (plies.length < (only === "quick" ? 3 : 8)) continue;
       by.set(k, [...(by.get(k) ?? []), [g[0], g[11], plies]]);
     }
   });
@@ -127,13 +133,16 @@ async function people(level: number, want: number): Promise<void> {
     }
     if (v.length === EACH) out.push({ who: fnv1a(k), v });
   }
-  writeFileSync(DIR + `people-${level}.json`, JSON.stringify(out));
+  writeFileSync(DIR + (only === "quick" ? `quick-${level}-${slot}.json` : `people-${level}.json`), JSON.stringify(out));
   console.log(`${level}: ${out.length} people of ${by.size}`);
   process.exit(0);
 }
 
 function readPeople(): void {
-  const load = (l: number) => JSON.parse(readFileSync(DIR + `people-${l}.json`, "utf8")) as { who: number; v: number[] }[];
+  const load = (l: number) =>
+    readdirSync(DIR)
+      .filter((x) => (pace === "quick" ? x.startsWith(`quick-${l}-`) : x === `people-${l}.json`))
+      .flatMap((x) => JSON.parse(readFileSync(DIR + x, "utf8")) as { who: number; v: number[] }[]);
   const [lo, hi] = [load(LOW), load(HIGH)];
   const each = (g: typeof lo) => {
     const m = g.map((x) => mean(x.v));
