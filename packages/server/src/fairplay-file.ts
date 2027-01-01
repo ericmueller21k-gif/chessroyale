@@ -1,6 +1,6 @@
 /**
  * The full file (Eric, Jan 1, 2027: "If someone gets reported twice, maybe they go through a deeper [check]"; docs/areas/fairplay.md, "The
- * full file"): every stored game of one player, in every mode, read by every Reader (packages/anticheat full-file.ts), and kept for the case
+ * full file"): one player's stored games, in every mode, read by every Reader (packages/anticheat full-file.ts), and kept for the case
  * page. Asked for when two different people report them for cheating (each within the limits of FAIRPLAY.reports), when their case reaches
  * review or the pool, when their 1 v 1 games reach watch (2.7 of 1,000 real clean players do over 30 games: reports/anticheat-real.md), or by
  * an admin's button. Never for a crowd watch: one match opens it, and about a fifth of honest people have one. The files are built by the 15-minute schedule, a few a run.

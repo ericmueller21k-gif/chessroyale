@@ -1,0 +1,29 @@
+Bars for 2, 3, 4, 5, 6 games: 9.6, 13.5, 13, 10, 8. 271 entries with 6 or more games (July's 578 people have two each and aren't here)
+| Honest people | People | 2 games | 3 games | 4 games | 5 games | 6 games | 3 or more together | With no lift: 2 games / 3 or more |
+|---|---|---|---|---|---|---|---|---|
+| all but the switch | 256 | 1.8 | 0.4 | 0.4 | 0.4 | 0.4 | 1.6 | 1.6 / 1.4 |
+| back | 12 | 0.3 | 0.1 | 0.1 | 0.1 | 0.1 | 0.3 | 0.4 / 0.2 |
+| tactics | 9 | 0.1 | 0.0 | 0.0 | 0.0 | 0.1 | 0.2 | 0.0 / 0.5 |
+| premove | 10 | 2.8 | 1.3 | 1.0 | 1.1 | 1.1 | 4.6 | 5.7 / 4.3 |
+| one speed | 15 | 1.8 | 0.3 | 0.1 | 0.1 | 0.1 | 0.5 | 1.5 / 0.6 |
+| one speed, switching | 15 | 2.5 | 0.8 | 0.5 | 0.5 | 0.3 | 2.1 | 5.6 / 2.6 |
+| very fast | 10 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 / 0.0 |
+| one opening | 10 | 0.3 | 0.1 | 0.3 | 0.6 | 0.6 | 1.7 | 0.2 / 1.6 |
+| control | 14 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.1 | 0.0 / 0.1 |
+| theory | 10 | 6.1 | 1.4 | 0.9 | 0.6 | 0.5 | 3.3 | 7.6 / 5.1 |
+| new and strong | 16 | 6.4 | 0.8 | 0.9 | 0.6 | 0.7 | 3.1 | 6.2 / 3.6 |
+| very slow | 8 | 0.7 | 0.7 | 0.8 | 0.6 | 0.5 | 2.5 | 1.8 / 3.3 |
+| improver | 13 | 6.8 | 0.9 | 0.3 | 0.2 | 0.1 | 1.4 | 10.8 / 2.0 |
+| mouse-slow | 12 | 0.9 | 0.1 | 0.1 | 0.1 | 0.1 | 0.5 | 0.8 / 0.5 |
+| September | 117 | 1.2 | 0.3 | 0.3 | 0.5 | 0.4 | 1.5 | 0.8 / 1.6 |
+
+| An engine on every move | People | Pooled by game 2 | Pooled by game 3 | Pooled by game 4 | Pooled by game 5 | Pooled by game 6 | By game 6, two games in a row alone |
+|---|---|---|---|---|---|---|---|
+| our judge | 114 | 89% | 96% | 98% | 99% | 99% | 99% |
+| Stockfish 19, full network | 114 | 68% | 82% | 90% | 96% | 96% | 96% |
+| Stockfish 16, phone | 114 | 68% | 82% | 91% | 98% | 98% | 95% |
+| Stockfish 16, weak | 114 | 18% | 32% | 44% | 52% | 58% | 49% |
+| Stockfish 10 | 114 | 28% | 43% | 62% | 73% | 80% | 72% |
+| Ethereal 12 | 114 | 18% | 32% | 43% | 55% | 61% | 52% |
+| Toga II 3 | 114 | 13% | 24% | 29% | 36% | 46% | 37% |
+| Glaurung 2.2 | 114 | 5.3% | 14% | 21% | 25% | 27% | 23% |

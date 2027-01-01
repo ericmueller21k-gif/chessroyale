@@ -8156,14 +8156,37 @@ export const FAIRPLAY = {
     shownDays: 7,
   },
   /**
-   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): every stored game of one player read by every
+   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): one player's stored games read by every
    * check, for a person to look at; nothing acts on it. Made when `reporters` different people reported them for cheating within `reportDays`
    * (each within the limits above), when their case reaches review or the pool, when their 1 v 1 games reach watch, or by an admin's
    * button. One file a player. The 15-minute schedule builds
    * `perRun` at a time; one still waiting for a check or the deep check is built again every `againHours`, for `againDays` after it was
    * asked for. It reads the newest `games` 1 v 1 games and as many crowd matches, and goes `keepDays` after that with no open case.
    */
-  file: { reporters: 2, reportDays: 30, perRun: 3, againHours: 12, againDays: 14, games: 100, keepDays: 30 },
+  file: {
+    reporters: 2,
+    reportDays: 30,
+    perRun: 3,
+    againHours: 12,
+    againDays: 14,
+    games: 100,
+    keepDays: 30,
+    /** Its 1 v 1 checks leave out each game's first judged moves, where people play what they prepared. */
+    skipMoves: 4,
+    /** The two checks on trial below read each game from this move on, by the game's own count, so that prepared openings count less. */
+    fromMove: 15,
+    /**
+     * A person's chances refitted on real people, for two checks on trial (anticheat fitted-readers.ts): the weights of near the engine's
+     * best and of good or better (a constant first), over 7 facts about a move, each less its mean (`mu`) and over its spread (`sigma`).
+     * Fitted on 236 honest public players of August 2026 (Lichess open database, CC0), 3,236 games, 32,490 counted moves.
+     */
+    fits: {
+      near: [-0.26719, 2.0271, -0.0072659, 0.0097816, -0.055821, 0.10119, 0.0018383, -0.015048],
+      ok: [1.1636, 0.0095875, 2.1145, -0.019249, -0.08636, 0.1903, 0.025562, -0.0027274],
+      mu: [-0.33917, 1.0455, 0.30836, 0.47479, 0.19142, 0.80851, 0.1951],
+      sigma: [2.1827, 2.2045, 0.43277, 0.49937, 0.29047, 0.9341, 0.2681],
+    },
+  },
   /**
    * The room record (Jan 1, 2027; packages/anticheat room-record.ts): how hard a crowd position was, by what everybody else in the room
    * picked and their ratings, then a player's picks against it over their newest `matches` matches. At `watch` it opens a watch, and it can
@@ -8449,6 +8472,40 @@ export const FAIRPLAY = {
      * be prepared at home. docs/decisions/2027-01-01-duel-pool-rules.md.
      */
     guard: { after: 4, evidence: 4 },
+    /**
+     * Two games in a row (Eric, Jan 1, 2027; anticheat duel-odds.ts; the numbers and their limits: docs/areas/fairplay.md, "1 v 1"). A
+     * move's odds: an engine's chance of a move at its place among the judge's (`fit`: a row for the best move's lead over the next, past
+     * none, one, two or all of `leads` points, then the same four for won positions; a column for the 1st, 2nd, 3rd, 4th or 5th, and
+     * later places) over Maia's chance of that very move, at least `floor`; `slip`: an engine user still plays this share of moves alone.
+     *   - `bars`: what 2, 3, 4, 5 and 6 games in a row must reach together for the pool, when the moves past each game's first
+     *     `late.after` come to `late.least` by themselves (an opening learned at home). At most 1 honest pair in 50,000 for two games
+     *     (the director's bar B), and as many again for the four longer runs together: an honest player's odds fall with every game.
+     *   - `results`: the bar goes up by `step` a point won past what their rating expects in the `games` before those games, past `free`,
+     *     at most `most`: a strong blitz player whose one rating is still too low. The games being read never count toward it.
+     *   - `notice`: one of their newest `games` at `bar` or more (1 honest game in 200): our program reads their next games first, and a
+     *     search right after one waits up to `holdMs` for its answer. Nothing else happens to them.
+     */
+    odds: {
+      fit: [
+        [0.4555, 0.2281, 0.1103, 0.0529, 0.0167],
+        [0.5931, 0.1737, 0.083, 0.0376, 0.0125],
+        [0.6862, 0.1445, 0.0655, 0.0255, 0.0088],
+        [0.8546, 0.0675, 0.0278, 0.013, 0.004],
+        [0.6143, 0.1606, 0.0714, 0.0321, 0.0149],
+        [0.682, 0.1048, 0.0566, 0.0414, 0.0123],
+        [0.7569, 0.1204, 0.0435, 0.0243, 0.0051],
+        [0.95, 0.0148, 0.0101, 0.0031, 0.0031],
+      ] as readonly (readonly number[])[],
+      leads: [1, 3, 8],
+      places: [1, 2, 3, 5],
+      floor: 0.05,
+      slip: 0.05,
+      minMoves: 4,
+      bars: [9.6, 13.5, 13, 10, 8] as readonly number[],
+      late: { after: 8, least: 1.5 },
+      results: { games: 10, free: 1, step: 2, most: 5 },
+      notice: { bar: 0.5, games: 2, holdMs: 30_000 },
+    },
     /**
      * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
      * at flagging for cheaters if we can't actually do it, and it needs to be quick"): a game there is measured against a weaker person
@@ -9989,9 +10046,9 @@ export const WEEKLY_CUP = {
    * cupReading; reports/anticheat-real.md, "Random clean players' highest"): their strongest game and strongest run in 30 games, a pair of
    * games in a row, the 2nd and 3rd choices, and how far under its bar the read above Maia's range stays. A Cup is 7 games, so honest
    * winners stay lower still. A reading past one is marked "just under the bar" for the person signing off; it holds nothing. Measure them
-   * again when the 1 v 1 check's evidence changes.
+   * again when the 1 v 1 check's evidence changes. `row`: the two-game rule's (duel.odds), the highest of 6,565 honest pairs of games.
    */
-  honest: { one: 6.9, two: 5.3, run: 10.7, second: 5.8, aboveUnder: 5.4 },
+  honest: { one: 6.9, two: 5.3, run: 10.7, second: 5.8, aboveUnder: 5.4, row: 3.1 },
   /** The secret chest (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, if any; normal colors; never
    *  tradeable; one per account ever). Its crate id on the ride's `items` row. */
   chestCrate: "weekly-chest",

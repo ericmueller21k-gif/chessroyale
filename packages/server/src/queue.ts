@@ -55,6 +55,8 @@ export const PAIR_BY_RATING: MatchRules = {
       .filter(duelTicketComplete)
       // (Ranked's delayed queue, L1: a ticket waits until its `notBefore` before it can be paired.)
       .filter((t) => !(Number(t.info?.notBefore) > now))
+      // (Fair play still reading their last game: `holdUntil`, set by the server from the account. Their wait counts on meanwhile, and no answer carries it.)
+      .filter((t) => !(Number(t.info?.holdUntil) > now))
       // (A delayed ticket's wait counts from when its delay ends, Dec 3: the ranked audit's section 2. Counted from its first press, it
       // left its 2 to 5 minutes at the widest range, and the penalty landed on whoever met it.)
       .map((t) => ({ id: t.id, uid: t.info!.uid as string, rating: Number(t.info?.rating) || 1500, rd: Number(t.info?.rd) || 0, games: t.info?.resident === true ? undefined : ticketGames(t.info?.games), device: typeof t.info?.device === "string" ? t.info.device : null, at: Math.max(t.at, Number(t.info?.notBefore) || 0), pool: t.info?.pool === true, resident: t.info?.resident === true, t }));

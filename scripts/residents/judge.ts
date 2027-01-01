@@ -20,7 +20,7 @@ import { isPausedAnswer, type Api } from "./client.ts";
 /** Plies posted at once, games asked for at once, and the wait between asks when nothing is waiting (ms). */
 const CHUNK = 12;
 const ASK = 3;
-const IDLE_MS = 30_000;
+const IDLE_MS = 10_000;
 const RETRY_MS = 10 * 60_000;
 
 export interface JudgeWorld {

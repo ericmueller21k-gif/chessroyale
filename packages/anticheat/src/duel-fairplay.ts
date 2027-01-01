@@ -12,6 +12,7 @@
  * against its own bar. Within Maia's range the deep check's numbers replace the devices' for the games it read; past it a game it read is
  * read twice, as the devices' numbers and as its own, and the higher level stands (`deep.inRange`; the #1127 review's S2).
  */
+import { duelOdds, type DuelOdds, type DuelResult } from "./duel-odds.ts";
 import { FAIRPLAY, RANKED_1V1 } from "@chessroyale/core";
 import { matchPerf, nearBest, skipReason, type FairMove, type SkipReason } from "./fairplay.ts";
 
@@ -33,6 +34,9 @@ export interface DuelMove {
   near: number;
   /** Legal moves in the position. */
   legal: number;
+  /** Its place in the judge's own order (0: its first choice), and the scored moves with exactly its score, itself included (missing: a pick from before Jan 1, 2027). The odds over games in a row read both (duel-odds.ts). */
+  place?: number;
+  ties?: number;
   /** The best move takes on the square the last move landed on. */
   recapture?: boolean;
   thinkMs: number;
@@ -55,6 +59,8 @@ export interface DuelMove {
   humanTop?: readonly [number, number];
   /** Maia's chance a person at that level plays the move played (the case page's "a person finds this 3% of the time"). */
   humanPlayed?: number;
+  /** The same at an anchored game's review level (`humanTop`'s). */
+  humanTopPlayed?: number;
   /** Times the player switched away from the game's page during this move (Dec 1, Fable's point 8): the case page only, never scored. */
   away?: number;
   /** The mover's clock before the move (ms; missing: not known): timing reads moves played with time to think (`timing.calm`). */
@@ -876,6 +882,8 @@ export interface DuelVerdict {
      * the read the main check takes there; hard finds past move `finds.from`, against the number a person at the level finds (`finds`);
      * and timing (`timing`). Hard finds and timing are facts while their bars are null.
      */
+    /** The odds over games in a row (Jan 1, 2027; duel-odds.ts): the run nearest or furthest past its bar, and whether our program reads their next games first. */
+    odds: DuelOdds;
     second: { evidence: number; reviewEvidence: number; p: number; moves: number; reviewMoves: number };
     rareFinds: { finds: number; expected: number; z: number | null; moves: number };
     timing: DuelTiming;
@@ -886,8 +894,8 @@ export interface DuelVerdict {
     strongest: { by: DuelReason; evidence: number; bar: number; over: number } | null;
   };
   /**
-   * The game past Maia's range (its `id`) the deep check should read: at watch there, short of a review, the newest game there it hasn't
-   * read (tier 1), once a watch (none while a game of theirs there has a deep read: the #1126 review's S5).
+   * The games past Maia's range (their `id`s, newest first) the deep check hasn't read: at watch there, short of a review, the server asks
+   * for the first it hasn't given up on (tier 1), once a watch (none while a game of theirs there has a deep read: the #1126 review's S5).
    */
   deepFirst: string[];
 }
@@ -1100,8 +1108,11 @@ export function duelFinds(games: readonly DuelGameRead[], d: DuelSettings = FAIR
 
 const when = (at: number) => new Date(at).toISOString().slice(0, 16).replace("T", " ");
 
+/** How the two-game rule's reason starts, which the daily digest counts it by. */
+export const ODDS_REASON = "1 v 1: an engine's moves";
+
 /** The checks that set a 1 v 1 level (the review page's order reads the strongest: DuelVerdict's `signals.strongest`). */
-export type DuelReason = "games" | "one game" | "two games" | "past Maia's range" | "2nd/3rd choice" | "hard finds" | "timing" | "devices' numbers";
+export type DuelReason = "games" | "games in a row" | "one game" | "two games" | "past Maia's range" | "2nd/3rd choice" | "hard finds" | "timing" | "devices' numbers";
 
 /**
  * The level's strongest reason (the #1155 review's S1): each check's evidence against its own bar at the level reached (a review's bars
@@ -1120,6 +1131,7 @@ function strongestReason(
     rareFinds: { z: number | null; expected: number };
     timing: DuelTiming;
     disputes: number;
+    odds: DuelOdds;
   },
   d: DuelSettings,
 ): { by: DuelReason; evidence: number; bar: number; over: number } | null {
@@ -1129,6 +1141,7 @@ function strongestReason(
   const { inR, aboveR, second } = x;
   if (x.solidRev) tries.push({ by: "games", evidence: inR.run.review.total, bar: review ? d.levels.review : d.levels.watch });
   if (!review && x.solidIn) tries.push({ by: "games", evidence: inR.run.all.total, bar: d.levels.watch });
+  if (review && x.odds.cross) tries.push({ by: "games in a row", evidence: x.odds.run!.evidence, bar: x.odds.run!.bar });
   if (inR.fast) tries.push({ by: inR.fast.games === 1 ? "one game" : "two games", evidence: inR.fast.evidence, bar: inR.fast.bar });
   if (!review && inR.fastWatchHit) tries.push({ by: inR.fastWatchHit.games === 1 ? "one game" : "two games", evidence: inR.fastWatchHit.evidence, bar: inR.fastWatchHit.bar });
   const aboveRun = review ? aboveR.aboveRun : (aboveR.aboveWatchRun ?? aboveR.aboveRun);
@@ -1144,6 +1157,14 @@ function strongestReason(
   return pick && { ...pick, evidence: round2(pick.evidence), bar: round2(pick.bar), over: round2(over(pick)) };
 }
 
+/**
+ * What the odds over games in a row read beside the games (duel-odds.ts; no other check does): when games of theirs not read yet ended
+ * (`waiting`), and the results of their last games before the case's last decision (`before`, newest first).
+ */
+export interface DuelAround {
+  waiting: readonly number[];
+  before: readonly DuelResult[];
+}
 /**
  * A player's 1 v 1 level from their checked games (any order; only `at` within `windowDays`, at most `windowGames` of the newest; the
  * slow total reads on to `slow.games` of the last `slow.days`).
@@ -1161,8 +1182,9 @@ function strongestReason(
  * Within the range the deep check's numbers replace the devices' for the games it read (`deep.inRange`, the #1127 review's S2); past it a
  * game it read is read twice, and the higher level stands (the devices' read still counts: the #1126 review's S4). A device's numbers that differed from our program's: a fact, a watch only when `disputeWatch` is on. Accuracy, results, the
  * climb, mistakes against those a person makes and page switches are facts on the case page, never points.
+ * `around`: DuelAround.
  */
-export function duelLevel(games: readonly DuelGameInput[], rating: number | null, now: number, d: DuelSettings = FAIRPLAY.duel): DuelVerdict {
+export function duelLevel(games: readonly DuelGameInput[], rating: number | null, now: number, d: DuelSettings = FAIRPLAY.duel, around: DuelAround = { waiting: [], before: [] }): DuelVerdict {
   const newest = games.filter((g) => g.at <= now).sort((a, b) => b.at - a.at);
   const recent = newest.filter((g) => !g.kept && g.at > now - d.windowDays * 86_400_000).slice(0, d.windowGames);
   // (The slow total's older games: past the window, within `slow.days`, the newest `slow.games` in all. Fable's 1.1. A game whose moves
@@ -1220,10 +1242,12 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   const pastReview = aboveR.aboveLevel === "review";
   const stands = (inReview && agreed(inR)) || (pastReview && agreed(aboveR));
   const guarded = (inReview || pastReview) && !stands;
-  const level: DuelLevel = stands ? "review" : decided !== "none" || lied || guarded || secondWatch || findsWatch || timingWatch ? "watch" : "none";
+  // (The odds over games in a row, on the devices' and our program's numbers: its own check of the later moves, and no minimum of counted moves.)
+  const odds = duelOdds(recent, [...newest.filter((g) => !recent.includes(g) && g.at < (recent.at(-1)?.at ?? 0)), ...around.before], d, around.waiting);
+  const level: DuelLevel = stands || odds.cross ? "review" : decided !== "none" || lied || guarded || secondWatch || findsWatch || timingWatch ? "watch" : "none";
   // (The level's strongest reason, each against its own bar at that level, for the review page's order: the #1155 review's S1, so a
   // review by the 2nd/3rd check with no main evidence doesn't sit at the bottom of the list.)
-  const strongest = strongestReason(level, { inR, aboveR, second, solidIn, solidRev, rareFinds, timing, disputes }, d);
+  const strongest = strongestReason(level, { inR, aboveR, second, solidIn, solidRev, rareFinds, timing, disputes, odds }, d);
   // Facts for a person, never points (Dec 1, simplified): strength against what their rating shows, results, the climb, mistakes.
   const losses = recent.flatMap((g) => countedMoves(g).map((m) => m.loss));
   const perf = matchPerf(losses);
@@ -1247,13 +1271,13 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   // Only games that kept their review level: one settled before the second pricing never gets it (the #1157 review's N1).)
   const anchoredUnpriced = inR.read.filter((g) => typeof g.top === "number" && duelGameAnchored(g, d) && countedMoves(g).length && !countedMoves(g).some((m) => m.humanTop)).length;
   const anchored = recent.length ? duelGameAnchored(recent[0]!, d) : false;
-  // (At watch past Maia's range, short of a review: the newest game there the deep check hasn't read, once a watch: none while one has.)
+  // (At watch past Maia's range, short of a review: the games there the deep check hasn't read, newest first, none while one has. The
+  // server asks for the newest it hasn't given up on: one unreadable game used to keep every older one from being asked for.)
   const deepFirst =
     level === "watch" && dev.aboveWatch && !dev.aboveAt.some((i) => recent[i]!.deep?.length)
       ? dev.aboveAt
           .map((i) => recent[i]!.id)
           .filter((id): id is string => !!id)
-          .slice(0, 1)
       : [];
   const signals: DuelVerdict["signals"] = {
     games: recent.length,
@@ -1291,6 +1315,7 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
     fast: inR.fast && { evidence: inR.fast.evidence, bar: inR.fast.bar, counted: inR.fast.counted, games: inR.fast.games, level: inR.fast.level, p: inR.fast.p },
     aboveRun: aboveR.aboveRun && { evidence: aboveR.aboveRun.evidence, bar: aboveR.aboveRun.bar, watch: aboveR.aboveRun.watch, games: aboveR.aboveRun.games, counted: aboveR.aboveRun.counted, deep: aboveR.aboveRun.deep, p: aboveR.aboveRun.p },
     disputes,
+    odds,
     second,
     rareFinds,
     timing,
@@ -1298,8 +1323,14 @@ export function duelLevel(games: readonly DuelGameInput[], rating: number | null
   };
   const pct = (a: number, b: number) => `${b ? Math.round((100 * a) / b) : 0}%`;
   const h = d.human;
+  // (First where it alone makes the level: the digest counts the players this rule alone moved by it.)
+  const inARow = odds.cross && odds.run
+      ? [`${ODDS_REASON} over ${odds.run.games} games in a row: the odds reach ${odds.run.evidence} over ${odds.run.moves} moves, won positions included (the bar ${odds.run.bar}), and ${odds.run.late} past each game's first ${d.odds.late.after} (at least ${d.odds.late.least})`]
+      : [];
   const reasons = [
+    ...(stands ? [] : inARow),
     `1 v 1: ${recent.length} games (${inR.solid} with ${d.minCounted}+ moves read), evidence ${signals.evidence}${signals.reviewEvidence !== signals.evidence ? ` (${signals.reviewEvidence} over the games a review reads)` : ""} over the newest ${inR.run.games} games against a person at ${signals.level ?? "?"}, an engine's on ${Math.round(100 * signals.p)}% of moves (${Math.round(100 * signals.pCrit)}% of ${signals.crit} critical moments); ${signals.finds} moves near the engine's best that a person at that level almost never finds; ${pct(signals.best, losses.length)} near the engine's best${signals.read === "deep" ? "; read on the deep check's numbers" : ""}`,
+    ...(stands ? inARow : []),
     ...(signals.slow
       ? [
           `the slow total: over their newest ${signals.slow.games} games (${signals.slow.older} past the newest ${recent.length}${signals.slow.summaries ? `, ${signals.slow.summaries} of them cleared and read from their summaries` : ""}) the moves read ${signals.slow.moves}, less ${signals.slow.allowed} allowed for the games past the newest ${d.windowGames}: ${signals.slow.total} (the bars ${d.levels.watch} for a watch, ${d.levels.review} for a review)`,

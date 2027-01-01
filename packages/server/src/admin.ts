@@ -21,7 +21,7 @@ import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
 import { ROOM_ONLY, LINK_LIVE, OLDER_REVIEW, PLACE_LINE, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { fileNow, fileOf, type StoredFile } from "./fairplay-file.ts";
-import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
+import { checkDuelGames, duelAround, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
 import { lookedAt, oneSidedPairs, type LookedList, type ManySided, type OneSided, type OneSidedPair } from "./fairplay-pairs.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { parseHeld, type HeldLine, type Where } from "./chat-report.ts";
@@ -696,6 +696,8 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   const duel = await duelEvidence(sql, userId, opts.now ?? Date.now());
   const pointsBack = await pointsBackOf(sql, userId);
   const since = theCase?.decided_at ?? 0;
+  // (Nothing to ask for a player with no 1 v 1 game read: the pool's download makes this page's data for 50 players a request.)
+  const around = duel.inputs.length ? await duelAround(sql, userId, opts.now ?? Date.now(), since) : { waiting: [], before: [] };
   return {
     player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: isSignedIn(u), email: opts.email ? u.email : null, onlineMatches: online },
     case: theCase,
@@ -723,7 +725,7 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
     appeals,
     sameDevice,
     duels: duel.games,
-    duel: found && found.resident !== 1 ? duelLevel(duel.inputs.filter((g) => g.at > since), found.duel_rating, opts.now ?? Date.now(), FAIRPLAY.duel) : null,
+    duel: found && found.resident !== 1 ? duelLevel(duel.inputs.filter((g) => g.at > since), found.duel_rating, opts.now ?? Date.now(), FAIRPLAY.duel, { ...around, waiting: [...around.waiting, ...duel.unpriced] }) : null,
     pointsBack,
   };
 }
@@ -1362,6 +1364,7 @@ const LONG_REASON = 160;
 const DUEL_SEEN: Record<DuelReason, [string, (s: DuelVerdict["signals"]) => number]> = {
   games: ["moves an engine plays and people rarely do", (s) => s.slow?.games ?? s.runGames],
   "one game": ["moves an engine plays and people rarely do", () => 1],
+  "games in a row": ["moves an engine plays and people rarely do", (s) => s.odds.run?.games ?? 2],
   "two games": ["moves an engine plays and people rarely do", () => 2],
   "past Maia's range": ["moves an engine plays and even top players rarely do", (s) => s.aboveRun?.games ?? s.above],
   "2nd/3rd choice": ["moves that are often an engine's second or third choice", (s) => s.games],
@@ -1417,7 +1420,7 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
 /** The full file (fairplay-file.ts): what every check says of the games stored, for a person to weigh; nothing acts on it. */
 export function fileCard(s: StoredFile | null): string {
   const button = `<form class="row" method="post"><button name="action" value="file">${s?.file ? "Build it again now" : "Build the full file now"}</button></form>`;
-  const intro = `<h2>The full file</h2><p class="muted">Every check, read over the newest ${FAIRPLAY.file.games} games of 1 v 1 and the newest ${FAIRPLAY.file.games} crowd matches. It's for you to weigh: nothing acts on it. An honest player who prepares their openings can read high here, and how far the checks overlap isn't measured yet.</p>`;
+  const intro = `<h2>The full file</h2><p class="muted">Every check, read over the newest ${FAIRPLAY.file.games} games of 1 v 1 and the newest ${FAIRPLAY.file.games} crowd matches. It's for you to weigh: nothing acts on it. The 1 v 1 checks leave out each game's first ${FAIRPLAY.file.skipMoves} judged moves, but an honest player who prepares longer openings can still read high. The total isn't known to say more than the strongest single check.</p>`;
   if (!s) return `${intro}<div class="card">No file. One is made when ${FAIRPLAY.file.reporters} different people report a player for cheating, when their case reaches review or the pool, or when their 1 v 1 games reach watch.${button}</div>`;
   const f = s.file;
   if (!f) return `${intro}<div class="card">Asked for ${when(s.askedAt)}: ${esc(s.why)}. ${s.triedAt ? "The last try failed." : `It waits its turn: every 15 minutes, up to ${FAIRPLAY.file.perRun} files are built.`}${button}</div>`;
