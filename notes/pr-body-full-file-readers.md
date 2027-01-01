@@ -22,7 +22,7 @@ Follows the full file's PR. Logged only, as the file is: nothing acts on it.
 
 New: `anticheat/fitted-readers.test.ts`, one check in `full-file.test.ts`. None guards a rule in `docs/rules/eric.md`.
 
-**Tests:** on the follow-up by itself (on f181a54d0), the typecheck and every unit test of `packages/server` (4,146), `packages/core` and `packages/anticheat` (892 together) pass; `packages/app` still running. e2e has not run: the PR runs all of it.
+**Tests:** on the follow-up by itself (on f181a54d0), the typecheck and every unit test of `packages/server` (4,146), `packages/app` (5,648, 4 skipped), `packages/core` and `packages/anticheat` (892 together) pass. e2e has not run: the PR runs all of it.
 
 **Lane:** full (`full-e2e`): fair play. Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`.
 
