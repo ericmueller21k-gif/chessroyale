@@ -8,6 +8,7 @@ Newest first. Counts only: never a name, a game link or which random number belo
    - **Download the `report` artifact of each by Jan 15** (the separate `shard-` ones go on Jan 4). Part 1's is there until Jan 15, 03:07Z too.
    - All 16,380 planned sides, once each, 546 people: 16,084 good, 296 that couldn't be read (1.8%). 385 people have all 30 games, the fewest is 21. 592 good sides have no counted move.
    - About 20 runner-hours, against 24 planned.
+   - **300 of choose's 546 are used for 1 v 1** (Jan 1, 11:00Z): the 1 v 1 helper read them once for version 1's second reading, and it passed (none of the 300 pooled, by their report). They count as seen for any later 1 v 1 number; who they are: `results/for-1v1/used-300.txt`. That helper hasn't opened the other 246. An unencrypted copy of all 546 would end their use as unseen people.
    - **Part 1 and choose are also kept on GitHub for good**, encrypted to each reader: `claude/case-people-plans` (30af8f0fe), `packages/sim/data/anticheat-real-batch/results/`. Its README says how to open them with your key.
    - **Cause:** each kept game held on to the 35 MB of text its player's name was cut from, and choose keeps five times as many games per process as part 1. Fixed in the reader (9a4626a26), with a test. Shard 20's reading went from over 4 GB (crash) to 12 MB held; a whole process peaks at 1.4 GB.
    - Each side is written as soon as it's scored. A runner that is shut down still loses its own files, since GitHub uploads them at the end.
