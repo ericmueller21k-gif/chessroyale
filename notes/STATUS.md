@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 12:55Z. #2024 merged** (30a70fdcb; 66 passed, 0/0). Main's whole run on a426b0271: green, no retry. The run on 30a70fdcb (53139475377) holds the second reading too. Waiting for the proof's final sha and body (2b778c265 pushed 12:33Z; a wrongly moved player just got out after 7 pool games in its residents run).
+
 - **Jan 1, 12:33Z.** b0d551d69 is live (looked at, 0 errors; our host's program still on a426b0271 at 12:28Z, it follows by itself). **#2024** (e894bdda0, light): the second reading's follow-ups. Settled: a wrongly moved honest player gets out 1 in 4 times within 10 pool games, 4 in 10 within 20 (the numbers Eric has); 77/95% is everybody put in the pool. Shorter games slow the way out (83% to 41% with a quarter of the moves): residents near the player's own rating should help.
 
 - **Jan 1, 12:28Z. #2023 merged: the second reading is in main** (b0d551d69; 2,627 passed, 0 failed, 1 retry: town-controls:231 phone, a held run on a slow machine reached a home's strip, which turns the camera; given to the three-retries helper). Left for version 1: the proof's PR (8fde3fc42 or newer, reviewed SHIP), then main's whole run green.
