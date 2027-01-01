@@ -22,6 +22,7 @@ import { HELD_SAID, ROOM_ONLY, LINK_LIVE, OLDER_REVIEW, PLACE_LINE, caseOf, deci
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
 import { fileNow, fileOf, type StoredFile } from "./fairplay-file.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
+import { lookedAt, oneSidedPairs, type LookedList, type ManySided, type OneSided, type OneSidedPair } from "./fairplay-pairs.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { parseHeld, type HeldLine, type Where } from "./chat-report.ts";
 import { liveHub } from "./live-hub.ts";
@@ -793,6 +794,13 @@ export async function handleAdmin(
   // The page (admins only). Posts come from this page only (the session cookie is SameSite=Lax; the origin is checked too).
   if (request.method === "POST") {
     const form = await request.formData();
+    // (The pairs tab's "Looked at": one row, off the list until newer games are one-sided by themselves. fairplay-pairs.ts.)
+    if (url.pathname === "/admin/fairplay/looked") {
+      const list = form.get("list");
+      const others = String(form.get("others") ?? "").split(" ");
+      if (list === "pair" || list === "many") await lookedAt(sql, list, String(form.get("id") ?? ""), others, Number(form.get("up_to")), by, now);
+      return Response.redirect(`${url.origin}/admin/fairplay?status=${PAIRS_TAB}`, 303);
+    }
     const m = url.pathname.match(/^\/admin\/fairplay\/case\/([A-Za-z0-9_-]{1,64})$/);
     if (!m) return notFound();
     const action = String(form.get("action") ?? "");
@@ -891,7 +899,9 @@ export async function handleAdmin(
     const bosses = status === BOSS_TAB ? await bossFlagList(sql) : null;
     const duels = status === DUEL_TAB ? await duelFlagList(sql) : null;
     const reported = status === REPORTED_TAB ? await reportedList(sql, now) : null;
-    const cases = pool || bosses || duels || reported ? [] : await openCases(sql, now, (LISTS as readonly string[]).includes(status) ? (status as "open") : "open");
+    // (One-sided 1 v 1 pairs, worked out from the stored games as the tab opens: fairplay-pairs.ts.)
+    const pairs = status === PAIRS_TAB ? await oneSidedPairs(sql, now) : null;
+    const cases = pool || bosses || duels || reported || pairs ? [] : await openCases(sql, now, (LISTS as readonly string[]).includes(status) ? (status as "open") : "open");
     // (Pooled with no lock past personAfterDays: their own block above the lists, as appeals are; the pool tab has them all.)
     const long = await longPooled(sql, now);
     const appeals = await sql.all<Appeal & { name: string }>(
@@ -901,7 +911,7 @@ export async function handleAdmin(
       `SELECT l.user_id, l.at, l.action, l.by, l.reason, u.name FROM fairplay_log l LEFT JOIN users u ON u.id = l.user_id
        WHERE l.by != 'detection' AND l.by != 'reports' ORDER BY l.at DESC, l.id DESC LIMIT 40`,
     );
-    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels, long, reported), "fairplay");
+    return adminPage("Fair play", listPage(cases, appeals, log, status, by, pool, bosses, duels, long, reported, pairs), "fairplay");
   }
   return notFound();
 }
@@ -1143,8 +1153,9 @@ function listPage(
   duels: Awaited<ReturnType<typeof duelFlagList>> | null = null,
   long: LongPooled[] = [],
   reported: Reported[] | null = null,
+  pairs: OneSided | null = null,
 ): string {
-  const tabs = [...LISTS, REPORTED_TAB, BOSS_TAB, DUEL_TAB].map((s) => (s === status ? `<b>${s}</b>` : `<a href="/admin/fairplay?status=${s}">${s}</a>`)).join(" · ");
+  const tabs = [...LISTS, REPORTED_TAB, BOSS_TAB, DUEL_TAB, PAIRS_TAB].map((s) => (s === status ? `<b>${s}</b>` : `<a href="/admin/fairplay?status=${s}">${s}</a>`)).join(" · ");
   return `<h1>Fair play</h1>
 <p class="muted">Signed in as ${esc(by.replace("admin:", ""))}. Detection: <b>${esc(FAIRPLAY.enforcement)}</b>${FAIRPLAY.enforcement === "watch" ? " (records only)" : FAIRPLAY.enforcement === "pool" ? " (reviews; a ban level goes to the engine pool, never a ban)" : ""}.</p>
 ${appeals.length ? `<h2>Appeals waiting (${appeals.length})</h2><div class="card scroll"><table><tr><th>When</th><th>Player</th><th>Appeal</th></tr>${appeals
@@ -1156,7 +1167,7 @@ ${long.length ? `<h2>${LONG}, no lock (${long.length}): a person decides</h2><di
     .join("")}${long.length > LONG_SHOWN ? `<tr><td colspan="3"><a href="/admin/fairplay?status=pool">${long.length - LONG_SHOWN} more: the pool tab</a></td></tr>` : ""}</table></div>` : ""}
 <form class="row" method="get" action="/admin/fairplay/find"><input type="text" name="q" placeholder="A player's id or profile link" aria-label="A player's id or profile link"><button>Open</button></form>
 <h2>Cases</h2><nav>${tabs}</nav>
-${pool ? poolSection(pool) : bosses ? bossSection(bosses) : duels ? duelSection(duels) : reported ? reportedSection(reported) : `<div class="card scroll"><table><tr><th>Player</th><th>Status</th><th>Why</th><th>Cheating reports (7 d)</th><th>Max score (30 d)</th><th>Latest strength</th><th>Matches</th><th>Updated</th></tr>
+${pool ? poolSection(pool) : bosses ? bossSection(bosses) : duels ? duelSection(duels) : reported ? reportedSection(reported) : pairs ? pairSection(pairs) : `<div class="card scroll"><table><tr><th>Player</th><th>Status</th><th>Why</th><th>Cheating reports (7 d)</th><th>Max score (30 d)</th><th>Latest strength</th><th>Matches</th><th>Updated</th></tr>
 ${cases.length ? cases
     .map(
       (c) =>
@@ -1235,6 +1246,34 @@ function duelSection(rows: Awaited<ReturnType<typeof duelFlagList>>): string {
   return `<p class="muted">${esc(DUEL_ABOUT)}</p>
 <div class="card scroll"><table><tr><th>Player</th><th>1 v 1 level</th><th>Evidence</th><th>Case</th><th>Signals</th><th>Updated</th></tr>
 ${rows.length ? rows.map(row).join("") : `<tr><td colspan="6" class="muted">Nobody is flagged.</td></tr>`}</table></div>`;
+}
+
+/** The review page's pairs tab: 1 v 1 games that go one way far more than the ratings say, between two accounts or from many to one (fairplay-pairs.ts). */
+const PAIRS_TAB = "pairs";
+const PAIRS_ABOUT = `Two accounts that played ${FAIRPLAY.duel.pairs.minGames} or more rated 1 v 1 games against each other in the last ${FAIRPLAY.duel.pairs.days} days, where one won far more than their ratings before each game said. This can mean games given away, engine use by the winner, or a rating that is still too low, so read their games before you decide anything. Nothing happens to either account by being listed here.`;
+const MANY_ABOUT = `One account that won far more than the ratings said against ${FAIRPLAY.duel.pairs.many.accounts} or more others, over ${FAIRPLAY.duel.pairs.many.minGames} or more games with each of them in the last ${FAIRPLAY.duel.pairs.days} days, when they're at least ${100 * FAIRPLAY.duel.pairs.many.ofRegulars}% of the accounts it plays that often. The bar for each of them is lower than for a pair below. The same reasons are possible, and nothing happens to any of these accounts by being listed here.`;
+const LOOKED_ABOUT = "“Looked at” takes a row off this page. It comes back only if the games played after that are one-sided by themselves.";
+/** How many of the others a many-sided row names. */
+const MANY_NAMED = 10;
+function pairSection({ pairs, many, cut }: OneSided): string {
+  const missing = (over: boolean, read: number) => (over ? `<p><b>Some may be missing.</b> Only the ${read.toLocaleString("en-US")} most one-sided pairs of accounts are read for this list, and there were more.</p>` : "");
+  const who = (p: OneSidedPair["winner"]) => `<a href="/admin/fairplay/case/${esc(p.id)}">${esc(p.name ?? DELETED_NAME)}</a>`;
+  const n = (x: number) => String(Math.round(x * 10) / 10);
+  const points = (x: number) => `${x > 0 ? "+" : ""}${x}`;
+  const looked = (list: LookedList, id: string, others: string[], upTo: number) =>
+    `<form method="post" action="/admin/fairplay/looked"><input type="hidden" name="list" value="${list}"><input type="hidden" name="id" value="${esc(id)}"><input type="hidden" name="others" value="${esc(others.join(" "))}"><input type="hidden" name="up_to" value="${upTo}"><button>Looked at</button></form>`;
+  const row = (p: OneSidedPair) =>
+    `<tr><td>${who(p.winner)}</td><td>${who(p.loser)}</td><td>${p.games}</td><td>${n(p.score)}</td><td>${n(p.expected)}</td><td>${n(p.z)}</td><td>${points(p.points)}</td><td>${when(p.lastAt)}</td><td>${looked("pair", p.winner.id, [p.loser.id], p.lastAt)}</td></tr>`;
+  const others = (m: ManySided) => `${m.from.slice(0, MANY_NAMED).map((p) => `${who(p.loser)} (${n(p.score)} of ${p.games})`).join(", ")}${m.from.length > MANY_NAMED ? ` and ${m.from.length - MANY_NAMED} more` : ""}`;
+  const manyRow = (m: ManySided) =>
+    `<tr><td>${who(m.winner)}</td><td>${m.from.length}</td><td class="wrap">${others(m)}</td><td>${m.games}</td><td>${n(m.score)}</td><td>${n(m.expected)}</td><td>${points(m.points)}</td><td>${when(m.lastAt)}</td><td>${looked("many", m.winner.id, m.from.map((p) => p.loser.id), m.lastAt)}</td></tr>`;
+  return `<p class="muted">${esc(LOOKED_ABOUT)}</p>
+<h2>One account that gains from several (${many.length})</h2><p class="muted">${esc(MANY_ABOUT)}</p>${missing(cut.many, FAIRPLAY.duel.pairs.many.read)}
+<div class="card scroll"><table><tr><th>Winner</th><th>Accounts</th><th>Points won from each</th><th>Games</th><th>Points won</th><th>Points expected</th><th>Rank points gained</th><th>Last game</th><th></th></tr>
+${many.length ? many.map(manyRow).join("") : `<tr><td colspan="9" class="muted">Nobody to show.</td></tr>`}</table></div>
+<h2>One-sided pairs (${pairs.length})</h2><p class="muted">${esc(PAIRS_ABOUT)}</p>${missing(cut.pairs, FAIRPLAY.duel.pairs.read)}
+<div class="card scroll"><table><tr><th>Winner</th><th>Other player</th><th>Games</th><th>Points won</th><th>Points expected</th><th>Standard deviations above</th><th>Rank points gained</th><th>Last game</th><th></th></tr>
+${pairs.length ? pairs.map(row).join("") : `<tr><td colspan="9" class="muted">No pairs to show.</td></tr>`}</table></div>`;
 }
 
 /**

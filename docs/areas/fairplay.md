@@ -116,7 +116,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   below 0, the ladder's real change since the Wood floor is in the points; and a placement game they lost, `pre`'s games below the
   placements, for core `placementBack`: 2 × `placementLoss` (100) × the loser's expected score from `pre`, at most 100, so 100 at even
   and about 2 against a player 800 stronger: losing placements to a strong partner can't be farmed), and 50 v 50's results of the same match (its lobby code, within `crowdMatchMs`) outside the
-  banned player's party (`rp_party`) that finished behind them with `rp` below 0, for the pair's share, ceil(−`rp` ÷ `rp_opponents`);
+  banned player's party (`rp_party`), and not from an account a shared device kept out of the match with them (Jan 1, `results.rp_apart`, written with the result), that finished behind them with `rp` below 0, for the pair's share, ceil(−`rp` ÷ `rp_opponents`);
   not Squads yet (a named follow-up: open items). Not a banned opponent, nor a 1 v 1 game they played in the silent pool after its row's
   record was taken (after `MAX(since, snap_at)`, the bound a release undoes from), or one with an `undone` event: a 1 v 1 release puts
   their 1 v 1 rank back to that record. 50 v 50 pays a player pooled then as anyone: no release puts crowd
@@ -255,13 +255,14 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   checked, average 2,200 or less with no more top-3 or engine-like picks than honest players that strong (`FAIRPLAY.release`), none at the bar, never on a second pooling; any person's decision out of the pool but a ban (`setCase`) starts 30 days of checks at once (`RELEASE_WATCH`) and is a decision, a Watch too, so the pooled matches don't count again.
 - **The Weekly Cup's prize hold** (Dec 3; [events.md](events.md)): its games are `ranked_1v1_games` rows (`event` set, never rated), so
   1 v 1's checks read them. The deep check (tier 0) reads each winner's games (`eventDeepCheck`, from the cron's `advancePayouts`), and
-  then nothing is paid until a person signs the whole event off on `/admin/events` (the audit's look, then pay, Dec 3): its card shows
+  then nothing is paid until a person signs the event off on `/admin/events` (the audit's look, then pay, Dec 3). A winner in review,
+  pooled, locked or with unread games waits there while the others are paid; `cupReading` reads each winner's Cup games alone. Its card shows
   each prize player's case or link, reports on their event games, games the deep check gave up on or didn't finish in 72 hours, and
   devices shared with other entrants. Fair play never refuses a sign-up (a line only held accounts got would be a tell: the Weekly Cup
   review's M5); only an account sharing a device with an entrant (30 days) is refused. **A ban disqualifies** from any event running or
   not yet signed off (setCase → events.ts `disqualifyBanned`, logged as `fairplay:<by>`); a lifted ban doesn't undo it (the events
-  page's Undo does). Disqualify on `/admin/events` strikes the player; after the sign-off the prizes stay as paid, and taking back a
-  banned player's paid prize is a follow-up.
+  page's Undo does). Disqualify on `/admin/events` strikes the player; whoever moves up after being paid is owed the difference,
+  and taking back a banned player's paid prize is a follow-up.
 - **Santa's prize hold** (Dec 18; [santa-match.md](santa-match.md); `santa-match.ts`): a server-refereed win against Santa grants
   the Claus Crate only when that match's own check is clean, at least `FAIRPLAY.score.minCounted` of the player's own moves counted, no more turns left out for his powers than counted,
   and the account's case isn't open (a watch that only an earlier held crate opened aside). Otherwise the crate is held
@@ -546,6 +547,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     a shared device, a device that lied), whether it waits for the deep check and why, and two reads when the deep check read it (each
     with the human-move check's summary, mistakes against a person's, think time, page switches, and every move: Maia's chance a person
     plays it, "a person almost never finds it", critical moments). The reviewer's API has `duel` (and `policy.duel`).
+  - **One-sided pairs** (Dec 31; [decision](../decisions/2026-12-31-one-sided-pairs.md); numbers `reports/one-sided-pairs.md`): the review page's `pairs`
+    tab lists two accounts with `duel.pairs.minGames` (15) rated games against each other in 30 days, one winning `minShare` (70%) or more and
+    `bar` (3) standard deviations above what their ratings said (anticheat `pairs.ts`, server `fairplay-pairs.ts`). Worked out as the tab opens; it opens no case and moves no level.
+    A second list (Jan 1; [decision](../decisions/2027-01-01-pairs-many-and-looked.md)) shows one account that gains from several (`duel.pairs.many`, `gainsFromMany`).
+    "Looked at" (`/admin/fairplay/looked`, table `fairplay_looked`) takes a row off until the games after it are one-sided by themselves.
   - **Settling and the digest:** the schedule (`duelRun`) settles games past `programWaitHours` with what came, the oldest first, until
     it has spent its share of the run's D1 queries (`OPS.schedule`, [ops.md](ops.md)); the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
