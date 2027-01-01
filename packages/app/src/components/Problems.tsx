@@ -6,7 +6,7 @@ import { dropShell } from "../shell.ts";
 import { useEffect, useState } from "preact/hooks";
 import { limitedGuest } from "../account.ts";
 import { openSignUp } from "../signup-prompt.ts";
-import { captureError, reportProblem, type ReportKind } from "../problems.ts";
+import { captureError, onCrash, reportProblem, type ReportKind } from "../problems.ts";
 import { FdButton } from "./FrontDoor.tsx";
 import { Glyph, type GlyphId } from "./Glyph.tsx";
 import { BackStep } from "../back-steps.ts";
@@ -18,6 +18,10 @@ import { useEscape } from "../hooks.ts";
  */
 export class ErrorBoundary extends Component<{ children: ComponentChildren }, { failed: boolean }> {
   state = { failed: false };
+
+  componentDidMount() {
+    onCrash((error) => this.componentDidCatch(error));
+  }
 
   componentDidCatch(error: unknown) {
     captureError("render", error);

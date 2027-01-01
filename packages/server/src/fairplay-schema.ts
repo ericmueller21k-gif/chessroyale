@@ -106,6 +106,33 @@ export const FAIRPLAY_SCHEMA = [
     user_id TEXT PRIMARY KEY,
     trail TEXT NOT NULL
   )`,
+  // The two-game rule (Jan 1, 2027; duelRelevel): players whose next 1 v 1 games our program reads first, as soon as they end. Nobody is
+  // told and nothing else reads it. Gone once their newest games no longer stand out, and with the account.
+  `CREATE TABLE IF NOT EXISTS fairplay_duel_noticed (
+    user_id TEXT PRIMARY KEY,
+    at INTEGER NOT NULL
+  )`,
+  // The pairs tab's rows an admin has looked at (fairplay-pairs.ts; Jan 1), and the last game they saw (`at`), so only games after it
+  // count on that list: `pair`, two accounts (`a` before `b`); `many`, an account that gains from several (`a`) and each other account its
+  // row named (`b`). Once it's past the tab's window the next press forgets it; either account's deletion does too.
+  `CREATE TABLE IF NOT EXISTS fairplay_looked (
+    list TEXT NOT NULL,
+    a TEXT NOT NULL,
+    b TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    by TEXT NOT NULL,
+    PRIMARY KEY (list, a, b)
+  )`,
+  // The full file (Jan 1, 2027; fairplay-file.ts): one row a player, asked for (`why`, `asked_at`) and built (`built_at`, `file`: anticheat's
+  // FullFile as JSON; null until the schedule builds it). For a person's eyes only; no level or case reads it. Gone with the account.
+  `CREATE TABLE IF NOT EXISTS fairplay_files (
+    user_id TEXT PRIMARY KEY,
+    why TEXT NOT NULL,
+    asked_at INTEGER NOT NULL,
+    built_at INTEGER,
+    waiting INTEGER NOT NULL DEFAULT 0,
+    file TEXT
+  )`,
   // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it;
   // "<day>:look": those made for the crowd's one look, against its share, deep.lookShare).
   `CREATE TABLE IF NOT EXISTS fairplay_budget (
@@ -114,7 +141,7 @@ export const FAIRPLAY_SCHEMA = [
   )`,
   // HunChess AntiCheat's silent pool (Dec 2; fairplay-pool.ts): a pooled player's row beside their `pool` case (when, a second pooling,
   // the lock, the detection that pooled them, their ranked 1 v 1 record when pooled and the level their pool games are read at); and the
-  // events Rank Protection reads (a game a release undid: 'undone') and where the crowd's one look ended ('look'). Indexed by player and by opponent: an account's deletion
+  // events Rank Protection reads (a game a release undid: 'undone') and where the crowd's one look ended, or which pool matches 1 v 1's release left unread ('look'). Indexed by player and by opponent: an account's deletion
   // clears both (the #1139 review's m6).
   `CREATE TABLE IF NOT EXISTS anticheat_pool (
     user_id TEXT PRIMARY KEY,

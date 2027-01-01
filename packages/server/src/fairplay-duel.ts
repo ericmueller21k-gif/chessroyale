@@ -12,7 +12,7 @@
  *     through /api/admin/residents/judge): ours, so they count as agreed, and a device whose numbers differ from ours on the same build
  *     lied (Dec 1, simplified: no side is left alone). It prices every move with Maia (`residentsHumanList` / `residentHuman`).
  *   - **The deep check**, on the same host: the full network at FAIRPLAY.deep.nodes, one group of 8 moves a position (the move played,
- *     the judge's best and the moves Maia gives a person a real chance), for reported and suspicious sides in core's order
+ *     the judge's best and the moves Maia gives a person a real chance), for suspicious sides and a reported player's in core's order
  *     (duelDeepOrder; `residentsDeepList` / `residentDeep` through /api/admin/residents/deep). A game it read is read twice, the devices'
  *     numbers and its own, and the higher level stands.
  * Each side's check is kept on the game's row (`checked`, compact: packDuelMove), the devices' raw numbers only until it settles
@@ -20,14 +20,15 @@
  * (core duelLevel) is worked out again after each check, kept for the review page (`fairplay_duel`), and acted on as far as
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
-import { FAIRPLAY, RANKED_1V1, duelControl, ratingForLoss } from "@chessroyale/core";
-import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelKeep, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelKept, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
+import { FAIRPLAY, RANKED_1V1, duelControl, ratingForLoss, WEEKLY_CUP } from "@chessroyale/core";
+import { ODDS_REASON, duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelKeep, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, isQuick, poolRead, quickKnown, quickLow, type DuelGameInput, type DuelKept, type DuelLevel, type DuelResult, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
-import { LINKED_SQL, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
-import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
+import { BACK_TO_NONE, ROOM_ONLY, roomOnly, LINKED_SQL, PLACED, caseOf, isResident, logCase, poolLeft, raiseCase, setCase, type Case } from "./fairplay.ts";
+import { adoptPool, lockPool, notePooled, setPoolLevel } from "./fairplay-pool.ts";
+import { SERVER_WAIT_SQL, WAIT_TIERS, raiseWaits } from "./fairplay-queue.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
 import { counted } from "./query-count.ts";
 import { overloaded } from "./reads.ts";
@@ -83,6 +84,11 @@ interface Stored {
   h?: Prices;
   hf?: number;
   /**
+   * Logged beside `h`, read by no live check (Jan 1, 2027): by ply, Maia's chance of each quick move at the lower level `low`, for a side
+   * read at `L` (DuelMove's `humanLow`). Nothing waits for it: a side without it is priced.
+   */
+  q?: { L: number; low: number; v: Record<string, number> };
+  /**
    * A game anchored below the top of their rating (core duelGameAnchored, set as it settles): the level a review reads it at (core
    * duelReviewTop: the top of their rating), `Thi` when that's past Maia's range, and Maia's chances there for the devices' moves (`ht`)
    * and the deep check's (`dht`). Fable's point 5, Dec 2: a second pricing, for anchored games only.
@@ -114,6 +120,8 @@ interface Stored {
   dat?: number;
   f?: number;
   fl?: number;
+  /** 1: the Weekly Cup asked the deep check for this side (eventDeepCheck): its request gone with no read then means nothing to read. */
+  cup?: 1;
   /** Before Dec 1, simplified: the plies one device sent alone (no longer read: left out). */
   u?: number[];
 }
@@ -156,7 +164,13 @@ const parseJson = <T>(s: string | null): T | null => {
 function priced(m: DuelMove, prices: Prices | undefined, level: number | undefined, top?: Prices, topLevel?: number): DuelMove {
   const v = prices && prices.L === level ? prices.v[String(m.ply)] : undefined;
   const t = top && topLevel !== undefined && top.L === topLevel ? top.v[String(m.ply)] : undefined;
-  return { ...m, ...(v ? { human: [v[0], v[1]] as const, humanPlayed: v[2] } : {}), ...(t ? { humanTop: [t[0], t[1]] as const } : {}) };
+  return { ...m, ...(v ? { human: [v[0], v[1]] as const, humanPlayed: v[2] } : {}), ...(t ? { humanTop: [t[0], t[1]] as const, humanTopPlayed: t[2] } : {}) };
+}
+
+/** A quick move with its logged chance at the lower level (when the side was read at `level`). */
+function withLow(m: DuelMove, q: Stored["q"], level: number | undefined): DuelMove {
+  const v = q && q.L === level ? q.v[String(m.ply)] : undefined;
+  return v === undefined ? m : { ...m, humanLow: v };
 }
 
 /**
@@ -176,7 +190,7 @@ function readCheck(s: Stored | undefined, moves: readonly string[], times: reado
   const list = s.m
     ? unpackAll(s.m, moves, times, away, from)
         .filter((m) => !alone.has(m.ply))
-        .map((m) => priced(m, s.h, s.L, s.ht, s.T))
+        .map((m) => withLow(priced(m, s.h, s.L, s.ht, s.T), s.q, s.L))
     : (s.moves ?? []).filter((m) => m.ply >= from).map((m) => ({ ply: m.ply, move: m.move, best: m.best, loss: m.loss, rank: m.rank, bestExp: 0.5, gap: null, near: 1, legal: 2, thinkMs: m.thinkMs }));
   const deep = s.dm ? unpackAll(s.dm, moves, times, away, from).map((m) => priced(m, s.dh, s.L, s.dht, s.T)) : undefined;
   return {
@@ -223,6 +237,7 @@ function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | 
     ...(mine?.L !== undefined ? { above: mine.hi === 1 } : {}),
     // (An anchored game's review level, where its `humanTop` were priced: Fable's point 5.)
     ...(mine?.T !== undefined ? { top: mine.T, topAbove: mine.Thi === 1 } : {}),
+    ...(mine?.q && mine.q.L === mine.L ? { low: mine.q.low } : {}),
     // (A pool game: read from their record when pooled, the #1157 review's S2.)
     ...(mine?.R ? { record: { r: mine.R[0], rd: mine.R[1] } } : {}),
   };
@@ -337,6 +352,7 @@ interface Judged {
   v?: Partial<Record<Color | "r", string>>;
   a?: Partial<Record<Color, string>>;
 }
+// (The whole number, the move's place and its ties too: a device that changed only those would make its opponent's moves look like an engine's.)
 const same = (x: DuelPacked | undefined, y: DuelPacked | undefined) => !!x && !!y && JSON.stringify(x) === JSON.stringify(y);
 
 /**
@@ -432,6 +448,23 @@ export async function acceptJudging(sql: Sql, user: Pick<User, "id">, body: unkn
 const RESIDENT_LIST_MAX = 20;
 const RESIDENT_SCAN = 100;
 
+/** SQL: one of the game's players is noticed (fairplay_duel_noticed): our program reads it first, as soon as it ends, so closing the app gains nothing. */
+const NOTICED_SQL = (g: string) => `EXISTS (SELECT 1 FROM fairplay_duel_noticed WHERE user_id IN (${g}.white_id, ${g}.black_id))`;
+
+/**
+ * Until when a noticed player's new search meets nobody (the two-game rule): up to `odds.notice.holdMs`, while their last game still waits
+ * for our program, so the answer can land before their next one. Null: no hold. Never sent to the app.
+ */
+export async function noticedHold(sql: Sql, userId: string, now: number): Promise<number | null> {
+  const row = await sql.first(
+    `SELECT 1 FROM fairplay_duel_noticed n JOIN ranked_1v1_games g ON (g.white_id = n.user_id OR g.black_id = n.user_id)
+     WHERE n.user_id = ? AND g.ended_at > ? AND g.pre IS NOT NULL AND (g.fair_at IS NULL OR g.human_wait > 0) LIMIT 1`,
+    userId,
+    now - FAIRPLAY.duel.settleMinutes * 60_000,
+  );
+  return row ? now + FAIRPLAY.duel.odds.notice.holdMs : null;
+}
+
 /** A game's slot among the program's loops (one per core: the delta review's N-a), so two loops never take the same game. */
 const slotOf = (id: string, slots: number) => [...id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % slots;
 
@@ -452,7 +485,7 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
   const open = await sql.all<Row>(
     `SELECT ${cols}, g.judged, ${unchecked("w")} AS rw, ${unchecked("b")} AS rb FROM ranked_1v1_games g ${people}
      WHERE g.fair_at IS NULL AND g.pre IS NOT NULL AND NOT (${unchecked("w")} AND ${unchecked("b")})
-     AND (${unchecked("w")} != ${unchecked("b")} OR g.ended_at < ?) ORDER BY g.ended_at LIMIT ?`,
+     AND (${unchecked("w")} != ${unchecked("b")} OR g.ended_at < ? OR ${NOTICED_SQL("g")}) ORDER BY ${NOTICED_SQL("g")} DESC, g.ended_at LIMIT ?`,
     now - FAIRPLAY.duel.settleMinutes * 60_000,
     RESIDENT_SCAN,
   );
@@ -470,9 +503,13 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
     else games.push({ game: r.id, moves, plies: need });
   }
   if (games.length < want) {
-    // (Settled with plies nobody scored, a side still waiting for the deep check: our program's late numbers count. The index of the few
-    // waiting is named: SQLite would read every game ever played by its end, to save a sort. accounts.ts makes it, AFTER_COLUMNS.)
-    const late = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait > 0 AND fair_at IS NOT NULL ORDER BY ended_at LIMIT ?`, RESIDENT_SCAN);
+    // (Settled with plies nobody scored, a side still waiting for the deep check: our program's late numbers count. The oldest of each
+    // tier, read along the index of the few waiting (accounts.ts makes it, AFTER_COLUMNS): sorting every one waiting read them all.)
+    const late = await sql.all<GameRow>(
+      `SELECT * FROM (${WAIT_TIERS.map((k) => `SELECT * FROM (SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait = ${k} AND server_wait > 0 AND fair_at IS NOT NULL ORDER BY ended_at LIMIT ?1)`).join(" UNION ALL ")})
+       ORDER BY ended_at LIMIT ?1`,
+      RESIDENT_SCAN,
+    );
     for (const r of late) {
       if (games.length >= want) break;
       if (!mine(r.id)) continue;
@@ -565,14 +602,16 @@ export async function residentJudging(sql: Sql, body: unknown, now: number): Pro
 /**
  * One side's moves for our residents' program to price: Maia's chances at `level` (its opponent read at the same level) for each ply's
  * scored moves. `best`: in a ply whose judge's top moves are all sound (core duelFullTop), the judge's best move's expected score, so the
- * program can score Maia's likely moves the judge didn't against it (`human.scoreChance`; Fable's point 7).
+ * program can score Maia's likely moves the judge didn't against it (`human.scoreChance`; Fable's point 7). `quick`: a quick move, whose
+ * chance the program asks at `low` too (logged only: FAIRPLAY.duel.quick; never at a review level).
  */
 export interface HumanAsk {
   game: string;
   side: Color;
   moves: string[];
   level: number;
-  plies: { ply: number; near: string[]; good: string[]; best?: number }[];
+  plies: { ply: number; near: string[]; good: string[]; best?: number; quick?: 1 }[];
+  low?: number;
 }
 
 /**
@@ -611,8 +650,10 @@ function humanWaitOf(checks: Checks): number {
  */
 export async function residentsHumanList(sql: Sql, limit = 3, slot: { k: number; n: number } | null = null): Promise<{ sides: HumanAsk[] }> {
   const want = Math.max(1, Math.min(RESIDENT_LIST_MAX, Math.floor(limit)));
-  const rows = await sql.all<GameRow & { human_wait: number }>(`SELECT ${GAME_COLS}, human_wait FROM ranked_1v1_games WHERE human_wait > 0 ORDER BY human_wait, ended_at LIMIT ?`, RESIDENT_SCAN);
-  const sides: (HumanAsk & { order: number; at: number })[] = [];
+  const rows = await sql.all<GameRow & { human_wait: number }>(`SELECT ${GAME_COLS}, human_wait FROM ranked_1v1_games g WHERE human_wait > 0 ORDER BY human_wait, ${NOTICED_SQL("g")} DESC, ended_at LIMIT ?`, RESIDENT_SCAN);
+  const sides: (HumanAsk & { order: number })[] = [];
+  // (The rows' own order: a noticed player's first.)
+  const first = new Map(rows.map((r, i) => [r.id, i]));
   for (const r of rows) {
     if (slot && slot.n > 1 && slotOf(r.id, slot.n) !== slot.k) continue;
     const checks = parseJson<Checks>(r.checked) ?? {};
@@ -623,11 +664,31 @@ export async function residentsHumanList(sql: Sql, limit = 3, slot: { k: number;
       // (Its level's prices, then an anchored side's at its review level: Fable's point 5.)
       for (const top of [false, true]) {
         const plies = unpriced(checks[c], top);
-        if (plies.length) sides.push({ game: r.id, side: c, moves: splitMoves(r), level: top ? checks[c]!.T! : checks[c]!.L!, plies, order: checks[c]!.hf !== undefined ? 3 : 1, at: r.ended_at });
+        if (plies.length) sides.push({ game: r.id, side: c, moves: splitMoves(r), level: top ? checks[c]!.T! : checks[c]!.L!, ...(top ? { plies } : withQuick(r, c, checks[c]!, plies)), order: checks[c]!.hf !== undefined ? 3 : 1 });
       }
     }
   }
-  return { sides: sides.sort((a, b) => a.order - b.order || a.at - b.at).slice(0, want).map(({ order: _o, at: _a, ...x }) => x) };
+  return { sides: sides.sort((a, b) => a.order - b.order || first.get(a.game)! - first.get(b.game)!).slice(0, want).map(({ order: _o, ...x }) => x) };
+}
+
+/** A side's list with its quick moves marked and the level to ask them at (none: the lower level is past Maia's range, or theirs isn't known yet). */
+function withQuick(r: GameRow, c: Color, s: Stored, plies: HumanAsk["plies"]): Pick<HumanAsk, "plies" | "low"> {
+  const low = quickLow(s.L!);
+  if (low === null || !quickKnown(s.L, parseJson<Pre>(r.pre)?.[c]?.r)) return { plies };
+  const ctl = duelControl(r.control);
+  const times = splitTimes(r);
+  const clocks = duelClocks(ctl.baseSeconds * 1000, ctl.incrementSeconds * 1000, times);
+  const legal = new Map(s.m!.map((p) => [p[0], p[7]]));
+  const marked = plies.map((p) => (isQuick({ thinkMs: times[p.ply] ?? 0, clockMs: clocks[p.ply], legal: legal.get(p.ply) ?? 0 }) ? { ...p, quick: 1 as const } : p));
+  return marked.some((p) => p.quick) ? { plies: marked, low } : { plies };
+}
+
+/** The quick moves' chances at the lower level as posted, for the plies `want`ed; anything but a probability is left out. */
+function quickOf(raw: unknown, want: ReadonlySet<number>, was: Record<string, number>): Record<string, number> {
+  const v = { ...was };
+  if (!raw || typeof raw !== "object") return v;
+  for (const [key, x] of Object.entries(raw)) if (want.has(Number(key)) && typeof x === "number" && x >= 0 && x <= 1) v[key] = Math.round(x * 10_000) / 10_000;
+  return v;
 }
 
 /** Maia's chances as posted, each a probability and near + good at most 1, for the plies `want`ed. */
@@ -648,10 +709,11 @@ function pricesOf(raw: unknown, want: ReadonlySet<number>, was: Prices["v"] = {}
  * played] } }`): Maia's chances at the side's level, kept on the side (`h`), or at an anchored side's review level (`T`, kept as `ht`:
  * Fable's point 5); any other is refused (the side's level moved on). With nothing
  * left to price the game leaves the list; the player's level is worked out again (one game can be enough: the fast path). `failed: true`:
- * the program couldn't price it (marked, and listed after everything else until it can: the v2 review's S4).
+ * the program couldn't price it (marked, and listed after everything else until it can: the v2 review's S4). `quick` beside the prices:
+ * the quick moves' chances at the lower level `low`, kept for later reading (`q`); their absence or faults change nothing else.
  */
 export async function residentHuman(sql: Sql, body: unknown, now: number): Promise<{ ok: true; done: boolean } | { ok: false; status: number; message: string }> {
-  const b = body as { game?: unknown; side?: unknown; level?: unknown; prices?: unknown; failed?: unknown } | null;
+  const b = body as { game?: unknown; side?: unknown; level?: unknown; prices?: unknown; quick?: unknown; low?: unknown; failed?: unknown } | null;
   const failed = b?.failed === true;
   if (!b || typeof b.game !== "string" || (b.side !== "w" && b.side !== "b") || typeof b.level !== "number" || (!failed && (!b.prices || typeof b.prices !== "object"))) return { ok: false, status: 400, message: "Bad request" };
   const c = b.side as Color;
@@ -671,8 +733,14 @@ export async function residentHuman(sql: Sql, body: unknown, now: number): Promi
     return { ok: true, done: false };
   }
   const was = top ? s.ht : s.h;
-  const v = pricesOf(b.prices, new Set(unpriced(s, top).map((p) => p.ply)), was?.L === b.level ? was.v : {});
-  await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(json_set(checked, '$.${c}.${top ? "ht" : "h"}', json(?)), '$.${c}.hf') WHERE id = ?`, JSON.stringify({ L: b.level, v }), row.id);
+  const want = new Set(unpriced(s, top).map((p) => p.ply));
+  const v = pricesOf(b.prices, want, was?.L === b.level ? was.v : {});
+  // (In the same write, so the two can't part; none, no key.)
+  const low = top ? null : quickLow(b.level);
+  // (Only chances asked at the level they're kept under: the setting may have changed since they were asked, or since the last post.)
+  const lows = low === null || b.low !== low ? {} : quickOf(b.quick, want, s.q?.L === b.level && s.q.low === low ? s.q.v : {});
+  const q = Object.keys(lows).length ? { L: b.level, low, v: lows } : null;
+  await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(json_set(checked, '$.${c}.${top ? "ht" : "h"}', json(?)${q ? `, '$.${c}.q', json(?)` : ""}), '$.${c}.hf') WHERE id = ?`, JSON.stringify({ L: b.level, v }), ...(q ? [JSON.stringify(q)] : []), row.id);
   const fresh = await sql.first<{ checked: string | null }>("SELECT checked FROM ranked_1v1_games WHERE id = ?", row.id);
   const wait = humanWaitOf(parseJson<Checks>(fresh?.checked ?? null) ?? {});
   await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ?", wait, row.id);
@@ -713,10 +781,6 @@ async function decisionTop(sql: Sql, userId: string, c?: Case | null): Promise<n
 
 /** Why a settled side waits for the deep check when nobody scored some of its plies (our program's wait ran out). */
 const WANT_MISSING = "plies nobody scored (our program's wait ran out)";
-/** A row's `server_wait` from its sides: the most urgent waiting side's tier + 1, 0 when neither waits. */
-const SERVER_WAIT_SQL = `CASE WHEN json_extract(checked, '$.w.want') IS NULL AND json_extract(checked, '$.b.want') IS NULL THEN 0 ELSE MIN(
-  CASE WHEN json_extract(checked, '$.w.want') IS NULL THEN 9 ELSE COALESCE(json_extract(checked, '$.w.t'), 3) END,
-  CASE WHEN json_extract(checked, '$.b.want') IS NULL THEN 9 ELSE COALESCE(json_extract(checked, '$.b.t'), 3) END) + 1 END`;
 
 /**
  * A game's check from the numbers in, for each person: our program's number for each ply where it scored one (a game against a resident:
@@ -828,8 +892,8 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
 }
 
 /**
- * Puts a side in the deep check's queue at its tier (core duelDeepTier: reported, or a new game of a player at watch or review, tier 0)
- * when there's a reason: `why`, else it's reported, the player's level, an upset, a new or fast-rising account. Nothing for a resident's
+ * Puts a side in the deep check's queue at its tier (core duelDeepTier: a player in review or the pool, or with a cheating report's place, or a new game of one at watch, tier 0)
+ * when there's a reason: `why`, else the case or the place (candidateOf), the player's level, an upset, a new or fast-rising account. Nothing for a resident's
  * or a deleted player's side. Returns the tier, or null.
  */
 async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, verdict: DuelVerdict | null, now: number): Promise<number | null> {
@@ -840,17 +904,16 @@ async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, ver
   const tier = duelDeepTier(cand);
   const reason =
     why ??
-    (cand.reported
-      ? "reported, or the player is in review or the pool"
-      : cand.linked
-        ? "the player is linked to a pooled account"
-        : level
-          ? `the player's 1 v 1 level: ${level}`
-          : tier === 1
-            ? "an upset"
-            : tier === 2
-              ? "a new or fast-rising account"
-              : null);
+    cand.why ??
+    (cand.linked
+      ? "the player is linked to a pooled account"
+      : level
+        ? `the player's 1 v 1 level: ${level}`
+        : tier === 1
+          ? cand.watch ? "the player is at watch" : "an upset"
+          : tier === 2
+            ? "a new or fast-rising account"
+            : null);
   if (!reason) return null;
   await want(sql, row.id, c, reason, tier);
   return tier;
@@ -860,10 +923,11 @@ async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, ver
  * Marks a side as waiting for the deep check, why and at which tier; a side already waiting at that tier or a more urgent one keeps its
  * reason and tier. The row's `server_wait` keeps the most urgent of its sides'.
  */
-async function want(sql: Sql, id: string, c: Color, why: string, tier: number): Promise<void> {
+async function want(sql: Sql, id: string, c: Color, why: string, tier: number, cup = false): Promise<void> {
+  const asked = `CASE WHEN json_extract(checked, '$.${c}.want') IS NOT NULL AND json_extract(checked, '$.${c}.t') <= ?2 THEN checked ELSE json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2) END`;
   await sql.run(
     `UPDATE ranked_1v1_games SET
-       checked = CASE WHEN json_extract(checked, '$.${c}.want') IS NOT NULL AND json_extract(checked, '$.${c}.t') <= ?2 THEN checked ELSE json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2) END,
+       checked = ${cup ? `json_set(${asked}, '$.${c}.cup', 1)` : asked},
        server_wait = CASE WHEN server_wait > 0 AND server_wait <= ?2 + 1 THEN server_wait ELSE ?2 + 1 END
      WHERE id = ?3`,
     why,
@@ -907,29 +971,26 @@ interface Lookup {
   /** Linked to a pooled account (Fable 1.4, fairplay.ts LINKED_SQL): every game first. */
   linked: Set<string>;
   rating: Map<string, number>;
-  reported: Set<string>;
+  /** A cheating report gave them a place that lasts now (fairplay.ts PLACED). */
+  placed: Set<string>;
   rise: Map<string, number | null>;
 }
 
 async function lookup(sql: Sql, rows: readonly GameRow[], now: number): Promise<Lookup> {
   const ids = [...new Set(rows.flatMap((r) => [r.white_id, r.black_id]))];
-  const codes = [...new Set(rows.map((r) => r.id.slice(0, 5)))];
   const marks = (n: number) => Array.from({ length: n }, () => "?").join(", ");
   const none = !ids.length;
   const users = none ? [] : await sql.all<{ id: string; resident: number | null }>(`SELECT id, ${unchecked("users")} AS resident FROM users WHERE id IN (${marks(ids.length)})`, ...ids);
-  const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, c.status, ${LINKED_SQL("c", now)} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
+  const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, CASE WHEN ${ROOM_ONLY("c", now)} THEN 'room' ELSE c.status END AS status, ${LINKED_SQL("c", now)} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
   const ratings = none ? [] : await sql.all<{ user_id: string; rating: number }>(`SELECT user_id, rating FROM ranked_1v1 WHERE user_id IN (${marks(ids.length)})`, ...ids);
-  // (By the games' own players, whose reports have an index: by the match alone, every report ever sent was read. Lists, as D1 takes at
-  // most 100 values a statement.)
-  const reports = none
-    ? []
-    : await sql.all<{ target: string; match: string }>("SELECT DISTINCT target, match FROM reports WHERE target IN (SELECT value FROM json_each(?)) AND match IN (SELECT value FROM json_each(?))", JSON.stringify(ids), JSON.stringify(codes));
+  // (A cheating report's place in the queue: fairplay.ts askDeep. By player: one place covers what they play while it lasts.)
+  const placed = none ? [] : await sql.all<{ id: string }>(`SELECT u.id FROM users u WHERE u.id IN (${marks(ids.length)}) AND ${PLACED("u.id", now)}`, ...ids);
   return {
     resident: new Map(users.map((u) => [u.id, u.resident === 1])),
     status: new Map(cases.map((c) => [c.user_id, c.status])),
     linked: new Set(cases.filter((c) => c.linked).map((c) => c.user_id)),
     rating: new Map(ratings.map((r) => [r.user_id, r.rating])),
-    reported: new Set(reports.map((r) => `${r.target}:${r.match}`)),
+    placed: new Set(placed.map((u) => u.id)),
     rise: new Map(),
   };
 }
@@ -938,16 +999,17 @@ async function lookup(sql: Sql, rows: readonly GameRow[], now: number): Promise<
  * A side as core's order reads it (null: a resident's or a deleted player's): the tier it was asked at (kept on the row), a player at
  * watch's other games one tier below (D2), and when the deep check last failed on it (S-b).
  */
-async function candidateOf(sql: Sql, row: GameRow, c: Color, now: number, look?: Lookup): Promise<(Parameters<typeof duelDeepTier>[0] & { userId: string }) | null> {
+async function candidateOf(sql: Sql, row: GameRow, c: Color, now: number, look?: Lookup): Promise<(Parameters<typeof duelDeepTier>[0] & { userId: string; why: string | null }) | null> {
   const userId = c === "w" ? row.white_id : row.black_id;
   const l = look ?? (await lookup(sql, [row], now));
   if (!l.resident.has(userId) || l.resident.get(userId)) return null;
   const pre = parseJson<Pre>(row.pre) ?? {};
   const status = l.status.get(userId);
-  // (A pooled player's games are deep-checked first, as a player in review's: HunChess AntiCheat, Dec 2.)
-  const reported = l.reported.has(`${userId}:${row.id.slice(0, 5)}`) || status === "review" || status === "pool";
   const stored = (parseJson<Checks>(row.checked) ?? {})[c];
-  const cand = { userId, reported, linked: l.linked.has(userId), asked: stored?.want ? (stored.t ?? null) : null, watch: status === "watch", failedAt: stored?.fl ?? null, won: scoreOf(row.result, c) === 1, rating: pre[c]?.r ?? null, opp: pre[other(c)]?.r ?? null, games: pre[c]?.g ?? null, rise: null as number | null, endedAt: row.ended_at };
+  // (A pooled player's games are deep-checked first, as a player in review's: HunChess AntiCheat, Dec 2. A cheating report's place is for
+  // games read past Maia's range: FAIRPLAY.reports.placeDays.)
+  const why = status === "review" ? "the player is in review" : status === "pool" ? "the player is in the pool" : stored?.hi && l.placed.has(userId) ? "a cheating report asked for it" : null;
+  const cand = { userId, why, reported: why !== null, linked: l.linked.has(userId), asked: stored?.want ? (stored.t ?? null) : null, watch: status === "watch", failedAt: stored?.fl ?? null, won: scoreOf(row.result, c) === 1, rating: pre[c]?.r ?? null, opp: pre[other(c)]?.r ?? null, games: pre[c]?.g ?? null, rise: null as number | null, endedAt: row.ended_at };
   // (The rise only when it could change the tier: one read a player, once a pass.)
   if (duelDeepTier(cand) === 3) {
     if (!l.rise.has(userId)) l.rise.set(userId, await riseOf(sql, userId, now, l.rating.get(userId)));
@@ -969,9 +1031,14 @@ async function riseOf(sql: Sql, userId: string, now: number, rating: number | un
   return then === undefined ? null : Math.round(rating - then);
 }
 
+/** How many of each tier's newest waiting games the deep check's list looks through for a player at watch, in review or the pool. */
+export const DEEP_SCAN = 100;
+
 /**
- * The deep check's list (GET /api/admin/residents/deep, residents.ts): the sides waiting, in core's order (duelDeepOrder: reported games
- * and a player in review's or at watch's, whatever their age, then the first `duel.deep.candidates` by their stored tier), each with its
+ * The deep check's list (GET /api/admin/residents/deep, residents.ts): the sides waiting, in core's order (duelDeepOrder) from two
+ * looks: the first `duel.deep.candidates` by their stored tier, and among the newest DEEP_SCAN of each tier, those of a player at watch, in
+ * review or the pool. An older game of theirs is found by its tier, which the case moved up (raiseWaits), as a cheating report's place does
+ * (fairplay.ts askDeep). Each has its
  * level and plies. A side nobody acts on (a resident's, a deleted player's) or with nothing to read stops waiting. `slot`: the loop of
  * `slots`.
  */
@@ -979,11 +1046,11 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
   const want = Math.max(1, Math.min(RESIDENT_LIST_MAX, Math.floor(limit)));
   const n = FAIRPLAY.duel.deep.candidates;
   const cols = GAME_COLS.split(", ").map((c) => `g.${c}`).join(", ");
-  // (Its index named, as residentsJudgeList's: only the games waiting are read.)
+  // (Along the index of those waiting, a tier at a time: every waiting game was read before.)
+  const newest = WAIT_TIERS.map((k) => `SELECT * FROM (SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait = ${k} AND server_wait > 0 ORDER BY ended_at DESC LIMIT ${DEEP_SCAN})`).join(" UNION ALL ");
   const first = await sql.all<GameRow>(
-    `SELECT ${cols} FROM ranked_1v1_games g INDEXED BY ranked_1v1_games_wait WHERE g.server_wait > 0 AND (
-       EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
-       OR EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool')))
+    `SELECT ${cols} FROM (${newest}) g
+     WHERE EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool') AND NOT ${ROOM_ONLY("c", now)})
      ORDER BY g.ended_at DESC LIMIT ?`,
     n,
   );
@@ -1006,6 +1073,7 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
     }
   }
   const sides: DeepAsk[] = [];
+  const ended = new Set<string>();
   for (const cand of duelDeepOrder(cands)) {
     if (sides.length >= want) break;
     if (slot && slot.n > 1 && slotOf(cand.row.id, slot.n) !== slot.k) continue;
@@ -1013,12 +1081,14 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
     const moves = splitMoves(cand.row);
     const plies = s.L === undefined ? [] : deepPlies(s, moves, cand.c);
     if (!plies.length) {
-      await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${cand.c}.want', '$.${cand.c}.t') WHERE id = ?`, cand.row.id);
-      await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE id = ?`, cand.row.id);
+      await stop(cand.row, cand.c);
+      ended.add(cand.userId);
       continue;
     }
     sides.push({ game: cand.row.id, side: cand.c, moves, level: s.L!, ...(s.T !== undefined ? { top: s.T } : {}), plies });
   }
+  // (Their level again, as after a read: a pooled player's release may have waited only for a side with nothing to read.)
+  for (const userId of ended) await duelRelevel(sql, userId, now);
   return { sides };
 }
 
@@ -1053,7 +1123,11 @@ export async function residentDeep(sql: Sql, body: unknown, now: number): Promis
       row.id,
     );
     await sql.run(`UPDATE ranked_1v1_games SET server_wait = ${SERVER_WAIT_SQL} WHERE id = ?`, row.id);
-    if (gone) console.log(`fair play 1 v 1: the deep check failed ${f} times on game ${row.id} (${c}); the devices' numbers stand`);
+    if (gone) {
+      console.log(`fair play 1 v 1: the deep check failed ${f} times on game ${row.id} (${c}); the devices' numbers stand`);
+      // (Nothing of it waits now: a pooled player's release may have waited only for this game.)
+      await duelRelevel(sql, c === "w" ? row.white_id : row.black_id, now);
+    }
     return { ok: true, done: false };
   }
   const moves = splitMoves(row);
@@ -1141,19 +1215,21 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number } 
 /**
  * Ends the deep check's waits at tier 2 or 3 (new accounts, fast risers, plies nobody scored) for games `deep.waitDays` old or more: the
  * devices' numbers stand (the #1127 review's S5). At launch nearly every account is new, so tier 2 alone outgrows the host, and the list
- * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. Reported games and the games
- * of a player at watch or review wait until they're read, whatever tier their side stored (a report or a case can come after the game
- * settled: the delta review's D2; the same test as the deep list's first query). Three statements a run; the last touches only rows whose
- * every waiting side was at tier 2 or 3 (N-b).
+ * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. A side of a player at watch,
+ * in review or the pool waits until it's read (the delta review's D2): the case moves it up as it comes (raiseWaits), and one still at tier
+ * 2 or 3 here (it waited before that rule) goes up to that tier now, where the list finds it. One a cheating report's place asked for is at
+ * tier 0 (fairplay.ts askDeep). Three statements a run; the last touches only rows whose every waiting side was at tier 2 or 3 (N-b).
  */
 export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
   const before = now - FAIRPLAY.duel.deep.waitDays * 86_400_000;
   for (const c of ["w", "b"] as const) {
+    const user = c === "w" ? "white_id" : "black_id";
     await sql.run(
-      `UPDATE ranked_1v1_games AS g SET checked = json_remove(g.checked, '$.${c}.want', '$.${c}.t')
-       WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2
-         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.match = substr(g.id, 1, 5) AND r.target IN (g.white_id, g.black_id))
-         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool'))`,
+      `UPDATE ranked_1v1_games AS g SET checked = CASE
+         WHEN EXISTS (SELECT 1 FROM fairplay_cases k WHERE k.user_id = g.${user} AND k.status IN ('review', 'pool')) THEN json_set(g.checked, '$.${c}.t', 0)
+         WHEN EXISTS (SELECT 1 FROM fairplay_cases k WHERE k.user_id = g.${user} AND k.status = 'watch' AND NOT ${ROOM_ONLY("k", now)}) THEN json_set(g.checked, '$.${c}.t', 1)
+         ELSE json_remove(g.checked, '$.${c}.want', '$.${c}.t') END
+       WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2`,
       before,
     );
   }
@@ -1185,7 +1261,7 @@ export async function checkDuelGames(sql: Sql, userId: string): Promise<{ games:
  * rest) and within the last `days` (the slow total's `slow.days` and `slow.games`, which hold 1 v 1's window: Fable's 1.1; the pool's release passes Infinity: every pool game since the pooling). `pricing`, when given, counts those whose own moves still wait for our residents' prices (S1: the level can't fall meanwhile);
  * not one the program failed to price (the delta review's N3: a side it can't price would hold the level for as long as it's in the window).
  */
-export async function duelInputs(sql: Sql, userId: string, now: number, since = 0, pricing?: { n: number }, max: number = Math.max(FAIRPLAY.duel.windowGames, FAIRPLAY.duel.slow.games), days: number = Math.max(FAIRPLAY.duel.windowDays, FAIRPLAY.duel.slow.days)): Promise<DuelGameInput[]> {
+export async function duelInputs(sql: Sql, userId: string, now: number, since = 0, pricing?: { n: number; at?: number[] }, max: number = Math.max(FAIRPLAY.duel.windowGames, FAIRPLAY.duel.slow.games), days: number = Math.max(FAIRPLAY.duel.windowDays, FAIRPLAY.duel.slow.days)): Promise<DuelGameInput[]> {
   const rows = await sql.all<GameRow & { kept: string | null }>(
     `SELECT ${GAME_COLS}, kept FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND ended_at <= ?3 AND (checked IS NOT NULL OR kept IS NOT NULL) ORDER BY ended_at DESC LIMIT ?4`,
     userId,
@@ -1200,11 +1276,42 @@ export async function duelInputs(sql: Sql, userId: string, now: number, since = 
     const input = row.checked === null ? keptInput(row, c) : levelInput(row, c, checks);
     if (!input) continue;
     // (Its review level's prices too, for an anchored side: Fable's point 5.)
-    if (pricing && (unpriced(checks[c]).length || unpriced(checks[c], true).length) && checks[c]!.hf === undefined) pricing.n++;
+    if (pricing && (unpriced(checks[c]).length || unpriced(checks[c], true).length) && checks[c]!.hf === undefined) pricing.n++, pricing.at?.push(row.ended_at);
     out.push(input);
     if (out.length >= max) break;
   }
   return out;
+}
+
+/**
+ * What the odds over games in a row read beside a player's games since their case's last decision, `since` (anticheat DuelAround): when the
+ * games not settled yet ended, and their last results before that decision, none from the silent pool (the lift alone reads them: a player
+ * let out keeps the rating they had, so how far it's behind them too).
+ */
+export async function duelAround(sql: Sql, userId: string, now: number, since: number): Promise<{ waiting: number[]; before: DuelResult[] }> {
+  const mine = "(white_id = ?1 OR black_id = ?1)";
+  // (One query, as the pool's download works this out for each of its players.)
+  const rows = await sql.all<Pick<GameRow, "white_id" | "result" | "pre" | "ended_at"> & { waits: number }>(
+    `SELECT white_id, result, pre, ended_at, 1 AS waits FROM ranked_1v1_games WHERE ${mine} AND ended_at > ?2 AND ended_at <= ?3 AND fair_at IS NULL AND pre IS NOT NULL
+     UNION ALL SELECT * FROM (SELECT white_id, result, pre, ended_at, 0 AS waits FROM ranked_1v1_games WHERE ${mine} AND ended_at <= ?4 AND pre IS NOT NULL
+     AND json_extract(checked, CASE WHEN white_id = ?1 THEN '$.w.R' ELSE '$.b.R' END) IS NULL ORDER BY ended_at DESC LIMIT ?5)`,
+    userId,
+    Math.max(since, now - FAIRPLAY.duel.windowDays * DAY),
+    now,
+    since,
+    FAIRPLAY.duel.odds.results.games,
+  );
+  return {
+    waiting: rows.filter((r) => r.waits).map((r) => r.ended_at),
+    before: rows
+      .filter((r) => !r.waits)
+      .sort((a, b) => b.ended_at - a.ended_at)
+      .map((r) => {
+        const c: Color = r.white_id === userId ? "w" : "b";
+        const pre = parseJson<Pre>(r.pre) ?? {};
+        return { score: scoreOf(r.result, c), rating: pre[c]?.r ?? null, opp: pre[other(c)]?.r ?? null };
+      }),
+  };
 }
 
 /** A player's 1 v 1 level now from their checked games since their case's last decision (null for a resident or an unknown account). `pricing`: duelInputs'. */
@@ -1212,7 +1319,12 @@ export async function duelVerdict(sql: Sql, userId: string, now: number, pricing
   if (!(await sql.first("SELECT 1 AS n FROM users WHERE id = ?", userId)) || (await isResident(sql, userId))) return null;
   const c = await caseOf(sql, userId);
   const rating = (await sql.first<{ rating: number }>("SELECT rating FROM ranked_1v1 WHERE user_id = ?", userId))?.rating ?? null;
-  return duelLevel(await duelInputs(sql, userId, now, c?.decided_at ?? 0, pricing), rating, now, FAIRPLAY.duel);
+  const since = c?.decided_at ?? 0;
+  const unpriced = { n: 0, at: [] as number[] };
+  const games = await duelInputs(sql, userId, now, since, unpriced);
+  if (pricing) pricing.n = unpriced.n;
+  const around = await duelAround(sql, userId, now, since);
+  return duelLevel(games, rating, now, FAIRPLAY.duel, { ...around, waiting: [...around.waiting, ...unpriced.at] });
 }
 
 const rankOf = (s: string | null | undefined): number => (s === "banned" ? 4 : s === "pool" ? 3 : s === "review" ? 2 : s === "watch" ? 1 : 0);
@@ -1228,11 +1340,19 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
   const verdict = await duelVerdict(sql, userId, now, pricing);
   if (!verdict) return null;
   // (At watch past Maia's range: the newest game there the deep check hasn't read goes to it, tier 1, once a watch: the #1126 review's S5.)
+  // (The two-game rule: noticed, so our program reads their next games first. Kept while a game still waits for its prices.)
+  if (verdict.signals.odds.noticed || verdict.level !== "none") await sql.run(`INSERT INTO fairplay_duel_noticed (user_id, at) SELECT ?, ? WHERE ${ACCOUNT_THERE} AND NOT EXISTS (SELECT 1 FROM fairplay_cases WHERE user_id = ? AND status = 'banned')
+       AND NOT EXISTS (SELECT 1 FROM anticheat_pool WHERE user_id = ? AND locked_at IS NOT NULL) ON CONFLICT (user_id) DO NOTHING`, userId, now, userId, userId, userId);
+  else if (!pricing.n) await sql.run("DELETE FROM fairplay_duel_noticed WHERE user_id = ?", userId);
   for (const id of verdict.deepFirst) {
     const row = await sql.first<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE id = ?`, id);
     const c: Color | null = row?.white_id === userId ? "w" : row?.black_id === userId ? "b" : null;
     const had = row && c ? (parseJson<Checks>(row.checked) ?? {})[c] : undefined;
-    if (row && c && had && !had.dm && (had.src ?? "server") !== "server") await want(sql, id, c, had.want ?? "past Maia's range at watch: the deep check reads it", 1);
+    // (Never one the deep check gave up on: it would be asked again at once, for good. The next older one instead.)
+    if (row && c && had && !had.dm && (had.f ?? 0) < FAIRPLAY.duel.deep.failTries && (had.src ?? "server") !== "server") {
+      await want(sql, id, c, had.want ?? "past Maia's range at watch: the deep check reads it", 1);
+      break;
+    }
   }
   // (A game of theirs in the window still waiting for its prices can't lower their level: it stays as it was, the tab and the case page
   // with it, until the prices come. The v2 review's S1. Only a level kept after the case's last decision: the delta review's N3.)
@@ -1248,15 +1368,11 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
     // (Pooled: the pool's own read decides, HunChess AntiCheat; the level above is still kept for the page.)
     if (c?.status === "pool") return { verdict, acted: await poolAct(sql, userId, c, now) };
     if (was && c && (c.status === "review" || c.status === "watch") && c.reason?.startsWith("1 v 1:"))
-      await logCase(sql, userId, "note", "detection", `1 v 1: their level is back to none (it was ${was!.level}: the deep check, or the games that raised it left the window); still ${c.status}, for a person to release`, now);
+      await logCase(sql, userId, "note", "detection", `${BACK_TO_NONE} (it was ${was!.level}: the deep check, or the games that raised it left the window); still ${c.status}, for a person to release`, now);
     return { verdict, acted: "none" };
   }
   // (Watch or more: every other side of theirs already waiting goes to tier 1: the delta review, D2.)
-  for (const c of ["w", "b"] as const)
-    await sql.run(
-      `UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.t', 1), server_wait = MIN(server_wait, 2) WHERE ${c === "w" ? "white_id" : "black_id"} = ? AND server_wait > 0 AND json_extract(checked, '$.${c}.t') > 1 AND json_extract(checked, '$.${c}.want') IS NOT NULL`,
-      userId,
-    );
+  await sql.batch(raiseWaits(userId, 1));
   const stored = await sql.first(
     `INSERT INTO fairplay_duel (user_id, level, score, verdict, at) SELECT ?, ?, ?, ?, ? WHERE ${ACCOUNT_THERE}
      ON CONFLICT (user_id) DO UPDATE SET level = excluded.level, score = excluded.score, verdict = excluded.verdict, at = excluded.at RETURNING user_id`,
@@ -1276,7 +1392,9 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
   if (c?.status === "pool") return { verdict, acted: await poolAct(sql, userId, c, now) };
   // (A case in review stays in review: a person decides, and the pool's release would close it with nobody looking. 1 v 1 pools only from
   // none or watch: the #1139 review's M1. Their level is on the 1 v 1 tab for that person.)
-  if (rankOf(c?.status) >= rankOf(aim) || (aim === "pool" && c?.status === "review")) return { verdict, acted: "none" };
+  // (At watch by the room record alone: 1 v 1's own watch is written all the same, and does all it does.)
+  const room = aim === "watch" && c?.status === "watch" && (await roomOnly(sql, userId, now));
+  if ((rankOf(c?.status) >= rankOf(aim) && !room) || (aim === "pool" && c?.status === "review")) return { verdict, acted: "none" };
   const why = verdict.reasons.join("; ");
   if (aim === "pool") {
     await setCase(sql, userId, "pool", "detection", why, now, null, "1v1");
@@ -1287,10 +1405,10 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
 }
 
 /**
- * A pooled player's ranked 1 v 1 pool games read again (HunChess AntiCheat; core anticheat poolRead; FAIRPLAY.anticheat): the lock past
+ * A pooled player's ranked 1 v 1 pool games read again (HunChess AntiCheat; anticheat decide.ts poolRead; FAIRPLAY.anticheat): the lock past
  * `lockTimes` times the review bars (pooled until a person removes them; their own moves no longer scored from then), whoever pooled them;
- * or, for a player 1 v 1 pooled (the row's `mode`), the release after `release.games` solid, deep-checked pool games read clean together
- * (setCase undoes the pool's rating changes). A second pooling is never released on its own, and a locked player's games aren't read.
+ * or, for a player 1 v 1 pooled (the row's `mode`), the release once their pool games say a person's moves and not an engine's (setCase
+ * undoes the pool's rating changes). Neither after `release.personAfterGames` games read: a person looks (notePooled). A second pooling is never released on its own, and a locked player's games aren't read.
  * Read at the rating they had when pooled. The newest `release.read` pool games since the pooling are read, however old, so short games
  * can be passed over and a player who plays rarely still gets out (the delta review's D1).
  */
@@ -1309,10 +1427,16 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
     return "lock";
   }
   if (read.action === "release") {
+    await poolLeft(sql, userId, c.decided_at ?? 0, now);
     return (await setCase(sql, userId, "watch", "anticheat", read.why, now, null, null, c)) === "set" ? "release" : "none";
   }
+  // (Only 1 v 1's own first pooling: the crowd's has its own rule, and a second one is a person's from the start.)
+  if (pool.mode === "1v1" && !pool.again && read.readable >= FAIRPLAY.anticheat.release.personAfterGames) await notePooled(sql, userId, pool.since, read.readable, now);
   return "none";
 }
+
+/** A kept level (`fairplay_duel` d, their case c) nobody has decided on since: a release in the same pass is stamped with the same time, so at it counts. */
+const UNDECIDED = "(c.decided_at IS NULL OR c.decided_at < d.at)";
 
 /**
  * The review page's 1 v 1 tab: players at watch or review, with their numbers (none a person has decided on since: their next check says).
@@ -1322,7 +1446,7 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
 export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: string; name: string | null; level: string; score: number; at: number; status: string | null; reasons: string[]; signals: DuelVerdict["signals"] | null }[]> {
   const rows = await sql.all<{ user_id: string; level: string; score: number; verdict: string; at: number; name: string | null; status: string | null }>(
     `SELECT d.user_id, d.level, d.score, d.verdict, d.at, u.name, c.status FROM fairplay_duel d LEFT JOIN users u ON u.id = d.user_id
-     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE c.decided_at IS NULL OR c.decided_at <= d.at
+     LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE ${UNDECIDED}
      ORDER BY CASE d.level WHEN 'review' THEN 0 ELSE 1 END, COALESCE(json_extract(d.verdict, '$.signals.strongest.over'), 0) DESC, d.score DESC LIMIT ?`,
     limit,
   );
@@ -1333,17 +1457,25 @@ export async function duelFlagList(sql: Sql, limit = 200): Promise<{ userId: str
 }
 
 /**
- * The daily digest's 1 v 1 line (alerts.ts through admin.ts fairPlayDigest): players flagged, games waiting to settle (for their devices
+ * The daily digest's 1 v 1 line (alerts.ts through admin.ts fairPlayDigest): players flagged (the tab's), games waiting to settle (for their devices
  * or our program) and the oldest's age, sides waiting for the deep check by tier, games waiting for the human-move check's prices. "⚠️"
  * first when the oldest game waiting to settle is `duel.alertHours` past our program's wait, or a game settled that long ago still isn't
  * priced (the residents' program is down: detection is quietly stopping; the review's S4).
  */
 export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
   const d = FAIRPLAY.duel;
-  const flagged = await sql.all<{ level: string; n: number }>("SELECT level, COUNT(*) AS n FROM fairplay_duel GROUP BY level");
+  const flagged = await sql.all<{ level: string; n: number }>(`SELECT d.level, COUNT(*) AS n FROM fairplay_duel d LEFT JOIN fairplay_cases c ON c.user_id = d.user_id WHERE ${UNDECIDED} GROUP BY d.level`);
   const settle = await sql.first<{ n: number; oldest: number | null }>("SELECT COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE fair_at IS NULL AND pre IS NOT NULL");
   const waits = await sql.all<{ t: number; n: number; oldest: number }>("SELECT server_wait AS t, COUNT(*) AS n, MIN(ended_at) AS oldest FROM ranked_1v1_games WHERE server_wait > 0 GROUP BY server_wait ORDER BY server_wait");
   const pricing = await sql.first<{ n: number; oldest: number | null; at: number | null }>("SELECT COUNT(*) AS n, MIN(ended_at) AS oldest, MIN(fair_at) AS at FROM ranked_1v1_games WHERE human_wait > 0");
+  const pools = await sql.first<{ n: number; day: number; two: number; dayTwo: number }>(
+    `SELECT COUNT(*) AS n, COALESCE(SUM(day), 0) AS day, COALESCE(SUM(two), 0) AS two, COALESCE(SUM(day AND two), 0) AS dayTwo
+     FROM (SELECT at > ? AS day, reason LIKE ? AS two FROM fairplay_log WHERE action = 'pool' AND reason LIKE ?)`,
+    now - DAY,
+    `${ODDS_REASON} over 2 games%`,
+    `${ODDS_REASON}%`,
+  );
+  const [day, all] = [[pools?.dayTwo ?? 0, (pools?.day ?? 0) - (pools?.dayTwo ?? 0)], [pools?.two ?? 0, (pools?.n ?? 0) - (pools?.two ?? 0)]];
   const hours = (t: number | null) => (t === null ? 0 : Math.max(0, Math.round((now - t) / 3_600_000)));
   const oldest = settle?.oldest ?? null;
   const unpricedAt = pricing?.at ?? null;
@@ -1354,6 +1486,7 @@ export async function duelDigestLine(sql: Sql, now: number): Promise<string> {
     `${settle?.n ?? 0} games waiting to settle${settle?.n ? ` (the oldest ${hours(oldest)} h)` : ""};`,
     `the deep check: ${waits.length ? waits.map((w) => `tier ${w.t - 1}: ${w.n} (the oldest ${hours(w.oldest)} h)`).join(", ") : "nothing waiting"};`,
     `${pricing?.n ?? 0} games waiting for the human-move check's prices${pricing?.n ? ` (settled the longest ${hours(unpricedAt)} h ago)` : ""}.`,
+    `An engine's moves in games in a row, to the silent pool: in the last day ${day[0]} by two games and ${day[1]} by three to six, in all ${all[0]} and ${all[1]}.`,
   ].join(" ");
 }
 
@@ -1446,7 +1579,7 @@ const SHOWN = 30;
  * with no read of its own). The inputs are read as detection reads them (duelInputs): from twice as many of the newest games, as some
  * have nothing to read, and the cleared ones within `slow.days`.
  */
-export async function duelEvidence(sql: Sql, userId: string, now: number): Promise<{ games: DuelEvidence[]; inputs: DuelGameInput[] }> {
+export async function duelEvidence(sql: Sql, userId: string, now: number): Promise<{ games: DuelEvidence[]; inputs: DuelGameInput[]; unpriced: number[] }> {
   const reported = new Set((await sql.all<{ match: string }>("SELECT DISTINCT match FROM reports WHERE target = ? AND match IS NOT NULL", userId)).map((r) => r.match));
   const mine = `SELECT g.id, g.white_id, g.black_id, g.control, g.result, g.reason, g.moves, g.times, g.away, g.ended_at, g.checked, g.pre, g.kept, u.name FROM ranked_1v1_games g
      LEFT JOIN users u ON u.id = CASE WHEN g.white_id = ?1 THEN g.black_id ELSE g.white_id END WHERE (g.white_id = ?1 OR g.black_id = ?1) AND`;
@@ -1459,6 +1592,7 @@ export async function duelEvidence(sql: Sql, userId: string, now: number): Promi
     now - FAIRPLAY.duel.slow.days * DAY,
   );
   const inputs: DuelGameInput[] = [];
+  const waits: number[] = [];
   const games: DuelEvidence[] = [];
   for (const r of rows.filter((x) => x.kept === null)) {
     const color: Color = r.white_id === userId ? "w" : "b";
@@ -1467,6 +1601,7 @@ export async function duelEvidence(sql: Sql, userId: string, now: number): Promi
     const pre = parseJson<Pre>(r.pre) ?? {};
     const input = inputOf(r, color, check, checks[color], checks[other(color)]);
     if (input && (input.moves.length || input.disputed || input.caused)) inputs.push(input);
+    if (input && (unpriced(checks[color]).length || unpriced(checks[color], true).length) && checks[color]!.hf === undefined) waits.push(r.ended_at);
     if (games.length >= SHOWN) continue;
     const { moves: _m, deep: _d, ...rest } = check ?? { moves: [], deep: undefined };
     games.push({
@@ -1489,7 +1624,7 @@ export async function duelEvidence(sql: Sql, userId: string, now: number): Promi
     const input = keptInput(r, r.white_id === userId ? "w" : "b");
     if (input) inputs.push(input);
   }
-  return { games, inputs };
+  return { games, inputs, unpriced: waits };
 }
 
 // ---------------- The Weekly Cup's prize hold (Dec 3; docs/areas/events.md) ----------------
@@ -1497,13 +1632,15 @@ export async function duelEvidence(sql: Sql, userId: string, now: number): Promi
 /**
  * A prize winner's event games, for the payout (events.ts advancePayouts): each of their sides asked of the deep check at tier 0 once
  * it has settled ("a Weekly Cup prize"), and read once the deep check has read it, or dropped it with nothing to read (a short game: its
- * request gone after `asked`). "waiting" while any side isn't settled or read yet; `unread` (how many) when the deep check gave up on some
- * (`deep.failTries`): read so far as it could, and the prize goes to a person.
+ * request gone after it was asked for this, `cup`, so a game that settled after an earlier run is still asked for). "waiting" while any
+ * side isn't recorded, settled or read yet; `unread` (how many) when the deep check gave up on some (`deep.failTries`): read so far as it
+ * could, and the prize goes to a person.
  */
-export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string, asked: boolean): Promise<"waiting" | "read" | { unread: number }> {
+export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string): Promise<"waiting" | "read" | { unread: number }> {
   if (!gameIds.length) return "read";
   const rows = await sql.all<GameRow & { fair_at: number | null }>(`SELECT ${GAME_COLS}, fair_at FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(gameIds));
-  let waiting = 0;
+  // (A game whose record isn't written yet is waited for like one that hasn't settled.)
+  let waiting = new Set(gameIds).size - rows.length;
   let unread = 0;
   for (const row of rows) {
     const c: Color = row.white_id === userId ? "w" : "b";
@@ -1520,14 +1657,60 @@ export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userI
       continue;
     }
     if (s.want) {
-      if ((s.t ?? Infinity) > 0) await want(sql, row.id, c, "a Weekly Cup prize", 0);
+      if ((s.t ?? Infinity) > 0) await want(sql, row.id, c, "a Weekly Cup prize", 0, true);
       waiting++;
       continue;
     }
     // (Asked before and its request gone with no read: nothing there to read.)
-    if (asked) continue;
-    await want(sql, row.id, c, "a Weekly Cup prize", 0);
+    if (s.cup) continue;
+    await want(sql, row.id, c, "a Weekly Cup prize", 0, true);
     waiting++;
   }
   return waiting ? "waiting" : unread ? { unread } : "read";
+}
+
+/** One of the 1 v 1 check's reads of a winner's Cup games: its evidence, the bar a review starts at, and what honest players stay under. */
+export interface CupRead {
+  what: "one game" | "two games in a row" | "all their games" | "2nd and 3rd choices" | "above the range" | "an engine's moves, games in a row";
+  evidence: number;
+  bar: number;
+  honest: number;
+}
+/** A winner's Cup games read on their own: how many of those they played are read, the moves weighed (0: none priced yet), each read, and how near a bar they are. */
+export interface CupReading {
+  read: number;
+  played: number;
+  moves: number;
+  reads: CupRead[];
+  mark: "over" | "near" | null;
+}
+
+/**
+ * A prize winner's Cup games alone, read as the 1 v 1 check reads any games (duelLevel), for the person signing the event off. The check
+ * itself weighs all their games together, and a few engine games can hide among many honest ones. `over`: these games alone reach a review.
+ * `near`: they reach a watch, or read past what 999 in 1,000 honest players do (WEEKLY_CUP.honest). It changes nothing: no case, no hold.
+ */
+export async function cupReading(sql: Sql, gameIds: readonly string[], userId: string): Promise<CupReading> {
+  const rows = await sql.all<GameRow & { kept: string | null }>(`SELECT ${GAME_COLS}, kept FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?1)) AND (white_id = ?2 OR black_id = ?2)`, JSON.stringify(gameIds), userId);
+  const inputs = rows
+    .map((row) => {
+      const c: Color = row.white_id === userId ? "w" : "b";
+      return row.checked === null ? keptInput(row, c) : levelInput(row, c, parseJson<Checks>(row.checked) ?? {});
+    })
+    .filter((g): g is DuelGameInput => g !== null);
+  const D = FAIRPLAY.duel;
+  const honest = WEEKLY_CUP.honest;
+  // (Read as of the last game, so a card opened weeks later reads the same.)
+  const v = duelLevel(inputs, null, Math.max(0, ...inputs.map((g) => g.at)), D);
+  const s = v.signals;
+  const reads: CupRead[] = [
+    ...(s.fast ? [{ what: s.fast.games === 1 ? ("one game" as const) : ("two games in a row" as const), evidence: s.fast.evidence, bar: s.fast.bar, honest: s.fast.games === 1 ? honest.one : honest.two }] : []),
+    { what: "all their games", evidence: Math.max(s.evidence, s.reviewEvidence), bar: D.levels.review, honest: honest.run },
+    { what: "2nd and 3rd choices", evidence: Math.max(s.second.evidence, s.second.reviewEvidence), bar: D.second.review, honest: honest.second },
+    ...(s.aboveRun ? [{ what: "above the range" as const, evidence: s.aboveRun.evidence, bar: s.aboveRun.bar, honest: Math.round(10 * (s.aboveRun.bar - honest.aboveUnder)) / 10 }] : []),
+    // (The two-game rule, only when it's over its bar: then it's what the mark rests on.)
+    ...(s.odds.cross ? [{ what: "an engine's moves, games in a row" as const, evidence: s.odds.run!.evidence, bar: s.odds.run!.bar, honest: honest.row }] : []),
+  ];
+  const mark = v.level === "review" ? "over" : v.level === "watch" || reads.some((r) => r.evidence > r.honest) ? "near" : null;
+  return { read: inputs.length, played: gameIds.length, moves: s.priced, reads, mark };
 }

@@ -6,5 +6,20 @@
   "handbook.terms": "AGB",
   "handbook.contact": "Kontakt",
   "handbook.backToTop": "Nach oben",
-  "handbook.credits": "Mitwirkende und Lizenzen"
+  "handbook.credits": "Mitwirkende und Lizenzen",
+  "handbook.topic": "Thema",
+  "handbook.topicPurchase": "Kauf oder Erstattung",
+  "handbook.topicAccount": "Mein Konto",
+  "handbook.topicFairplay": "Fair Play",
+  "handbook.topicPrivacy": "Meine Daten",
+  "handbook.topicFamily": "Eltern oder Vormund",
+  "handbook.topicOther": "Etwas anderes",
+  "handbook.askEmail": "Deine E-Mail für die Antwort",
+  "handbook.askMessage": "Deine Nachricht",
+  "handbook.askSend": "Senden",
+  "handbook.askSending": "Sendet…",
+  "handbook.askSent": "Deine Nachricht ist da. Wir antworten per E-Mail.",
+  "handbook.askTopic": "Wähl ein Thema.",
+  "handbook.askNotSent": "Die Nachricht wurde nicht gesendet. Versuch es nochmal.",
+  "handbook.askOffline": "Die Nachricht wurde nicht gesendet. Prüfe deine Verbindung und versuch es nochmal."
 }

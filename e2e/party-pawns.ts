@@ -5,6 +5,7 @@ import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "j
  * A party's pawns in a battle, at every key size (Dec 30): each teammate's mark ("…") and Kick clear of every teammate's hat, the other
  * buttons, the players panel and the chat, and on the screen. `mates`: how many teammates. With three (their own rows, `dk-party`) your
  * pawn is clear of them and their marks, the marks of the board, and the God King's words of them all; a Boss Battle party's two stand behind it, over the board's edge.
+ * On a phone or an upright tablet each Kick takes a tap in 44 x 44 px of its own (Dec 31), over no other button, the God King's among them.
  * `sizes`: your pawn's and the boss's drawn heights at each size ("a figure keeps its size against the others": docs/rules/eric.md).
  */
 export async function partyPawnsClear(page: Page, mates: 2 | 3, opts: { still?: (width: number) => Promise<unknown>; sizes?: Record<string, readonly [pawn: number, boss: number]> } = {}): Promise<void> {
@@ -47,6 +48,26 @@ export async function partyPawnsClear(page: Page, mates: 2 | 3, opts: { still?: 
         }, mates);
         expect(wrong, `${name}, ${kick ? "Kick" : "thinking"}`).toEqual([]);
       }).toPass({ timeout: 5_000 });
+    }
+    if (width < 900) {
+      const taps = await page.evaluate(() => {
+        const [kicks, off] = [[...document.querySelectorAll<HTMLElement>(".dk-kick")], document.createElement("style")];
+        off.textContent = ".dk-kick::after { display: none; }";
+        const seen = kicks.map((k) => {
+          const r = k.getBoundingClientRect();
+          const pts: [number, number][] = [];
+          for (let x = r.left - 30.5; x < r.right + 30; x++) for (let y = r.top - 30.5; y < r.bottom + 30; y++) if (document.elementFromPoint(x, y) === k) pts.push([x, y]);
+          const [xs, ys] = [pts.map((p) => p[0]), pts.map((p) => p[1])];
+          const [l, t, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs) + 1, Math.max(...ys) - Math.min(...ys) + 1];
+          // (What's under it, 1 px in from its edges: a neighbor's begins on the same line.)
+          return { k, w: Math.round(w), h: Math.round(h), pts: pts.filter(([x, y]) => x > l && x < l + w - 1 && y > t && y < t + h - 1) };
+        });
+        document.head.append(off);
+        const over = seen.flatMap(({ k, pts }) => pts.map(([x, y]) => document.elementFromPoint(x, y)?.closest("button, a")).filter((e) => e && e !== k).map((e) => e!.className));
+        off.remove();
+        return { small: seen.filter((s) => s.w < 44 || s.h < 44).map((s) => `${s.w} x ${s.h}`), over: [...new Set(over)] };
+      });
+      expect(taps, `${name}: each Kick's tap area`).toEqual({ small: [], over: [] });
     }
     // (The God King's words, a long line of his with every Kick showing, over none of a party of four, nor the chat.)
     if (mates === 3) {

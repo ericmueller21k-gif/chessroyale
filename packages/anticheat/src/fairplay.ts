@@ -13,6 +13,10 @@
  * moves are searched again later on the engine server (the deep re-check); a ban needs that confirmation.
  */
 import { FAIRPLAY, lossForRating, ratingForLoss } from "@chessroyale/core";
+import { atRoomWatch, roomLine, roomPicks, roomRecord, type RoomPick } from "./room-record.ts";
+
+/** What a room picked in one position: each move → how many, their ratings added up, and the points it gave away. */
+export type RoomAnswers = Readonly<Record<string, readonly [n: number, ratings: number, loss: number]>>;
 
 /** One person's pick in one position, from the match's judged numbers. */
 export interface FairMove {
@@ -38,6 +42,13 @@ export interface FairMove {
    * later: the deep re-check's best, say.
    */
   picks?: Record<string, number>;
+  /**
+   * The room's answers, for the room record: each move picked → how many, their ratings added up and the points it gave away. No names. One
+   * object for everybody in the position, their own pick in it (`rated`, their rating, takes it out again): a match's picks are one stored
+   * value of at most 2 MB, and a copy each would pass it (Jan 1).
+   */
+  room?: RoomAnswers;
+  rated?: number;
   /** Thinking time (ms). */
   thinkMs: number;
   /** Look-aways during the move's clock, before the pick: the page hidden or the window unfocused (the app's count). */
@@ -261,6 +272,8 @@ export interface FairSummary {
   deepExact: number;
   deepTop3: number;
   deepLoss: number | null;
+  /** The room record's reading of each counted pick, kept here because the moves are deleted first. */
+  room?: RoomPick[];
   /** The suspicion score and its parts. */
   score: number;
   parts: { perf: number; jump: number; evidence: number; streak: number; time: number; away: number };
@@ -340,6 +353,7 @@ export function matchSignals(
     away: awayMoves >= sc.awayMoves && awayFound / awayMoves >= sc.awayRate && awayFound / awayMoves - (found - awayFound) / Math.max(1, counted.length - awayMoves) >= sc.awayLift ? sc.away : 0,
   };
   const score = round2(parts.perf + parts.jump + parts.evidence + parts.streak + parts.time + parts.away);
+  const room = roomPicks(moves);
   return {
     moves: moves.length,
     counted: counted.length,
@@ -360,6 +374,7 @@ export function matchSignals(
     deepExact,
     deepTop3,
     deepLoss: deepLoss === null ? null : round2(deepLoss),
+    ...(room.length ? { room } : {}),
     score,
     parts: Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, round2(v)])) as FairSummary["parts"],
   };
@@ -383,28 +398,26 @@ export interface LevelVerdict {
   reasons: string[];
   /**
    * "strength": the ban level from sustained strength alone, which rests on the judges' numbers with no deep re-check, so it pools or
-   * opens a review but never bans (the review of #629, m1: the server's actOn).
+   * opens a review but never bans (the review of #629, m1: the server's actOn). "room": a watch from the room record alone, which asks for
+   * no deep check (Jan 1).
    */
-  path?: "strength";
+  path?: "strength" | "room";
 }
 
 /** What playerLevel reads from each match (older summaries without the deep fields count as unchecked). */
-export type LevelInput = Pick<FairSummary, "score" | "perf" | "counted"> & Partial<Pick<FairSummary, "deepChecked" | "deepMatch" | "evidence">> & { at: number };
+export type LevelInput = Pick<FairSummary, "score" | "perf" | "counted"> & Partial<Pick<FairSummary, "deepChecked" | "deepMatch" | "evidence" | "room">> & { at: number };
 
 /**
  * A player's level from their recent match summaries (any order; only `at` within the window counts, at most
  * windowMatches of the newest). Ban needs overwhelming evidence confirmed by the deep re-check: super-GM strength
  * and engine-like moves over two matches with high scores, or one match past every bar; or a strength no honest player keeps
- * up over several matches (sustainedStrength: `path` "strength", never a ban on its own).
+ * up over several matches (sustainedStrength: `path` "strength", never a ban on its own). A review reads the newest matches' average
+ * (reviewAverage), a watch the best one.
  */
 export function playerLevel(matches: readonly LevelInput[], now: number, lv: Levels = FAIRPLAY.levels): LevelVerdict {
-  const recent = matches
-    .filter((m) => m.at > now - lv.windowDays * 86_400_000)
-    .sort((a, b) => b.at - a.at)
-    .slice(0, lv.windowMatches);
-  const scores = recent.map((m) => m.score).sort((a, b) => b - a);
-  const top1 = scores[0] ?? 0;
-  const top2 = top1 + (scores[1] ?? 0);
+  const inWindow = matches.filter((m) => m.at > now - lv.windowDays * 86_400_000).sort((a, b) => b.at - a.at);
+  const recent = inWindow.slice(0, lv.windowMatches);
+  const top = Math.max(0, ...recent.map((m) => m.score));
   // The ban: from deep-checked matches only, each with enough moves checked to mean something.
   const checked = recent.filter((m) => (m.deepChecked ?? 0) >= lv.banMatchChecked);
   const sum = (f: (m: LevelInput) => number, ms = checked) => ms.reduce((t, m) => t + f(m), 0);
@@ -423,11 +436,34 @@ export function playerLevel(matches: readonly LevelInput[], now: number, lv: Lev
   if (one) return { level: "ban", reasons: [`one match: evidence ${r1(one.evidence ?? 0)}, ${one.deepMatch}/${one.deepChecked} moves near the engine's best, strength ${one.perf}`] };
   const strong = sustainedStrength(recent, lv);
   if (strong !== null) return { level: "ban", path: "strength", reasons: [`strength: ${strong.toLocaleString("en-US")} average over ${lv.poolStrengthMatches} matches`] };
-  if (top1 >= lv.reviewOne) return { level: "review", reasons: [`a match scored ${top1}`] };
-  if (top2 >= lv.reviewTwo) return { level: "review", reasons: [`two matches scored ${scores[0]} and ${scores[1]}`] };
-  if (top1 >= lv.watch) return { level: "watch", reasons: [`a match scored ${top1}`] };
-  return { level: "none", reasons: [] };
+  const read = reviewAverage(inWindow, lv);
+  if (atReview(read, lv)) return { level: "review", reasons: [averageLine(read, lv)] };
+  const room = roomRecord(inWindow.map((m) => m.room));
+  const watch = [...(top >= lv.watch ? [`a match scored ${top}`] : []), ...(atRoomWatch(room) ? [roomLine(room)] : [])];
+  if (!watch.length) return { level: "none", reasons: [] };
+  return { level: "watch", reasons: watch, ...(top < lv.watch ? { path: "room" as const } : {}) };
 }
+
+/** A player's average (reviewAverage): over how many matches, and how many of them at the watch bar (`high`). */
+export type ReviewRead = { avg: number; matches: number; high: number };
+
+/**
+ * The review's number (Dec 31; `levels.reviewAverage`): the scores of a player's newest `windowMatches` matches with `reviewCounted`
+ * counted moves or more (`matches` newest first, already in the window) added up and divided by how many there are, or by `reviewOver`
+ * with fewer. So a review rests on several matches, and doesn't come from how many someone plays.
+ */
+export function reviewAverage(matches: readonly Pick<LevelInput, "score" | "counted">[], lv: Levels = FAIRPLAY.levels): ReviewRead {
+  const read = matches.filter((m) => m.counted >= lv.reviewCounted).slice(0, lv.windowMatches);
+  // (Scores are in hundredths: the sum is put back on them, so a player exactly at the bar reads as at it.)
+  return { avg: Math.round(read.reduce((t, m) => t + m.score, 0) * 100) / 100 / Math.max(lv.reviewOver, read.length), matches: read.length, high: read.filter((m) => m.score >= lv.watch).length };
+}
+
+/** Whether a player's average is at the review bar: `levels.reviewAverage` or more, with `reviewMatches` matches or more at the watch bar (one strong match never opens a review by itself). */
+export const atReview = (r: ReviewRead, lv: Levels = FAIRPLAY.levels): boolean => r.high >= lv.reviewMatches && r.avg >= lv.reviewAverage;
+
+/** A review's reason, and the case page's words for it: "9 matches averaged 3.8", or with fewer than `reviewOver`, what they're counted over. */
+export const averageLine = (r: Pick<ReviewRead, "avg" | "matches">, lv: Levels = FAIRPLAY.levels): string =>
+  `${r.matches} ${r.matches === 1 ? "match" : "matches"} averaged ${Math.round(r.avg * 100) / 100}${r.matches < lv.reviewOver ? `, counted over ${lv.reviewOver}` : ""}`;
 
 /**
  * Sustained strength (Eric, Nov 11): the average match strength of the newest `poolStrengthMatches` matches with `poolStrengthCounted`

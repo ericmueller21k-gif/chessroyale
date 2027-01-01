@@ -1,4 +1,4 @@
-import { t } from "../i18n/index.ts";
+import { t, type Key } from "../i18n/index.ts";
 import { Fit } from "./Fit.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SEARCH_PUZZLES } from "@chessroyale/core";
@@ -7,10 +7,13 @@ import { account, savePuzzlesHidden } from "../account.ts";
 import { firstPuzzlesOffer, searchPuzzlesChoice, setSearchPuzzlesHidden } from "../prefs.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { useTutorialOpen } from "../tutorial/open.ts";
-import { autoMove, loadPuzzles, markSolved, puzzleAfter, puzzleStars, puzzleUpNow, solvedWord, startPuzzle, takeBack, tryMove, yourTurn, type Puzzle, type PuzzleState } from "../search-puzzles.ts";
+import { autoMove, loadPuzzles, markSolved, puzzleAfter, puzzleStars, puzzleUpNow, solvedWord, startPuzzle, takeBack, tryMove, yourTurn, type Puzzle, type PuzzleState, type SolvedWord } from "../search-puzzles.ts";
 
 /** The board with no pieces: while the puzzles load. */
 const EMPTY = "8/8/8/8/8/8/8/8 w - - 0 1";
+
+/** The solved words in the player's language. */
+const SOLVED = { "Great!": "queue.solvedGreat", "Nice solve!": "queue.solvedNice", "Well done!": "queue.solvedWellDone", "Solved!": "queue.solvedDone", "Brilliant!": "queue.solvedBrilliant" } as const satisfies Record<SolvedWord, Key>;
 
 /** When the choice last changed, on either button (the two are never on screen together). */
 let changedAt = 0;
@@ -89,11 +92,11 @@ export function ShowPuzzles({ onShow, offer = false }: { onShow?: () => void; of
  * move shows red on its square and is taken back. All on this device; a found game simply takes over the screen. Classes `dv-pz-`.
  * "Hide puzzles" takes the whole of it off the screen (`onHide`; usePuzzles). `initial`: a scene's still, held as it is.
  */
-export function SearchPuzzle({ initial, initialWord, onHide }: { initial?: PuzzleState; initialWord?: string; onHide?: () => void } = {}) {
+export function SearchPuzzle({ initial, initialWord, onHide }: { initial?: PuzzleState; initialWord?: SolvedWord; onHide?: () => void } = {}) {
   const still = !!initial;
   const [s, setS] = useState<PuzzleState | null>(initial ?? null);
-  const [word, setWord] = useState<string | null>(initialWord ?? null);
-  const lastWord = useRef<string | null>(null);
+  const [word, setWord] = useState<SolvedWord | null>(initialWord ?? null);
+  const lastWord = useRef<SolvedWord | null>(null);
   const list = useRef<readonly Puzzle[]>([]);
   // The list loads (once for the app), then the puzzle up now starts.
   useEffect(() => {
@@ -172,7 +175,7 @@ export function SearchPuzzle({ initial, initialWord, onHide }: { initial?: Puzzl
         >
           {word && on && (
             <div class="dv-pz-solved" role="status">
-              <span>{word}</span>
+              <span>{t(SOLVED[word])}</span>
             </div>
           )}
         </Board>

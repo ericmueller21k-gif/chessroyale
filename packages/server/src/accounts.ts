@@ -82,12 +82,13 @@ import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
-import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
+import { JUDGE_REPLAYS_COLUMNS, JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
 import { TESTERS_SCHEMA } from "./testers.ts";
+import { CONTROL_SCHEMA } from "./control-schema.ts";
 import { CAPSULE_SCHEMA, grantCapsule } from "./champion-capsule.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView, TutorialPartId } from "@chessroyale/core";
@@ -95,6 +96,7 @@ import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, t
 import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
 import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
+import { CONTACT_SCHEMA } from "./contact-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, xpColumns, xpOf } from "./xp.ts";
 import { userStreak } from "./rewards.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
@@ -257,7 +259,7 @@ const SCHEMA = [
     at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter, at)`,
-  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes, alerts.ts chatReportsWaiting.)
+  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes and "Needs you", chat-reports.ts.)
   `CREATE INDEX IF NOT EXISTS reports_reason ON reports (reason, at)`,
   // Fair play: cases and their log (fairplay.ts).
   ...FAIRPLAY_SCHEMA,
@@ -292,6 +294,8 @@ const SCHEMA = [
   ...FRIENDS_SCHEMA,
   // Chat moderation: the moderators' decisions about a player's chat (chat-mod.ts).
   ...CHAT_MOD_SCHEMA,
+  // Messages sent from the form at /contact, and our answers (contact.ts).
+  ...CONTACT_SCHEMA,
   // Ranked 1 v 1: each player's rank, and each ranked game kept for a while (ranked.ts).
   ...RANKED_SCHEMA,
   // The mode ranks (Nov 30: 50 v 50; Squads later): each player's rank in each mode (mode-ranks.ts).
@@ -338,6 +342,7 @@ const SCHEMA = [
   ...CAPSULE_SCHEMA,
   // Beta testers an admin added by email, and whose starting coins were given (Dec 23; testers.ts).
   ...TESTERS_SCHEMA,
+  ...CONTROL_SCHEMA,
 ];
 
 /**
@@ -500,6 +505,7 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // (Dec 7, tower shop v2 phase C: fairplay-bosses.ts). NULL: none, or a row from before.
   { table: "fairplay_bosses", column: "items", type: "TEXT" },
   { table: "fairplay_bosses", column: "helps", type: "INTEGER" },
+  ...JUDGE_REPLAYS_COLUMNS,
   // Friend trades' (trades.ts, Dec 16): when a trade brought a copy (items.got_at), when a way in was last added (users.way_in_at).
   ...TRADES_COLUMNS,
   // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).
@@ -1436,6 +1442,10 @@ export interface ResultRankPart {
   /** How many opponents the rank was measured against, a placement match's too (null: it didn't move), and the player's party in the lobby (null: none). */
   opponents?: number | null;
   party?: string | null;
+  /** A 50 v 50's opponents who stayed (core crowdStayed; null: as `opponents`). */
+  stayed?: number | null;
+  /** The accounts a shared device kept out of a 50 v 50 result's opponents (core crowdApart; null or empty: none). */
+  apart?: readonly string[] | null;
 }
 
 /**
@@ -1478,8 +1488,8 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
     stmt(
       `INSERT INTO results (user_id, mode, online, placement, players, team, team_won, avg_score, rating, played_at,
          brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, lobby, ranked, held, boss_id, eval_bar, abandoned,
-         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
+         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed, rp_apart)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
        ${since !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?)" : ""}
        ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}
        ${part?.guard ? `AND ${part.guard.sql}` : ""}`,
@@ -1521,6 +1531,8 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
       part?.waits ? 1 : null,
       part?.opponents ?? null,
       part?.party ?? null,
+      part?.stayed ?? null,
+      part?.apart?.length ? JSON.stringify(part.apart) : null,
       // (An account deleted mid-match gets nothing new.)
       userId,
       ...(since !== null ? [userId, lobby, since] : []),

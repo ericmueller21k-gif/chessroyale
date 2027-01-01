@@ -383,6 +383,10 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     window answers every pointer and hover query as a touch screen, `packages/app/src/sizes/device.ts`) and `screen=WxH` (the device's
     screen, for the sideways tablet). **The sizes page** is `/sizes`, admins only (Settings → Testing, "Screen sizes"): a scene or any
     address, light or dark, at every key size side by side in live frames.
+  - **Change a page** (Dec 31, a try-out; [2026-12-31-change-a-page.md](../decisions/2026-12-31-change-a-page.md)): `/sizes?change`, admins
+    only, linked from the sizes page (`packages/app/src/change/`, loaded from the sizes page's chunk, so never by a player). Draw on a live
+    screen, pin a note, type new words, move or resize a thing. Nothing is sent: it's kept on the device, and Send shows what a helper would
+    get. An element is written down by its class names, test id, words and what it sits in, and found again by score (`find-element.ts`).
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
 - **The admin pages** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-admin-hardening.md)): each page has a
   Content-Security-Policy (`admin.ts` `adminPage`: its own style and script by a nonce, nothing loaded, never framed); an admin's session
@@ -468,6 +472,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     `GET`/`POST /api/admin/residents/human`), one loop on its own Maia process (about 400 MB). About 80 ms a position: 2 s a side, 4 s of
     CPU a game between two people, $0.00008 a game. Where the judge's top 8 moves are all sound (about 3 positions in 10), it first scores
     Maia's likely moves the judge didn't, on its own judge engine at the game's budget (Dec 1, simplified): about 0.3 s a ply, 2 s a side.
+    Quick moves priced at a lower level too (Jan 1, logged only): about 1 s more a side, at most about 4,100 s a day at 1,000 daily players.
     The digest's 1 v 1 line counts the games waiting for prices and warns past `alertHours`. Its heartbeat has `priced`.
   - **The deep check** (Dec 1, simplified; it was the engine server's): with nothing to price, the same loop reads one side with the full
     network (Stockfish 19's WebAssembly build, its own process, 2M nodes, one search a position over 8 moves: `deep-check.ts`; `GET`/`POST
@@ -475,11 +480,14 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     sides a day. At 500 daily players the report estimates a few hundred sides a day (`reports/fairplay-duel.md`, "The deep check's
     queue"): about one vCPU beside the residents and the judging, so the host needs `standard-3` (2 vCPU) by then. The digest's 1 v 1
     line gives its queue by tier.
+    Pricing and judging the 1 v 1 games alone fill one vCPU at about 3,000 daily players, and the wait then grows to hours, so the host
+    needs its second before that (a timing model, Dec 31: `packages/sim/scripts/anticheat-speed.ts`).
   - **The judges' replays** (Dec 4, verify after; `replay.ts`; [the decision](../decisions/2026-12-04-judge-verify-after.md)): once the
     day's checks on the engine server are spent, the judges' audits and lone answers wait in D1 for this loop (`GET`/`POST
     /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's
     release, 80 MB, checked by SHA-256) into `~/.cache/hunchess/` and runs `engine/server.mjs` on it locally at `nice` 10: the engine
-    server's numbers exactly (`reports/judge-replay-parity.md`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
+    server's numbers exactly (`reports/judge-replay-parity.md`). One found too far off is listed again (`own`) and run on the app's own
+    build, about 1 s (counters `judges.ownAlike`, `ownDiffered`, `ownStale`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
     players (0.36 vCPU on average), 4,700 to 13,000 at 10,000, and about 1,300 and 9,000 more for the devices' re-checks (Dec 21); at 1,000 the evening backlog drains
     overnight, inside the 24-hour keep. **At 10,000 it may not fit:** up to 11.6 hours of audits, 8 of re-checks and the residents' own 6 pass 24 a
     day on one vCPU, so settle this host's size before then. Its
@@ -490,6 +498,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     waited `JUDGE_REPLAY.alertHours` (12), and one when checks expire unreplayed (at most hourly); the morning digest's line "Judges'
     replays: N waiting, the oldest X h, M dropped unreplayed in 24 h". Drops are noted in D1 `meta` "judge_replays_dropped" (two days).
     Move the host to `standard-3` at the first expired check, or the oldest past about 6 hours at the digest two days running.
+    **A deploy that changes the judge's engine build goes out just after midnight UTC**, when the day's checks reset, so tabs opened before
+    it have loaded again before the checks run out: with them spent, a job nobody's build can be checked on fails closed (kept on purpose).
   - **Run it:** `npx tsx scripts/residents/run.ts [--base https://hunchess.com] [--accounts 200] [--target-online 30] [--hours 0]
     [--modes 1v1] [--flat]`. The live site takes the residents' Access service token from `CF_ACCESS_CLIENT_ID` and
     `CF_ACCESS_CLIENT_SECRET` (headers on every request and socket, never printed); its client ID must be the one
@@ -660,6 +670,9 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   left out (counted), one table per strength setting in force, a line per rating band of the team's average at the start (fights,
   average rating, child beaten, man beaten, phase 2 won, boards won, hearts lost, team won, no result; each rate with its count), then
   the latest 10 fights, tests marked. Added up in SQL over `recluse_fights`' index on `at`: three reads; the sums scan every fight in the window, so rows read grow with it (about twice the fights, plus 10).
+
+- **The contact form and "Needs you"** (Dec 31; [note](../decisions/2026-12-31-contact-form.md)): `/contact` posts to `/api/contact` (`contact.ts`, settings `CONTACT_FORM`, table `contact_messages`); `/admin/needs` (`needs.ts`, `needs-admin.ts`, `NEEDS`) lists what waits for a person, a parent's message first and then the oldest due, and a message opens there with a draft answer.
+  Another part adds its items with one function in `NEED_SOURCES`. The morning digest counts the list. Tests: `server/test/contact.test.ts`, `e2e/contact.spec.ts`.
 
 ### Data and retention
 

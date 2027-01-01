@@ -1,3 +1,5 @@
+import { SUPPORT_EMAIL } from "./support.ts";
+
 /**
  * The lines a player reads that are written nowhere but in the server's code (Dec 24): why a request was refused, mostly. The server sends
  * the English; the app finds each by it and shows its own words (app i18n/server-line.ts, i18n/server/), so a reworded line here is reworded
@@ -88,6 +90,9 @@ export const SERVER_LINES = {
   checkInClosed: "Check-in isn't open.",
   problemsOff: "Not set up here.",
   manyProblems: "Too many reports right now. Try again in a minute.",
+  contactTopic: "Pick a topic.",
+  contactEmpty: "Write your message first.",
+  contactMany: `We can't take more messages here right now. Email ${SUPPORT_EMAIL} instead.`,
   badSave: "That dungeon save couldn't be read.",
   notBanned: "Your account isn't banned.",
   appealShort: "Tell us a little more (at least a sentence).",

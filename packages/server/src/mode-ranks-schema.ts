@@ -50,6 +50,13 @@ export const MODE_RANKS_COLUMNS: { table: string; column: string; type: string }
   // members aren't measured against each other.
   { table: "results", column: "rp_opponents", type: "INTEGER" },
   { table: "results", column: "rp_party", type: "TEXT" },
+  // A 50 v 50's real opponents counted at the end of the match (Jan 1; core crowdStayed), for small matches' daily limit: NULL with no
+  // rp_opponents, and on every row from before (rp_opponents then).
+  { table: "results", column: "rp_stayed", type: "INTEGER" },
+  // The accounts a shared device kept out of a 50 v 50 result's opponents (Jan 1; core crowdApart), as a JSON array, on a result that
+  // lost points: Rank Protection reads it after a ban (rank-protection.ts), since the device rows have moved on by then. NULL: none.
+  // Not in the download, as fair play's device records aren't; an account deleted is taken out of the others' (account-data.ts).
+  { table: "results", column: "rp_apart", type: "TEXT" },
 ];
 
 /** A stored row of ranked_modes. */

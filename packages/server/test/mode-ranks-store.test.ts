@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CROWD_CUTS, DEFAULT_SETTINGS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, crowdPairScore, modeSettings, mulberry32, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
+import { CROWD_CUTS, DEFAULT_SETTINGS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, SMALL_CROWD, crowdPairScore, modeSettings, mulberry32, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, profile, publicProfile, recordResult, schemaParts, type MatchResult, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { setCase } from "../src/fairplay.ts";
@@ -125,7 +125,7 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
     // (#1263's review, B1: the server's own rule, core crowdCounts over the entrants its results are written with.)
     const seat = { rating: 1600, rd: 80, lastAt: null };
     /** A 50 v 50 (`auto`: matchmade) with `people` seated (a matchmade party's members by its pass; `read`: their record kept), to its start. */
-    const lobbyWith = (people: { read: boolean; pass?: string }[], auto = true) => {
+    const lobbyWith = (people: { read: boolean; pass?: string; shares?: string[] }[], auto = true) => {
       let now = T0;
       const inbox = new Map<string, { t: string; ranked?: true }[]>();
       const send = (id: string, m: { t: string }) => inbox.set(id, [...(inbox.get(id) ?? []), m]);
@@ -134,7 +134,7 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
       for (const pass of new Set(people.flatMap((p) => p.pass ?? []))) core.reserveParty(people.filter((p) => p.pass === pass).length, pass, 50_000);
       people.forEach((p, i) => {
         core.connect(undefined, `P${i + 1}`, "phone", false, 1500, undefined, `u${i + 1}`, null, null, false, p.pass ? { pass: p.pass } : {});
-        if (p.read) core.keepModeSeat(`p${i + 1}`, seat);
+        if (p.read) core.keepModeSeat(`p${i + 1}`, { ...seat, ...(p.shares ? { shares: p.shares } : {}) });
       });
       if (!auto) core.message("p1", { t: "start" });
       for (let i = 0; i < 40 && core.record.phase === "lobby"; i++) {
@@ -153,6 +153,12 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
     // One real player outside the party: it counts for everyone in it.
     const one = lobbyWith([{ read: true, pass: "PASS" }, { read: true, pass: "PASS" }, { read: true }]);
     expect([one("p1"), one("p2"), one("p3")]).toEqual([true, true, true]);
+    // Each person's own answer (the review of Jan 1, F1): someone whose only others are their party and an account on their device, or two
+    // accounts each on a device of theirs, has nobody; nor does someone with no record. The others have each other.
+    const both = lobbyWith([{ read: true, pass: "PASS", shares: ["u3"] }, { read: true, pass: "PASS" }, { read: true, shares: ["u1"] }, { read: false }]);
+    expect(["p1", "p2", "p3", "p4"].map(both)).toEqual([undefined, true, true, undefined]);
+    const two = lobbyWith([{ read: true, shares: ["u2", "u3"] }, { read: true, shares: ["u1"] }, { read: true, shares: ["u1"] }]);
+    expect(["p1", "p2", "p3"].map(two)).toEqual([undefined, true, true]);
     // A private lobby never counts, whoever is in it.
     expect(lobbyWith([{ read: true }, { read: true }], false)("p1")).toBeUndefined();
   });
@@ -178,6 +184,24 @@ describe("while the lobby fills (Dec 30: the queue's word)", () => {
     expect([told("p1"), told("p2"), told("p3")]).toEqual([true, true, true]);
     core.leave("p3");
     expect([told("p1"), told("p2")]).toEqual([undefined, undefined]);
+  });
+
+  it("a record read tells only those whose own answer it changes", () => {
+    const seat = { rating: 1600, rd: 80, lastAt: null };
+    const sent: [string, true | undefined][] = [];
+    const core = new LobbyCore(newLobbyRecord("ABCDE", T0, { mode: "crowd" } as LobbyRecord["overrides"]), { now: () => T0, send: (id, m) => void (m.t === "lobby" && sent.push([id, (m as { ranked?: true }).ranked])) }, library, mulberry32(7), { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }) });
+    core.setAuto(T0 + 60_000);
+    const read = (i: number, shares?: string[]) => {
+      core.connect(undefined, `P${i}`, "phone", false, 1500, undefined, `u${i}`, null, null, false, {});
+      sent.length = 0;
+      core.keepModeSeat(`p${i}`, { ...seat, ...(shares ? { shares } : {}) });
+      return [...sent];
+    };
+    expect(read(1)).toEqual([]);
+    // (On one device with the first: still nobody for either.)
+    expect(read(2, ["u1"])).toEqual([]);
+    expect(read(3)).toEqual([["p1", true], ["p2", true], ["p3", true]]);
+    expect(read(4)).toEqual([["p4", true]]);
   });
 });
 
@@ -313,6 +337,121 @@ describe("one write: the rank in the result's own batch", () => {
     expect(await recordCrowdResult(sql, "gone", result("AAAAA"), T0, T0 - MIN, work(field(1)))).toBeNull();
     expect(await sql.first("SELECT 1 FROM ranked_modes")).toBeNull();
     expect(await sql.first("SELECT 1 FROM results")).toBeNull();
+  });
+});
+
+describe("small 50 v 50s' daily limit (SMALL_CROWD)", () => {
+  const HOUR = 60 * MIN;
+  const { opponents, pointsPerDay, windowHours } = SMALL_CROWD;
+  const SMALL = opponents - 1;
+  const codes = ["AAAAA", "BBBBB", "CCCCC", "DDDDD", "EEEEE", "FFFFF"];
+  /** "me" wins a match against `n` others that ended at `at`; `place` otherwise. */
+  const play = (sql: Sql, me: string, k: number, at: number, n = SMALL, place = 1) => recordCrowdResult(sql, me, result(codes[k]!, place), at, at - MIN, work(field(place, n)));
+  const start = async () => {
+    const { sql, user } = await setup();
+    const me = await user("Me");
+    await store(sql, me, settled(1500));
+    return { sql, me };
+  };
+  const given = async (sql: Sql, me: string) => (await results(sql, me)).reduce((t, x) => t + (x.rp ?? 0), 0);
+
+  it("9 opponents: at most +40 together, on the result, the ladder and the screen's answer; the match still counts and the hidden rating moves", async () => {
+    const { sql, me } = await start();
+    for (let k = 0; k < 4; k++) await play(sql, me, k, T0 + k * MIN);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+    const r = (await row(sql, me))!;
+    expect(r.ladder).toBe(settled(1500).ladder! + pointsPerDay);
+    expect(r.games).toBe(24);
+    const rating = r.rating;
+    expect(await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR)).toMatchObject({ counted: true, rp: 0, limited: true });
+    await play(sql, me, 4, T0 + 5 * MIN);
+    expect((await row(sql, me))!.rating).toBeGreaterThan(rating);
+  });
+
+  it("10 opponents: no limit, before or after the small matches reached theirs, and they use none of it", async () => {
+    const { sql, me } = await start();
+    for (let k = 0; k < 4; k++) await play(sql, me, k, T0 + k * MIN, opponents);
+    expect(await given(sql, me)).toBeGreaterThan(pointsPerDay);
+    const big = await given(sql, me);
+    expect((await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
+    const small = (await play(sql, me, 4, T0 + 5 * MIN))!;
+    expect(small.change.points).toBeGreaterThan(0);
+    expect((await gameRankOf(sql, me, codes[4], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
+    expect(await given(sql, me)).toBe(big + small.change.points!);
+  });
+
+  it("10 opponents, one of them gone before the end: a small match, and the line says so; a row from before the count reads as it did", async () => {
+    const { sql, me } = await start();
+    const quit = (k: number, at: number) => recordCrowdResult(sql, me, result(codes[k]!, 1), at, at - MIN, work(field(1, opponents).map((e) => (e.place === opponents + 1 ? { ...e, left: true } : e))));
+    for (let k = 0; k < 3; k++) await quit(k, T0 + k * MIN);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+    expect((await gameRankOf(sql, me, codes[2], T0 - MIN, T0 + HOUR))!.limited).toBe(true);
+    // (Rank Protection's own number is all ten, as before.)
+    expect(await sql.all("SELECT DISTINCT rp_opponents, rp_stayed FROM results WHERE user_id = ?", me)).toEqual([{ rp_opponents: opponents, rp_stayed: opponents - 1 }]);
+    // Nobody gone: a big match, whatever the small ones gave, and no line.
+    expect((await play(sql, me, 3, T0 + 5 * MIN, opponents))!.change.points).toBeGreaterThan(0);
+    expect((await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
+    // Rows written before the count was kept: all their opponents, so these ten are big matches and use none of the limit.
+    await sql.run("UPDATE results SET rp_stayed = NULL WHERE user_id = ?", me);
+    expect((await play(sql, me, 4, T0 + 6 * MIN))!.change.points).toBeGreaterThan(0);
+  });
+
+  it("a loss counts in full at the limit, and makes room for what it took", async () => {
+    const { sql, me } = await start();
+    for (let k = 0; k < 3; k++) await play(sql, me, k, T0 + k * MIN);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+    const lost = (await play(sql, me, 3, T0 + 4 * MIN, SMALL, 10))!.change.points!;
+    expect(lost).toBeLessThan(0);
+    expect(await given(sql, me)).toBe(pointsPerDay + lost);
+    expect((await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
+    await play(sql, me, 4, T0 + 5 * MIN);
+    await play(sql, me, 5, T0 + 6 * MIN);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+  });
+
+  it("two matches ending at the same moment: whichever is written first, never more than the limit together", async () => {
+    const { sql, me } = await start();
+    await play(sql, me, 0, T0);
+    await play(sql, me, 1, T0 + MIN, SMALL, 4);
+    const before = await given(sql, me);
+    expect(before).toBeLessThan(pointsPerDay);
+    const at = T0 + 2 * MIN;
+    // (The other lands whole at each point of this one's try: after its own row is read, and after the day's points are.)
+    for (const [i, cut] of [(q: string) => q.includes("FROM users u LEFT JOIN ranked_1v1"), (q: string) => q.includes("rp_opponents) <")].entries()) {
+      const w = await start();
+      await play(w.sql, w.me, 0, T0);
+      await play(w.sql, w.me, 1, T0 + MIN, SMALL, 4);
+      let left = 1;
+      const raced: Sql = {
+        ...w.sql,
+        first: async (q, ...p) => {
+          const got = await w.sql.first(q, ...p);
+          if (left > 0 && cut(q)) {
+            left--;
+            await play(w.sql, w.me, 2, at);
+          }
+          return got as never;
+        },
+      };
+      await play(raced, w.me, 3, at);
+      expect(left, `case ${i}`).toBe(0);
+      expect(await given(w.sql, w.me), `case ${i}`).toBe(pointsPerDay);
+      expect((await row(w.sql, w.me))!.games, `case ${i}`).toBe(24);
+    }
+    // (One that ended earlier but is written later is held to the same limit.)
+    await play(sql, me, 2, at);
+    await play(sql, me, 3, at - 30_000);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+  });
+
+  it("a match after the 24 hours earns again; one just inside them doesn't", async () => {
+    const { sql, me } = await start();
+    for (let k = 0; k < 3; k++) await play(sql, me, k, T0);
+    const end = T0 + windowHours * HOUR;
+    expect((await play(sql, me, 3, end - 1))!.change.points).toBe(0);
+    const next = (await play(sql, me, 4, end))!;
+    expect(next.change.points).toBeGreaterThan(0);
+    expect((await gameRankOf(sql, me, codes[4], T0, end))!.limited).toBeUndefined();
   });
 });
 

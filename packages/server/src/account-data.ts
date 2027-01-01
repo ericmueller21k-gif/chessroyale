@@ -81,11 +81,11 @@ export interface AccountStore {
 const all = (sql: Sql, q: string, ...p: unknown[]) => sql.all<Record<string, unknown>>(q, ...p);
 const DAY = 86_400_000;
 
-/** A result's columns in the download (not `held`, which would say fair play is looking at the account). */
+/** A result's columns in the download (not `held`, which would say fair play is looking at the account; nor `rp_apart`, a device record of fair play's naming other accounts). */
 const RESULT_COLUMNS =
-  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
+  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed";
 /** A kept result's columns (every column but its id and account: a test pins the table's columns, so a new one is seen). */
-const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
+const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed, rp_apart";
 
 export const ACCOUNT_STORES: AccountStore[] = [
   {
@@ -135,14 +135,21 @@ export const ACCOUNT_STORES: AccountStore[] = [
     export: (sql, u) => all(sql, `SELECT ${RESULT_COLUMNS} FROM results WHERE user_id = ? ORDER BY played_at, id`, u.id),
     // Kept as nobody's, written again with new ids (an old id sits between its match's other rows, which keep the
     // lobby and the time), in no order: only the day, and nothing that could find the match (the lobby, the exact time, a solo
-    // game's id) or the player (the rating, a 50 v 50's or Squads' rank points, a 50 v 50's opponents' count and party), and no rank
-    // still to come (`rank_wait`).
+    // game's id) or the player (the rating, a 50 v 50's or Squads' rank points, a 50 v 50's opponents' counts and party), and no rank
+    // still to come (`rank_wait`). Another player's 50 v 50 result that names this account as one on a shared device (`rp_apart`) no
+    // longer does (Rank Protection's store, above, has listed what it owes first).
     erase: (u) => [
+      stmt(
+        `UPDATE results SET rp_apart = (SELECT NULLIF(json_group_array(value), '[]') FROM json_each(results.rp_apart) WHERE value <> ?1)
+         WHERE rp IS NOT NULL AND rp_apart IS NOT NULL AND lobby IN (SELECT lobby FROM results WHERE user_id = ?1 AND mode = 'crowd' AND lobby IS NOT NULL)
+           AND EXISTS (SELECT 1 FROM json_each(results.rp_apart) WHERE value = ?1)`,
+        u.id,
+      ),
       stmt(
         `INSERT INTO results (user_id, ${KEPT_RESULT})
          SELECT ?, mode, online, placement, players, team, team_won, avg_score, NULL, played_at - played_at % ${DAY}, brilliant, NULL,
            cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, NULL, ranked, held, NULL, abandoned,
-           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL, NULL, NULL, NULL
+           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL, NULL, NULL, NULL, NULL, NULL
          FROM results WHERE user_id = ? ORDER BY random()`,
         DELETED_ID,
         u.id,
@@ -374,6 +381,14 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => forgetTester(cond("user_id = ? OR email = ?", u.id, u.email)),
   },
   {
+    // The Control Room (control-passkeys.ts, Dec 31): an admin's devices for signing in to it (each one's public key and name), the
+    // questions waiting for one, and the sign-ins and device changes. The download lists the devices and what happened (only an admin's account has any). Deleting: they go.
+    name: "controlRoom",
+    tables: ["control_keys", "control_asks", "control_door"],
+    export: async (sql, u) => ({ devices: await all(sql, "SELECT name, added_at, used_at, removed_at FROM control_keys WHERE user_id = ? ORDER BY added_at", u.id), door: await all(sql, "SELECT at, what FROM control_door WHERE user_id = ? ORDER BY id", u.id) }),
+    erase: (u) => [stmt("DELETE FROM control_keys WHERE user_id = ?", u.id), stmt("DELETE FROM control_asks WHERE user_id = ?", u.id), stmt("DELETE FROM control_door WHERE user_id = ?", u.id)],
+  },
+  {
     // Purchases (purchases.ts, Nov 26, payments PR 5): each coin pack the player began to buy or bought (the pack, its coins and how
     // many are unspent, the price and tax, Stripe's payment reference, the card's country, paid, refunded or disputed, when), and each
     // refund (its kind, money and coins, Stripe's reference, its state, the comment they wrote, when). The account's own columns for
@@ -496,6 +511,15 @@ export const ACCOUNT_STORES: AccountStore[] = [
     ],
   },
   {
+    // Messages sent to us from the form at /contact, and our answers (contact.ts), those sent signed out with the account's email too
+    // (never another account's that typed this address).
+    // Not in the download: who answered, and what we did about it. Deleting: they go.
+    name: "contactMessages",
+    tables: ["contact_messages"],
+    export: async (sql, u) => all(sql, "SELECT at, topic, message, email, CASE WHEN status = 'answered' THEN answer END AS answer, CASE WHEN status = 'answered' THEN done_at END AS answered_at FROM contact_messages WHERE user_id = ? OR (user_id IS NULL AND email = ?) ORDER BY at", u.id, u.email),
+    erase: (u) => [stmt("DELETE FROM contact_messages WHERE user_id = ? OR (user_id IS NULL AND email = ?)", u.id, u.email)],
+  },
+  {
     // Chat moderation (chat-mod.ts; docs/areas/chat.md, "What's stored"). The download has the decisions about the
     // player's chat as they see them: a warning or a chat ban, its end, the note to them. The moderators' reasons and
     // names are left out (a person answers a request for them). Deleting removes every decision: a chat ban is the
@@ -510,13 +534,13 @@ export const ACCOUNT_STORES: AccountStore[] = [
   {
     // The download has what the player already sees of fair play (banned or not, their appeals and the replies). The
     // detection's own records (judged moves, scores, case notes, reports about them, device markers, the boss results guard's
-    // battles and flag, the 1 v 1 level and its rating trail, the silent pool's row and Rank Protection's events) are left out, as they'd
+    // battles and flag, the 1 v 1 level and its rating trail, the full file, the silent pool's row and Rank Protection's events) are left out, as they'd
     // show how cheating is found: a person answers a request for them (the privacy policy says so). The boss results guard's go with the
     // account whatever its case (fairplay-bosses.ts: never a ban or the pool's). The pool's row and the events (HunChess AntiCheat,
     // fairplay-pool.ts) outlive the account with its case (banned, in review or pooled: a person can still decide it, and a ban's points
     // back still reach the players it beat); otherwise they go, and another player's event names nobody in its place.
     name: "fairPlay",
-    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "anticheat_pool", "anticheat_events", "judge_replays"],
+    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "fairplay_duel_noticed", "fairplay_files", "fairplay_looked", "anticheat_pool", "anticheat_events", "judge_replays"],
     export: async (sql, u) => ({
       banned: (await caseOf(sql, u.id))?.status === "banned",
       appeals: await all(sql, "SELECT at, text, status, decided_at, reply FROM fairplay_appeals WHERE user_id = ? ORDER BY at", u.id),
@@ -524,7 +548,8 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u, ctx) => {
       const { now, keepFairPlay, identities } = ctx;
       const gone = [
-        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
+        ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "fairplay_duel_noticed", "fairplay_files"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
+        stmt("DELETE FROM fairplay_looked WHERE a = ?1 OR b = ?1", u.id),
         // (Another player's battle that this account's device hosted keeps the battle, not who it was.)
         stmt("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", u.id),
         // (A judges' check waiting for its replay (judge-replays.ts, at most a day) loses this account, and still checks the other judge's.)
@@ -559,6 +584,7 @@ export const NO_ACCOUNT_DATA: Record<string, string> = {
   fairplay_budget: "the deep re-check's searches per day",
   engine_usage: "the engine server's searches per day (engine.ts)",
   meta: "the schema's version",
+  control_codes: "the Control Room's used set-up codes, hashed (control-passkeys.ts)",
   email_claims: "an address someone just proved is theirs, for the 10 minutes they're asked which account gave it, before any sign-in (typed-emails.ts)",
   password_tries: "wrong passwords this hour, by a keyed hash that names nobody (passwords.ts); gone within the hour and a quarter",
   events: "each week's Weekly Cup: its start, status and settings (events.ts)",

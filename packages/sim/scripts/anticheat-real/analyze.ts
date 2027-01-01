@@ -27,6 +27,7 @@ import {
   mixtureFit,
   type DuelGameInput,
   type DuelMove,
+  type DuelSettings,
   type DuelTiming,
 } from "@chessroyale/anticheat";
 import { duelPositions } from "@chessroyale/chess/duel";
@@ -281,13 +282,14 @@ export interface Replay {
   runMax: number;
   aboveMax: number | null;
 }
-export function replay(inputs: DuelGameInput[]): Replay {
+export function replay(inputs: DuelGameInput[], d: DuelSettings = D): Replay {
   const steps: Step[] = [];
   for (let k = 0; k < inputs.length; k++) {
     const v = duelLevel(
       inputs.slice(0, k + 1),
       inputs[k]!.rating,
       inputs[k]!.at + 1000,
+      d,
     );
     const g = v.signals;
     const solid = g.solid >= D.minGames;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelLevel, duelLockSettings, pooledAgain, poolRead, type DuelGameInput, type DuelMove } from "../src/index.ts";
+import { duelLevel, duelLockSettings, duelSkip, pooledAgain, poolRead, poolSays, type DuelGameInput, type DuelMove } from "../src/index.ts";
 
 /**
  * The silent pool's rules (HunChess AntiCheat, Dec 2; FAIRPLAY.anticheat; reports/anticheat-pool.md): a second pooling, the lock and 1 v 1's
@@ -23,6 +23,12 @@ const game = (k: number, losses: number[], o: Partial<DuelGameInput> = {}, mv: P
 const humanGame = (k: number, n = 24, o: Partial<DuelGameInput> = {}) => game(k, Array.from({ length: n }, (_, i) => [0, 4, 12, 0, 2, 25, 0, 3, 8, 0][i % 10]!), o, plain);
 /** An engine user's game: the best move every time where a person at their level finds it 6% of the time. */
 const engineGame = (k: number, n = 24, o: Partial<DuelGameInput> = {}) => game(k, Array.from({ length: n }, () => 0), { id: `E${k}`, ...o }, rare);
+/** The engine's move, where a person almost never finds it, on moves `from` to before `to` of a person's game. */
+const between = (k: number, from: number, to: number): DuelGameInput => {
+  const g = humanGame(k);
+  const moves = g.moves.map((m, i) => (i >= from && i < to ? { ...m, loss: 0, rank: 1, best: m.move, ...rare } : m));
+  return { ...g, moves, deep: moves };
+};
 const clean = (n: number, from = 0) => Array.from({ length: n }, (_, i) => humanGame(from + i));
 const pooled = { again: false, locked: false, mode: "1v1" as const };
 
@@ -34,6 +40,13 @@ describe("a second pooling", () => {
   });
 });
 
+const R = s.release;
+/** The pool games a clean player needs at this length, as the release counts them. */
+const ENOUGH = (() => {
+  for (let n = R.games; n < 60; n++) if (poolRead(clean(n), 1500, NOW, pooled).action === "release") return n;
+  return Infinity;
+})();
+
 describe("the lock's bars", () => {
   it("are `lockTimes` times 1 v 1's review bars (the fast path, the games, past Maia's range); the watch bars stay", () => {
     const L = duelLockSettings();
@@ -44,8 +57,37 @@ describe("the lock's bars", () => {
     expect(L.above.review.start).toBe(d.above.review.start * s.lockTimes);
     expect(L.above.deep.start).toBe(d.above.deep.start * s.lockTimes);
     expect([L.levels.watch, L.second.watch, L.above.watch, L.above.review.step, L.fast.minCounted]).toEqual([d.levels.watch, d.second.watch, d.above.watch, d.above.review.step, d.fast.minCounted]);
-    // (At 1 times: today's settings, but for the slow total, which the lock doesn't read.)
-    expect(duelLockSettings(1)).toEqual({ ...d, slow: { ...d.slow, games: d.windowGames } });
+    // (At 1 times: today's settings, but for the slow total and the odds over games in a row, which the lock doesn't read.)
+    expect(duelLockSettings(1)).toEqual({ ...d, slow: { ...d.slow, games: d.windowGames }, odds: { ...d.odds, bars: [] } });
+  });
+});
+
+describe("what some games say about who played them (poolSays)", () => {
+  it("a person's games say a person, an engine user's an engine, each the other way round for the other", () => {
+    const p = poolSays(clean(6));
+    const e = poolSays(Array.from({ length: 6 }, (_, k) => engineGame(k)));
+    expect(p).toMatchObject({ games: 6, moves: 6 * 24 });
+    expect(p.person).toBeGreaterThan(0);
+    expect(e.person).toBeLessThan(0);
+  });
+
+  it("`person` is the least sure of the three engine users: one who plays every move of some games, or the 2nd or 3rd choice, isn't a person either", () => {
+    const some = poolSays([...clean(6), engineGame(20), engineGame(21), engineGame(22)]);
+    expect(some.person).toBeLessThan(poolSays(clean(9)).person);
+    // (Good moves only, where the engine's 2nd and 3rd choices are good and just its best is near: never near the best, and no person's.)
+    const second = Array.from({ length: 6 }, (_, k) => game(k, Array.from({ length: 24 }, () => 3), {}, { sound: 5, near: 1, ...plain }));
+    expect(poolSays(second).person).toBeLessThan(0);
+  });
+
+  it("without each game's first moves, and only games with a move read count", () => {
+    expect(poolSays(clean(3), 8).moves).toBe(3 * 16);
+    expect(poolSays([...clean(3), humanGame(9, 4)], 8).games).toBe(3);
+    expect(poolSays([humanGame(0, 0)])).toEqual({ games: 0, moves: 0, person: 0 });
+  });
+
+  it("the deep check's read where it has one", () => {
+    const g = { ...engineGame(1), deep: humanGame(1).moves };
+    expect(poolSays([g])).toEqual(poolSays([humanGame(1)]));
   });
 });
 
@@ -85,93 +127,119 @@ describe("a pooled player's pool games", () => {
     expect(r.lock!.level).not.toBe("review");
   });
 
-  it("the release: the newest `release.games` pool games, each solid and deep-checked, clean together", () => {
-    const r = poolRead(clean(s.release.games), 1500, NOW, pooled);
-    expect(r).toMatchObject({ action: "release", games: s.release.games, solid: s.release.games, waitingDeep: 0 });
-    expect(r.clean!.level).toBe("none");
-    // (One short of the number: not yet.)
-    expect(poolRead(clean(s.release.games - 1), 1500, NOW, pooled).action).toBe("none");
+  it("the lock reads the newest ten pool games only: the slow total pools, it doesn't lock (Dec 3)", () => {
+    expect(duelLockSettings().slow.games).toBe(d.windowGames);
+    // (One move a game, past the guard's first ones, where a person almost never finds it: over the lock's bar across thirty games as the slow total adds them up,
+    // under it over any ten. Not locked.)
+    const part = (k: number) => {
+      const g = humanGame(k);
+      const moves = g.moves.map((m, i) => (i === d.guard.after ? { ...m, loss: 0, rank: 1, best: m.move, ...rare } : m));
+      return { ...g, moves, deep: moves };
+    };
+    const games = Array.from({ length: d.slow.games }, (_, k) => part(k));
+    expect(duelLevel(games, 1500, NOW, { ...duelLockSettings(), slow: d.slow } as typeof d).level).toBe("review");
+    expect(poolRead(games, 1500, NOW, pooled).action).not.toBe("lock");
   });
 
-  it("short games never count: resigning or throwing quickly can't get anyone out", () => {
-    const games = [...clean(s.release.games - 1), humanGame(50, s.release.minCounted - 1)];
-    const r = poolRead(games, 1500, NOW, pooled);
-    expect(r).toMatchObject({ action: "none", solid: s.release.games - 1, short: 1 });
-    // (Resigning every game: no solid game at all.)
-    expect(poolRead(Array.from({ length: 30 }, (_, i) => humanGame(i, 4)), 1500, NOW, pooled)).toMatchObject({ action: "none", solid: 0, short: 30 });
+  it("help on some moves keeps them pooled, unlocked and not released", () => {
+    const part = Array.from({ length: 8 }, (_, k) => between(k, 10, 12));
+    const r = poolRead(part, 1500, NOW, pooled);
+    expect(r.action).toBe("none");
+    expect(r.release!.all.person).toBeLessThan(R.evidence);
   });
 
-  it("short games are passed over, never in the way: the newest ten solid ones are read (the #1139 review's M2)", () => {
-    // (Before: one short game among the newest ten started the count again, so a share q of short games made the wait
-    // (1 − (1−q)^10) / (q(1−q)^10) games: 42 at 20%.)
-    const games = [...clean(5), humanGame(20, 4), ...clean(5, 5), humanGame(21, s.release.minCounted - 1)];
-    expect(poolRead(games, 1500, NOW, pooled)).toMatchObject({ action: "release", solid: s.release.games, short: 2 });
-    // (A game the deep check gave up on is passed over too; one it still means to read waits.)
-    const gaveUp = { ...humanGame(22), deep: undefined };
-    expect(poolRead([...clean(s.release.games), gaveUp], 1500, NOW, pooled)).toMatchObject({ action: "release", short: 1, waitingDeep: 0 });
-    expect(poolRead([...clean(s.release.games), { ...gaveUp, deepWait: true }], 1500, NOW, pooled)).toMatchObject({ action: "none", waitingDeep: 1, why: "pool games waiting for the deep check" });
-    // (An engine game among them: read with the solid ones, never released.)
-    expect(poolRead([...clean(s.release.games - 1), engineGame(30), humanGame(31, 4)], 1500, NOW, pooled).action).not.toBe("release");
+  it("the release: `release.games` games and `release.moves` moves, a person's, below watch together, and sure enough", () => {
+    expect(ENOUGH).toBeLessThan(R.personAfterGames);
+    const r = poolRead(clean(ENOUGH), 1500, NOW, pooled);
+    expect(r).toMatchObject({ action: "release", games: ENOUGH, readable: ENOUGH, waitingDeep: 0 });
+    expect(r.why).toMatch(/^released: \d+ clean pool games/);
+    expect(Math.max(r.release!.all.person, r.release!.later.person)).toBeGreaterThanOrEqual(R.evidence);
+    // (Too few games, or too few moves, however clean.)
+    expect(poolRead(clean(R.games - 1), 1500, NOW, pooled).action).toBe("none");
+    const short = Array.from({ length: R.games }, (_, k) => humanGame(k, Math.ceil(R.moves / R.games) - 1));
+    expect(poolRead(short, 1500, NOW, pooled)).toMatchObject({ action: "none", why: expect.stringMatching(/moves read$/) });
   });
 
-  it("the release reads every pool game since the pooling, however old; the lock keeps 1 v 1's 30 days (the delta review's D1)", () => {
-    // (Ten solid games four days apart: 36 days from the first to the last. Before, only the last 30 days were read: never out.)
-    const now = 60 * DAY;
-    const spread = Array.from({ length: s.release.games }, (_, i) => humanGame(i, 24, { at: now - i * 4 * DAY }));
+  it("an honest player with a prepared opening gets out on the moves after it, at a stricter bar", () => {
+    const games = (n: number) => Array.from({ length: n }, (_, k) => between(k, 0, R.after));
+    expect(poolRead(games(R.personAfterGames), 1500, NOW, pooled)).toMatchObject({ action: "release", why: expect.stringMatching(/after each game's first/) });
+    const first = Array.from({ length: R.personAfterGames }, (_, n) => poolRead(games(n + 1), 1500, NOW, pooled)).find((r) => r.action === "release")!;
+    expect(first.release!.later.person).toBeGreaterThanOrEqual(R.later);
+  });
+
+  it("or `release.long.games` long games clean together, whatever the sums say; short ones are passed over", () => {
+    // (Sixteen of 24 moves near the best where a person plays one half the time: nothing like an engine, but the sums don't say a person.)
+    const near = (k: number) => game(k, Array.from({ length: 24 }, (_, i) => ((i * 7) % 24 < 2 ? 25 : (i * 7) % 24 < 18 ? 0 : 12)), {}, plain);
+    const long = (n: number) => Array.from({ length: n }, (_, k) => near(k));
+    const short = humanGame(30, R.long.minCounted - 1);
+    const r = poolRead([...long(R.long.games), short], 1500, NOW, pooled);
+    expect(r).toMatchObject({ action: "release", why: expect.stringMatching(/long pool games clean together$/) });
+    expect(Math.max(r.release!.all.person, r.release!.later.person)).toBeLessThan(R.evidence);
+    expect(poolRead([...long(R.long.games - 1), short], 1500, NOW, pooled).action).toBe("none");
+    // (An engine's game among them, a game waiting for the deep check, or a second pooling: not released.)
+    expect(poolRead([...long(R.long.games - 1), engineGame(31)], 1500, NOW, pooled).action).not.toBe("release");
+    expect(poolRead([...long(R.long.games), { ...short, deep: undefined, deepWait: true }], 1500, NOW, pooled)).toMatchObject({ action: "none", waitingDeep: 1 });
+    expect(poolRead(long(R.long.games), 1500, NOW, { ...pooled, again: true }).action).toBe("none");
+  });
+
+  it("resigning every game at once gets nobody out: a few moves a game say too little", () => {
+    expect(poolRead(Array.from({ length: R.games + 1 }, (_, i) => humanGame(i, 2)), 1500, NOW, pooled).action).toBe("none");
+    // (A game with no counted move is passed over.)
+    expect(poolRead([...clean(2), ...Array.from({ length: 10 }, (_, i) => humanGame(20 + i, 0))], 1500, NOW, pooled)).toMatchObject({ action: "none", readable: 2, games: 12 });
+  });
+
+  it("the release reads every pool game since the pooling, however old; the lock keeps 1 v 1's `windowDays`", () => {
+    const now = 90 * DAY;
+    const spread = Array.from({ length: ENOUGH }, (_, i) => humanGame(i, 24, { at: now - (1 + i * 9) * DAY }));
     expect(spread.at(-1)!.at).toBeLessThan(now - d.windowDays * DAY);
-    expect(poolRead(spread, 1500, now, pooled)).toMatchObject({ action: "release", solid: s.release.games });
-    // (The ten are read together, however old: engine games among them past 30 days still keep them in. Before, the clean read saw only
-    // the last 30 days' eight and released them.)
-    const mixed = spread.map((g, i) => (i >= s.release.games - 2 ? engineGame(i, 24, { at: g.at }) : g));
-    const r = poolRead(mixed, 1500, now, pooled);
-    expect(r).toMatchObject({ action: "none", solid: s.release.games });
-    expect(r.clean!.level).not.toBe("none");
-    // (Engine games older than 30 days never lock anyone; the same games within them do.)
-    const old = [engineGame(1, 24, { at: now - 40 * DAY }), engineGame(2, 24, { at: now - 36 * DAY }), engineGame(3, 24, { at: now - 32 * DAY })];
+    expect(poolRead(spread, 1500, now, pooled)).toMatchObject({ action: "release", readable: ENOUGH });
+    const old = Array.from({ length: 3 }, (_, k) => engineGame(k, 24, { at: now - (d.windowDays + 2 + k) * DAY }));
     expect(poolRead(old, 1500, now, pooled)).toMatchObject({ action: "none", lock: { level: "none" } });
+    expect(poolRead([...spread, ...old], 1500, now, pooled).action).toBe("none");
     expect(poolRead(old.map((g) => ({ ...g, at: g.at + 20 * DAY })), 1500, now, pooled).action).toBe("lock");
   });
 
-  it("waits for the deep check's read of each, and for prices", () => {
-    const games = clean(s.release.games);
-    games[3] = { ...games[3]!, deep: undefined, deepWait: true };
-    expect(poolRead(games, 1500, NOW, pooled)).toMatchObject({ action: "none", waitingDeep: 1 });
-    expect(poolRead(clean(s.release.games), 1500, NOW, pooled, 1)).toMatchObject({ action: "none", why: "pool games waiting for prices" });
+  it("waits for the deep check's read of each, and for prices; a game the deep check gave up on counts on the devices' numbers", () => {
+    const games = clean(ENOUGH);
+    const last = games[3]!;
+    expect(poolRead([...games.filter((g) => g !== last), { ...last, deep: undefined, deepWait: true }], 1500, NOW, pooled)).toMatchObject({ action: "none", waitingDeep: 1, why: "pool games waiting for the deep check" });
+    expect(poolRead(games, 1500, NOW, pooled, 1)).toMatchObject({ action: "none", why: "pool games waiting for prices" });
+    expect(poolRead([...games.filter((g) => g !== last), { ...last, deep: undefined }], 1500, NOW, pooled).action).toBe("release");
   });
 
   it("a second pooling is never released on its own (a person decides), but can still be locked", () => {
-    expect(poolRead(clean(s.release.games), 1500, NOW, { ...pooled, again: true }).action).toBe("none");
+    expect(poolRead(clean(ENOUGH), 1500, NOW, { ...pooled, again: true })).toMatchObject({ action: "none", why: expect.stringMatching(/a person decides/) });
     expect(poolRead([engineGame(1), engineGame(2), engineGame(3)], 1500, NOW, { ...pooled, again: true }).action).toBe("lock");
   });
 
   it("only 1 v 1's own pooling is released by its pool games; the crowd's (its own rule) and a person's are not, and any can be locked (the #1139 review's M1)", () => {
     for (const mode of ["crowd", null] as const) {
-      expect(poolRead(clean(s.release.games), 1500, NOW, { ...pooled, mode })).toMatchObject({ action: "none", solid: s.release.games });
+      expect(poolRead(clean(ENOUGH), 1500, NOW, { ...pooled, mode })).toMatchObject({ action: "none", readable: ENOUGH });
       expect(poolRead([engineGame(1), engineGame(2), engineGame(3)], 1500, NOW, { ...pooled, mode }).action).toBe("lock");
     }
   });
 
   it("a locked player's games aren't read at all", () => {
     const r = poolRead([engineGame(1), engineGame(2), engineGame(3)], 1500, NOW, { ...pooled, locked: true });
-    expect(r).toMatchObject({ action: "none", lock: null, clean: null });
+    expect(r).toMatchObject({ action: "none", lock: null, release: null });
   });
 
-  it("an engine user who switches it off once pooled gets out after the clean games, as an honest player does (a second pooling then goes to a person)", () => {
-    const games = [engineGame(1), engineGame(2), ...clean(s.release.games, 10)];
-    expect(poolRead(games, 1500, NOW, pooled).action).toBe("release");
+  it("below watch together holds somebody every sum would free: one game of help among twenty clean ones", () => {
+    const games = [...clean(20), between(30, 8, 14)];
+    const r = poolRead(games, 1500, NOW, pooled);
+    // (Sure enough both ways, whole games and later moves, and ten long games: only the level of the games together says no.)
+    expect(r.release!.all.person).toBeGreaterThanOrEqual(R.evidence);
+    expect(r.release!.later.person).toBeGreaterThanOrEqual(R.later);
+    expect(duelLevel(games, 1500, NOW).level).not.toBe("none");
+    expect(r.action).toBe("none");
+    expect(poolRead(clean(20), 1500, NOW, pooled).action).toBe("release");
   });
 
-  it("the lock reads the newest ten pool games only: the slow total pools, it doesn't lock (Dec 3)", () => {
-    expect(duelLockSettings().slow.games).toBe(d.windowGames);
-    // (One move a game where a person almost never finds it: over the lock's bar across thirty games as the slow total adds them up,
-    // under it over any ten. Not locked.)
-    const part = (k: number) => {
-      const g = humanGame(k);
-      const moves = g.moves.map((m, i) => (i < 1 ? { ...m, loss: 0, rank: 1, best: m.move, ...rare } : m));
-      return { ...g, moves, deep: moves };
-    };
-    const games = Array.from({ length: d.slow.games }, (_, k) => part(k));
-    expect(duelLevel(games, 1500, NOW, { ...duelLockSettings(), slow: d.slow } as typeof d).level).toBe("review");
-    expect(poolRead(games, 1500, NOW, pooled).action).not.toBe("lock");
+  it("`release.games` games at least, however sure: a bar of its own if the odds are ever set lower", () => {
+    // (At today's odds the sums need five games by themselves: no game counts for more than 1.5 to 1 against an engine in one game of three.)
+    const easy = { ...s, release: { ...R, evidence: 0.1, later: 0.1 } } as unknown as typeof s;
+    expect(poolRead(clean(R.games - 1), 1500, NOW, pooled, 0, easy)).toMatchObject({ action: "none", why: expect.stringMatching(/^3 of 4 pool games/) });
+    expect(poolRead(clean(R.games), 1500, NOW, pooled, 0, easy).action).toBe("release");
+    expect(ENOUGH).toBeGreaterThan(R.games);
   });
 });

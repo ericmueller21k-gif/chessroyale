@@ -163,3 +163,5 @@ Every other key is in `es.json` and is no longer than its English. `e2e/language
 passes for Spanish.
 
 Dec 30, your own public profile: the tab "Viewing public profile" is "Viendo tu perfil público", the link "View private profile" is "Ver perfil privado".
+
+Dec 31, the contact form (`handbook.topic…`, `handbook.ask…`): topics as short nouns ("Compra o reembolso"), "email" as elsewhere in the game.

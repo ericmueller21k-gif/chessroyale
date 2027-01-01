@@ -41,9 +41,11 @@ import { lockRefusal, modeRefusal, type ModeRefusal } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
-import { banCheck } from "./fairplay.ts";
+import { banCheck, letGoOld, placeWaiting } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
+import { handleContact, pruneContact } from "./contact.ts";
+import { handleNeedsAdmin } from "./needs-admin.ts";
 import { handleAdmin, isAdmin, playsAsAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
 import { handleTestAccounts } from "./test-accounts.ts";
 import { handleResidents, residentGate } from "./residents.ts";
@@ -51,9 +53,10 @@ import { residentsHostTick, type ResidentsHostEnv } from "./residents-host.ts";
 import { handleFriendBots } from "./friend-bots.ts";
 import { asksTestSwitches, lobbyOptions } from "./lobby-options.ts";
 import { deepCheckRun } from "./fairplay-deep.ts";
+import { filesRun } from "./fairplay-file.ts";
 import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
-import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
+import { JUDGE_BODY_MAX, acceptJudging, duelRun, noticedHold } from "./fairplay-duel.ts";
 import { readCapped, readJson } from "./body.ts";
 import { REGION_HINT, queueName, regionOf, type AcInvite, type SearchId } from "./queue.ts";
 import { TOO_MANY, callerNetwork, rateLimited } from "./limits.ts";
@@ -69,6 +72,8 @@ import { counted } from "./query-count.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
 import { handleOpsAdmin } from "./ops-admin.ts";
 import { handlePaymentsAdmin } from "./payments-admin.ts";
+import { controlFront, handleControl, isControlPath, onControlHost } from "./control.ts";
+import type { ControlEnv } from "./control-call.ts";
 import { isTester } from "./testers.ts";
 import { handleTestersAdmin } from "./testers-admin.ts";
 import { checkAlerts, type AlertEnv } from "./alerts.ts";
@@ -200,6 +205,8 @@ export default {
       // (The tables every job reads: without them none can run, so this alone stops the rest.)
       await ensureSchema(run.sql, db);
       await step("prune", (sql) => pruneProblems(sql, Date.now()));
+      // Messages sent from /contact, once their time after our answer is over (contact.ts; the privacy policy says how long).
+      await step("contact", (sql) => pruneContact(sql, Date.now()));
       // Sign-in code records an hour old, or a day once a wrong code was tried (the privacy policy says so).
       await step("codes", (sql) => purgeEmailCodes(sql, Date.now()));
       // Wrong passwords' counts, once their hour is over (passwords.ts).
@@ -289,6 +296,16 @@ export default {
         // (A player's weigh that failed: the run went on without them; /admin/ops hears of it.)
         if (r.failed) throw new Error(`boss results guard: ${r.failed} of ${r.players} players' weighs failed`);
       });
+      // Fair play: cheating reports made during a match that has ended since ask for the deep check, and cases that rest only on the rules
+      // that ended on Dec 31 are read again (fairplay.ts).
+      await step("fairplay-reports", (sql) => placeWaiting(sql, Date.now()));
+      await step("fairplay-old-cases", (sql) => letGoOld(sql, Date.now()));
+      // Fair play's full files (fairplay-file.ts): every check on the stored games of a player two people reported, sent to review or the pool, or
+      // at 1 v 1's watch, for a person to look at. Bounded by its own limits; nothing acts on them.
+      await step("fairplay-files", async (sql) => {
+        const r = await filesRun(sql, Date.now(), failed("fairplay-files"));
+        if (r.built) console.log(`fair play full files: ${r.built} built`);
+      });
       // Fair play's deep re-check of flagged players' moves on the engine server (cases in review at once, the rest off-peak).
       const mail = secrets && caseMailer(secrets);
       await step("fairplay-deep", async (sql) => {
@@ -327,11 +344,15 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   const url = new URL(request.url);
   // (The admin pages, fair play's, payments' and ops', are the Worker's own; everything else outside /api is the app. Every /admin/* path
   // reaches the Worker first (wrangler.jsonc's run_worker_first), so this list alone decides: a new admin page goes here.)
-  const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
+  const admin = /^\/admin\/(needs|fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
   // (The soundtrack's songs: through the same gates as the API's requests, then `soundtrackRoute`.)
   const tracks = url.pathname.startsWith("/tracks/");
+  // The Control Room's own address (control.ts, docs/areas/control-room.md): its pages and actions, and today's admin pages behind its locks,
+  // nothing else. On the game's address none of it exists, its built files included.
+  const control = onControlHost(rawEnv as ControlEnv, url);
+  if (control ? !admin && !isControlPath(url.pathname) : isControlPath(url.pathname)) return json({ message: "Not found" }, 404);
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
-  if (!url.pathname.startsWith("/api/") && !admin && !tracks) return appFile(rawEnv.ASSETS, request);
+  if (!url.pathname.startsWith("/api/") && !admin && !tracks && !control) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
   // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused
   // here, before any route runs. A request with no Origin is no browser's (a script: the residents program, the e2e's own requests, a
@@ -363,6 +384,14 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   if (wait !== null) {
     countRoute("429", 0);
     return json({ message: TOO_MANY, retryMs: wait }, 429, { "retry-after": String(Math.ceil(wait / 1000)) });
+  }
+  if (control) {
+    const opts = { now: t, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
+    const env = (await withSecrets(rawEnv)) as ControlEnv;
+    if (!admin) return (await handleControl(request, env, opts)) ?? json({ message: "Not found" }, 404);
+    const on = await controlFront(request, env, opts);
+    if (on instanceof Response) return on;
+    request = on;
   }
   // A ban means you can't sign in (Eric, Nov 13; ban-gate.ts): a banned session, or a browser marked banned with no live session, gets
   // the ban answer on every /api/* route (the lobbies' WebSockets too), before the route runs. Not the admin pages (only admins see them,
@@ -425,6 +454,8 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // POST /api/problems: errors a device caught, or the feedback sheet's report (a bug, feedback, an idea: problems.ts).
     // (With the sign-in secrets: a guest's device sends only its errors where sign-in is set up.)
     if (url.pathname === "/api/problems") return handleProblems(request, await withSecrets(rawEnv), waitUntil);
+    // POST /api/contact: a message to us from the form at /contact, signed in or not (contact.ts).
+    if (url.pathname === "/api/contact") return handleContact(request, rawEnv);
     // (The sign-in secrets may live in the Secrets Store: read them as strings.)
     const env = await withSecrets(rawEnv);
     // POST /api/stripe/webhook: Stripe's events (payments PR 8, checkout.ts): its signature checked first, no session or cookie. A
@@ -464,6 +495,9 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
     // The Payments tab beside it (admins only): refunds, chargebacks, holds, closures, an account's payments and its actions.
     const payments = await handlePaymentsAdmin(request, env, refundSender(env), disputeAsker(env));
     if (payments) return payments;
+    // "Needs you" (admins only): what waits for a person, and the messages sent from /contact (needs-admin.ts).
+    const needs = await handleNeedsAdmin(request, env);
+    if (needs) return needs;
     // The Testers tab (admins only): beta testers added by email, their starting coins (testers.ts).
     const testers = await handleTestersAdmin(request, env);
     if (testers) return testers;
@@ -857,9 +891,11 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // Ranked's leave rules (L1): a lockout refuses the search (until when, and why); the delayed queue holds the ticket from
       // pairing for its wait. The server's own record, never the app's word; none while PAUSE_LEAVE_PENALTIES is on.
       // (A Weekly Cup entrant playing in a running event: no ranked search, so neither game ever ends the other. The audit's issue 2.)
-      const [leaves, cup] = await Promise.all([
+      const [leaves, cup, hold] = await Promise.all([
         isPaused(env, "leave-penalties") ? null : rankedLeaves(reads, me.id, now),
         inCupPlay(reads, me.id, now).catch(() => false),
+        // (Fair play's read of their last game, fairplay-duel.ts: a read that fails holds nobody.)
+        noticedHold(reads, me.id, now).catch(() => null),
       ]);
       if (leaves?.lockedUntil) return lockedAnswer(lockRefusal(leaves, "1v1"), "ranked.locked");
       if (cup) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
@@ -891,7 +927,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // (Fair play's silent pool and residents, from the account: queue.ts poolMayMeet. Never sent to the app.)
       const pool = may.pooled ? { pool: true } : {};
       const resident = me.resident === 1 ? { resident: true } : {};
-      const first = await (await queue(false)).duelNext(null, { uid: me.id, search: searchOf(url), rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
+      const first = await (await queue(false)).duelNext(null, { uid: me.id, search: searchOf(url), rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...(hold ? { holdUntil: hold } : {}), ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
       // (One game at a time, Dec 3: the account's last game is still open, from another tab or device, so PLAY goes back into it, Dec 24.)
       if ("playing" in first) return json(backInto(first.playing));
       return json({ ...first, botRating: Math.round(rating) });

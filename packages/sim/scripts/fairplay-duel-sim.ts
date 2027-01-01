@@ -642,11 +642,10 @@ if (process.env.POOL) {
   process.exit(0);
 }
 
-if (process.env.EXAM) {
-  // The case reader's exam (notes/briefs/case-reader.md): a module outside the repository names the kinds of players and reads the careers;
-  // it gets this sim's bank, players and checks.
-  const exam = (await import(process.env.EXAM)) as { run(lib: unknown): Promise<void> | void };
-  await exam.run({ KINDS, bankGames, seedCareer, rng, gauss, career, levels, gameOf, deepOf, duelSkip, duelLevel, engineMove, maiaPick, skillMove, humanMistake, loss, lerp, D, ENGINE });
+if (process.env.REPORTS) {
+  // Who the deep check's spare reads go to (fairplay-report-sim.ts), with this sim's bank, players and checks.
+  const { runReports } = await import("./fairplay-report-sim.ts");
+  runReports({ bankGames, setSeed: (seed: number) => (draw = mulberry32(seed)), rng, gauss, skillMove, maiaPick, engineMove, humanMistake, gameOf, deepOf, withSet, root } as unknown as import("./fairplay-pool-sim.ts").PoolLib);
   process.exit(0);
 }
 

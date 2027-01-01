@@ -225,11 +225,13 @@ describe("alerts to Discord", () => {
     await sql.run("UPDATE event_payouts SET status = 'checked'");
     expect(await check(NOW + 45 * MIN)).toEqual(["signoff:wc-2026-11-07"]);
     expect(posts[1]!.allowed_mentions).toEqual({ parse: [] });
-    expect(posts[1]!.content).toContain("**The Weekly Cup wc-2026-11-07 is waiting for sign-off:** 2 prizes, 36,000 coins. Nothing is paid until a person signs it off.");
+    expect(posts[1]!.content).toContain("**The Weekly Cup wc-2026-11-07 is waiting for sign-off:** 2 prizes, 36,000 coins. No prize is paid until a person signs it off.");
     expect(await check(NOW + 60 * MIN)).toEqual([]);
     const morning = Date.UTC(2026, 10, 10, 14, 5);
+    await sql.run("INSERT INTO fairplay_cases (user_id, status, opened_at, updated_at) VALUES ('u2', 'review', ?, ?)", NOW, NOW);
     expect(await check(morning)).toEqual(["digest"]);
     expect(posts[2]!.content).toContain("**Weekly Cup:** waiting for sign-off: wc-2026-11-07");
+    expect(posts[2]!.content).toContain("Central; 2 prizes left, 1 held by fair play). No prize is paid until a person signs it off.");
     // Signed off: nothing more.
     await sql.run("UPDATE events SET status = 'done'");
     expect(await check(morning + DAY)).toEqual(["digest"]);
@@ -271,11 +273,15 @@ describe("alerts: chat reports (Dec 3, docs/decisions/2026-12-03-chat-report.md)
     const { sql, posts, check } = await setup();
     const report = (target: string, at: number, reason: string = FAIRPLAY.reports.typedReason) =>
       sql.run("INSERT INTO reports (reporter, target, reason, at, lines) VALUES ('r', ?, ?, ?, ?)", target, reason, at, JSON.stringify({ lines: [{ text: "secret words", at, where: "global" }] }));
+    for (const id of ["t1", "t2", "t3", "t4"]) await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, id, NOW, NOW);
     await check(NOW);
     expect(posts).toEqual([]);
-    await report("t1", NOW + 1);
-    await report("t2", NOW + 2, FAIRPLAY.reports.chatReason);
-    await report("t3", NOW + 3, "Cheating");
+    await report("gone", NOW); // (A deleted account's: nobody is left to act on.)
+    await check(NOW + 10 * MIN);
+    expect(posts).toEqual([]);
+    await report("t1", NOW + 10 * MIN + 1);
+    await report("t2", NOW + 10 * MIN + 2, FAIRPLAY.reports.chatReason);
+    await report("t3", NOW + 10 * MIN + 3, "Cheating");
     await check(NOW + 15 * MIN);
     expect(posts.map((p) => p.content)).toEqual([expect.stringContaining("**2 chat reports waiting** for a moderator.")]);
     expect(posts[0]!.content).toContain("/admin/fairplay>");

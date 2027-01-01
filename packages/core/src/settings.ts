@@ -1576,8 +1576,9 @@ export function santaMatchSettings(): Partial<Settings> {
  * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
  * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you. `lateScoreMs`: how long after 0:00 the
  * end may still wait for the scores of a move that went in before it (Eric, Dec 22: "a second or two later it should fire off, but not 20").
+ * `owedMs`: when our engine server has owed his move or your move's scores for longer than this at 0:00, nobody wins or loses (Dec 31).
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, owedMs: 5000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of
@@ -4797,6 +4798,9 @@ export interface JudgeConfig {
   uncheckedJobs: number;
   hostFaultRounds: number;
   hostAsks: number;
+  quietTryRounds: number;
+  quietMisses: number;
+  checkExtra: number;
   owedTries: number;
   serverRestMs: number;
   graceMs: number;
@@ -4824,8 +4828,14 @@ export interface JudgeConfig {
  * This device's Stockfish workers (app engine.ts). `startLateMs`: once one has started, another is waited for this long at most (a phone
  * short of memory may never start it): a match begins on those that did, and nothing waits forever on one that didn't. `giveUpMs`: none
  * started for this long, and nothing more of the engine's file coming down: the start says it couldn't load. Dec 23.
+ * An engine silent in the middle of a search (its worker died: a phone short of memory; Dec 31) is started afresh and searches again; silent
+ * there too, it's given up (chess uci.ts, `work`). A search can be silent for nearly its whole budget: measured over 120 positions, at most
+ * 249,507 of 250k nodes, 268,137 of 300k, 698,522 of 700k and 989,418 of 1M. So a device is taken to do `slowNps` nodes a second and a search
+ * gets twice that long over its own budget, never under `silentMs` (one with a time limit: that and `silentMs`, if it's less); its second
+ * try `silentAgainMs` at least. In a solo battle the engines left then have that search's own first wait and `sparesMs` together to finish
+ * one before the page to reload shows: a minute in all for a 250k search, however many engines the device has (the director's call).
  */
-export const DEVICE_ENGINES = { startLateMs: 8_000, giveUpMs: 30_000 };
+export const DEVICE_ENGINES = { startLateMs: 8_000, giveUpMs: 30_000, slowNps: 50_000, silentMs: 10_000, silentAgainMs: 30_000, sparesMs: 10_000 };
 
 export const JUDGES: JudgeConfig = {
   /** The switch: off, the lobby's host scores every round as before (one device, the engine server re-checking close calls). */
@@ -4845,8 +4855,8 @@ export const JUDGES: JudgeConfig = {
   blameMargin: 4,
   /**
    * A spot check (one judge's answer, checked on the engine server afterwards) blames it only when some move's loss
-   * is at least this many points off the server's: beyond the worst honest difference measured (see
-   * reports/judge-determinism.md), so only a gross lie is caught this way. 60 since Dec 5: against native Stockfish 17.1 (the engine
+   * is at least this many points off the server's (reports/judge-determinism.md). Not proof by itself: nothing goes on an account until
+   * our own run of the job on the devices' build differs too (docs/decisions/2027-01-01-own-build-before-a-strike.md). 60 since Dec 5: against native Stockfish 17.1 (the engine
    * server's) one honest phone in 300 jobs came out 50.3 off; to be measured on 2,000+ jobs once there's traffic, then set
    * (docs/decisions/2026-12-05-solo-blame-60.md).
    */
@@ -4908,6 +4918,21 @@ export const JUDGES: JudgeConfig = {
    * "Neon round 1".
    */
   hostAsks: 3,
+  /**
+   * A device that let a judging job's whole window pass (lobby.ts `quiet`, 15 s) judges only when fewer than two others can, until it
+   * answers a job in time. Each time it has gone this many judged rounds without a job, it's sent a copy of one that nobody waits for,
+   * so a device that's back is found. docs/decisions/2026-12-31-quiet-judges.md.
+   */
+  quietTryRounds: 5,
+  /** After this many windows missed in a match, a device is drawn only when fewer than two others can judge, for the rest of the match. */
+  quietMisses: 3,
+  /**
+   * A check that scores its job (an audit, one judge's answer alone, a dispute's verdict) also has the engine server look at this many
+   * moves the devices didn't list, the first of the server's own quick look (server judges.ts extraMoves), so a better one counts as the
+   * board's best. Blame never reads them: it compares the listed moves alone, as before, since an honest device can leave a good move out
+   * (packages/sim/scripts/judge-extra-moves.ts; docs/decisions/2026-12-31-judge-checks.md). At most ENGINE_SERVER.movesMax - 1; 0: off.
+   */
+  checkExtra: 3,
   /**
    * An owed audit (JudgesRecord.owed) is asked at most this many times with no answer; then it fails closed for its pair at once, so one
    * the server never answers can't hold up the owed audits behind it (the delta review 3 of #1194, M1: one refused every time was asked
@@ -5162,6 +5187,43 @@ export const DUEL_LINK = { pendingShowMs: 600, reconnectMaxMs: 2_000, quickTries
  * twice, for this long (then it is, in case the engine hangs).
  */
 export const WAKE = { awayMs: 5_000, queueMs: 1_000, quietMs: 1_500, settleMs: 60, sameWorkMs: 5_000 };
+/**
+ * A 1 v 1's extra checks (Eric, Jan 1, 2027; an experiment for admins on the bench, in no other game): the board jumps to a few earlier
+ * positions and you play your own move again, or it goes back a few moves and you play them all again, or it shows a few openings and you
+ * play their next moves; then a few fast moves each. First
+ * picks, to change once people have tried it. Nothing is ever judged on one check.
+ */
+export const EXTRA_CHECKS = {
+  /** The jump: this many spots, this long for each; never an opening move (before your `spotFrom`th) nor your last `spotAgo`. */
+  spots: 3, spotSeconds: 5, spotFrom: 6, spotAgo: 2,
+  /** A spot has a real choice: at least `choices` moves (else 2) within `within` of the best's expected score, by a quick look. */
+  choices: 3, within: 0.04, looks: 5, nodes: 40_000,
+  /** The playback: this many moves (each side's counts as one), in this many seconds a move and this many more. */
+  back: 4, backSecondsEach: 3, backSecondsMore: 2,
+  /**
+   * The openings: this many, the next `openMoves` moves in each (both sides' or only yours), so many seconds for the first move (it has the
+   * looking in it: nobody has measured a position shown cold) and for each later one. The player's own openings first: a position they've made
+   * the same move in at least `openSeen` times, between these plies (6: move 4 on, popular ones too).
+   */
+  openings: 3, openMoves: 3, openFirstSeconds: 15, openSeconds: 8, openSeen: 3, openFrom: 6, openTo: 20,
+  /**
+   * How an opening's answers add up (checks-openings.ts `openingSum`): how often an honest 2200 plays a known move, started careful (in real
+   * games 98%, 89% and 81%: reports/opening-check-honest.md), and how often a 1400 and an 1800 do in an opening they never learned
+   * (reports/opening-check-weaker.md). The other side's moves and popular openings together never add more than `softMost`, under the 3 that is 20 to 1.
+   */
+  openKnown: { own: 0.95, other: 0.8, popular: 0.8 }, openNever: { 1400: 0.54, 1800: 0.62 }, softMost: 2,
+  /** Then this many fast moves each, this long for each, and how fast the bot answers. Out of time: a share of the starting time, once. */
+  fast: 2, fastSeconds: 3, botFastMs: [700, 1_800], costShare: 0.05, costFloorMs: 10_000,
+  /** On the bench it comes by itself from a random one of these moves of yours (a real game's would be 15 to 22), and again this many later. */
+  tryMoves: [12, 15], tryAgain: 5,
+  /** It begins this far into your turn, with at least this left on both clocks. */
+  startMs: [2_000, 4_000], minClockMs: 60_000,
+  /** Over what's shown: a move this late still counts. */
+  slackMs: 500,
+  /** The steps' own beats. */
+  noticeMs: 3_000, otherMs: 1_500, fastNoticeMs: 2_000, stillMs: 700, landMs: 700, openLandMs: 1_200, wrongMs: 900, outMs: 300, doneMs: 3_000,
+} as const;
+
 /** The 50 v 50's and Squads' tries to connect again: DUEL_LINK's waits for the first `quickTries` (about 10 s), then up to `slowMs` apart.
  * `lateMs`: a party's first connection still not made says "Connecting…" from then on. `answerMs`: a party's Find match with no answer by
  * then is given up (Dec 30: greyed for good, the party having nothing to say to someone it no longer has). */
@@ -5446,6 +5508,21 @@ export const MODE_RANKS = {
   crowd: { placeWeight: 0.7, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, spread: 9 },
   squads: { placeWeight: 1, scoreBand: 0.1, scoreMinMoves: 6, fullField: 2, perMatch: 20, lossCatchUp: 2, placements: 3, shareSoften: 100, spread: 1.05 },
 };
+
+/**
+ * Small 50 v 50s' daily limit on rank points (Eric, Dec 31: "that's fine"; docs/decisions/2026-12-31-small-50v50-limit.md; core
+ * smallCrowdCapped, server mode-ranks.ts smallCrowdNet): every match stays ranked, but a player nets at most `pointsPerDay` rank points in
+ * `windowHours` from all their 50 v 50s with fewer than `opponents` real opponents together, counted at the end of the match (core
+ * crowdStayed). Losses count in full, and the hidden rating moves as ever. 1 v 1's twin: RANKED_1V1.newAccounts.pointsPerDay.
+ */
+export const SMALL_CROWD = { opponents: 10, pointsPerDay: 40, windowHours: 24 };
+
+/**
+ * Two accounts that both played from one device in the last `days` don't count as each other's opponents in 50 v 50's rank (Dec 31;
+ * docs/decisions/2026-12-31-shared-device-50v50.md; server mode-ranks.ts sharedDeviceAccounts), as two in one party don't. Both are still
+ * ranked against everyone else. `read`: the most accounts read for one player.
+ */
+export const CROWD_SHARED_DEVICE = { days: 30, read: 100 };
 
 /**
  * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
@@ -6493,6 +6570,25 @@ export const FRIENDS = {
 } as const;
 
 /**
+ * The bench (/bench, admins only; docs/areas/fairplay.md): a volunteer plays the practice bot twice, once on their own and once passing every
+ * move through a second board by hand, and the seconds of each move are kept on their device.
+ */
+export const BENCH = {
+  /** Both games' time control (RANKED_1V1.controls), with no vote: long enough that copying by hand never runs the clock out. */
+  control: "blitz-rapid",
+  /** A game stops once they've made this many moves, so that both fit in about ten minutes. */
+  moves: 25,
+  /** A game left with fewer moves than this isn't kept. */
+  atLeast: 15,
+  /** The numbers are read from this ply on: before it, people play the openings they know. */
+  fromPly: 12,
+  /** A move with no touch of the board in its turn, made within this (ms), was a premove. */
+  premoveMs: 300,
+  /** The last move stays on the board this long before the page comes back (ms). */
+  holdMs: 1_200,
+} as const;
+
+/**
  * Ranked 1 v 1's test ladder (Eric, Dec 11: "I just want to be able to queue 1v1, bots sit and join ... a button that just says like
  * win ... I want to like climb the ladder, see how everything feels"; server/src/test-ladder.ts, docs/decisions/2026-12-12-test-ladder.md):
  * an admin who switched it on for their own account (Settings, "Testing") meets the server's own bot in ranked 1 v 1, and may end a game
@@ -6574,6 +6670,23 @@ export const ADMIN = {
    * (server admin.ts playsAsAdmin).
    */
   viewCookie: "hc_tools",
+} as const;
+
+/**
+ * The Control Room (Eric, Dec 31: "it would have to be very well protected"; server control.ts, docs/areas/control-room.md). `askSeconds`: how
+ * long the server's one question for a passkey lasts; `addSeconds`: the one for a new device, which its approval by another device must fit in
+ * too; `setupCodeMin`: the shortest set-up code it takes; `bodyMax`: a request's most bytes,
+ * unless its route names its own; `keysMax`: devices at once; `wrongCodes`: wrong set-up codes an hour, then none is taken, right or wrong;
+ * `doorShown`: how many of the last sign-ins and device changes Devices lists.
+ */
+export const CONTROL = {
+  askSeconds: 120,
+  addSeconds: 600,
+  setupCodeMin: 20,
+  bodyMax: 65_536,
+  keysMax: 6,
+  wrongCodes: 5,
+  doorShown: 20,
 } as const;
 
 /**
@@ -6738,6 +6851,14 @@ export const ENGINE_SERVER = {
    * numbers: packages/sim/scripts/group-nodes.ts (docs/decisions/2026-12-03-judges-delta4-fixes.md).
    */
   splitSearches: 1.5,
+  /**
+   * The judges' added moves (JUDGES.checkExtra) go in a search of their own beside the board's best, at this share of the request's nodes
+   * (500k at the full 2M: twice what a device gives its whole list), sent once the listed moves are in and waited for at most `extraMs`,
+   * so it never holds up another lobby's check. The listed moves' searches are as they were, so their numbers are too. Unanswered, the
+   * check goes on without them.
+   */
+  extraSearch: 0.25,
+  extraMs: 2_000,
   /** How long one request to the engine container may take, its wait in the container's queue included (engine.ts containerScore). */
   requestMs: 12_000,
 } as const;
@@ -6747,8 +6868,8 @@ export const ENGINE_SERVER = {
  * (ENGINE_SERVER.auditShare), an audit or a lone answer is no longer failed closed: its job settles on the devices' numbers and goes on a
  * queue in D1 (`judge_replays`, server judge-replays.ts) that the residents' host replays with the engine server's own Stockfish 17.1 and
  * node count (scripts/residents/replay.ts). Two devices' re-check of close calls the engine server couldn't make goes there too, every
- * one that scored a job (Dec 21; lobby.ts replayCheck). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
- * account (recordJudgeStrikes), and nothing else.
+ * one that scored a job (Dec 21; lobby.ts replayCheck). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: the host runs
+ * the job again on the devices' own build, and only if that differs too, a strike on each judge's account (recordJudgeStrikes).
  */
 export const JUDGE_REPLAY = {
   /**
@@ -6935,6 +7056,49 @@ export const OPS = {
    * Don't raise it: with those the worst run adds up to about 980.
    */
   schedule: { queries: 800 },
+} as const;
+
+/**
+ * The form at /contact (server/contact.ts; docs/decisions/2026-12-31-contact-form.md). `topics`, in the form's order: `label` is the English the
+ * admins read (the app has its own words, i18n/handbook), `dueDays` how soon we mean to answer, `first`: atop "Needs you" whatever else is due.
+ */
+export const CONTACT_FORM = {
+  topics: [
+    { id: "purchase", label: "a purchase or refund", dueDays: 3 },
+    { id: "account", label: "an account", dueDays: 5 },
+    { id: "fairplay", label: "fair play", dueDays: 7 },
+    { id: "privacy", label: "privacy", dueDays: 7 },
+    { id: "family", label: "a parent or guardian", dueDays: 1, first: true },
+    { id: "other", label: "something else", dueDays: 7 },
+  ],
+  /** Letters in a message, and in our answer, at most. */
+  maxText: 2000,
+  maxAnswer: 5000,
+  /** A request's body, at most. */
+  maxBytes: 20_000,
+  /** Messages an hour, counted in each Worker instance, and a day, counted in the database: from one account or address, and from everyone signed out. */
+  perIp: { limit: 30, windowMs: 3_600_000 },
+  perUser: { limit: 10, windowMs: 3_600_000 },
+  perSenderDay: 5,
+  signedOutDay: 200,
+  /** A message about fair play sends this many of the player's newest matches to the deep check, looked for `among` so many, at most once in `everyDays`. */
+  check: { matches: 5, among: 20, everyDays: 7 },
+  /** Kept this long after our answer, or after it was closed as spam. */
+  keepDays: 365,
+  spamDays: 30,
+  /** A send that never came back holds the message this long; then it can be sent again. */
+  sendingMs: 120_000,
+  /** The mail service knows a try by its key for 24 hours (Resend's docs); past this, sending again could be a second email. */
+  mailKeyMs: 23 * 3_600_000,
+} as const;
+export type ContactTopic = (typeof CONTACT_FORM.topics)[number]["id"];
+
+/** "Needs you" (server/needs.ts): how soon each other kind of thing should be looked at, and the most of one kind it reads. */
+export const NEEDS = {
+  dueDays: { chat: 2, appeal: 7, pooled: 7, review: 7, prize: 7, cup: 3 },
+  /** A review open this long comes to a person. */
+  reviewAfterDays: 7,
+  perKind: 100,
 } as const;
 
 /**
@@ -7854,17 +8018,17 @@ export const FAIRPLAY = {
      */
     lockTimes: 2,
     /**
-     * 1 v 1's automatic release (Eric, Dec 2: "7-10 is fine"), for a player 1 v 1 pooled: their newest `games` solid ranked 1 v 1 pool
-     * games (each with `minCounted` counted moves or more and read by the deep check) below watch together at the rating they had when
-     * pooled; nothing of theirs waiting for prices or the deep check. Shorter games are passed over (the #1139 review's M2: 68% of
-     * real sides are short, reports/duel-short-games.md), so losing or resigning quickly never counts and never gets in the way (the
-     * sim's release gamers). 10 sent the fewest honest players to a person (59 against 111 at 7 with real games' length), for about 2 days
-     * more in the pool: honest players were released after a median 30 pool games (6 days), theory skipped (reports/anticheat-pool.md). On
-     * release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
-     * games read for it (the server's query and the sim's memory), enough that 10 solid ones are among them about 99.5% of the time at
-     * that share (40: 82%).
+     * 1 v 1's automatic release, for a player 1 v 1 pooled: their ranked 1 v 1 pool games since the pooling say a person's moves and not an
+     * engine's. Over `games` or more games with moves read and `moves` or more counted moves in all, a person is `evidence` likelier than
+     * each of three engine users (on `engine.share` of the moves, on every move of `engine.some` of the games, its 2nd or 3rd choice on
+     * `engine.share`), and the games are below watch together. Or the same on the moves after each game's first `after` alone, `later`
+     * likelier (a prepared opening doesn't hold anyone). Nothing of theirs waiting for prices or the deep check. Short games count for what
+     * they hold, so resigning quickly neither helps nor gets in the way. Still pooled after `personAfterGames` such games: a person looks.
+     * On release their 1 v 1 rating, deviation, rank points, peak and streak go back to what they were when pooled. `read`: the newest pool
+     * games read for it. `long`: or, as before Jan 2027, the newest `long.games` of `long.minCounted` counted moves or more, below watch
+     * together, whatever the sums say (an honest player whose moves often match an engine's gets out this way).
      */
-    release: { games: 10, minCounted: 12, read: 60 },
+    release: { games: 4, moves: 30, evidence: 2, after: 4, later: 3.5, engine: { share: 0.3, some: 1 / 3 }, personAfterGames: 20, read: 60, long: { games: 10, minCounted: 12 } },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
     /**
@@ -7937,7 +8101,7 @@ export const FAIRPLAY = {
     perRun: 50,
   },
   reports: {
-    /** What a report can be about (the sheet's buttons, in order). Only "cheating" counts toward an automatic review. */
+    /** What a report can be about (the sheet's buttons, in order). "Cheating" asks for the deep check; the rest open a watch, for a person to read. */
     reasons: ["Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"] as const,
     /**
      * The sheet's chat reason (Eric, Dec 3: "add a report button there with chat as an option"): the server attaches the reported
@@ -7972,12 +8136,84 @@ export const FAIRPLAY = {
     chatReason: "Offensive chat",
     /** Reports one account can make a day (one per player per match; outside a match one per player a day). */
     perDay: 20,
-    /** Cheating reports from this many different signed-in accounts within `reviewDays` put a player in review. */
-    reviewReporters: 3,
-    reviewDays: 7,
-    /** A new account (fewer than `newAccountMatches` online matches) goes to review with this many instead. */
-    newAccountMatches: 10,
-    newAccountReporters: 2,
+    /**
+     * A cheating report asks for a deeper look and opens nothing by itself: only the games decide (Dec 31; server fairplay.ts askDeep;
+     * docs/decisions/2026-12-31-fair-reviews.md). It gives the reported player a place in the deep check's queue: their newest `placeGames`
+     * matches and as many 1 v 1 games still kept, the one reported, and those they play in the next `placeNextDays`. (1 v 1: games read past
+     * Maia's range, as inside it the first check has already priced every move.) One place a player in `placeDays`, however many report
+     * them. Only a signed-in reporter who shared a match with them buys one, at most `placesPerReporter` in `placeDays`, and none while
+     * their places of the last `cleanDays` came back clean for `cleanReports` different players (a game deep-checked since the report,
+     * nothing found) and led to no review. A report made during the match waits up to `placeWaitHours` for the match's results.
+     */
+    placeDays: 7,
+    placeNextDays: 2,
+    placeGames: 5,
+    placeWaitHours: 3,
+    placesPerReporter: 5,
+    cleanReports: 3,
+    cleanDays: 30,
+    /** The case page counts the cheating reports of this many days. */
+    shownDays: 7,
+  },
+  /**
+   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): one player's stored games read by every
+   * check, for a person to look at; nothing acts on it. Made when `reporters` different people reported them for cheating within `reportDays`
+   * (each within the limits above), when their case reaches review or the pool, when their 1 v 1 games reach watch, or by an admin's
+   * button. One file a player. The 15-minute schedule builds
+   * `perRun` at a time; one still waiting for a check or the deep check is built again every `againHours`, for `againDays` after it was
+   * asked for. It reads the newest `games` 1 v 1 games and as many crowd matches, and goes `keepDays` after that with no open case.
+   */
+  file: {
+    reporters: 2,
+    reportDays: 30,
+    perRun: 3,
+    againHours: 12,
+    againDays: 14,
+    games: 100,
+    keepDays: 30,
+    /** Its 1 v 1 checks leave out each game's first judged moves, where people play what they prepared. */
+    skipMoves: 4,
+    /** The two checks on trial below read each game from this move on, by the game's own count, so that prepared openings count less. */
+    fromMove: 15,
+    /**
+     * A person's chances refitted on real people, for two checks on trial (anticheat fitted-readers.ts): the weights of near the engine's
+     * best and of good or better (a constant first), over 7 facts about a move, each less its mean (`mu`) and over its spread (`sigma`).
+     * Fitted on 236 honest public players of August 2026 (Lichess open database, CC0), 3,236 games, 32,490 counted moves.
+     */
+    fits: {
+      near: [-0.26719, 2.0271, -0.0072659, 0.0097816, -0.055821, 0.10119, 0.0018383, -0.015048],
+      ok: [1.1636, 0.0095875, 2.1145, -0.019249, -0.08636, 0.1903, 0.025562, -0.0027274],
+      mu: [-0.33917, 1.0455, 0.30836, 0.47479, 0.19142, 0.80851, 0.1951],
+      sigma: [2.1827, 2.2045, 0.43277, 0.49937, 0.29047, 0.9341, 0.2681],
+    },
+  },
+  /**
+   * The room record (Jan 1, 2027; packages/anticheat room-record.ts): how hard a crowd position was, by what everybody else in the room
+   * picked and their ratings, then a player's picks against it over their newest `matches` matches. At `watch` it opens a watch, and it can
+   * do nothing more (docs/decisions/2027-01-01-room-record.md).
+   *   - strengths `from` to `to`, `step` apart, are tried, and the one that explains the picks best is the player's;
+   *   - a pick from ply `latePly` on is past the opening: the whole record counts for at most `late` times what those say alone, so a
+   *     player who knows their openings isn't read as an engine;
+   *   - `model`, by the judge's numbers and by either engine's best: the position's difficulty before anybody answers (by its shape: every
+   *     position, a best move alone by duel.hardGap, two moves near the best), its spread, what 400 rating points are worth, and an
+   *     engine user's chances of each class of move, on its best and on its 2nd or 3rd. Fitted on simulated people and the real games of 2014;
+   *   - the full file's Reader needs `readerMoves` counted moves.
+   */
+  room: {
+    matches: 30,
+    from: 1000,
+    to: 3200,
+    step: 100,
+    latePly: 20,
+    late: 2,
+    watch: { best: 3, both: 4.5 },
+    /** A pick counts only where this many others picked too: the record was measured with 10 real people or more in the room. */
+    others: 9,
+    readerMoves: 20,
+    model: {
+      judge: { prior: [[-1.26, 0.334, -0.197], [0.335, 0.237, 0.057], [0.992, -0.4, 0.798]], sd: [0.801, 0.943, 1.229], slope: [0.27, 0.342, 0.418], engine: [0.72, 0.25, 0.02, 0.01], second: [0.11, 0.63, 0.1, 0.16] },
+      either: { prior: [[-0.916, 0.09, -0.037], [0.27, 0.299, 0.273], [1.04, -0.45, 0.8]], sd: [0.82, 0.954, 1.228], slope: [0.284, 0.34, 0.424], engine: [0.88, 0.1, 0.01, 0.01], second: [0.16, 0.7, 0.07, 0.07] },
+    },
   },
   /** Evidence (each judged move of a match): kept this many days when the player was flagged or reported, otherwise this few. */
   evidenceDays: 30,
@@ -8000,8 +8236,10 @@ export const FAIRPLAY = {
    */
   deep: {
     nodes: 2_000_000,
-    /** Matches queued for it: a match scoring this much, or any match of a player with an open case or a report. */
+    /** Matches queued for it: a match scoring this much, or any match of a player with an open case (or a cheating report's place, `reports.placeDays`). */
     queueScore: 2,
+    /** A match scoring this much is read as a review's are: first, at any hour and every counted move, so the one-match bar (`levels.banOne*`) can be read. */
+    fullScore: 8,
     /** Searches a day, and per scheduled run. */
     dailySearches: 500,
     perRun: 40,
@@ -8125,9 +8363,16 @@ export const FAIRPLAY = {
     windowDays: 30,
     windowMatches: 10,
     watch: 3,
-    /** Review: one match this high, or the best two adding up to this. */
-    reviewOne: 8,
-    reviewTwo: 12,
+    /**
+     * Review: the average score of the newest `windowMatches` matches with `reviewCounted` counted moves or more each (one left at once says
+     * nothing), counted over `reviewOver` matches at least, at `reviewAverage` or more, and `reviewMatches` of them or more at the
+     * watch bar: one match never opens a review by itself, beside quiet ones or not (Dec 31; anticheat reviewAverage, atReview;
+     * docs/decisions/2026-12-31-fair-reviews.md).
+     */
+    reviewAverage: 3.5,
+    reviewOver: 5,
+    reviewCounted: 4,
+    reviewMatches: 2,
     /**
      * Auto-ban: only overwhelming evidence, and only from matches the deep re-check has gone through (`banMatchChecked`
      * moves or more each). Either at least `banMatches` such matches in the window whose evidence adds up to `banEvidence`, with `banDeepChecked` moves
@@ -8163,7 +8408,7 @@ export const FAIRPLAY = {
    * score the whole game once it ends, each player's moves taken from the other's device and checked against their own's (the browser
    * engine is deterministic, so two honest answers on the same build are identical). Any ply the two didn't agree on, our residents'
    * program scores itself on the same build (Dec 1, simplified: no side is left alone). The deep check (the full network on our residents'
-   * host) reads suspicious and reported games again. A flag opens a review (a person decides); never a ban.
+   * host) reads suspicious games again, and a reported player's (`reports.placeDays`). A flag opens a review (a person decides); never a ban.
    */
   duel: {
     /**
@@ -8221,6 +8466,46 @@ export const FAIRPLAY = {
     // 1,834 clean games was 5.8, and a tail fitted past their 90th percentile gives 0.4 per 1,000 reviewed over 30 games at these bars and
     // the run's 14. reports/anticheat-real.md, "The bars".)
     fast: { one: 8, two: 11, minCounted: 12 },
+    /**
+     * The later moves must agree (Jan 1): a review stands only when the counted moves after each game's first `after` say an engine by
+     * themselves, `evidence` (a log-likelihood) or more over the newest 1 to `windowGames` games; otherwise it's a watch. First moves can
+     * be prepared at home. docs/decisions/2027-01-01-duel-pool-rules.md.
+     */
+    guard: { after: 4, evidence: 4 },
+    /**
+     * Two games in a row (Eric, Jan 1, 2027; anticheat duel-odds.ts; the numbers and their limits: docs/areas/fairplay.md, "1 v 1"). A
+     * move's odds: an engine's chance of a move at its place among the judge's (`fit`: a row for the best move's lead over the next, past
+     * none, one, two or all of `leads` points, then the same four for won positions; a column for the 1st, 2nd, 3rd, 4th or 5th, and
+     * later places) over Maia's chance of that very move, at least `floor`; `slip`: an engine user still plays this share of moves alone.
+     *   - `bars`: what 2, 3, 4, 5 and 6 games in a row must reach together for the pool, when the moves past each game's first
+     *     `late.after` come to `late.least` by themselves (an opening learned at home). At most 1 honest pair in 50,000 for two games
+     *     (the director's bar B), and as many again for the four longer runs together: an honest player's odds fall with every game.
+     *   - `results`: the bar goes up by `step` a point won past what their rating expects in the `games` before those games, past `free`,
+     *     at most `most`: a strong blitz player whose one rating is still too low. The games being read never count toward it.
+     *   - `notice`: one of their newest `games` at `bar` or more (1 honest game in 200): our program reads their next games first, and a
+     *     search right after one waits up to `holdMs` for its answer. Nothing else happens to them.
+     */
+    odds: {
+      fit: [
+        [0.4555, 0.2281, 0.1103, 0.0529, 0.0167],
+        [0.5931, 0.1737, 0.083, 0.0376, 0.0125],
+        [0.6862, 0.1445, 0.0655, 0.0255, 0.0088],
+        [0.8546, 0.0675, 0.0278, 0.013, 0.004],
+        [0.6143, 0.1606, 0.0714, 0.0321, 0.0149],
+        [0.682, 0.1048, 0.0566, 0.0414, 0.0123],
+        [0.7569, 0.1204, 0.0435, 0.0243, 0.0051],
+        [0.95, 0.0148, 0.0101, 0.0031, 0.0031],
+      ] as readonly (readonly number[])[],
+      leads: [1, 3, 8],
+      places: [1, 2, 3, 5],
+      floor: 0.05,
+      slip: 0.05,
+      minMoves: 4,
+      bars: [9.6, 13.5, 13, 10, 8] as readonly number[],
+      late: { after: 8, least: 1.5 },
+      results: { games: 10, free: 1, step: 2, most: 5 },
+      notice: { bar: 0.5, games: 2, holdMs: 30_000 },
+    },
     /**
      * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
      * at flagging for cheaters if we can't actually do it, and it needs to be quick"): a game there is measured against a weaker person
@@ -8308,8 +8593,8 @@ export const FAIRPLAY = {
     /**
      * The deep check (Dec 1, simplified: on our residents' host, the full network at `FAIRPLAY.deep.nodes`, one search a position over
      * `group` moves: the move played, the judge's best and the moves Maia gives a person at their level `realChance` or more, then Maia's
-     * next likeliest; reports/fairplay-duel.md, "The deep check's queue"). Its order: tier 0 reported games, a player in review's and the
-     * new games of a player at watch or review; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win
+     * next likeliest; reports/fairplay-duel.md, "The deep check's queue"). Its order: tier 0 the games of a player in review or with a
+     * cheating report's place (`reports.placeDays`) and the new games of one at watch; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win
      * over someone `upsetGap` or more above); 2 new accounts (fewer than `newGames` games before) or fast risers (`riseGap` or more over
      * their last `riseGames`); 3 none. The list reads `candidates` waiting sides of each kind. A side it fails on `failTries` times stops
      * waiting: the devices' numbers stand. So does a side at tier 2 or 3 still waiting `waitDays` after its game (the #1127 review's S5: at
@@ -8317,8 +8602,17 @@ export const FAIRPLAY = {
      * `inRange`: within Maia's range the deep read replaces the devices' for the games it read ("replace", as main's server check did:
      * the #1127 review's S2, since keeping the higher of the two raised honest improvers' reviews by a third or more), or the higher of the
      * two reads stands ("higher", what #1127 first did; the sim compares them). Past the range the higher read always stands (#1126's S4).
+     * `priceEvery`: during a side's read our program looks for new games to price this many seconds after it last did (Dec 31).
      */
-    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
+    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, priceEvery: 10, inRange: "replace" as "replace" | "higher" },
+    /**
+     * The quick moves (Jan 1, 2027, logged only: nothing live reads them; docs/decisions/2027-01-01-quick-move-prices.md): a move made
+     * within `maxMs` with more than `leftMs` on the clock is taken as the player's own, and Maia's chance of it is asked at `below` under
+     * the side's level too, where that's still within her range (`human.levelMin`) and the level is at most `over` above their rating (a new
+     * account is read at the top of a wide range, far above an honest beginner: nothing to compare with). The reading (anticheat duelQuick) needs `least` of them
+     * in `games` games; the program gives a side's questions `limitMs` in all, then posts its prices with those answered; `people`: how much honest people of one level differ in it beyond luck, `move`: how much one move varies.
+     */
+    quick: { maxMs: 3000, leftMs: 60_000, below: 800, over: 200, limitMs: 5000, least: 12, games: 2, people: 0.062, move: 0.52 },
     /**
      * An engine's 2nd or 3rd choice (Dec 2, real games; anticheat duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
      * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` over its games
@@ -8368,6 +8662,17 @@ export const FAIRPLAY = {
         rapid: { mean: [0.147, 2.921, -0.086, 0.586, 0.112, 0.562, 1.193], sd: [0.136, 4.507, 0.163, 0.159, 0.096, 0.253, 0.305] },
       } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
     },
+    /**
+     * One-sided pairs (Dec 31; anticheat pairs.ts; reports/one-sided-pairs.md): two accounts with `minGames` rated games against each other in
+     * the last `days`, one of them scoring `bar` standard deviations or more above what the two ratings said before each game, and
+     * `minShare` of the points or more (without it, a coach who lets a much weaker pupil win a game in ten was listed up to 97% of the
+     * time). Shown on the review page's pairs tab and nothing more: no case, no level. `shown`: the most pairs it lists; `read`: the
+     * most it weighs. `many`: one account that gains from several (Jan 1): `accounts` others or more, each with `minGames` games against
+     * it and it `bar` standard deviations or more above and `minShare` of the points, so games given away in small parts by many show too;
+     * and they're `ofRegulars` or more of all the accounts it has `minGames` games with, or luck alone lists whoever plays hundreds of people.
+     * `many.read`: the most pairs this list weighs, apart from `read`, or longer pairs would crowd its short ones out.
+     */
+    pairs: { days: 30, minGames: 15, bar: 3, minShare: 0.7, shown: 100, read: 1000, many: { accounts: 3, minGames: 7, bar: 2, ofRegulars: 0.1, read: 5000 } },
   },
 } as const;
 
@@ -9089,6 +9394,8 @@ export interface AutoChessSettings {
    */
   readonly buySeconds: number;
   readonly lockSeconds: number;
+  /** The shop takes no tap for this long (ms) after a new round shows: it comes up where Next round was, so a double tap on it spent 4 gold. */
+  readonly newRoundTapMs: number;
   readonly circlesDelaySeconds: number;
   /**
    * While you buy, a piece is revealed every this many seconds (Eric, Nov 1-2: 3 s; was 5 s at random), piece for piece by kind:
@@ -9360,6 +9667,7 @@ export const AUTOCHESS: AutoChessSettings = {
   lockInBonus: 3,
   buySeconds: 30,
   lockSeconds: 3,
+  newRoundTapMs: 400,
   circlesDelaySeconds: 0,
   revealSeconds: 3,
   revealGroups: [["p"], ["n", "b"], ["r"], ["q"]],
@@ -9733,6 +10041,14 @@ export const WEEKLY_CUP = {
    *  goes to a person; 1st always goes to a person. */
   checkTop: 12,
   holdHours: 72,
+  /**
+   * What 999 in 1,000 clean players of real games stay under, for each read of a winner's Cup games on the sign-off card (fairplay-duel.ts
+   * cupReading; reports/anticheat-real.md, "Random clean players' highest"): their strongest game and strongest run in 30 games, a pair of
+   * games in a row, the 2nd and 3rd choices, and how far under its bar the read above Maia's range stays. A Cup is 7 games, so honest
+   * winners stay lower still. A reading past one is marked "just under the bar" for the person signing off; it holds nothing. Measure them
+   * again when the 1 v 1 check's evidence changes. `row`: the two-game rule's (duel.odds), the highest of 6,565 honest pairs of games.
+   */
+  honest: { one: 6.9, two: 5.3, run: 10.7, second: 5.8, aboveUnder: 5.4, row: 3.1 },
   /** The secret chest (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, if any; normal colors; never
    *  tradeable; one per account ever). Its crate id on the ride's `items` row. */
   chestCrate: "weekly-chest",

@@ -73,5 +73,10 @@
   "queue.hidePuzzles": "Ohne Rätsel",
   "queue.showPuzzles": "Mit Rätseln",
   "queue.offerPuzzles": "Rätsel beim Warten? Hier tippen.",
+  "queue.solvedGreat": "Super!",
+  "queue.solvedNice": "Gut gelöst!",
+  "queue.solvedWellDone": "Sehr gut!",
+  "queue.solvedDone": "Gelöst!",
+  "queue.solvedBrilliant": "Brillant!",
   "queue.squads": "Trupps · 8 Trupps zu 4"
 }

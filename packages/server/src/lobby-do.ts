@@ -16,7 +16,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SNOWMAN_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SNOWMAN_MATCH, XP, battleCounts, crowdApart, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -38,7 +38,7 @@ import { readTogether } from "./reads.ts";
 import { socketAllows } from "./socket-limits.ts";
 import { wornLook } from "./locker.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
-import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
+import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, sharedDeviceAccounts, type ModeSeat } from "./mode-ranks.ts";
 import type { SeatAccounts } from "./party-seats.ts";
 
 const library = openings as unknown as Opening[];
@@ -193,8 +193,10 @@ export class Lobby extends DurableObject<Env> {
     if (!rec || rec.phase !== "lobby" || !this.env.DB || !crowdRankedLobby(rec) || !modeRanksOn(this.env, "crowd")) return null;
     if (Object.entries(rec.accounts ?? {}).some(([pid, uid]) => uid === userId && rec.modes?.[pid])) return null;
     try {
-      const read = await modeRecordOf(d1Sql(this.env.DB), userId, "crowd");
-      return read ? modeSeatOf(read.record) : null;
+      const sql = d1Sql(this.env.DB);
+      // (Who they share a device with: a read that fails leaves nobody out, and their rank counts as ever.)
+      const [read, shares] = await Promise.all([modeRecordOf(sql, userId, "crowd"), sharedDeviceAccounts(sql, userId, Date.now()).catch(() => [])]);
+      return read ? { ...modeSeatOf(read.record), ...(shares.length ? { shares } : {}) } : null;
     } catch (e) {
       console.log(`lobby ${rec.code}: ${userId}'s 50 v 50 record couldn't be read (${String(e)}): unranked in this match`);
       countCall("lobby.modeSeatFailed");
@@ -481,9 +483,9 @@ export class Lobby extends DurableObject<Env> {
     const t = Date.now();
     let refused = false;
     let rejected = false;
-    const moves = await serverJudgeAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match", () => void (refused = true), () => void (rejected = true)).catch(() => null);
+    const moves = await serverJudgeAt(this.env, req.fen, req.moves, nodes, req.audit ? "audit" : "match", () => void (refused = true), () => void (rejected = true), req.extra).catch(() => null);
     const why = refused ? "refused (the day's budget spent)" : rejected ? "rejected (the container won't search it)" : "no answer";
-    console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : why} in ${Date.now() - t} ms (${new Set(req.moves).size} asked)`);
+    console.log(`engine server for judges: ${req.id.split(":")[0]} ${moves ? `${moves.length} moves` : why} in ${Date.now() - t} ms (${new Set([...req.moves, ...(req.extra ?? [])]).size} asked)`);
     // (The ops page: a check refused for the day's budget, where an audit then fails closed; the review of #1194, S3.)
     if (refused && req.audit) countCall("judges.auditRefused");
     // (One the container will never search: none should come now its requests are split; counted so one would show.)
@@ -1342,6 +1344,8 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // for a judge whose job went unchecked (unauditedFor).
   const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && !unauditedFor(rec, p.playerId) && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
   const me = entrants?.find((e) => e.id === p.playerId);
+  // (Who a shared device kept out of their field, as accounts: kept on the result for Rank Protection.)
+  const apart = entrants && me ? crowdApart(me, entrants).flatMap((id) => rec.accounts?.[id] ?? []) : [];
   // (A rank that still can't be written once the result is lenient (failing past MATCH_SAVE.strictMinutes): logged and counted, and the
   // result row goes in alone, rp null, so the player keeps their result. No double count: a landed rank write put its result row in
   // the same batch, and the plain insert then writes nothing. The review of #1111, S1.)
@@ -1349,7 +1353,7 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   const etch = lobbyEtch(rec, p);
   const ranked =
     entrants && me
-      ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held, ...(etch ? { etch } : {}) }).then(() => true), false)
+      ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, apart, leave: me.left, penalties: c.penalties !== false, held, ...(etch ? { etch } : {}) }).then(() => true), false)
       : false;
   if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since }, undefined, etch);
   // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.

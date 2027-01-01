@@ -12,7 +12,7 @@ import { play, warmQuestSounds, warmSounds } from "./sound.ts";
 import { trackCamo } from "./camo.ts";
 import { hintsFrom, whiteExpected } from "./hints.ts";
 import { RoundProgress } from "./progress.ts";
-import { ownEngine, pauseEngines, warmEngineServer, withServerRecheck } from "./engine.ts";
+import { SEARCHES, ownEngine, pauseEngines, warmEngineServer, withServerRecheck, withSpares } from "./engine.ts";
 import { bossOnScreen, isCrowdFifty, moveRecordFrom, type GroupReveal } from "./game.ts";
 import { kingSay, resetKingSpeech } from "./godKing.ts";
 import { sayMove } from "./champion-reacts.ts";
@@ -20,7 +20,7 @@ import { CRITICAL, LOW, NORMAL, bossVoice } from "./speech.tsx";
 import { SoloLobbyChat } from "./chat.ts";
 import { account } from "./account.ts";
 import { steadyBots } from "./first-games.ts";
-import { crumb } from "./problems.ts";
+import { crash, crumb } from "./problems.ts";
 import { engineMoveAllowed, maiaAllowed, soloBrain, winFormAllowed } from "./boss-brain.ts";
 import { adminTools } from "./admin-tools.ts";
 import { prefetchMaia, startMaia } from "./maia.ts";
@@ -183,7 +183,8 @@ export class SoloMatch implements GameView {
       this.raidSide = "w";
       this.forceLastStand = false;
     }
-    this.engines = (this.script ? [this.script.engine] : engines).map((e) => whileOn(e, () => this.stopped));
+    // (An engine given up mid-battle (uci.ts): the next does its work. None left: the page to reload, and a kept battle goes on from there.)
+    this.engines = (this.script ? [this.script.engine] : withSpares(engines, (e) => this.stuck(e))).map((e) => whileOn(e, () => this.stopped));
     if (baseSettings.raid && !raidBots) this.baseSettings = { ...baseSettings, ...BOSS_ALONE_SCORING, bossNoStrikes: true, hollowBulbs: true, ...(baseSettings.bossMatchClockSeconds ? matchClockSettings(baseSettings.bossMatchClockSeconds) : baseSettings.bossAloneClock ? bossClockSettings(baseSettings) : {}) };
     // (Match challenges, Dec 18: a boss battle's three, named by its settings so a resumed battle keeps them.)
     if (baseSettings.raid && baseSettings.matchChallenges?.length) {
@@ -449,6 +450,21 @@ export class SoloMatch implements GameView {
   dispose() {
     this.halt();
     this.listeners.clear();
+  }
+
+  /** Set by a two-board match: no engine left stops both its boards (TwoBoardMatch.freeze). */
+  onStuck: (() => void) | null = null;
+  /** No engine left to play it on (withSpares): stopped, then the page to reload, so nothing goes on behind that page. */
+  private stuck(e: unknown) {
+    if (this.stopped) return;
+    if (this.onStuck) this.onStuck();
+    else this.freeze();
+    crash(e);
+  }
+  /** Kept as it stands, the time used on your turn with it, and stopped: a resume goes on from here. */
+  freeze() {
+    this.keep(true);
+    this.halt();
   }
 
   // ---------------- Resigning (LEAVING in settings.ts) ----------------
@@ -2224,8 +2240,9 @@ export class SoloMatch implements GameView {
    * yours takes the time its increment gives back, so your clock reads what it did, and a memory test of his (Lights Out) is passed.
    * `still`: the moves (by half moves in) that took no time, as ones played on a demo's still clock. `roll`: the turn a Dice Block was rolled on, landed too.
    * `saved`: the demo's bad move is played and taken back too (it is anyway on the way to a later ply).
+   * `missed`: how many pieces you missed in a memory test.
    */
-  async skipTo(ply: number, { still = () => false, roll, saved = false }: { still?: (ply: number) => boolean; roll?: number; saved?: boolean } = {}): Promise<void> {
+  async skipTo(ply: number, { still = () => false, roll, saved = false, missed = 0 }: { still?: (ply: number) => boolean; roll?: number; saved?: boolean; missed?: number } = {}): Promise<void> {
     if (!this.demo) return;
     if (!this.runner) this.createRunner();
     const r = this.runner;
@@ -2233,10 +2250,10 @@ export class SoloMatch implements GameView {
     const at = () => r.boards.get(r.state.boards[0]!)!.history.length;
     while (!this.stopped && !r.stageComplete() && (at() < ply || (roll !== undefined && at() <= roll) || (saved && !r.state.boss?.lastStand))) {
       const due = r.nextStep();
-      // (Lights Out: every piece found, so the scripted moves stay in step, with no extra move of his.)
+      // (Lights Out: every piece found unless `missed`, so the scripted moves stay in step, with no extra move of his.)
       if (due?.step.timed?.inputs === "misses") {
         r.startStep();
-        r.applyStep({ [HUMAN]: 0 }, due.kind, undefined, HUMAN);
+        r.applyStep({ [HUMAN]: missed }, due.kind, undefined, HUMAN);
       } else if (due) await r.playStep(this.engines);
       else if (r.bossToMove()) await r.playBoss(this.engines[0]);
       else {
@@ -2947,14 +2964,21 @@ function record<T>(v: unknown, ok: (x: unknown) => x is T): Record<string, T> {
   return v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, T] => ok(e[1]))) : {};
 }
 
-/** The engine's searches (a stopped match's are never sent: whileOn). */
-const SEARCHES = new Set<PropertyKey>(["topMoves", "topMovesAt", "scoreMoves", "scoreMovesAt", "analyse", "playAtElo"]);
-/** `e` while `stopped()` is false; after, its searches wait forever (never sent to its worker), so whatever awaits one ends there. */
+/**
+ * `e` while `stopped()` is false; after, its searches wait forever (never sent to its worker; one under way, its answer dropped), so
+ * whatever awaits one ends there.
+ */
 function whileOn<E extends object>(e: E, stopped: () => boolean): E {
   return new Proxy(e, {
     get(t, k, r) {
       const v: unknown = Reflect.get(t, k, r);
-      return typeof v === "function" && SEARCHES.has(k) ? (...a: unknown[]) => (stopped() ? new Promise(() => undefined) : (v as (...a: unknown[]) => unknown).apply(t, a)) : v;
+      if (typeof v !== "function" || !SEARCHES.has(k)) return v;
+      const never = new Promise(() => undefined);
+      return async (...a: unknown[]) => {
+        if (stopped()) return never;
+        const answer = await (v as (...a: unknown[]) => unknown).apply(t, a);
+        return stopped() ? never : answer;
+      };
     },
   });
 }

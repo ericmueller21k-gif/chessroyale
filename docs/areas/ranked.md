@@ -19,6 +19,14 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   `RANKED_1V1.drawAnswerWaitMs`, as a draw offer's Accept and Decline (`useTapReady`, `hooks.ts`); they look the same. Test: `e2e/finisher-1v1.spec.ts`. Back on the page with the connection gone,
   "Reconnecting…" waits `WAKE.quietMs`, as in a 50 v 50 (`MatchLink.downShown`).
   Known limit: back online after the finished game is gone (`resultsKeepMinutes`, 10), it says "That game has ended.", not how.
+- Extra checks (Jan 1, an experiment; 2027-01-01-extra-checks.md): `checks-run.ts` (`DuelChecks`) runs one over a bot game: jump around (three
+  earlier positions, your own move again), play it back (the last four moves, both sides) or openings (both sides' next moves in three of them), then two fast moves in the real game. It records
+  and judges nothing. `BotDuel.hold()` stands both clocks and `release()` gives the time back. Settings: `EXTRA_CHECKS`. Drawn from `checks.ts`'s
+  view in `duel-game.tsx` and `CheckCard.tsx`. Only on the admins' bench (`bench/CheckTry.tsx`, times kept on the device) and in the scenes
+  `duel-check`, `duel-check-jump`; no queue, server or ranked game has one. Tests: `checks-run.test.ts`, `checks-openings.test.ts`, `e2e/extra-checks.spec.ts`.
+  The openings (`checks-openings.ts`): your own lines first (the same move made `openSeen` times or more), then the popular set
+  (`data/opening-check.json`, built by `packages/chess/scripts/build-opening-check.ts`). The bench reads only the games played on it and adds made-up
+  lines, marked as such; its table adds the answers up (`openingSum`). Scene `duel-check-openings`.
 - **Looking back in play** (Dec 30; [2026-12-30-looking-back.md](../decisions/2026-12-30-looking-back.md)): `duel-back.ts` (`useLookBack`), used by `DuelPlay` for both screens: arrows by the phone's draw button, the arrow keys on a computer.
   The board takes nothing meanwhile, so the hook sounds the game's own moves and plays a waiting premove. Tests: `e2e/focus-mode.spec.ts`.
 - **The pieces taken** (Dec 30; [2026-12-30-captured-pieces.md](../decisions/2026-12-30-captured-pieces.md)): left of each clock on both screens and a computer's end page. `captures.ts` `takenIn` counts them from the moves (pure, for
@@ -455,7 +463,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   both players' apps to score its positions after the book and opening theory (`DuelOutcome.judge`; app `duel-judge.ts`, in the background on its own
   engine, nothing shown), each player's moves taken from the other's device and checked against their own's; against a resident
   both are asked as ever and the residents' program's scores of the person's moves are the ones used (`judgeAsks`, `acceptJudging`), as it scores any ply two people's devices didn't
-  agree on. The deep check on our residents' host reads reported and suspicious games. A player whose recent games, or one game, read as an
+  agree on. The deep check on our residents' host reads suspicious games first ([fairplay.md](fairplay.md)). A player whose recent games, or one game, read as an
   engine's goes to review (off the ladder while it's open, as below); never a ban. Reports from the profile, as everywhere (opened from the game, a report names
   it). The game's row keeps each side's hidden rating, deviation and games before it (`pre`, written by `recordDuel`).
 - **The first-time vote hint** (`components/VoteHint.tsx`, shared by every pawn vote): "Drag your pawn into the speed
@@ -499,6 +507,10 @@ placements "…goes on your record."). Squads: its own section below.
   (`modeRecordOf`: their row, or one seeded from their 1 v 1 rating, else the start; never the account's Rating, which casual play
   moves: the audit's pass 3, #2, Dec 5) into `LobbyRecord.modes` (rating,
   deviation, when it last moved), once; never a practice seat's. A read that fails leaves that person unranked in that match.
+- **One device (Dec 31, [the note](../decisions/2026-12-31-shared-device-50v50.md)):** two accounts that both played from one device in the last
+  `CROWD_SHARED_DEVICE.days` (30) aren't in each other's field, as two in one party aren't (`sharedDeviceAccounts`, read with the seat and
+  kept as `ModeSeat.shares`; core `CrowdEntrant.shares`). Both are ranked against everyone else; with nobody else, the match moves nothing. So the lobby's
+  `ranked` is each person's own answer (`countsForRanks`), and a result that lost points keeps who was left out (`rp_apart`), for Rank Protection.
 - **The per-cut windows:** core's `endStage` keeps each person's points a move and counted moves at each cut they're in for, keyed
   by the cut's move (`PlayerState.perMoveAt`), and `finishGame` the whole match's for those in at the end. A pair compares over
   the window of the earlier one's last cut, its own moves checked against `scoreMinMoves`; a missing window is no score.
@@ -507,6 +519,13 @@ placements "…goes on your record."). Squads: its own section below.
   the rank, only if the row's `games` and `ladder` are as read and the result isn't in yet (then `last_match` names this result);
   a leave's mark, only with it; the result row, only with it, carrying `rp`. A miss writes nothing: read again, up to 4 tries, then
   the room keeps the result and tries again later. Its time is the result's; `last_at` never moves back.
+- **Small matches' daily limit (Dec 31, [the note](../decisions/2026-12-31-small-50v50-limit.md)):** every match stays ranked, but 50 v 50s
+  with fewer than `SMALL_CROWD.opponents` (10) real opponents give at most `pointsPerDay` (40) net together in
+  `windowHours` (24). A gain is cut to what's left (core `smallCrowdCapped`; server `smallCrowdNet`, the results' own `rp`, read after the
+  player's row), a loss counts in full, the hidden rating moves as ever. `rp`, the ladder and every screen carry the points given;
+  the answer's `limited` puts "You reached the daily RP limit for small matches." under them on the end page.
+  The opponents are counted at the end of the match ([Jan 1](../decisions/2027-01-01-opponents-at-the-end.md); core `crowdStayed`, kept as
+  `results.rp_stayed`): those still in, or cut by the rules, when the player's own match ended. Places, `rp` and Rank Protection use the whole field, as before.
 - **Leaving:** a leave mid-match is the last place still open (as ever), its result the place part only, then `LEAVES.leaveRp` more
   (none in placements, the match that completes them included, nor while held) and a mark (`ranked_conduct`, mode "crowd"; none with
   `PAUSE_LEAVE_PENALTIES`, and none in a match with nobody to compare with, held or not, since only counted matches clear the window:
@@ -586,6 +605,8 @@ flag (`flag?`, two capital letters, Dec 6) only while their "Show my flag" is on
 | `results.rp` (Nov 30) | The rank points a 50 v 50 or Squads result moved (with a leave's fee); NULL when none moved (placements, held, nobody to compare with, not ranked) and on every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
 | `results.rank_wait` (Dec 2) | 1 while a Squads result's rank is still to be written (its place not comparable yet: `recordModeRank` sets it back to NULL with the rank); NULL on every other row and every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
 | `results.rp_opponents`, `results.rp_party` (Dec 2) | Rank Protection's share of a 50 v 50 result: how many opponents its rank points were measured against (NULL with no `rp`), and the player's matchmade party in that lobby (NULL: none) | As the result; in the download; NULL on the rows kept after deleting the account |
+| `results.rp_apart` (Jan 1) | The accounts a shared device kept out of a 50 v 50 result's opponents (JSON), on a result that lost points: Rank Protection reads it after a ban; NULL: none | As the result; an account deleted is taken out of it; not in the download, as fair play's device records aren't; NULL on the rows kept after deleting the account |
+| `results.rp_stayed` (Jan 1) | How many of a 50 v 50 result's real opponents were counted at the end of the match, for small matches' daily limit; NULL with no `rp_opponents`, and on every row from before (`rp_opponents` is used then) | As the result; in the download; NULL on the rows kept after deleting the account |
 
 No `results` rows for 1 v 1 (Crowd's stats and `users.rating` stay as they were). The privacy policy's "1 v 1 (ranked)"
 entry says the same.
@@ -627,7 +648,7 @@ floor, rank points, placements, coins, games kept, the bot); `LEAVES` (leaving e
 decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick resign, home's note, how long marks are kept);
 `CAPACITY.queue` (the queue's asks); `QUICK_CHAT`, `CHAT_MOD`; the kill switches `PAUSE_RANKED1V1`, `PAUSE_LEAVE_PENALTIES`.
 Rank Protection: `RANKED_1V1.newAccounts` (new accounts' pairing and losses), `RANK_PROTECTION` and `PAUSE_POINTS_BACK` (points back).
-The mode ranks: `MODE_RANKS` (each mode's numbers), `MODE_RANKS_LIVE` (recorded for players; on for both since Dec 5), the
+The mode ranks: `MODE_RANKS` (each mode's numbers), `SMALL_CROWD` (small 50 v 50s' daily limit), `MODE_RANKS_LIVE` (recorded for players; on for both since Dec 5), the
 kill switch `PAUSE_MODE_RANKS`; their leave lockouts are `LEAVES`' numbers.
 
 ## Tests and tools
