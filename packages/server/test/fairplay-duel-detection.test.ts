@@ -1252,6 +1252,11 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
       expect(await run()).toMatchObject({ bar: O.bars[0]! + O.results.most });
       for (const id of old) await s.sql.run("UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.w') WHERE id = ?", id);
       expect(await run()).toMatchObject({ bar: O.bars[0] });
+      // (Against a resident, or another locked player, nothing of the game is checked. A cleared game keeps no moves, and counts.)
+      for (const id of old) await s.sql.run("UPDATE ranked_1v1_games SET checked = NULL WHERE id = ?", id);
+      expect(await run()).toMatchObject({ bar: O.bars[0] });
+      for (const id of old) await s.sql.run("UPDATE ranked_1v1_games SET moves = '' WHERE id = ?", id);
+      expect(await run()).toMatchObject({ bar: O.bars[0]! + O.results.most });
     });
 
     it("a number a device posted before an update, kept with fewer entries, is never called a lie", async () => {

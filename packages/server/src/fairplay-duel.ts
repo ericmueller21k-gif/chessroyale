@@ -1287,7 +1287,7 @@ export async function duelInputs(sql: Sql, userId: string, now: number, since = 
 
 /**
  * What the odds over games in a row read beside a player's games since their case's last decision, `since` (anticheat DuelAround): when the
- * games not settled yet ended, and their last results before that decision, none from the silent pool: a pool game's record (`R`), or a locked player's side, never checked (the lift alone reads them: a player
+ * games not settled yet ended, and their last results before that decision, none from the silent pool: a pool game's record (`R`), or a locked player's side, never checked (against a resident or another locked player the whole game isn't; a cleared game, with no moves left, counts) (the lift alone reads them: a player
  * let out keeps the rating they had, so how far it's behind them too).
  */
 export async function duelAround(sql: Sql, userId: string, now: number, since: number): Promise<{ waiting: number[]; before: DuelResult[] }> {
@@ -1296,7 +1296,7 @@ export async function duelAround(sql: Sql, userId: string, now: number, since: n
   const rows = await sql.all<Pick<GameRow, "white_id" | "result" | "pre" | "ended_at"> & { waits: number }>(
     `SELECT white_id, result, pre, ended_at, 1 AS waits FROM ranked_1v1_games WHERE ${mine} AND ended_at > ?2 AND ended_at <= ?3 AND fair_at IS NULL AND pre IS NOT NULL
      UNION ALL SELECT * FROM (SELECT white_id, result, pre, ended_at, 0 AS waits FROM ranked_1v1_games WHERE ${mine} AND ended_at <= ?4 AND pre IS NOT NULL
-     AND (checked IS NULL OR (json_type(checked, CASE WHEN white_id = ?1 THEN '$.w' ELSE '$.b' END) IS NOT NULL AND json_type(checked, CASE WHEN white_id = ?1 THEN '$.w.R' ELSE '$.b.R' END) IS NULL)) ORDER BY ended_at DESC LIMIT ?5)`,
+     AND ((checked IS NULL AND moves = '') OR (json_type(checked, CASE WHEN white_id = ?1 THEN '$.w' ELSE '$.b' END) IS NOT NULL AND json_type(checked, CASE WHEN white_id = ?1 THEN '$.w.R' ELSE '$.b.R' END) IS NULL)) ORDER BY ended_at DESC LIMIT ?5)`,
     userId,
     Math.max(since, now - FAIRPLAY.duel.windowDays * DAY),
     now,
