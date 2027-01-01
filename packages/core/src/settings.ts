@@ -10063,9 +10063,9 @@ export const WEEKLY_CUP = {
    * cupReading; reports/anticheat-real.md, "Random clean players' highest"): their strongest game and strongest run in 30 games, a pair of
    * games in a row, the 2nd and 3rd choices, and how far under its bar the read above Maia's range stays. A Cup is 7 games, so honest
    * winners stay lower still. A reading past one is marked "just under the bar" for the person signing off; it holds nothing. Measure them
-   * again when the 1 v 1 check's evidence changes. `row`: the two-game rule's (duel.odds), the highest of 6,565 honest pairs of games.
+   * again when the 1 v 1 check's evidence changes. `row`: the two-game rule's (duel.odds), the highest of 9,264 honest pairs of games.
    */
-  honest: { one: 6.9, two: 5.3, run: 10.7, second: 5.8, aboveUnder: 5.4, row: 3.1 },
+  honest: { one: 6.9, two: 5.3, run: 10.7, second: 5.8, aboveUnder: 5.4, row: 7.4 },
   /** The secret chest (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, if any; normal colors; never
    *  tradeable; one per account ever). Its crate id on the ride's `items` row. */
   chestCrate: "weekly-chest",

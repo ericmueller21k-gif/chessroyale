@@ -1322,6 +1322,22 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
         }
         expect((await cup("lost", 0.2, 3)).row).toMatchObject({ bar: O.bars[1] });
       });
+
+      it("a ranked game between two Cup games, a person's moves, breaks the row on the card as it does live (a player paused for missing a round may play one)", async () => {
+        const row = async (rankedBetween: boolean) => {
+          const s = await setup();
+          const ids: string[] = [];
+          if (rankedBetween) await agreed(s, line(11), T0 + 10 * MIN, { w: human, b: human });
+          await price(s.sql, { w: PLAIN, b: PLAIN }, T0 + 12 * MIN);
+          for (const k of [0, 2]) ids.push(await agreed(s, line(10 + k), T0 + k * 10 * MIN));
+          // (Over two games' bar together, under three's with a person's game between them.)
+          for (const x of (await residentsHumanList(s.sql, 20)).sides)
+            await residentHuman(s.sql, { game: x.game, side: x.side, level: x.level, prices: Object.fromEntries(x.plies.map((p) => [p.ply, x.side === "w" ? [LIKE[0], LIKE[1], 0.45] : [0.5, 0.3, 0.5]])) }, T0 + 40 * MIN);
+          return { live: (await duelVerdict(s.sql, s.ann.id, T0 + 40 * MIN))!.signals.odds.cross, card: (await cupReading(s.sql, ids, s.ann.id)).reads.some((r) => r.what === "an engine's moves, games in a row") };
+        };
+        expect(await row(false)).toEqual({ live: true, card: true });
+        expect(await row(true)).toEqual({ live: false, card: false });
+      });
     });
 
     it("the note to read their games first goes at a lock and at a ban, and doesn't come back", async () => {
