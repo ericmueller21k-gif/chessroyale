@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 09:54Z.** People's choose batch done (runs 53090161755 + 53098661825: 16,380 sides, 546 people, 296 unreadable). They're putting the scored results on their branch, off the 14-day artifacts. Further batches (k1, c2, l2, l3, l4) wait until after version 1's stamp, as do reader A and the exam.
+
 - **Jan 1, 09:50Z. #2018 MERGED: THE TWO-GAME RULE IS LIVE** (main a71dc203c; 2,627 passed, 0 failed, 1 known retry: ranked-1v1:480 tablet). Live look fine, no errors, table there. Our program on the host had started 09:11Z, before this deploy: check `residents:beat` startedAt is after 09:44Z (select only json_extract(value,'$.beat.startedAt'), never the roster). Version 1 has one left: the proof on the real server.
 
 - **Jan 1, 09:33Z. ERIC (303), apart from the anti-cheat:** the fake rook move comes out of the 1 v 1 tutorial ("It just is so dumb"). In its place: "Those are strong moves for a Wood player", tap their name and report, then the deeper look. Brief: `notes/briefs/tutorial-no-illegal-move.md`, branch claude/tutorial-strong-moves. (302, 08:50Z: version 1 of the anti-cheat.)
