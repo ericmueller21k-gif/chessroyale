@@ -205,10 +205,6 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **Someone who resigns mid-match** (or is gone too long) has their match's signals recorded with their result as
   they leave (`takeLeftResults`, queued by the Durable Object's `queueResults`, once per lobby: `since`), as everyone's are at the end.
 - **The suspicion score** turns a player's evidence into a level; every threshold is in `FAIRPLAY`.
-- **Flat positions** (Jan 1, [2027-01-01-flat-positions.md](../decisions/2027-01-01-flat-positions.md)): where 8 moves (or every legal one)
-  are within 2 points of the best, a pick counts in no crowd match's score and the deep re-check never searches it (`scoreSkip`,
-  `signals.flatMoves`; 0 counts them again). 1 v 1 and its `skipReason` still count them: not measured there. About 13% of real people's
-  picks past the opening are in one, so a match counts that many fewer, Santa's and the Snowman's 8 judged moves included.
 - **A case** is one player's file. Its status: **watch** (recorded only), **review** (a person or the automated
   reviewer decides; meanwhile their online results are held off ranking and `eligibleForRanked` says no), **pool** (below), **banned**
   (can't sign in at all: below; appeals by email to support@hunchess.com, a person decides; any lifting of a ban decides its open
@@ -608,7 +604,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 | Enforcing bans | the ban gate `ban-gate.ts` (its answers kept per instance: `ban-cache.ts`), run in `index.ts` before every route; `signInBan` in `fairplay.ts`, called by `api.ts`'s sign-ins and `test-accounts.ts`; `banCheck`'s evasion at PLAY (`index.ts`), the lobby's hello (`lobby-do.ts`) and the Hidden Boss's door |
 | The review page and API | `packages/server/src/admin.ts` |
 | The report sheet, the ban screen and the app's watch for the ban answer, look-away counter | `packages/app/src/screens/PlayerProfile.tsx`, `components/FairPlay.tsx`, `ban.ts`, `main.tsx`, `lookaway.ts`, `net.ts` |
-| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`, `FAIRPLAY_FLAT=1` reads flat positions counted and left out; one kind a shard on GitHub's runners: batch.yml with the script's path, `4000 65`, 23 shards; the shards' rows in order under the header a one-box run writes), `boss-guard-sim.ts` → `reports/boss-guard.md`, `fairplay-duel-sim.ts` → `reports/fairplay-duel.md` (1 v 1; the deep check emulated on the bank by `fairplay-duel-deep.ts` → `packages/sim/data/fairplay-duel-deep.json.gz`; Maia's weight on unscored moves: `fairplay-duel-unscored.ts`) |
+| Simulations | `packages/sim/scripts/fairplay-bank.ts` (the position bank in `packages/sim/data/`), `fairplay-sim.ts` → `reports/fairplay.md` (`FAIRPLAY_RELEASE=1` → `reports/fairplay-release.md`, one kind a shard on GitHub's runners: batch.yml with the script's path, `4000 65`, 23 shards; the shards' rows in order under the header a one-box run writes), `boss-guard-sim.ts` → `reports/boss-guard.md`, `fairplay-duel-sim.ts` → `reports/fairplay-duel.md` (1 v 1; the deep check emulated on the bank by `fairplay-duel-deep.ts` → `packages/sim/data/fairplay-duel-deep.json.gz`; Maia's weight on unscored moves: `fairplay-duel-unscored.ts`) |
 | The cheater demo on a real server (test accounts: Engine Eddie, Strong Sam, two judges; its result comes from the deep re-check later: `--report`) | `scripts/cheater-demo.ts`; accounts `test-accounts.ts` ([accounts.md](accounts.md)) |
 
 ## Settings

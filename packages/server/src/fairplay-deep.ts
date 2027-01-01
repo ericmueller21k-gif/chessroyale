@@ -14,7 +14,7 @@
  */
 import { legalMoves, stockfishRefuses } from "@chessroyale/chess";
 import { FAIRPLAY } from "@chessroyale/core";
-import { matchSignals, referenceStrength, scoreSkip, type FairMove, type FairSummary } from "@chessroyale/anticheat";
+import { matchSignals, referenceStrength, skipReason, type FairMove, type FairSummary } from "@chessroyale/anticheat";
 import { databaseDown, type Sql } from "./accounts.ts";
 import { LINKED_SQL, PLACED, RELEASE_WATCH, relevel, type CaseMailer } from "./fairplay.ts";
 import { moveGroups } from "./judges.ts";
@@ -214,7 +214,7 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
       continue;
     }
     // (A query a position still to read, 5 to store the match, and its player's level: past the run's share of D1's, it waits.)
-    const toRead = Math.min(moves.filter((m) => !m.deep && scoreSkip(m) === null).length, perRun - searches);
+    const toRead = Math.min(moves.filter((m) => !m.deep && skipReason(m) === null).length, perRun - searches);
     if (begun && used() + toRead + 5 + dp.levelQueries * new Set([...touched, row.user_id]).size > (opts.queries ?? Infinity)) break;
     begun = true;
     // (Anyone else's matches leave the look what's kept for it.)
@@ -245,7 +245,7 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
     // is a pooled one's: a person's Release reads how they play in the pool, and the pool's data is kept (the #618 review, m1). And a
     // released one's on the closer watch: the one-match ban bar needs levels.banOneDeepChecked moves checked, more than the cap.)
     const cap = row.status === "review" || row.status === "banned" || row.status === "pool" || row.watched ? Infinity : FAIRPLAY.levels.banMatchChecked;
-    let checked = moves.filter((m) => m.deep && scoreSkip(m) === null).length;
+    let checked = moves.filter((m) => m.deep && skipReason(m) === null).length;
     let capped = false;
     // (A match that throws has had a try, as one whose position gets no answer: the others are still read.)
     let broke: unknown;
@@ -253,7 +253,7 @@ export async function deepCheckRun(db: Sql, search: DeepSearch, now: number, opt
       for (const m of moves) {
         // (A position Stockfish refuses is never sent, so it never gets an answer: passed over rather than waited on, or
         // the queue would stop at it every run. No game makes one: engine.ts, containerScore.)
-        if (m.deep || scoreSkip(m) !== null || stockfishRefuses(m.fen)) continue;
+        if (m.deep || skipReason(m) !== null || stockfishRefuses(m.fen)) continue;
         // Every legal move, the pick's group first: the engine's own candidates (a pick that isn't legal here gets no result).
         const groups = moveGroups(legalOf(m.fen), m.move);
         if (!groups.length) continue;

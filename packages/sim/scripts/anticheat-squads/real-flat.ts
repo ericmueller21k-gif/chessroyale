@@ -1,5 +1,5 @@
 /**
- * Flat positions in the crowd modes' match scores (anticheat scoreSkip), on real people's moves (real.ts judge, then room): the same picks
+ * Flat positions in the crowd modes' match scores, on real people's moves (real.ts judge, then room): the same picks
  * scored three ways, in Squads (no crowd) and in a 50 v 50 room of 49 others played by Maia (nothing here ships): flat positions counted,
  * left out, and counted with an honest person's chance of finding the best that rises with how many moves are near it (fitted on the
  * players of `--but`, read on the rest). Before any deep check: these moves have none.
@@ -67,15 +67,14 @@ function fit(rows: readonly RealMove[]): number[] {
 }
 const fitted = cut < 0 ? null : fit(load([args[cut + 1]!]));
 console.log(`fitted with no crowd: ${fitted?.map((x) => x.toFixed(2)).join(", ") ?? "none"}`);
-const off = { ...FAIRPLAY.signals, flatMoves: 0 };
 type Way = (ms: readonly FairMove[], ref: number | null) => FairSummary;
 const WAYS: [string, Way][] = [
-  ["counted", (ms, ref) => matchSignals(ms, ref, off)],
-  ["left out", (ms, ref) => matchSignals(ms, ref, { ...off, flatMoves: 8 })],
+  ["counted", (ms, ref) => matchSignals(ms, ref)],
+  ["left out", (ms, ref) => matchSignals(ms.filter((m) => !flatPosition(m)), ref)],
 ];
 if (fitted)
   WAYS.push(["priced", (ms, ref) => {
-    const s = matchSignals(ms, ref, off);
+    const s = matchSignals(ms, ref);
     const strength = Math.min(FAIRPLAY.signals.strengthCap, Math.max(ref ?? 1500, s.perf ?? 1500));
     let evidence = 0;
     for (const m of ms) {

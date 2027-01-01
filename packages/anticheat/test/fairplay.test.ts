@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY, ratingForLoss } from "@chessroyale/core";
-import { crowdRate, honestChance, moveEvidence, matchPerf, matchSignals, nearBest, playerLevel, sustainedStrength, referenceStrength, scoreSkip, skipReason, spearman, type FairMove } from "../src/index.ts";
+import { crowdRate, honestChance, moveEvidence, matchPerf, matchSignals, nearBest, playerLevel, sustainedStrength, referenceStrength, skipReason, spearman, type FairMove } from "../src/index.ts";
 
 const S = FAIRPLAY.signals;
 
@@ -19,22 +19,6 @@ describe("which positions count", () => {
     expect(skipReason(mv({ bestExp: 0.95 }))).toBeNull();
     expect(skipReason(mv({ bestExp: 0.02 }))).toBe("decided");
     expect(skipReason(mv({ powerUp: true }))).toBe("powerUp");
-  });
-
-  it("leaves a flat position out of a match's score, where nearly any move is near the best, and only there", () => {
-    const flat = { near: 8, gap: 0.2 };
-    expect(scoreSkip(mv(flat))).toBe("flat");
-    expect(scoreSkip(mv({ near: 7, gap: 0.2 }))).toBeNull();
-    // Every legal move near the best, fewer than 8 of them.
-    expect(scoreSkip(mv({ near: 3, legal: 3 }))).toBe("flat");
-    // Its other rules come first, and skipReason (1 v 1's) still counts it.
-    expect(scoreSkip(mv({ ...flat, ply: S.bookPlies - 1 }))).toBe("book");
-    expect(skipReason(mv(flat))).toBeNull();
-    // 20 engine-like picks in a level endgame say nothing; the same picks where one move is best do. Off: they count again.
-    const match = (patch: Partial<FairMove>) => Array.from({ length: 20 }, (_, i) => mv({ ply: 40 + 2 * i, crowd: 0, crowdFound: 0, ...patch }));
-    expect(matchSignals(match(flat), 1500)).toMatchObject({ moves: 20, counted: 0, score: 0 });
-    expect(matchSignals(match({}), 1500).score).toBeGreaterThan(FAIRPLAY.levels.watch);
-    expect(matchSignals(match(flat), 1500, { ...S, flatMoves: 0 }).score).toBeGreaterThan(FAIRPLAY.levels.watch);
   });
 
   it("never counts a move played with a Stockfish token (Squads' Mercenary: sanctioned engine help), however good", () => {

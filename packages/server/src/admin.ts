@@ -10,7 +10,7 @@
  * bans, decides appeals, nor changes a ban (fairplay.ts, decide).
  */
 import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, controlLabel, duelControl, isTowerItem, towerItem } from "@chessroyale/core";
-import { atBanBar, atReview, averageLine, crowdRate, looksHuman, nearBest, scoreSkip, duelLevel, playerLevel, reviewAverage, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
+import { atBanBar, atReview, averageLine, crowdRate, looksHuman, nearBest, skipReason, duelLevel, playerLevel, reviewAverage, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, randomToken, sha256, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
@@ -578,7 +578,7 @@ function evidenceMove(m: FairMove): EvidenceMove {
       return u;
     }
   };
-  const skip = scoreSkip(m);
+  const skip = skipReason(m);
   const n = Math.floor(m.ply / 2) + 1;
   return {
     ply: m.ply,

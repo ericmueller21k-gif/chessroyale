@@ -67,8 +67,6 @@ for (const [lo, hi] of [[0, 1400], [1400, 1800], [1800, 2200], [2200, 9999]] as 
     console.log(`${lo}-${hi} | ${["one best", "two as good", "hard"][kind]} | ${ms.length} | ${pct((m, k) => (m.outcome === k ? 1 : 0))} | ${pct((m, k) => m.shape[k]!)} | ${pct((m, k) => m.maia[k]!)}`);
   }
 
-// (Flat positions counted, as when notes/anticheat/squads.md's tables were made; real-flat.ts compares the two.)
-const COUNTED = { ...FAIRPLAY.signals, flatMoves: 0 };
 const SHARES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const shareEvidence = (rs: readonly number[]) => {
   const logs = SHARES.map((p) => rs.reduce((t, r) => t + Math.log(1 + p * (r - 1)), 0));
@@ -85,7 +83,7 @@ function look(ms: readonly Read[], elo: number, matches: number): number[] {
   let t = new Array<number>(18).fill(0);
   for (let m = 1; m <= matches && m * 20 <= counted.length; m++) {
     const now = counted.slice((m - 1) * 20, m * 20);
-    const s = matchSignals(now.map((x) => x.fair), perfs.length ? [...perfs].sort((a, b) => a - b)[perfs.length >> 1]! : elo, COUNTED);
+    const s = matchSignals(now.map((x) => x.fair), perfs.length ? [...perfs].sort((a, b) => a - b)[perfs.length >> 1]! : elo);
     ev.push(Math.exp(s.evidence));
     perfs.push(s.perf!);
     t = squadsTally(now.map((x) => x.fair)).map((n, i) => n + t[i]!);

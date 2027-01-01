@@ -129,21 +129,6 @@ describe("the deep re-check", () => {
     }
   });
 
-  it("never searches a flat position: a watched player's share of the check goes to the moves their score counts", async () => {
-    const { sql } = memoryDb();
-    await ensureSchema(sql);
-    const p = await player(sql, "Endgame");
-    // (Three legal moves, all near the best, in the match's first 6 picks.)
-    const moves = engineMatch(20).map((m, i) => (i < 6 ? { ...m, near: 3, gap: 0.2 } : m));
-    await recordFairPlay(sql, p.id, { lobby: "AAAAA", mode: "squads", moves }, QUIET - HOUR);
-    await setCase(sql, p.id, "watch", "reports", "a report", QUIET - HOUR);
-    await sql.run("UPDATE fairplay_matches SET score = ?", FAIRPLAY.deep.fullScore - 1);
-    expect((await deepCheckRun(sql, fakeSearch().search, QUIET, { perRun: 100 })).searches).toBe(FAIRPLAY.levels.banMatchChecked);
-    const row = (await sql.first<{ summary: string; moves: string }>("SELECT summary, moves FROM fairplay_matches WHERE user_id = ?", p.id))!;
-    expect(JSON.parse(row.summary)).toMatchObject({ moves: 20, counted: 14, deepChecked: FAIRPLAY.levels.banMatchChecked });
-    expect((JSON.parse(row.moves) as FairMove[]).slice(0, 6).every((m) => !m.deep)).toBe(true);
-  });
-
   it("at peak hours only cases in review are checked; a run stops at its share and at the day's budget", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);

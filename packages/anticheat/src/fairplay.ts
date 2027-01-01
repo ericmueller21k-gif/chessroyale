@@ -83,7 +83,7 @@ export interface FairMove {
  */
 export const nearBest = (d: Pick<NonNullable<FairMove["deep"]>, "rank" | "loss">, near: number = FAIRPLAY.deep.nearBestLoss): boolean => d.rank === 1 || d.loss <= near;
 
-export type SkipReason = "book" | "forced" | "only" | "recapture" | "decided" | "powerUp" | "engineToken" | "teammate" | "bossPower" | "flat";
+export type SkipReason = "book" | "forced" | "only" | "recapture" | "decided" | "powerUp" | "engineToken" | "teammate" | "bossPower";
 
 /** A settings group with its numbers widened (FAIRPLAY is `as const`), so tests and the simulation can try others. */
 type Widen<T> = { [K in keyof T]: T[K] extends number ? number : T[K] };
@@ -121,18 +121,6 @@ export function skipReason(m: FairMove, s: Signals = FAIRPLAY.signals): SkipReas
   if (obvious && m.recapture) return "recapture";
   return null;
 }
-
-/**
- * A flat position: `moves` of its moves (or every legal one) are within `signals.nearPoints` of the best, as in a long level endgame. Real
- * people find the best in 77% of them, and the no-crowd evidence expects about 41% (docs/decisions/2027-01-01-flat-positions.md).
- */
-export const flatPosition = (m: Pick<FairMove, "near" | "legal">, moves: number = FAIRPLAY.deep.candidates): boolean => m.near >= Math.min(moves, m.legal);
-
-/**
- * Why a pick doesn't count in a match's score (50 v 50, raids and Squads), or null when it does: skipReason's rules, and a flat position
- * (`signals.flatMoves`; 0: they count). 1 v 1 and the other readings keep skipReason alone: flat positions aren't measured there.
- */
-export const scoreSkip = (m: FairMove, s: Signals = FAIRPLAY.signals): SkipReason | null => skipReason(m, s) ?? (s.flatMoves > 0 && flatPosition(m, s.flatMoves) ? "flat" : null);
 
 /** Engine rating over counted moves' losses, pulled toward 1500 by `perfPriorMoves` (null with no moves). */
 export function matchPerf(losses: readonly number[], s: Pick<Signals, "perfPriorMoves"> = FAIRPLAY.signals): number | null {
@@ -240,7 +228,7 @@ export function spearman(xs: readonly number[], ys: readonly number[]): number |
 
 /** One player's fair-play summary of one match. */
 export interface FairSummary {
-  /** Picks made, and those that count (see scoreSkip). */
+  /** Picks made, and those that count (see skipReason). */
   moves: number;
   counted: number;
   /** Match strength: the engine rating over counted moves (null with none), and their average loss. */
@@ -291,7 +279,7 @@ export function matchSignals(
   sc: Score = FAIRPLAY.score,
   near: number = FAIRPLAY.deep.nearBestLoss,
 ): FairSummary {
-  const counted = moves.filter((m) => scoreSkip(m, s) === null);
+  const counted = moves.filter((m) => skipReason(m, s) === null);
   const losses = counted.map((m) => m.loss);
   const perf = matchPerf(losses, s);
   const avgLoss = losses.length ? losses.reduce((a, b) => a + b, 0) / losses.length : null;

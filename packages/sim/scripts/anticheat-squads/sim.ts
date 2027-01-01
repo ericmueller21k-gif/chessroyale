@@ -116,7 +116,7 @@ function play(k: Kind, elo: number, top: number, ref: number | null): Match & { 
       maiaRatios.push({ r: duelMoveRatio(d, top).ratio, later: m.ply >= SQUADS_LATER });
     }
   }
-  const s = matchSignals(moves, ref, { ...FAIRPLAY.signals, flatMoves: 0 });
+  const s = matchSignals(moves, ref);
   return { evidence: s.counted >= 4 ? s.evidence : null, tally: squadsTally(moves), maia: maiaRatios, skipped, picks: moves.length, perf: s.perf };
 }
 const SHARES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
