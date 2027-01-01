@@ -340,7 +340,7 @@ if (process.argv[2] === "weights") {
     console.log(`${sp}, ${n}: ${t.length} people, middle recapture time ${[0.1, 0.5, 0.9, 0.95, 1].map((q) => s1(quantile(t, q))).join(" / ")} s (10th, 50th, 90th, 95th percentile, highest)`);
   }
 } else if (process.argv[2] === "games") {
-  for (const read of ["seconds", "place", "both"] as const) byGames(`(c) What every game gives, read by ${read}`, read, 0, ["m", "rec", "only"]);
+  for (const read of (process.env.READS?.split(",") ?? ["seconds", "place", "both"]) as ("seconds" | "place" | "both")[]) byGames(`(c) What every game gives, read by ${read}`, read, 0, ["m", "rec", "only"]);
   byGames("(c) real blunders alone, seconds", "seconds", 0, ["m"]);
   byGames("(c) recaptures alone, seconds", "seconds", 0, ["rec"]);
   byGames("(c) again, on the players (b) is read on", "seconds", 0, ["m", "rec", "only"], undefined, false, 5);
