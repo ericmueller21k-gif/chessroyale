@@ -1,0 +1,8 @@
+[package]
+name = "ob"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+shakmaty = "0.31.0"
+zstd = "0.14.6"
