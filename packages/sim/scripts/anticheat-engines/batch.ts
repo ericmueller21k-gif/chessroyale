@@ -2,6 +2,8 @@
  * ../anticheat-ideas/data.ts's `batch` with every engine of engines.ts beside it, for GitHub's runners (batch.yml, this script as the job) or
  * any Ubuntu box: gets the engines once a machine, then runs the shard. What comes back is sealed, as that batch's is.
  *
+ * WON=1: won.ts on the shared games instead (nothing to seal: no names in them).
+ *
  *   SHARD=0/32 IDEAS_PUB=… ANTICHEAT_MONTH=2026-09 HALF=1 GAMES=12 STRETCH=2 MINUTES=40 npx tsx packages/sim/scripts/anticheat-engines/batch.ts
  */
 import { spawnSync } from "node:child_process";
@@ -32,5 +34,15 @@ for (let i = 0; !existsSync(at + "/ready"); i++) {
   if (i > 300) throw new Error("the engines never came");
   spawnSync("sleep", ["1"]);
 }
-const r = spawnSync("npx", ["tsx", join(here, "../anticheat-ideas/data.ts"), "batch"], { stdio: "inherit", env: { ...process.env, MANY: "1", SF10: at + "/package/src/stockfish.js", ETHEREAL_PRELOAD: at + "/stub.so" } });
-process.exit(r.status ?? 1);
+const env = { ...process.env, MANY: "1", SF10: at + "/package/src/stockfish.js", ETHEREAL_PRELOAD: at + "/stub.so" };
+const run = (script: string, args: string[], more: Record<string, string> = {}): void => {
+  const r = spawnSync("npx", ["tsx", join(here, script), ...args], { stdio: "inherit", env: { ...env, ...more } });
+  if (r.status !== 0) process.exit(r.status ?? 1);
+};
+if (process.env.WON) {
+  // (won.ts on the shared games: every game from the 3rd with our judge alone, then 3 to 6 with every engine.)
+  const slot = (process.env.SHARD ?? "0/1").split("/");
+  const FILE = join(here, "../../../../reports/anticheat-many-engines/games.jsonl.gz");
+  run("won.ts", slot, { FILE, GAMES: "2", JUDGE: "1" });
+  run("won.ts", slot, { FILE, FROM: "2", GAMES: "6" });
+} else run("../anticheat-ideas/data.ts", ["batch"]);
