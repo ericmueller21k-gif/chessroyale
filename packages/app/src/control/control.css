@@ -113,7 +113,12 @@ body { background: var(--bg); }
 .cr .lrow { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
 .cr .lrow > span { flex: 1; min-width: 0; }
 .cr .lrow b + small { margin-left: 8px; }
-.cr .lrow .why { display: block; }
+.cr .lrow .why { display: block; margin: 0; }
+.cr .btn.more { width: 100%; margin-top: 8px; }
+.cr .still { display: flex; gap: 6px; padding: 4px 0 8px; color: var(--muted); font-size: 14px; }
+.cr .still .ic { margin-top: 2px; color: var(--good); }
+.cr .who .wrong { grid-column: 1 / -1; color: var(--bad); font-weight: 600; }
+.cr .col .acts .btn:disabled { opacity: 0.45; }
 
 /* A player */
 .cr .who { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 14px; align-items: center; }
@@ -200,20 +205,27 @@ body { background: var(--bg); }
 .cr .sure ul.none { padding: 0; }
 .cr .sure ul.none .ic { color: var(--muted); }
 .cr .sure .btn { margin-top: 14px; }
+.cr .sure + .btn { margin-top: 18px; }
 .cr .said { min-height: 40px; margin-top: 8px !important; color: var(--bad); font-size: 14px; font-weight: 600; text-align: center; }
 .cr .mut { color: var(--muted); font-size: 13px; text-align: center; }
+.cr .picked { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; align-items: center; }
+.cr .picked h3 { margin: 0; overflow-wrap: anywhere; }
 .cr .sum { text-align: center; }
 .cr .sum .tile0 { width: 150px; margin: 0 auto; }
 
 @media (max-width: 380px) {
+  .cr .nums { gap: 6px; }
+  .cr .nums span { grid-template-columns: 24px minmax(0, 1fr); column-gap: 5px; }
+  .cr .nums b { font-size: 16px; }
   .cr .chips { gap: 3px; }
   .cr .chip { gap: 0; padding: 0 3px; font-size: 12.5px; }
 }
 
 @media (max-width: 699px) {
+  /* (Not display: none: a crate's colors are defined once, by the first crate on the page, and a picture that isn't laid out defines none.) */
   .cr main.give:not([data-step="1"]) > .look,
   .cr main.give:not([data-step="2"]) > :is(.setup, .next),
-  .cr main.give:not([data-step="3"]) > .last { display: none; }
+  .cr main.give:not([data-step="3"]) > .last { position: absolute; visibility: hidden; width: 1px; height: 1px; padding: 0; overflow: hidden; }
 }
 
 @media (min-width: 700px) {
@@ -239,6 +251,7 @@ body { background: var(--bg); }
   .cr main.give { grid-template-columns: minmax(0, 1fr) minmax(0, 320px); grid-template-rows: auto auto 1fr; }
   .cr main.give > :is(.to, .finder) { grid-area: 1 / 1; }
   .cr .give .look { grid-area: 2 / 1 / 4 / 2; }
+  .cr main.take .last { grid-area: 1 / 2 / 4 / 3; }
   .cr .give .setup { grid-area: 1 / 2 / 3 / 3; min-height: 545px; }
   .cr .give .last { grid-area: 3 / 2; }
   .cr .give :is(.next, .sum) { display: none; }
@@ -267,6 +280,8 @@ body { background: var(--bg); }
   .cr .give .look { grid-area: 2 / 1; }
   .cr .give .setup { grid-area: 1 / 2 / 3 / 3; }
   .cr .give .last { grid-area: 1 / 3 / 3 / 4; }
+  .cr main.take { grid-template-columns: minmax(0, 1fr) 400px; }
+  .cr main.take .last { grid-area: 1 / 2 / 3 / 3; }
   .cr .give :is(.setup, .last) { position: sticky; top: 20px; max-height: calc(100vh - 40px); overflow: auto; }
   .cr .give .res { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
   .cr .it.lg > :is(.art, .champ, .bd, .coin) { width: 84px; height: 84px; }

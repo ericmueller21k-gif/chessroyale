@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
+import type { ControlPlayerRow, ControlSearch, ControlThing, ControlThings } from "@chessroyale/core";
 import { Icon, Pawn } from "./parts.tsx";
 import { useGet } from "./server.ts";
-import type { Found, PlayerRow } from "./shapes.ts";
 import { ThingArt } from "./thing-art.tsx";
 
 /** How long typing rests before it's searched. */
@@ -31,15 +31,15 @@ export function SearchBox({ value, onInput, placeholder, label = placeholder, on
 }
 
 /**
- * Finds a player (by name, email or profile link) or, with `thingHref`, something to give too. What it finds lies over the page under the box, so nothing
+ * Finds a player (by name, or a whole email) or, with `thingHref`, something to give too. What it finds lies over the page under the box, so nothing
  * moves as he types.
  */
-export function Find({ playerHref, thingHref, placeholder }: { playerHref(p: PlayerRow): string; thingHref?(f: Found): string; placeholder: string }) {
+export function Find({ playerHref, thingHref, placeholder }: { playerHref(p: ControlPlayerRow): string; thingHref?(f: ControlThing): string; placeholder: string }) {
   const [text, setText] = useState("");
   const q = text.trim();
   const ask = encodeURIComponent(q);
-  const who = useGet<{ players: PlayerRow[] }>(q ? `/api/control/players?q=${ask}` : null, TYPING_MS);
-  const what = useGet<{ things: Found[] }>(q && thingHref ? `/api/control/things?q=${ask}` : null, TYPING_MS);
+  const who = useGet<ControlSearch>(q ? `/api/control/players?q=${ask}` : null, TYPING_MS);
+  const what = useGet<ControlThings>(q && thingHref ? `/api/control/things?q=${ask}` : null, TYPING_MS);
   const players = who.data?.players.slice(0, 5) ?? [];
   const things = what.data?.things.slice(0, 6) ?? [];
   const answered = who.fresh && (!thingHref || what.fresh);

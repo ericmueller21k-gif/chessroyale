@@ -2,10 +2,12 @@ import type { ComponentType } from "preact";
 import { Back } from "./give/Back.tsx";
 import { Give } from "./give/Give.tsx";
 import { Home } from "./home/Home.tsx";
+import { Prepared } from "./home/Waiting.tsx";
 import { Card, Top } from "./parts.tsx";
 import { Player } from "./players/Player.tsx";
 import { Players } from "./players/Players.tsx";
 import { ROOT, type Route } from "./routes.ts";
+import { Take } from "./take/Take.tsx";
 
 export interface PageProps {
   route: Route;
@@ -36,9 +38,10 @@ export const PAGES: Readonly<Record<Route["page"], ComponentType<PageProps>>> = 
   players: Players,
   player: Player,
   give: Give,
-  take: Soon,
+  take: Take,
   undo: Back,
   back: Back,
+  waiting: Prepared,
   change: Soon,
   requests: Soon,
   request: Soon,

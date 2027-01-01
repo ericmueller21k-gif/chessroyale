@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Act, Done, Preview } from "./shapes.ts";
+import type { ControlAct, ControlDoIt, ControlDone, ControlPlayer, ControlPreview, ControlRefusal } from "@chessroyale/core";
 
 /**
  * The Control Room's way to the server: `window.control`, which the server puts on every one of its pages (control-client.ts). `get` reads,
@@ -24,12 +24,6 @@ function server(): Client {
 }
 
 export const wordsOf = (e: unknown): string => (e instanceof Error && e.message ? e.message : "Something went wrong.");
-/** A refusal's own answer, when the server sent one with it. */
-const refusal = <T,>(e: unknown): T | null => {
-  const data = (e as { data?: { ok?: unknown; message?: unknown } } | null)?.data;
-  return data?.ok === false && typeof data.message === "string" ? (data as T) : null;
-};
-
 export interface Asked<T> {
   /** The last answer, kept while it's asked again. */
   data: T | null;
@@ -53,7 +47,7 @@ export function useAsk<T>(path: string | null, body?: unknown, waitMs = 0): Aske
         await ready;
         answer((await (body === undefined ? server().get(path) : server().send(path, body))) as T, null);
       } catch (e) {
-        answer(refusal<T>(e), refusal(e) ? null : wordsOf(e));
+        answer(null, wordsOf(e));
       }
     }, waitMs);
     return () => clearTimeout(timer);
@@ -63,15 +57,40 @@ export function useAsk<T>(path: string | null, body?: unknown, waitMs = 0): Aske
 }
 export const useGet = <T,>(path: string | null, waitMs = 0): Asked<T> => useAsk<T>(path, undefined, waitMs);
 
-const playerPath = (id: string) => `/api/control/players/${encodeURIComponent(id)}`;
-export const usePlayer = <T,>(id: string | null) => useGet<T>(id && playerPath(id));
-export const usePreview = (to: string | null, act: Act | null) => useAsk<Preview>(to && act && `${playerPath(to)}/preview`, { act }, 120);
+/** A list in pages (`?before=` the last one's `more`): the first is asked at once, and `next` adds another under it. */
+export function usePages<T, P extends { more: string | null }>(path: string, rowsOf: (page: P) => T[]) {
+  const first = useGet<P>(path);
+  const [older, setOlder] = useState<{ of: P | null; rows: T[]; more: string | null; busy: boolean; error: string | null }>({ of: null, rows: [], more: null, busy: false, error: null });
+  // (The first page asked again starts the list over.)
+  const mine = older.of === first.data && first.data ? older : { of: first.data, rows: [], more: first.data?.more ?? null, busy: false, error: null };
+  const next = async () => {
+    if (!mine.more || mine.busy) return;
+    setOlder({ ...mine, busy: true });
+    try {
+      const page = (await server().get(`${path}?before=${encodeURIComponent(mine.more)}`)) as P;
+      setOlder((o) => (o.of === mine.of ? { of: mine.of, rows: [...mine.rows, ...rowsOf(page)], more: page.more, busy: false, error: null } : o));
+    } catch (e) {
+      setOlder((o) => (o.of === mine.of ? { ...mine, busy: false, error: wordsOf(e) } : o));
+    }
+  };
+  return { first, rows: [...(first.data ? rowsOf(first.data) : []), ...mine.rows], more: mine.more !== null, busy: mine.busy, error: mine.error, next };
+}
 
-/** Does an act. Runs straight from the tap (a phone shows the passkey's box only then), so nothing is waited for before `change`. */
-export async function doAct(to: string, form: { request: string; act: Act; why: string; look: string; over?: true }): Promise<Done> {
+export const playerPath = (id: string) => `/api/control/players/${encodeURIComponent(id)}`;
+export const usePlayer = (id: string | null) => useGet<ControlPlayer>(id && playerPath(id));
+export const usePreview = (player: string | null, act: ControlAct | null) => useAsk<ControlPreview>(player && act && "/api/control/preview", { player, act }, 120);
+
+/** A note: it touches no account, so it asks for no passkey. */
+export const send = async (path: string, body: unknown) => server().send(path, body);
+
+/** What came of a yes: done, or the words for why not. `over`: a second yes takes it past the day's limit. */
+export type Outcome = { ok: true; id: string; says: string } | { ok: false; message: string; over: boolean };
+/** Sends a yes. Runs straight from the tap (a phone shows the passkey's box only then), so nothing is waited for before `change`. */
+export async function sayYes(path: string, body: unknown): Promise<Outcome> {
   try {
-    return (await server().change(`${playerPath(to)}/do`, form)) as Done;
+    return { ...((await server().change(path, body)) as ControlDone), ok: true };
   } catch (e) {
-    return refusal<Done>(e) ?? { ok: false, message: wordsOf(e) };
+    return { ok: false, message: wordsOf(e), over: (e as { data?: ControlRefusal } | null)?.data?.over === true };
   }
 }
+export const doAct = (form: ControlDoIt) => sayYes("/api/control/do", form);

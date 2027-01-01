@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { JSX } from "preact";
-import { bossCrateDef, crateDef, isChroma, shopItem, type CrateLook } from "@chessroyale/core";
+import { bossCrateDef, crateDef, isChroma, shopItem, type ControlGroup, type ControlThing, type CrateLook } from "@chessroyale/core";
 import { CHAMPIONS } from "../characters/champions-all.ts";
 import type { ChampionId } from "../characters/champion-voices.ts";
 import { chromaLook } from "../characters/champion-chromas.ts";
@@ -9,8 +9,6 @@ import { Coin } from "../components/Coin.tsx";
 import { BetaCrateArt, BossCrateArt, ClausCrateArt, HunchessCrateArt, KeyArt, MythicCrateArt, SpringCrateArt, WinterCrateArt } from "../components/Items.tsx";
 import { TokenArt } from "../components/TokenArt.tsx";
 import { Art } from "./parts.tsx";
-import type { Kind } from "./routes.ts";
-import type { Found } from "./shapes.ts";
 
 /** Each thing's own picture, as the game draws it. */
 const CRATES: Record<CrateLook, () => JSX.Element> = { winter: WinterCrateArt, beta: BetaCrateArt, spring: SpringCrateArt, hunchess: HunchessCrateArt, mythic: MythicCrateArt, claus: ClausCrateArt };
@@ -39,7 +37,7 @@ const Board = ({ id }: { id: string }) => {
 };
 
 /** `color`, `color2`, `purity`: as picked, else the thing's own first color. */
-export function ThingArt({ f, color, color2, purity = 82, seed }: { f: Pick<Found, "kind" | "id" | "color" | "colors">; color?: string; color2?: string; purity?: number; seed?: number }) {
+export function ThingArt({ f, color, color2, purity = 82, seed }: { f: Pick<ControlThing, "kind" | "id" | "color" | "colors">; color?: string; color2?: string; purity?: number; seed?: number }) {
   const c = color ?? f.color ?? f.colors?.[0]?.id;
   switch (f.kind) {
     case "item":
@@ -74,6 +72,6 @@ export function ThingArt({ f, color, color2, purity = 82, seed }: { f: Pick<Foun
   }
 }
 
-const TAB: Record<Found["kind"], Kind> = { item: "items", coins: "coins", crate: "crates", keys: "crates", tokens: "crates", champion: "champions", board: "boards", king: "boards", chat: "boards" };
+const TAB: Record<ControlThing["kind"], ControlGroup> = { item: "items", coins: "coins", crate: "crates", keys: "crates", tokens: "crates", champion: "champions", board: "boards", king: "boards", chat: "boards" };
 /** A thing as Give's address has it. */
-export const pickOf = (f: Found): { kind: Kind; pick: string } => ({ kind: TAB[f.kind], pick: `${f.kind}.${f.id}` });
+export const pickOf = (f: Pick<ControlThing, "kind" | "id">): { kind: ControlGroup; pick: string } => ({ kind: TAB[f.kind], pick: `${f.kind}.${f.id}` });

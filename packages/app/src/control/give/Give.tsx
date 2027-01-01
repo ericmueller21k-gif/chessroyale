@@ -1,13 +1,12 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { BOSS_ROSTER, EXCLUSIVE_COLORS, ITEM_COLORS, SMILEY_EXPRESSIONS, bossOfRide, itemColor, itemDef, smileyExpression, tierInfo, SLOT_NAMES, type ItemLook } from "@chessroyale/core";
+import { BOSS_ROSTER, EXCLUSIVE_COLORS, ITEM_COLORS, SMILEY_EXPRESSIONS, bossOfRide, itemColor, itemDef, smileyExpression, tierInfo, SLOT_NAMES, type ControlAct, type ControlPlayerRow, type ControlThing, type ControlThings, type ItemLook } from "@chessroyale/core";
 import { Confirm } from "../confirm.tsx";
 import { Find, SearchBox, TYPING_MS } from "../find.tsx";
 import type { PageProps } from "../pages.tsx";
 import { Card, Icon, Pawn, Top } from "../parts.tsx";
 import { KINDS, giveAt, pathOf, playerAt, type Route } from "../routes.ts";
 import { useGet, usePlayer } from "../server.ts";
-import type { Act, Found, PlayerAnswer } from "../shapes.ts";
 import { ThingArt, pickOf } from "../thing-art.tsx";
 
 type GiveRoute = Extract<Route, { page: "give" }>;
@@ -21,18 +20,18 @@ const swatch = (id: string, hex: string) => {
 };
 
 /** Who it's for, or the box that finds them: the same place and size. */
-function To({ r, player }: { r: GiveRoute; player: PlayerAnswer | null }) {
+function To({ r, player }: { r: GiveRoute; player: ControlPlayerRow | null }) {
   if (!r.to) return <Find placeholder="Who is it for?" playerHref={(p) => giveAt({ ...r, to: p.id })} />;
-  return <Giving player={player} href={giveAt({ ...r, to: null, sure: false })} />;
+  return <Giving name={player?.name} look={player?.look} href={giveAt({ ...r, to: null, sure: false })} />;
 }
-export const Giving = ({ player, href, words = "Giving to" }: { player: PlayerAnswer | null; href?: string; words?: string }) => (
+export const Giving = ({ name, look, href, words = "Giving to" }: { name?: string; look?: ItemLook; href?: string; words?: string }) => (
   <div class="to">
     <span class="pic">
-      <Pawn look={player?.look} />
+      <Pawn look={look} />
     </span>
     <span>
       <small>{words}</small>
-      <b>{player?.name ?? "Loading…"}</b>
+      <b>{name ?? "Loading…"}</b>
     </span>
     {href && (
       <a class="btn sm" href={href}>
@@ -52,7 +51,7 @@ interface Filters {
   boss: string;
 }
 const NO_FILTERS: Filters = { slot: "", color: "", tier: "", crate: "", boss: "" };
-const passes = (f: Found, x: Filters) => {
+const passes = (f: ControlThing, x: Filters) => {
   const def = itemDef(f.id);
   return (
     (!x.slot || def?.slot === x.slot) &&
@@ -80,12 +79,12 @@ const Chip = ({ name, value, options, disabled, set }: { name: string; value: st
   </label>
 );
 
-function Look({ r, all, error }: { r: GiveRoute; all: Found[] | null; error: string | null }) {
+function Look({ r, all, error }: { r: GiveRoute; all: ControlThing[] | null; error: string | null }) {
   const [text, setText] = useState("");
   const [filters, setFilters] = useState(NO_FILTERS);
   const [shown, setShown] = useState(PAGE);
   const q = text.trim();
-  const found = useGet<{ things: Found[] }>(q ? `/api/control/things?kind=${r.kind}&q=${encodeURIComponent(q)}` : null, TYPING_MS);
+  const found = useGet<ControlThings>(q ? `/api/control/things?kind=${r.kind}&q=${encodeURIComponent(q)}` : null, TYPING_MS);
   const items = r.kind === "items";
   const list = ((q ? found.data?.things : all) ?? []).filter((f) => !items || passes(f, filters));
   useEffect(() => setShown(PAGE), [q, filters, r.kind]);
@@ -154,9 +153,9 @@ interface Setup {
   n: number;
   free: boolean;
 }
-const setupFor = (f: Found): Setup => ({ color: f.color ?? f.colors?.[0]?.id, color2: f.colors2?.[0]?.id, purity: 100, face: f.faces?.[0]?.id, n: f.kind === "coins" ? 100 : 1, free: false });
+const setupFor = (f: ControlThing): Setup => ({ color: f.color ?? f.colors?.[0]?.id, color2: f.colors2?.[0]?.id, purity: 100, face: f.faces?.[0]?.id, n: f.kind === "coins" ? 100 : 1, free: false });
 
-export function actOf(f: Found, s: Setup): Act | null {
+export function actOf(f: ControlThing, s: Setup): ControlAct | null {
   const free = s.free && !f.neverTrades ? { tradeable: true as const } : {};
   if (f.kind === "item")
     return { do: "give", thing: { kind: "item", id: f.id, ...(f.colors ? { color: s.color } : {}), ...(f.colors2 ? { color2: s.color2 } : {}), purity: s.purity, ...(f.faces ? { face: s.face } : {}) }, ...free };
@@ -177,7 +176,7 @@ const Swatches = ({ name, colors, on, pick, disabled = false }: { name: string; 
 
 const SPECIAL = new Set(EXCLUSIVE_COLORS.map((c) => c.id));
 /** How many at once, by kind: the buttons under the box. */
-const AMOUNTS: Partial<Record<Found["kind"], readonly number[]>> = { coins: [100, 500, 1000, 2500], keys: [1, 3, 5, 10], crate: [1, 3, 5, 10], tokens: [1, 5, 10, 25] };
+const AMOUNTS: Partial<Record<ControlThing["kind"], readonly number[]>> = { coins: [100, 500, 1000, 2500], keys: [1, 3, 5, 10], crate: [1, 3, 5, 10], tokens: [1, 5, 10, 25] };
 
 /** A seed that shows this expression, for the picture only (the server rolls the real one). */
 const faceSeed = (def: string, face?: string) => {
@@ -186,7 +185,7 @@ const faceSeed = (def: string, face?: string) => {
   return undefined;
 };
 
-function SetUp({ f, s, set, player }: { f: Found; s: Setup; set(s: Setup): void; player: PlayerAnswer | null }) {
+function SetUp({ f, s, set, player }: { f: ControlThing; s: Setup; set(s: Setup): void; player: ControlPlayerRow | null }) {
   const def = f.kind === "item" ? itemDef(f.id) : undefined;
   const seed = useMemo(() => faceSeed(f.id, s.face), [f.id, s.face]);
   const nameOf = (id?: string) => [...(f.colors ?? []), ...(f.colors2 ?? [])].find((c) => c.id === id)?.name;
@@ -304,14 +303,14 @@ function SetUp({ f, s, set, player }: { f: Found; s: Setup; set(s: Setup): void;
  */
 export function Give({ route }: PageProps) {
   const r = route as GiveRoute;
-  const { data: player } = usePlayer<PlayerAnswer>(r.to);
-  const { data, error } = useGet<{ things: Found[] }>(`/api/control/things?kind=${r.kind}&q=`);
+  const { data: theirs } = usePlayer(r.to);
+  const { data, error } = useGet<ControlThings>(`/api/control/things?kind=${r.kind}&q=`);
   const all = data?.things ?? null;
   const picked = all?.find((f) => `${f.kind}.${f.id}` === r.pick) ?? null;
   const [setup, setSetup] = useState<{ pick: string; s: Setup } | null>(null);
   const s = picked && (setup?.pick === r.pick ? setup!.s : setupFor(picked));
   const act = picked && s && actOf(picked, s);
-  const who = r.to && player?.id === r.to ? player : null;
+  const who = r.to && theirs?.player.id === r.to ? theirs.player : null;
   const step = !r.pick ? 1 : r.sure ? 3 : 2;
   const up = step === 3 ? giveAt({ ...r, sure: false }) : step === 2 ? giveAt({ ...r, pick: null }) : r.to ? playerAt(r.to) : pathOf({ page: "home" });
   const n = s?.n.toLocaleString("en-US");

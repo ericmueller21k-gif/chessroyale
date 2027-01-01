@@ -1,8 +1,7 @@
 import type { ComponentChildren as Kids } from "preact";
-import type { ItemLook } from "@chessroyale/core";
+import type { ControlButton, ControlPart, ItemLook } from "@chessroyale/core";
 import { Avatar, ItemArt } from "../components/Items.tsx";
 import { ADMIN_LINKS, ROOT, giveAt, pathOf, playerAt, type Route } from "./routes.ts";
-import type { Logged } from "./shapes.ts";
 
 const PATHS = {
   back: "M15 5l-7 7 7 7",
@@ -33,7 +32,7 @@ export const Pawn = ({ look, ride }: { look?: ItemLook; ride?: boolean }) => (
 );
 
 const NAV: readonly [string, string, readonly Route["page"][]][] = [
-  ["Home", ROOT, ["home"]],
+  ["Home", ROOT, ["home", "waiting"]],
   ["Players", pathOf({ page: "players", find: "" }), ["players", "player", "take", "undo", "back"]],
   ["Give items", giveAt(), ["give"]],
   ["Fair play", ADMIN_LINKS.fairplay, []],
@@ -107,21 +106,38 @@ export const Waiting = ({ error, again }: { error: string | null; again(): void 
 
 export const Count = ({ n }: { n: number }) => (n > 0 ? <b class="n">{n}</b> : null);
 
-/** Who did it, then what was done, then to whom. */
-export const Who = ({ by }: { by: Logged["by"] }) => <b class={by === "claude" ? "cl" : ""}>{by === "claude" ? "Claude, for you" : "You"}</b>;
+/** Who did it: "You", "Claude, for you". */
+export const Who = ({ by }: { by: string }) => <b class={by.startsWith("Claude") ? "cl" : ""}>{by}</b>;
 export const PlayerLink = ({ p }: { p: { id: string; name: string } }) => <a href={playerAt(p.id)}>{p.name}</a>;
+/** A sentence: an item's name in bold, another player's as a link. */
+export const Say = ({ says }: { says: readonly ControlPart[] }) => <>{says.map((p) => (p.player ? <a href={playerAt(p.player)}>{p.text}</a> : p.copy ? <b>{p.text}</b> : p.text))}</>;
 
-/** Undo, as a link to its page (what would happen, why, then the passkey), or greyed when it can't be. */
-export const Undo = ({ to, id, no }: { to: string | null; id: string; no: string | null }) =>
-  to && no === null ? (
-    <a class="btn sm" href={pathOf({ page: "undo", to, id })}>
-      Undo
+/** A row's one button: to the act's own page (what would happen, why, then the passkey), to a page, or greyed (its reason is in the row). */
+export function RowButton({ b, player }: { b: ControlButton | null; player: string | null }) {
+  if (!b) return null;
+  const act = "act" in b ? b.act : null;
+  const href = "href" in b ? b.href : act && player && (act.do === "undo" ? pathOf({ page: "undo", to: player, id: act.id }) : act.do === "putBack" ? pathOf({ page: "back", to: player, op: act.op }) : null);
+  return href ? (
+    <a class={`btn sm${act?.do === "putBack" ? " gold" : ""}`} href={href}>
+      {b.label}
     </a>
   ) : (
-    <button type="button" class="btn sm" disabled title={no ?? undefined}>
-      Undo
+    <button type="button" class="btn sm" disabled>
+      {b.label}
     </button>
   );
+}
+export const noOf = (b: ControlButton | null): string | null => (b && "no" in b ? b.no : null);
+
+/** The end of a list in pages: more of it, or that there is none. */
+export const More = ({ more, busy, error, next, end }: { more: boolean; busy: boolean; error: string | null; next(): void; end: string }) => (
+  <>
+    {error && <p class="none">{error}</p>}
+    <button type="button" class="btn more" disabled={!more || busy} onClick={next}>
+      {busy ? "Loading…" : more ? "Show more" : end}
+    </button>
+  </>
+);
 
 const dayKey = (t: number) => new Date(t).toDateString();
 /** "Today", "Yesterday", "Dec 28", or with its year once it's long ago. */
@@ -134,3 +150,12 @@ export function dayOf(t: number, now = Date.now()): string {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", ...year }).format(t);
 }
 export const timeOf = (t: number): string => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(t);
+/** A day inside a sentence: "Last here yesterday". */
+export const dayIn = (t: number) => dayOf(t).replace(/^[TY](?=oday|esterday)/, (c) => c.toLowerCase());
+
+/** "4 days", "2 hours": how long since. */
+export function sinceOf(t: number, now = Date.now()): string {
+  const min = Math.max(1, Math.round((now - t) / 60_000));
+  const [n, one] = min < 60 ? [min, "minute"] : min < 48 * 60 ? [Math.round(min / 60), "hour"] : [Math.round(min / 1440), "day"];
+  return `${n} ${one}${n === 1 ? "" : "s"}`;
+}

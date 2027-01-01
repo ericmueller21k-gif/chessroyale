@@ -1,18 +1,21 @@
+import type { ControlGroup } from "@chessroyale/core";
+
 /**
  * The Control Room's pages by their address, all under /control (control-routes.ts has a row for each). A page is a path of its own, so a
  * link opens it straight away and Back works as in any site, through the steps of a gift too. Today's admin pages are the server's own.
  */
-export type Kind = "items" | "coins" | "crates" | "champions" | "boards";
 export type Route =
   | { page: "home" }
   | { page: "players"; find: string }
   | { page: "player"; id: string }
   /** `to`: who it's for; `pick`: what's picked, "item.santa-hat"; `sure`: a phone's last step. */
-  | { page: "give"; to: string | null; kind: Kind; pick: string | null; sure: boolean }
+  | { page: "give"; to: string | null; kind: ControlGroup; pick: string | null; sure: boolean }
   | { page: "take"; to: string; pick: string | null }
   /** An act of the log undone, by its id, or a row of a player's story put back. */
   | { page: "undo"; to: string; id: string }
-  | { page: "back"; to: string; op: string; leg: number }
+  | { page: "back"; to: string; op: string }
+  /** Something Claude prepared, for a yes or a no. */
+  | { page: "waiting"; id: string }
   | { page: "change" }
   | { page: "requests" }
   | { page: "request"; n: number }
@@ -20,7 +23,7 @@ export type Route =
 
 export const ROOT = "/control";
 export const ADMIN_LINKS = { fairplay: "/admin/fairplay", payments: "/admin/payments", events: "/admin/events", testers: "/admin/testers", site: "/admin/ops" } as const;
-export const KINDS: readonly { id: Kind; name: string }[] = [
+export const KINDS: readonly { id: ControlGroup; name: string }[] = [
   { id: "items", name: "Items" },
   { id: "coins", name: "Coins" },
   { id: "crates", name: "Crates" },
@@ -39,6 +42,7 @@ export function routeOf(path: string, search = ""): Route {
   const q = new URLSearchParams(search);
   if (page === "players") return id ? { page: "player", id } : { page: "players", find: q.get("find") ?? "" };
   if (page === "requests") return !id ? { page: "requests" } : /^[1-9]\d{0,8}$/.test(id) ? { page: "request", n: Number(id) } : missing;
+  if (page === "waiting" && id) return { page, id };
   if (id) return missing;
   const like = (k: string, re: RegExp) => (re.test(q.get(k) ?? "") ? q.get(k) : null);
   const to = like("to", ID);
@@ -53,7 +57,7 @@ export function routeOf(path: string, search = ""): Route {
     case "undo":
       return to && q.get("id") ? { page, to, id: q.get("id")! } : missing;
     case "back":
-      return to && q.get("op") && like("leg", /^\d{1,4}$/) ? { page, to, op: q.get("op")!, leg: Number(q.get("leg")) } : missing;
+      return to && q.get("op") ? { page, to, op: q.get("op")! } : missing;
     default:
       return missing;
   }
@@ -77,7 +81,9 @@ export function pathOf(r: Route): string {
     case "undo":
       return `${ROOT}/undo${query({ to: r.to, id: r.id })}`;
     case "back":
-      return `${ROOT}/back${query({ to: r.to, op: r.op, leg: String(r.leg) })}`;
+      return `${ROOT}/back${query({ to: r.to, op: r.op })}`;
+    case "waiting":
+      return `${ROOT}/waiting/${r.id}`;
     case "change":
     case "requests":
       return `${ROOT}/${r.page}`;
