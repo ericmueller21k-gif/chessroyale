@@ -17,6 +17,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 01:55Z.** Opening check, the other side (O2, done, page notes/anticheat/opening-check-weaker.md): popular openings add up slowly (half of 1400s after 9 positions, 1800s after 20); own lines are much stronger; the time limit carries it (5 s a move); the name shown first helps somebody copying, so the bench gets a switch and Eric decides. O3 plays on the bench already: claude/opening-check-play 5de4337d4, now being changed to these rules.
+  - Control Room part 3: the gap is closed, part3.patch on stills/control-draw at 686ab2d38 (the server keeps the commit Eric saw). For each approved request: `page-request.mjs check <n>` right before merging, merge exactly that sha, then `live <n> --sha <merge commit>`.
+  - For part 1 when it's back: RequestFull has `head`, and "Put it live" sends it (on a 409 show the words and load again, never send a new head by itself); RequestLine's `what` can be "changed".
+  - The ideas helper's 30 numbers are in notification 6a1222b8-236e-5e7f-bf20-f69e78a45b0b, in no file until Eric's yes.
 - **Jan 1, 01:52Z.** #2006 opened: the contact form and "Needs you" (5b7305890, full-e2e). Reviewer says SHIP; /contact looked at in all 8 sizes, light and dark. Leftovers A, B, C of the review go into the author's next change to contact.ts (on top of control-needs-rows.patch), sent as a patch before the pause.
   - fair-reviews: the author is merging main and pushing once, then session_01JuCWRuFWNtWLM5edQDjmAB looks, then the PR.
 - **Jan 1, 01:50Z.** Cup prize hold (b17d3e026): ship after two small fixes, both decided (the card says both totals whenever paid plus due is over the table; the difference can be paid more than once, the target in the key). Then session_01JuCWRrwP9ohU3gkVzk8btU looks at those two only, then the PR.
