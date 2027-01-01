@@ -25,7 +25,8 @@ type J = Judged & { other?: string[] };
 const [mode, a, b, c] = process.argv.slice(2);
 const WANT = Number(c ?? 40);
 /** The deep check's nodes, a half and a quarter of them. */
-const NODES = [1, 1 / 2, 1 / 4].map((x) => Math.round(FAIRPLAY.deep.nodes * x));
+/** SCALES=0.25: only these sizes. AT_RANDOM=1: people's own sides at random, not the highest (for how the two go together among honest people). */
+const NODES = (process.env.SCALES?.split(",").map(Number) ?? [1, 1 / 2, 1 / 4]).map((x) => Math.round(FAIRPLAY.deep.nodes * x));
 
 interface Row {
   id: string;
@@ -65,8 +66,8 @@ function sides(): { s: Side; js: J[]; kind: Row["kind"]; moves: Map<number, Duel
   const ev = (x: ReturnType<typeof read>) => duelMixture([...x.moves.values()].map((m) => duelMoveRatio(m, x.s.level))).evidence;
   const solid = all.filter((s) => read(s, "people").moves.size >= 10);
   // (People's own: the ones today's reading finds highest. The rest from other games.)
-  const people = solid.slice(0, 200).map((s) => read(s, "people")).sort((x, y) => ev(y) - ev(x)).slice(0, WANT / 2);
-  const planted = solid.slice(200, 200 + WANT / 2).map((s, i) => read(s, i % 2 ? "engine" : "part engine"));
+  const people = solid.slice(0, Math.min(200, Math.floor(solid.length / 2))).map((s) => read(s, "people")).sort((x, y) => (process.env.AT_RANDOM ? 0 : ev(y) - ev(x))).slice(0, WANT / 2);
+  const planted = solid.slice(Math.min(200, Math.floor(solid.length / 2))).slice(0, WANT / 2).map((s, i) => read(s, i % 2 ? "engine" : "part engine"));
   return people.flatMap((p, i) => [p, planted[i]!]).filter(Boolean);
 }
 
