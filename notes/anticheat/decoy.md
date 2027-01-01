@@ -1,16 +1,16 @@
 # The decoy move (claude/anticheat-decoy)
 
 **Handoff**
-1. Eric's idea: a shown blunder, and how fast somebody answers. His pick since: real blunders, log only. Out of scope: a program that reads the page.
-2. Measured on real public games: Lichess, August 2026, clocks in hundredths of a second, names kept off every branch.
-3. Found: plain recaptures and only legal moves, which every game has, tell much more than hung queens. No fake move, no bot that hangs pieces.
-4. Built: `plainAnswers` (`packages/anticheat/src/plain-answers.ts`, 4 tests), log only. **Nothing calls it yet.** J1 adds it to READERS: `({ duel }) => { const r = plainAnswers(duel); return r && { name: "1 v 1, plain answers", ...r }; }`.
-5. It reads other moves than the strength checks (those skip recaptures and only moves), so it isn't the same evidence twice. It does share moves with helper B's quick moves.
-6. Code: `packages/sim/scripts/anticheat-decoy/`: `find.ts` gets games, `moments.ts` and `read.ts` the moments, `answers.ts` and `fit.ts` the Reader.
-7. The cache of games isn't committed. After a restart: `find.ts names`, `find.ts games` (about 45 minutes, one request at a time), then `answers.ts`, `fit.ts`.
-8. Open: the real time by hand (the bench, J6). If it isn't near 4 s, change `hand` in `fit.ts` and fit again.
-9. Open: the line's delay with each move (ten lines below), then the plain seconds.
-10. Open: J4's honest kinds, premove-heavy first.
+1. Done: `plainAnswers` in `packages/anticheat/src/plain-answers.ts` with 4 tests, a decision note and four lines on the fair play page.
+2. J1 has the commit, the files to take and its line for READERS. No PR of its own.
+3. I asked J1 to keep it out of the sum too, not only off the page, until the bench has timed real copying: `addUp` would otherwise add it in full.
+4. J6 knows what to record. For each person and run: 10 or more plain recaptures, better 20, and 30 or more ordinary moves. That is about 4 games a run.
+5. Several people matter more than many games from one. Eric's one or two games give a first idea and can't set the number alone.
+6. When the bench has files: put the measured middle, quickest tenth and spread in place of `HAND`, `S` and the two fixed 4 s in `handSteps` (`packages/sim/scripts/anticheat-decoy/fit.ts`), then fit again.
+7. Then update `PLAIN.ratios` and `together`, and run `FRESH=1` and `KINDS=1` again. Only people outside `fitted-on.json` count as unseen.
+8. The public games are only on my machine. If it's gone: `find.ts names`, `find.ts games` (about 45 minutes), `answers.ts`, `fit.ts`. A new download has no unseen people set aside, so split it first.
+9. Waiting for others: J4's honest kinds (premove-heavy first), J2's overlap with the other readings, and the line's delay (ten lines in the page, full lane).
+10. Still true: nothing real shows yet that it finds cheats, and somebody who takes back on his own gets past it.
 
 ## How fast people answer (the first 182 random people, up to 80 games each)
 | | Ordinary move | Plain blunder (queen, rook, mate in one) | Plain recapture |
