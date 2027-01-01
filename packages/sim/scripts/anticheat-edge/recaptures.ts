@@ -36,6 +36,8 @@ const kinds: Record<string, Set<string>> = {
   tactics: new Set(puzzlers.slice(0, Math.ceil(puzzlers.length / 33)).map((x) => x.k).filter(ok)),
 };
 interface P { k: string; sp: number; half: number; games: number[][]; rating: number; pool: boolean; /** Their middle ordinary move in these games (s). */ pace: number }
+/** A tournament's "berserk" is half the clock and no increment, and features.ts counted the increment: what to take off again (RAW=1: nothing). */
+const given = (y: Person["games"][number]) => { const [base, inc] = y.tc.split("+").map(Number) as [number, number]; return !process.env.RAW && y.clk[y.side]! <= base * 0.55 ? inc : 0; };
 const people: P[] = [];
 const pool = new Set(cand.pool);
 const all = new Set([...pool, ...Object.values(kinds).flatMap((s) => [...s])]);
@@ -49,7 +51,7 @@ for (const f of readdirSync(`${dir}/feat`))
     for (const y of g) n.set(y.speed, (n.get(y.speed) ?? 0) + 1);
     const speed = [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
     const main = g.filter((y) => y.speed === speed).slice(0, 30);
-    if (main.length >= 25) people.push({ k: x.k, sp: SP.indexOf(speed!), half: fnv1a(x.k + "#rec") & 1 ? 1 : 0, rating: quantile(main.map((y) => y.rating), 0.5), games: main.map((y) => y.f.rec.filter((t) => t >= 0.15)), pool: pool.has(x.k), pace: Math.max(0.5, quantile(main.map((y) => y.f.mid * Number(y.tc.split("+")[0])), 0.5)) });
+    if (main.length >= 25) people.push({ k: x.k, sp: SP.indexOf(speed!), half: fnv1a(x.k + "#rec") & 1 ? 1 : 0, rating: quantile(main.map((y) => y.rating), 0.5), games: main.map((y) => y.f.rec.map((t) => t - given(y)).filter((t) => t >= 0.15)), pool: pool.has(x.k), pace: Math.max(0.5, quantile(main.map((y) => y.f.mid * Number(y.tc.split("+")[0])), 0.5)) });
   }
 const P = people.filter((p) => p.pool && ok(p.k));
 const weights = [0, 1].map((half) => [0, 1, 2].map((sp) => {

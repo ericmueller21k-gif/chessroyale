@@ -163,6 +163,13 @@ for (const k of names) {
   const r = out.filter((o) => o.kind === k && !o.above);
   console.log(`| ${k} | ${(["today", "late", "after"] as const).map((m) => [0.5, 0.9].map((p) => q(r.map((o) => o[m].top), p).toFixed(2)).concat(Math.max(...r.map((o) => o[m].top)).toFixed(2)).join(" / ")).join(" | ")} |`);
 }
+// The ideas lane's two Readers in full (only the range they can read in: Maia's).
+console.log("\nThe two Readers over all their games: people / over 1 / 2 / 3 / 5 / the five highest\n| Kind | hard moves | all games |\n|---|---|---|");
+for (const k of [...names, "everybody, as the game reads them"]) {
+  const r = out.filter((o) => (k.startsWith("everybody") ? !o.kind.includes("(") : o.kind === k) && !o.above);
+  const cell = (key: "hard" | "all") => `${r.length}: ${[1, 2, 3, 5].map((b) => r.filter((o) => o[key] > b).length).join(" / ")}; ${r.map((o) => o[key]).sort((a, b) => b - a).slice(0, 5).map((v) => v.toFixed(1)).join(", ")}`;
+  console.log(`| ${k} | ${cell("hard")} | ${cell("all")} |`);
+}
 if (process.env.USERS) {
   // Engine users planted on the people the second engine read: what each reading, and each rule, still finds.
   const able = careers.filter((c) => !c.above && !c.kind.includes("(") && c.games.every((g) => g.counted.every((x) => x.j.other?.length)));

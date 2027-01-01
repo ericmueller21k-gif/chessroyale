@@ -12,19 +12,23 @@ import { exchange, look, play, sq, start } from "../anticheat-decoy/board.ts";
 
 interface Line { k: string; kind: string; sp: "bullet" | "blitz" | "rapid"; games: { at: number; side: 0 | 1; san: string; clk: number[]; base: number; inc: number; r: number }[] }
 const dir = process.argv[2]!;
+/** RAW=1: as it was read before (the increment counted even where the player gave it up). */
+const BERSERK = !process.env.RAW;
 type G = { at: number; speed: Line["sp"]; moves: DuelMove[] };
 const people = readFileSync(`${dir}/clocks.jsonl`, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Line).map((x) => ({ kind: x.kind, sp: x.sp, rating: x.games[0]?.r ?? 0, games: x.games.flatMap((g): G[] => {
   const uci = toUci(g.san.split(" "));
   if (!uci || uci.length < 24) return [];
   const b = start();
   const s = g.side ? -1 : 1;
+  // A tournament's "berserk": half the clock and no increment. Counting one anyway makes every premove look like a wait of exactly that long.
+  const inc = BERSERK && g.clk[g.side]! <= g.base * 55 ? 0 : g.inc;
   const moves: DuelMove[] = [];
   let took = 0;
   uci.forEach((u, i) => {
     if (i % 2 === g.side && i >= 12 && g.clk[i] !== undefined) {
       const { legal } = look(b, s);
       const back = took > 0 && sq(u.slice(2)) === sq(uci[i - 1]!.slice(2)) && exchange(b, sq(u.slice(2)), s).gain > 0;
-      moves.push({ ply: i, move: u, best: u, legal, recapture: back, thinkMs: Math.max(0, (g.clk[i - 2]! - g.clk[i]!) * 10 + g.inc * 1000), clockMs: g.clk[i - 2]! * 10 } as DuelMove);
+      moves.push({ ply: i, move: u, best: u, legal, recapture: back, thinkMs: Math.max(0, (g.clk[i - 2]! - g.clk[i]!) * 10 + inc * 1000), clockMs: g.clk[i - 2]! * 10 } as DuelMove);
     }
     took = play(b, u);
   });
