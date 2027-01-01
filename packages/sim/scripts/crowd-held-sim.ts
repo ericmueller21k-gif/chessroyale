@@ -331,6 +331,25 @@ export function liveOf(fair: readonly FairMove[][]): { best: number[]; both: num
   return { best: at.map((x) => x.best), both: at.map((x) => x.both), watch: at.findIndex(atRoomWatch) + 1 };
 }
 
+/**
+ * FIXED Jan 1, 2027, before the sealed people were scored: what one look at them measures. 250 people, 30 real games each in their order,
+ * none drawn twice; the judge's numbers only; the other 49 simulated at 1500 +/- 350 and playing as real people do, twice: with the tilt
+ * fitted on the months of 2014 and 2015 (TILT=crowd-room-tilt.json, as committed with this), and with one fitted on other people of June
+ * 2026 (pushed before the look). A bar holds only if it holds in both rooms. Each person's reading is averaged over `seeds` (the rooms drawn again); `same` are 8 simulated people a person, at
+ * their ratings, in their positions. "Reached" means at any of the 30 matches.
+ *   - `watch`: the live bar. It holds if at most 10% of the people reach it (25 of 250), and at most half as many as today's one-match rule.
+ *   - `look`: a reason for a person to look, nothing by itself. It holds if at most 1 in 100 of the people reach it (2 of 250).
+ *   - `lookLower`: reported, never chosen from this look.
+ *   - The pool isn't measured: its rule reads the deep check, which these games don't have. Nobody may be pooled from this look.
+ * `frozen <output of real>...` prints it. Whoever reaches `look` may also be a real engine user nobody marked: said as a count, no more.
+ */
+export const FROZEN = {
+  watch: { best: 3, both: 4.5, most: 0.1, ofToday: 0.5 },
+  look: { best: 7, both: 10, most: 0.01 },
+  lookLower: { best: 5.5, both: 8 },
+  seeds: [21, 22, 23, 24],
+} as const;
+
 export type By = Record<string, number[]>;
 /** The record's bars after match `m`: the whole record, and what its picks from ply 28 on say by themselves; lower ones in the first five matches. */
 export const over = (b: By, m: number, [B, Q, D]: readonly [readonly number[], readonly number[], readonly number[]]) => {
@@ -352,7 +371,7 @@ const OTHERS: Record<string, Parameters<typeof over>[2]> = {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const [mode, file] = [process.argv[2], process.argv[3]!];
   reseed(3);
-  const sides = loadHeld(file);
+  const sides = mode === "frozen" ? [] : loadHeld(file);
   if (mode === "run") {
     const [nh, nu, seed, withToday] = [Number(process.argv[4]), Number(process.argv[5]), Number(process.argv[6] ?? 1), process.argv[7] === "1"];
     const half = process.env.HALF;
@@ -542,6 +561,26 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       console.log(JSON.stringify({ p: pos.real!.p, g: pos.real!.g, elo: pos.real!.elo, c: classOf(pos, "either", pos.real!.move), t: classOf(pos, "either", twin), h: [...room.h.either].map((x) => Math.round(x * 1e4) / 1e4) }));
     }
   }
+  if (mode === "frozen") {
+    type Out = { by: By; today: { lv: number[]; review: number; pool: number } };
+    type Line = { p: number; games: number; real: Out; maia: Out[]; mixed?: Record<string, Out>; run4?: Out };
+    const people = new Map<number, Line[]>();
+    for (const f of process.argv.slice(3)) for (const l of readFileSync(f, "utf8").split("\n")) if (l.startsWith("{")) { const x = JSON.parse(l) as Line; people.set(x.p, [...(people.get(x.p) ?? []), x]); }
+    const all = [...people.values()];
+    const at = (o: Out, b: { best: number; both: number }) => o.by["judge.bg"]!.some((x, m) => x >= b.best || o.by["judge.tg"]![m]! >= b.both);
+    const reads: [string, (o: Out) => boolean][] = [["watch", (o) => at(o, FROZEN.watch)], ["today's one-match watch", (o) => o.today.lv.some((x) => x >= 1)], ["look", (o) => at(o, FROZEN.look)], ["look, lower", (o) => at(o, FROZEN.lookLower)], ["today's review", (o) => o.today.review > 0]];
+    const pc = (xs: number[]) => (100 * xs.reduce((a, x) => a + x, 0)) / xs.length;
+    console.log(`${all.length} people, ${all[0]!.length} draws of the rooms, ${Math.min(...all.map((x) => x[0]!.games))} to ${Math.max(...all.map((x) => x[0]!.games))} games`);
+    for (const [name, f] of reads) {
+      const share = (os: Out[]) => os.filter(f).length / os.length;
+      const real = all.map((ls) => share(ls.map((x) => x.real)));
+      const same = all.map((ls) => share(ls.flatMap((x) => x.maia)));
+      const gaps = Array.from({ length: 1000 }, () => { const ix = all.map(() => Math.floor(rng() * all.length)); const d = ix.map((i) => { const ls = all[i]!; const x = ls[Math.floor(rng() * ls.length)]!; return [f(x.real) ? 1 : 0, share(x.maia)]; }); return [pc(d.map((x) => x[0]!)), pc(d.map((x) => x[0]! - x[1]!))]; });
+      const range = (k: number) => { const v = gaps.map((g) => g[k]!).sort((a, b) => a - b); return `${v[25]!.toFixed(1)} to ${v[974]!.toFixed(1)}`; };
+      const planted = all[0]![0]!.mixed ? "; planted: " + [...["1", "0.5", "0.3", "0.2"].map((k) => [k, all.map((ls) => share(ls.map((x) => x.mixed![k]!)))] as const), ["run of 4", all.map((ls) => share(ls.map((x) => x.run4!)))] as const].map(([k, v]) => `${k} ${pc(v).toFixed(0)}%`).join(", ") : "";
+      console.log(`${name}: real ${pc(real).toFixed(1)}% (${range(0)}), ${real.filter((x) => x > 0.5).length} people in most draws; simulated ${pc(same).toFixed(1)}%; gap ${range(1)}${planted}`);
+    }
+  }
   if (mode === "tilt") {
     // Real people's moves past theory against Maia's chances at their rating: the tilt above, by maximum likelihood (Newton steps).
     const all = [...sides, ...process.argv.slice(4).flatMap((f) => loadHeld(f))].flat().filter((p) => p.real && !p.real.theory && p.legal > 1 && p.ply >= FAIRPLAY.signals.bookPlies && p.bestExp < 1 - FAIRPLAY.signals.decided && p.bestExp > FAIRPLAY.signals.decided);
@@ -580,6 +619,60 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     });
     console.log(JSON.stringify(out));
   }
+  if (mode === "shift") {
+    // Real people's moves against Maia's at their rating and above it, by the part of the game: at which shift does Maia find as many best moves,
+    // and make as few mistakes, as they did? `shift <file>...`; the range is from drawing the people again.
+    const people = new Map<string, Held[]>();
+    [sides, ...process.argv.slice(4).map((f) => loadHeld(f))].flatMap((xs, f) => xs.map((side) => [f, side] as const)).forEach(([f, side]) => {
+      if (!side[0]?.real) return;
+      const key = `${f}:${side[0].real.p}`;
+      people.set(key, [...(people.get(key) ?? []), ...side.filter((p) => p.real && !p.real.theory && p.legal > 1 && p.ply >= FAIRPLAY.signals.bookPlies && p.bestExp < 1 - FAIRPLAY.signals.decided && p.bestExp > FAIRPLAY.signals.decided)]);
+    });
+    const ups = [0, 100, 200, 300, 400, 500];
+    const parts: [string, (ply: number) => boolean][] = [["moves 5 to 8", (x) => x >= 8 && x < 16], ["moves 9 to 14", (x) => x >= 16 && x < 28], ["move 15 on", (x) => x >= 28]];
+    for (const [name, inPart] of parts) {
+      const rows = [...people.values()].map((ps) => {
+        const t = { n: 0, real: [0, 0], maia: ups.map(() => [0, 0]) };
+        for (const p of ps.filter((x) => inPart(x.ply))) {
+          t.n++;
+          const c = classOf(p, "judge", p.real!.move);
+          if (c === 0) t.real[0]!++;
+          if (c === 3) t.real[1]!++;
+          const ls = levels(p);
+          ups.forEach((up, u) => {
+            const elo = Math.max(ls[0]!, Math.min(ls.at(-1)!, p.real!.elo + up));
+            const lo = Math.min(ls.length - 2, Math.floor((elo - ls[0]!) / (ls[1]! - ls[0]!)));
+            const w = (elo - ls[lo]!) / (ls[1]! - ls[0]!);
+            for (const [l, x] of [[ls[lo]!, 1 - w], [ls[lo + 1]!, w]] as const) for (const [m, pr] of p.maia![l]!) {
+              const k = classOf(p, "judge", m);
+              if (k === 0) t.maia[u]![0]! += x * pr;
+              if (k === 3) t.maia[u]![1]! += x * pr;
+            }
+          });
+        }
+        return t;
+      });
+      const at = (xs: typeof rows) => {
+        const n = xs.reduce((a, x) => a + x.n, 0);
+        const sum = (f: (x: (typeof rows)[number]) => number) => (100 * xs.reduce((a, x) => a + f(x), 0)) / n;
+        return [0, 1].map((k) => ({ real: sum((x) => x.real[k]!), maia: ups.map((_, u) => sum((x) => x.maia[u]![k]!)) }));
+      };
+      // (Where Maia's line crosses the real share; past the last shift, said so as more.)
+      const cross = (v: { real: number; maia: number[] }, up: boolean) => {
+        const g = v.maia.map((m) => (up ? v.real - m : m - v.real));
+        if (g[0]! <= 0) return 0;
+        const i = g.findIndex((x) => x <= 0);
+        return i < 0 ? 999 : ups[i - 1]! + (100 * g[i - 1]!) / (g[i - 1]! - g[i]!);
+      };
+      const all = at(rows);
+      const draws = Array.from({ length: 500 }, () => at(rows.map(() => rows[Math.floor(rng() * rows.length)]!)));
+      console.log(`${name}: ${rows.reduce((a, x) => a + x.n, 0)} moves of ${rows.length}`);
+      for (const k of [0, 1]) {
+        const d = draws.map((x) => cross(x[k]!, k === 0)).sort((a, b) => a - b);
+        console.log(`  ${k ? "mistakes" : "best moves"}: real ${all[k]!.real.toFixed(1)}%; Maia at +${ups.join("/+")}: ${all[k]!.maia.map((x) => x.toFixed(1)).join(" / ")}; even at +${Math.round(cross(all[k]!, k === 0))} (${Math.round(d[12]!)} to ${Math.round(d[487]!)}; 999 = over ${ups.at(-1)})`);
+      }
+    }
+  }
   if (mode === "real") {
     const by = new Map<number, Held[][]>();
     for (const s of sides) if (s[0]!.real) by.set(s[0]!.real.p, [...(by.get(s[0]!.real.p) ?? []), s]);
@@ -617,7 +710,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         return { boot, ...all.run, by: all.by, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
       };
       const real = one((q) => q.real!.move, false);
-      const same = Array.from({ length: 8 }, () => one((q) => person(q, q.real!.elo), false));
+      const same = Array.from({ length: 8 }, () => one((q) => person(q, q.real!.elo + env("TWIN_UP", 0)), false));
       console.log(JSON.stringify({ p, band: gs[0]![0]!.real!.band, elo: [gs[0]![0]!.real!.elo, gs.at(-1)![0]!.real!.elo], games: gs.length, real, ...(process.env.PEOPLE_ONLY ? { maia: same } : { noTheory: one((q) => q.real!.move, true, 0), maia: same, mixed: Object.fromEntries([1, 0.5, 0.3, 0.2].map((share) => [share, one((q) => (rng() < share ? engine(q) : q.real!.move), false)])), run4: one((q, k) => (k >= 2 && k < 6 ? engine(q) : q.real!.move), false) }) }));
     }
   }
