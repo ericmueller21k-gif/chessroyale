@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 04:58Z.** MERGED and live: #2009 (the repo rule), #2011 (opening check on the bench, main 641dd26df; looked at the site, fine). Runs going: #2008 tutorial bars, #2013 (#2001 joined with main, my branch bd7ae1df7; when it merges #2001 closes), #2006 contact form 08e76c8b6, #2000 tower 87cb120c8 (its check is 8 calls, not 96), #2012 measurements.
+- **Helpers going:** 1 v 1 step 2, J1's join, judges' fixes, not-engines, J7, J4 (reads 53066477983 and 53067521141), J5 (reads 53066926609, every-move users of many engines). After #2006 merges: the Weekly Cup joins main.
+
 - **Jan 1, 04:47Z.** One-search speed-up rejected on real strong players (speed.md, top). Speed helper done, idle. J7 builds the even-position change for match scores only (the room record keeps its picks).
 
 - **Jan 1, ~04:50Z. Eric (298): more than two helpers at once for now, "4 or 5, whatever", until the anti-cheat is finished** (overrides the two at a time here and in PAUSED.md; back to two after). He said yes in J4's chat (pushed, a72f7bbb3) and told both to push. Told him: no HunChess player's data is on GitHub, it stays in Cloudflare's D1; the test data is public Lichess games under random numbers. Say "practice games", never "player data".
