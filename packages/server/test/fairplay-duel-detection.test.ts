@@ -16,6 +16,9 @@ import { oneAfterTheOther } from "./at-once-lib.ts";
 import { deletedMeanwhile } from "./gone-lib.ts";
 import { memoryDb } from "./memory-db.ts";
 
+// (Each test plays and checks whole games on a real database, up to 36 of them: 5 s and more on a busy runner, Jan 1.)
+vi.setConfig({ testTimeout: 60_000 });
+
 // (These tests play dozens of games between the same two accounts within minutes, to test fair play's reading of them. The same pair's
 // daily limit (RANKED_1V1.pair, Dec 3) would leave most of them unranked, which isn't what they test: lifted for this file, then put back.)
 const pairLimit = RANKED_1V1.pair as { gamesPerDay: number; pointsPerDay: number };

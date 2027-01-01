@@ -45,6 +45,8 @@ export function evenTrade(fen: string, rnd = Math.random): string | null {
 export class BenchDuel extends BotDuel {
   readonly recorder = new Recorder();
   private stop: (() => void)[] = [];
+  /** Every move's line delay, still asked or in. */
+  private lines: Promise<void>[] = [];
 
   constructor(
     private readonly kind: RunKind,
@@ -76,8 +78,9 @@ export class BenchDuel extends BotDuel {
     const ply = before.moves.length;
     if (after.moves.length === ply || ply % 2 !== (this.side === "w" ? 0 : 1)) return;
     const kept = this.recorder.move({ ply, turnAt: before.turnAt, ms: after.times![ply]!, clock: before.clocks[this.side] }, BENCH.premoveMs);
-    void lineDelay().then((ms) => (kept.line = ms));
-    if (this.recorder.mine.length === gameMoves() && !after.end) this.onEnough();
+    this.lines.push(lineDelay().then((ms) => void (kept.line = ms)));
+    // (The game is kept once every delay is in, 3 s at most: on a slow line the last move's was lost, Jan 1.)
+    if (this.recorder.mine.length === gameMoves() && !after.end) void Promise.all(this.lines).then(() => this.onEnough());
   }
 
   /** What's kept of the game so far. */

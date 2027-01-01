@@ -31,6 +31,8 @@ test("a game on the real 1 v 1 screen: your moves' times are kept on the device,
   const play = page.getByRole("button", { name: "Play", exact: true });
   await expect(play.first()).toBeDisabled();
   await page.getByRole("radio", { name: "1200–1800" }).click();
+  // (A slow line: the game is kept only once the last move's delay is in.)
+  await page.route("**/api/auth/config", (r) => new Promise((go) => setTimeout(go, 2_000)).then(() => r.continue()));
   const sent: string[] = [];
   page.on("request", (r) => void (r.method() !== "GET" && sent.push(new URL(r.url()).pathname)));
   await play.first().click();
