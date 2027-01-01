@@ -35,6 +35,10 @@ A row in `CONTROL_ROUTES` (`control-routes.ts`); types and `refuse` come from `c
 - The front end's own build (`dist/control/`, `packages/app/src/control/`) answers every other address under `/control`, its files at
   `/control/assets/`. The guard adds `/control/client.js` and the page's policy: only those scripts run, and only hunchess.com may be framed.
 - `control.get`, `control.send` (a note) and `control.change` (a change: asks the passkey, then sends once). Call `change` straight from a tap.
+- Each page's address is in `routes.ts`; its parts are a folder each (`home`, `players`, `give`, `take`). `npm run dev:control -w @chessroyale/app` shows them
+  all with no server, on made-up answers (`made-up.ts`, never in a build). The answers' shapes: `packages/core/src/control-types.ts`.
+- Every act ends in `confirm.tsx`: the server's own words for what will happen, why, and one request id, so a second tap or a retry is the same act.
+- Home's "Needs you" takes what waits elsewhere from `GET /api/control/needs` (`needs.ts`). No row answers it yet, and Home says so.
 - The guard's own pages: `/control/sign-in` and `/control/devices` (`control-page.ts`).
 - Cloudflare serves any other address there as a file, without the Worker: `index.html` stops the game and moves on to `/control…`.
 
@@ -48,6 +52,8 @@ removes every earlier device. Another device is approved by one already in, up t
 
 - `packages/server/test/control.test.ts`: each lock and refusal by itself. A new `door` row fails it.
 - `packages/server/test/control-kit.ts`: `controlKit(routes)` for a part's own tests: `you`, `claude` and `helper` ask as each would.
+- `packages/app/test/control-room.test.ts`: the pages' addresses, what Give and Take send, and that none of it reaches the game's build.
+- `e2e/control-pages.spec.ts`: a gift, a take and an undo on the built pages, behind the real guard, each with a passkey.
 - `e2e/control-lock.spec.ts`: the whole sign-in in a real browser, with its own passkeys.
 
 ## Next

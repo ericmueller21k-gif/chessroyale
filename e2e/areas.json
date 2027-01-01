@@ -204,8 +204,6 @@
     "packages/app/crate-open-preview.html",
     "packages/app/banner-sheet.html",
     "packages/app/src/dev/**",
-    "packages/app/src/control/**",
-    "packages/app/vite.control.config.ts",
     "packages/maia-worker/LICENSE",
     "packages/maia-worker/licenses/**",
     "packages/maia-worker/scripts/convert.py",
@@ -230,10 +228,13 @@
     "The Control Room's guard (Jan 1): Eric's private page's locks, its passkeys and its rows": {
       "paths": [
         "packages/server/src/control*.ts",
-        "packages/server/src/passkey.ts"
+        "packages/server/src/passkey.ts",
+        "packages/app/src/control/**",
+        "packages/app/vite.control.config.ts"
       ],
       "specs": [
-        "e2e/control-lock.spec.ts"
+        "e2e/control-lock.spec.ts",
+        "e2e/control-pages.spec.ts"
       ]
     },
     "fit": {

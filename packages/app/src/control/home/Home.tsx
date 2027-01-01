@@ -37,7 +37,6 @@ function Needs({ needs, error }: { needs: NeedsAnswer | null; error: string | nu
   const waiting = gifts.data?.waiting ?? [];
   const n = late.length + rest.length + waiting.length;
   const row = (x: Need) => <Row key={x.id} {...x} pic={ICONS[x.icon](x)} />;
-  const problem = error ?? gifts.error;
   return (
     <Card
       class="needs"
@@ -62,8 +61,9 @@ function Needs({ needs, error }: { needs: NeedsAnswer | null; error: string | nu
         />
       ))}
       {rest.map(row)}
-      {problem && <p class="none">Part of this list didn't load. {problem}</p>}
-      {!n && !problem && <p class="none">{needs && gifts.data ? "Nothing is waiting for you." : "Loading…"}</p>}
+      {gifts.error && <p class="none">What Claude prepared for you didn't load. {gifts.error}</p>}
+      {error && <p class="none">Messages, payments and fair play aren't counted here. Open their own pages to see what's waiting.</p>}
+      {!n && !error && !gifts.error && <p class="none">{needs && gifts.data ? "Nothing is waiting for you." : "Loading…"}</p>}
     </Card>
   );
 }
