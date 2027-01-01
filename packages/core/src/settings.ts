@@ -4054,6 +4054,11 @@ export const TUTORIAL = {
    * after the first. False: no crates, and the walk comes after the Welcome Chest.
    */
   crates: true as boolean,
+  /**
+   * A finished part waits this long at most for the server to have the finish, and then for its crate's code (ms). No answer in time: its end card
+   * comes up, and the crate (or the Welcome Chest) waits on the list.
+   */
+  cardWaitMs: 2_500,
   /** The narrator's one type speed (ms a letter). */
   typeMs: 26,
   /** The music under a tutorial, as a share of its normal level, so the narrator is clearly heard over it (about 8 dB over the tower's theme). */

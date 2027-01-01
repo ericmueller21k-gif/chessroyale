@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { devices, expect, type Page } from "@playwright/test";
 import { BOSS_ROSTER, adminFirst } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
-import { asAdmin, test, lookDrag, townTap } from "./helpers.ts";
+import { asAdmin, test, lookDrag, townLetGo, townTap } from "./helpers.ts";
 
 /** Every home in the street plan: an admin's town (this spec's) shows them all, so the minimap's portraits follow the plan, not a number to edit per new home. */
 const PLAN_HOME_COUNT = (JSON.parse(readFileSync(new URL("../packages/app/src/town/street-plan.json", import.meta.url), "utf8")) as { lots: { kind: string }[] }).lots.filter((l) => l.kind === "home").length;
@@ -88,6 +88,24 @@ const ranOn = (page: Page, from: readonly number[], axis: 0 | 1, n: number, draw
   ).catch(async (e) => {
     throw new Error(`no run ${n} from ${from} (at ${(await you(page)).join(",")}): ${String(e).split("\n")[0]}`);
   });
+/**
+ * Holds the town's frames (`__townHold`) as a run puts you `n` squares from `from`, until `townLetGo`: how far it goes before the finger lifts
+ * doesn't depend on the test's round trips. Asked for before the press. (Jan 1, PR #2023's run: the finger lifted seconds late, and a run down
+ * Seam Avenue went on 31 squares, to the sidewalk along the south row of buildings. Stopped right against a row behind it, the camera turns to face it.)
+ */
+const holdAt = (page: Page, from: readonly number[], axis: 0 | 1, n: number) =>
+  page.evaluate(
+    ([f, a, k]) => {
+      const cv = document.querySelector<HTMLCanvasElement>("canvas.town-canvas")!;
+      const mo = new MutationObserver(() => {
+        if (Math.abs(cv.dataset.you!.split(",").map(Number)[a]! - f[a]!) < k) return;
+        mo.disconnect();
+        (window as unknown as { __townHold: (on: boolean) => void }).__townHold(true);
+      });
+      mo.observe(cv, { attributes: true, attributeFilter: ["data-you"] });
+    },
+    [from, axis, n] as const,
+  );
 /** The way from a to b on the world's squares (east, north), the short way round east-west. */
 const way = (a: readonly number[], b: readonly number[]) => [Math.sign(((b[0]! - a[0]! + 81) % 54) - 27), Math.sign(b[1]! - a[1]!)];
 /**
@@ -232,8 +250,7 @@ test(`hold to run: a press held still runs you each way the finger is from your 
   test.setTimeout(180_000);
   await open(page);
   const f = await finger(page);
-  // Each from a square with a long street that way (a run under a slow machine goes on a few squares before the test lets go):
-  // Fountain Street east and west of the park (row 28; the park, columns 13 to 32, would step the zoom out mid-run), and Seam Avenue
+  // Each from a square with a long street that way: Fountain Street east and west of the park (row 28; the park, columns 13 to 32, would step the zoom out mid-run), and Seam Avenue
   // (column 0, rows 4 to 38) north and south.
   const runs = [["right", [1, 0], [36, 28]], ["left", [-1, 0], [10, 28]], ["up", [0, 1], [0, 12]], ["down", [0, -1], [0, 34]]] as const;
   for (const [dir, w, start] of runs) {
@@ -244,6 +261,7 @@ test(`hold to run: a press held still runs you each way the finger is from your 
     const at = await holdPoint(page, dir);
     const t0 = Date.now();
     await travelStart(page);
+    await holdAt(page, from, w[0] ? 0 : 1, 2);
     await f.down(at.x, at.y);
     await expect.poll(async () => (await cam(page)).run, { message: `${dir}: a run`, timeout: 3000 }).toBe(dir);
     // Running that way (setting off no later than a step after the hold time), two squares on.
@@ -253,6 +271,7 @@ test(`hold to run: a press held still runs you each way the finger is from your 
     await ranOn(page, from, w[0] ? 0 : 1, 2);
     await f.up();
     const at0 = await you(page);
+    await townLetGo(page);
     await settle(page);
     const end = await you(page);
     const travel = await travelEnd(page);

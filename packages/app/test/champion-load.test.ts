@@ -24,7 +24,8 @@ async function open(files: Record<string, readonly Answer[]>, kept: Record<strin
   };
   vi.doMock("../src/stale.ts", async (real) => ({
     ...(await real<typeof import("../src/stale.ts")>()),
-    afresh: (file: (names: object) => string) => (by.push("another"), answer(file({ champions: Object.fromEntries(Object.keys(files).map((id) => [id, id])) }))),
+    // (`quiet`, or its failure could load the page again under the player: Jan 1.)
+    afresh: (file: (names: object) => string, how?: { quiet?: boolean }) => (by.push(how?.quiet ? "another" : "another, which may load the page again"), answer(file({ champions: Object.fromEntries(Object.keys(files).map((id) => [id, id])) }))),
   }));
   vi.doMock("../src/lazy.tsx", async (real) => ({
     ...(await real<typeof import("../src/lazy.tsx")>()),

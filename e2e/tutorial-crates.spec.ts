@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { crateDef, itemDef, tutorialPool } from "@chessroyale/core";
+import { TUTORIAL, crateDef, itemDef, tutorialPool } from "@chessroyale/core";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asServerAdmin, localSql, routeFirst, test } from "./helpers.ts";
 
@@ -53,12 +53,30 @@ async function shownCard(page: Page) {
   await expect(layer(page).getByRole("button", { name: "▶ Go to your inventory" })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
 }
+/**
+ * Its last line tapped through until the crate is up. The game gives the server TUTORIAL.cardWaitMs, then shows the end card and leaves the crate on
+ * the list ("the finish answered late", below). A busy test machine can take longer than that, so for the tests about the crate itself that wait
+ * is as long as the test's own (Jan 1).
+ */
 async function tapToCrate(page: Page) {
   await expect(page.locator('.tut-root[data-step="leave"][data-state="line"]')).toBeVisible({ timeout: 40_000 });
+  await page.evaluate((cardWaitMs) => {
+    const set = window.setTimeout as (f: TimerHandler, ms?: number, ...a: unknown[]) => number;
+    window.setTimeout = ((f: TimerHandler, ms?: number, ...a: unknown[]) => set(f, ms === cardWaitMs ? 60_000 : ms, ...a)) as typeof window.setTimeout;
+  }, TUTORIAL.cardWaitMs);
   await expect(async () => {
     if (await layer(page).count()) return;
     await page.mouse.click(12, 300);
     expect(await layer(page).count()).toBe(1);
+  }).toPass({ intervals: [100], timeout: 20_000 });
+}
+/** Its last line tapped through until the end card is up, no crate before it. */
+async function tapToCard(page: Page) {
+  await expect(page.locator('.tut-root[data-step="leave"][data-state="line"]')).toBeVisible({ timeout: 40_000 });
+  await expect(async () => {
+    if (await page.getByTestId("tut-end").count()) return;
+    await page.mouse.click(12, 300);
+    expect(await page.getByTestId("tut-end").count()).toBe(1);
   }).toPass({ intervals: [100], timeout: 20_000 });
 }
 const list = async (page: Page) => {
@@ -372,6 +390,20 @@ test("the crate's answer is lost: the card says where it waits, the part still e
   await expect(page.getByTestId("tutorials-walk")).toBeDisabled();
 });
 
+test("the finish answered late: the part's card comes up without its crate, which waits on the list @phone-only", async ({ page }) => {
+  await account(page);
+  const late = gate();
+  await page.route("**/api/tutorial/finish", async (r) => (await late.open, await r.continue()));
+  await page.goto("/?nolanding&tutorial=duel&quick");
+  await tapToCard(page);
+  await expect(page.getByTestId("tut-end")).toContainText("Tutorial: 1 of 5");
+  late.resolve();
+  await expect.poll(async () => ((await (await page.request.get("/api/me")).json()) as { tutorials: string[] }).tutorials).toEqual(["duel"]);
+  await expect(layer(page)).toHaveCount(0);
+  await list(page);
+  await expect(row(page, "duel")).toHaveText("Open crate");
+});
+
 test("Back on the first crate's item goes on to the walk and the end card, as its button does @phone-only", async ({ page }) => {
   await account(page);
   await finishDuel(page);
@@ -386,12 +418,10 @@ test("the crate's code doesn't load: the part still ends with its card, and the 
   await account(page);
   await page.route("**/FreeCrate*.js*", (route) => route.abort());
   await page.goto("/?nolanding&tutorial=duel&quick");
-  await expect(page.locator('.tut-root[data-step="leave"][data-state="line"]')).toBeVisible({ timeout: 40_000 });
-  await expect(async () => {
-    if (await page.getByTestId("tut-end").count()) return;
-    await page.mouse.click(12, 300);
-    expect(await page.getByTestId("tut-end").count()).toBe(1);
-  }).toPass({ intervals: [100], timeout: 20_000 });
+  const finished = page.waitForResponse("**/api/tutorial/finish");
+  await tapToCard(page);
+  // (The crate is the list's once the server has the finish, which the card waits only so long for.)
+  await finished;
   await list(page);
   await row(page, "duel").click();
   await expect(page.locator('li[data-part="duel"]').getByRole("status")).toContainText("It couldn't open. Try again.");

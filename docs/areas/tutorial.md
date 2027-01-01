@@ -65,7 +65,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   end page a cue (`EndCued`, `EndScreen.tsx`): `wait` (old values, still), `play` (or `fill`: the bar at once, no count first, where the step lights the bar alone), then `end` for anyone past that step or back at it. With no cue, as in every real game, it plays at once.
 - **Between a part's last line and what follows** the page stays dark (`tut-scrim`), so it never shows in full light for a moment.
 - **A finished part's free crate** (Dec 27, `TUTORIAL.crates`; [2026-12-27-tutorial-crates.md](../decisions/2026-12-27-tutorial-crates.md)): it opens by itself between the
-  part and its end card (`Stage.tsx`, `crate/FreeCrate.tsx`; what it draws is made ready during the last step, `warmFreeCrate`; scene `free-crate`), once the server has the finish. One op a part (`tutorial-crate:<account>:<part>`, server `tutorial-crate.ts`)
+  part and its end card (`Stage.tsx`, `crate/FreeCrate.tsx`; what it draws is made ready during the last step, `warmFreeCrate`; scene `free-crate`), once the server has the finish (no answer in `TUTORIAL.cardWaitMs`: the end card comes, and the crate waits on the checklist). One op a part (`tutorial-crate:<account>:<part>`, server `tutorial-crate.ts`)
   is its state, and asked again it answers the same item. One unopened, or whose item never showed on this device (`crates.ts`), is "Open crate" on the checklist.
   A real match that starts closes the checklist and the Welcome Chest too, with any crate opening over them (`matchStarts`, `open.ts`): the crate waits. If its code doesn't
   load, the end card comes and the checklist's row says so. Once the item has shown, Back does what the card's button does.

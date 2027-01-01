@@ -89,33 +89,43 @@ const SOUND_GAP_MS = 70;
  * Pops, scheduled: each pawn that appears gets a start time at least STAGGER_MS after the last one's (bots closer
  * together), and a pop sound unless one played less than SOUND_GAP_MS ago. Mute is respected by play().
  */
-function usePops() {
+export function makePops() {
   /** Each seat's delay, fixed the first time it's seen (its animation-delay must never change while it runs). */
-  const delays = useRef(new Map<string, number>());
-  const last = useRef(0);
-  const lastSound = useRef(0);
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  /** The delay (ms) before this seat's pop, decided the first time it's seen. */
-  return (id: string, bot: boolean, gap: number): number => {
-    const known = delays.current.get(id);
-    if (known !== undefined) return known;
-    const now = performance.now();
-    const start = Math.max(now, last.current + gap);
-    last.current = start;
-    const delay = start - now;
-    delays.current.set(id, delay);
-    timers.current.push(
-      setTimeout(() => {
-        const t = performance.now();
-        if (t - lastSound.current < SOUND_GAP_MS) return;
-        lastSound.current = t;
-        play(bot ? "popSoft" : "pop");
-      }, delay + 120),
-    );
-    return delay;
+  const delays = new Map<string, number>();
+  let last = 0;
+  let lastSound = 0;
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  return {
+    stop: () => timers.forEach(clearTimeout),
+    /** The delay (ms) before this seat's pop, decided the first time it's seen. */
+    pop: (id: string, bot: boolean, gap: number): number => {
+      const known = delays.get(id);
+      if (known !== undefined) return known;
+      const now = performance.now();
+      const start = Math.max(now, last + gap);
+      last = start;
+      const delay = start - now;
+      delays.set(id, delay);
+      timers.push(
+        setTimeout(() => {
+          const t = performance.now();
+          if (t - lastSound < SOUND_GAP_MS) return;
+          lastSound = t;
+          play(bot ? "popSoft" : "pop");
+        }, delay + 120),
+      );
+      return delay;
+    },
   };
 }
+function usePops() {
+  const [pops] = useState(makePops);
+  useEffect(() => pops.stop, []);
+  return pops.pop;
+}
+
+/** How far apart the bots' pops start when they fill the lobby all at once, so the last is in before the match begins. */
+export const fillGap = (bots: number): number => Math.max(8, Math.min(STAGGER_MS, (FRONT_DOOR.fillShowMs - 600) / Math.max(1, bots)));
 
 /** A seat's pawn, drawn again only when its look changes (the grid re-renders whenever someone arrives). */
 class SeatPawn extends Component<{ look?: ItemLook }> {
@@ -159,7 +169,7 @@ function Seats({
   };
   // Bots cascade into their seats within the moment before the match begins (all at once, from the server). Solo's
   // arrive a few at a time already, so each pops as it comes and the count never runs ahead of the grid.
-  const botGap = trickle ? 8 : Math.max(8, Math.min(STAGGER_MS, (FRONT_DOOR.fillShowMs - 600) / Math.max(1, bots)));
+  const botGap = trickle ? 8 : fillGap(bots);
   return (
     <div class={`fd-seats${size <= 50 ? " half" : ""}${party ? " party" : ""}`} role="img" aria-label={t("queue.seatsFilled", { n: seats.length, size })}>
       {Array.from({ length: size }, (_, i) => {
