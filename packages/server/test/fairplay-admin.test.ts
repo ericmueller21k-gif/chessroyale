@@ -329,7 +329,7 @@ describe("emails", () => {
     expect(caseEmail({ name: "Pat" }, "cleared", null).text).toMatch(/now count again, and you can play online as usual/);
     expect(caseEmail({ name: "Pat" }, "lifted", null).text).toMatch(/Your ban is lifted.*Sign in again to play online\./);
     expect(caseMailer({})).toBeUndefined();
-    const calls: { url: string; body: { to: string[]; from: string } }[] = [];
+    const calls: { url: string; body: { to: string[]; from: string; reply_to?: string } }[] = [];
     const fetcher = (async (url: string, init: RequestInit) => {
       calls.push({ url, body: JSON.parse(String(init.body)) });
       return new Response("{}");
@@ -340,6 +340,9 @@ describe("emails", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("https://api.resend.com/emails");
     expect(calls[0]!.body.to).toEqual(["pat@example.com"]);
+    // (Every kind comes from fairplay@, and an answer to it goes to support@: Dec 31.)
+    for (const kind of ["cleared", "lifted", "upheld"] as const) await mail({ id: "u", name: "Pat", icon: "♟", email: "pat@example.com", google_sub: null, pass_at: null, created_at: 0 }, kind, null);
+    expect(calls.map((c) => [c.body.from, c.body.reply_to])).toEqual(Array(4).fill(["HunChess <fairplay@hunchess.com>", "support@hunchess.com"]));
   });
 });
 

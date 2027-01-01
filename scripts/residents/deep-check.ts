@@ -38,12 +38,14 @@ function priceOver(moves: readonly { move: string; p: number }[], near: Readonly
 
 /**
  * The deep check of a side: each ply's scores ([move, expected]) and Maia's chances [near the best, good, the move played] over them; for
- * an anchored side (`ask.top`) Maia's chances at its review level too (`topPrices`), over the same group.
+ * an anchored side (`ask.top`) Maia's chances at its review level too (`topPrices`), over the same group. `between`: other work the caller
+ * does between two plies, when no search is running (human.ts prices the sides waiting); it never throws.
  */
 export async function deepSide(
   maia: Pick<HumanUciEngine, "candidates">,
   engine: { scoreMoves(fen: string, moves: readonly string[]): Promise<MoveScore[]> },
   ask: DeepAsk,
+  between?: () => Promise<void>,
 ): Promise<{ scores: Record<string, [string, number][]>; prices: Record<string, [number, number, number]>; topPrices?: Record<string, [number, number, number]> }> {
   const fens = duelPositions(ask.moves);
   const scores: Record<string, [string, number][]> = {};
@@ -51,6 +53,7 @@ export async function deepSide(
   const topPrices: Record<string, [number, number, number]> = {};
   for (const p of ask.plies) {
     if (p.ply < 0 || p.ply >= ask.moves.length) continue;
+    if (Object.keys(scores).length) await between?.();
     const played = ask.moves[p.ply]!;
     const a = await maia.candidates(fens[p.ply]!, ask.level, null, { temperature: 0, topP: 1, multipv: 20 });
     if (!a?.moves.length) throw new Error(`Maia didn't answer at ply ${p.ply}`);

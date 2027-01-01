@@ -17,6 +17,58 @@ export interface UciTransport {
    * memory is freed meanwhile). Optional: a transport without it can't be paused (UciEngine.pause only holds its work).
    */
   restart?(): void;
+  /**
+   * Tells `listener` once if the engine's process ends or never starts, and why: nothing it was asked will be answered. Optional: without
+   * it, whoever asks a dead engine waits.
+   */
+  onEnd?(listener: (why: string) => void): void;
+}
+
+/**
+ * An engine's waits for its lines. Once its process has ended (`onEnd`), the waits still open are refused with the reason, and so is every
+ * later one; after `close()` nothing is refused (whoever closed it isn't waiting).
+ */
+export class LineWaits {
+  private waits = new Set<{ line: (l: string) => void; refuse: (e: Error) => void }>();
+  private ended: Error | null = null;
+  private closed = false;
+
+  constructor(transport: UciTransport, onEnd?: (why: string) => void) {
+    transport.onLine((line) => {
+      for (const w of [...this.waits]) w.line(line);
+    });
+    transport.onEnd?.((why) => {
+      if (this.closed) return;
+      this.ended = new Error(why);
+      for (const w of [...this.waits]) w.refuse(this.ended);
+      onEnd?.(why);
+    });
+  }
+
+  /** The lines up to the first that `predicate` takes. */
+  until(predicate: (line: string) => boolean): Promise<string[]> {
+    if (this.ended) return Promise.reject(this.ended);
+    return new Promise((resolve, reject) => {
+      const lines: string[] = [];
+      const wait = {
+        line: (line: string) => {
+          lines.push(line);
+          if (!predicate(line)) return;
+          this.waits.delete(wait);
+          resolve(lines);
+        },
+        refuse: (e: Error) => {
+          this.waits.delete(wait);
+          reject(e);
+        },
+      };
+      this.waits.add(wait);
+    });
+  }
+
+  close(): void {
+    this.closed = true;
+  }
 }
 
 export interface EngineOptions {
@@ -202,7 +254,7 @@ function settlesWithin(p: Promise<unknown>, ms: number): Promise<boolean> {
 const SPEED_FEN = "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 4 6";
 
 export class UciEngine {
-  private listeners: ((line: string) => void)[] = [];
+  private readonly waits: LineWaits;
   private queue: Promise<unknown> = Promise.resolve();
   /** Whether UCI_Chess960 is on in the engine now (off from the start, as Stockfish starts). */
   private chess960 = false;
@@ -211,23 +263,11 @@ export class UciEngine {
     private readonly transport: UciTransport,
     readonly options: EngineOptions,
   ) {
-    transport.onLine((line) => {
-      for (const l of [...this.listeners]) l(line);
-    });
+    this.waits = new LineWaits(transport);
   }
 
   private until(predicate: (line: string) => boolean): Promise<string[]> {
-    return new Promise((resolve) => {
-      const lines: string[] = [];
-      const listener = (line: string) => {
-        lines.push(line);
-        if (predicate(line)) {
-          this.listeners.splice(this.listeners.indexOf(listener), 1);
-          resolve(lines);
-        }
-      };
-      this.listeners.push(listener);
-    });
+    return this.waits.until(predicate);
   }
 
   /** Runs jobs one at a time; UCI engines handle one search at once. */
@@ -438,6 +478,7 @@ export class UciEngine {
   }
 
   close(): void {
+    this.waits.close();
     try {
       this.transport.send("quit");
     } catch {

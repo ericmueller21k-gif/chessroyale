@@ -812,8 +812,8 @@ export async function payWaiting(sql: Sql, eventId: string, userId: string, by: 
 /**
  * Pays one checked prize, once, as its event is signed off: its coins (earned coins, never refundable) and, for 1st, the secret chest unless
  * the account has had one (one per account, ever: a second win gets the coins). A player who moved up after being paid gets the difference
- * (`coins` less `paid_coins`, and the chest if it's new), once an event (rework). One ledger op (`event:<event>:<ledger id>`, a
- * difference's with `:up` after it), applied only while the prize is checked with the coins and chest, paid and to pay, that the person
+ * (`coins` less `paid_coins`, and the chest if it's new). One ledger op (`event:<event>:<ledger id>`, a
+ * difference's with `:up:<coins>:<chest>` after it), applied only while the prize is checked with the coins and chest, paid and to pay, that the person
  * signed off (`p`, as signOff read it), waiting for nothing or for the same reason they saw (payWaiting, whose `log` line is written with
  * it), its event not yet done, and its player not disqualified; a difference only while the event's `version` is the one the person's
  * press read and no first payment is left. The prize is marked paid with it. Answers whether this call paid it. An account that's gone: the
@@ -861,7 +861,8 @@ async function payPrize(sql: Sql, eventId: string, p: WaitingRow, now: number, b
     ...(up ? [eventId, version, eventId, p.user_id] : []),
   );
   const done = await applyOp(sql, me, {
-    id: `event:${eventId}:${me.account}${up ? ":up" : ""}`,
+    // (A difference's key names what it brings them to. `paid_coins` and `paid_chest` only grow, so none is ever used twice.)
+    id: `event:${eventId}:${me.account}${up ? `:up:${p.coins}:${p.chest}` : ""}`,
     reason: "event",
     now,
     when: chest ? cond(`${still.sql} AND NOT EXISTS (SELECT 1 FROM event_chests WHERE user_id = ?)`, ...still.params, p.user_id) : still,
@@ -955,8 +956,7 @@ const REWORK_TRIES = 5;
  * place (a new prize held for fair play's checks; one no longer won goes void; a prize won again goes back to its checks). A paid prize is
  * never taken back: if its player moves up to a better one it waits for a sign-off of the difference, with the new coins and chest beside
  * what was paid (`paid_coins`, `paid_chest`), and otherwise it stays as paid. (A difference isn't checked again: the same games were read,
- * or a person paid without them, before the first payment. It's paid once an event for each account, so a player who moves up again after
- * theirs is paid no more.) A struck player's prize goes void, and back to paid if the
+ * or a person paid without them, before the first payment.) A struck player's prize goes void, and back to paid if the
  * disqualification is undone. A signed-off event with anything to pay waits for another
  * sign-off, and is done again once nothing is left.
  * Its writes are one batch, applied only while the event's version is the one read before everything else (every write they're worked out
@@ -983,9 +983,8 @@ async function rework(sql: Sql, eventId: string, by: string, now: number): Promi
     // after the places above: a payment landing after this read is still included.)
     const isStruck = "user_id IN (SELECT user_id FROM event_entries WHERE event_id = ? AND struck = 1)";
     const keep = new Set(prizes.map((p) => p.id));
-    // (A paid prize that now wins more, `excluded`: more coins, or the chest for an account with none; its one difference not paid yet.)
-    const more = `((excluded.coins > event_payouts.paid_coins OR (excluded.chest > event_payouts.paid_chest AND NOT EXISTS (SELECT 1 FROM event_chests c WHERE c.user_id = event_payouts.user_id)))
-      AND NOT EXISTS (SELECT 1 FROM ledger l JOIN ledger_accounts a ON a.account = l.account WHERE a.user_id = event_payouts.user_id AND l.op_id = 'event:' || event_payouts.event_id || ':' || a.account || ':up'))`;
+    // (A paid prize that now wins more, `excluded`: more coins, or the chest for an account with none.)
+    const more = `(excluded.coins > event_payouts.paid_coins OR (excluded.chest > event_payouts.paid_chest AND NOT EXISTS (SELECT 1 FROM event_chests c WHERE c.user_id = event_payouts.user_id)))`;
     const asPaid = `(event_payouts.paid_at IS NOT NULL AND NOT ${more})`;
     await sql.batch([
       ...places,
@@ -1126,6 +1125,8 @@ export interface SignOffFacts {
   struck: { userId: string; name: string }[];
   /** Disqualified after being paid: what they were paid, and who gets more now because of it (coins and chest over what they'd get otherwise). */
   paidTwice: { struck: { name: string; place: number; coins: number; chest: boolean }[]; up: { userId: string; name: string; coins: number; chest: boolean }[] };
+  /** The event's prizes in coins, and what's paid so far, to disqualified players too: a strike after a payment can take the event past its prizes. */
+  coins: { prizes: number; paid: number };
   /** Every prize's checks are done: the sign-off may go ahead (for the prizes nothing holds: each `p.waits`). */
   ready: boolean;
 }
@@ -1136,6 +1137,7 @@ export interface SignOffFacts {
  * the admin page only. Network addresses aren't kept (the privacy page promises it), so fair play's devices are the shared-account signal.
  */
 export async function signOffFacts(sql: Sql, ev: EventRow, now: number): Promise<SignOffFacts> {
+  const paidPlacesNow = ev.paid ?? paidPlaces(ev.checked_in ?? 0, { ...WEEKLY_CUP, prizes: prizeTable(ev) });
   const [entries, games, struckPaid, payouts] = await Promise.all([
     entriesOf(sql, ev.id),
     gamesOf(sql, ev.id),
@@ -1176,9 +1178,17 @@ export async function signOffFacts(sql: Sql, ev: EventRow, now: number): Promise
   const paidIds = new Set(payouts.map((p) => p.user_id));
   // (The prizes as they'd be with the disqualified players who were paid still in.)
   const before = struckPaid.length
-    ? prizesNow(ev, entries.map((e) => (struckPaid.some((p) => p.user_id === e.user_id) ? { ...e, struck: 0 } : e)), games, ev.paid ?? paidPlaces(ev.checked_in ?? 0, { ...WEEKLY_CUP, prizes: prizeTable(ev) })).prizes
+    ? prizesNow(ev, entries.map((e) => (struckPaid.some((p) => p.user_id === e.user_id) ? { ...e, struck: 0 } : e)), games, paidPlacesNow).prizes
     : [];
   return {
+    // (A shared place's coins round up, so the prizes as won can be a few coins over the table.)
+    coins: {
+      prizes: Math.max(
+        prizeTable(ev).slice(0, paidPlacesNow).reduce((a, n) => a + n, 0),
+        prizesNow(ev, entries, games, paidPlacesNow).prizes.reduce((a, p) => a + p.coins, 0),
+      ),
+      paid: [...struckPaid, ...payouts].reduce((a, p) => a + p.paid_coins, 0),
+    },
     paidTwice: {
       struck: struckPaid.map((p) => ({ name: name(p.user_id), place: p.place, coins: p.paid_coins, chest: !!p.paid_chest })),
       up: (struckPaid.length ? payouts.filter((p) => p.status !== "paid") : [])
