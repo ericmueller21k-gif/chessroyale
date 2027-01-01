@@ -1,0 +1,23 @@
+
+  for (const settled of [true, false])
+    it(`PROBE: a pool game on the engine that has ended${settled ? "" : ", not settled yet"}, beside eight clean ones`, async () => {
+      const s = await pooled(T0, null);
+      for (let k = 0; k < 8; k++) await poolGame(s, 40 + k, T0 + (k + 1) * 10 * MIN, "human");
+      await s.sql.run("UPDATE anticheat_pool SET mode = '1v1'");
+      const at = T0 + 100 * MIN;
+      const moves = line(2070);
+      const r = reports(moves, { w: () => engine, b: human });
+      const settle = async (id: string, t: number) => {
+        await post(s.sql, s.ann, id, r, t);
+        await post(s.sql, s.bob, id, r, t);
+        await price(s.sql, { w: RARE, b: PLAIN }, t + MIN);
+        await deep(s.sql, () => engine, RARE, t + 2 * MIN, "w");
+      };
+      const id = await s.play(moves, at);
+      if (settled) await settle(id, at + MIN);
+      const acted = (await duelRelevel(s.sql, s.ann.id, at + 5 * MIN))?.acted;
+      const status = (await caseOf(s.sql, s.ann.id))?.status;
+      if (!settled) await settle(id, at + 6 * MIN);
+      const v = await duelVerdict(s.sql, s.ann.id, at + 10 * MIN);
+      console.log(`PROBE odds.on ${FAIRPLAY.anticheat.release.odds.on}, ${settled ? "settled first" : "settled after"}: acted ${acted}, case ${status}; once settled: case ${(await caseOf(s.sql, s.ann.id))?.status}, level ${v?.level}, games the level reads ${v?.signals.games}`);
+    });
