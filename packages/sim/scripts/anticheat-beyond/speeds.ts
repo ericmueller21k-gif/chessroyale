@@ -165,8 +165,11 @@ function read(): void {
       const over = (x: { half: 0 | 1; s: number; f: number }) => x.s - line[x.half]!(x.f);
       const o = clean.map(over);
       const marked = known.filter((x) => x.l === 1).map(over);
+      // (What luck alone gives a strength from this many games, both speeds: the rest is how much people really differ.)
+      const luck = Math.sqrt(2 / (each * 0.2 * (Math.LN10 / 400) ** 2)) * (each / (each + 2));
+      const beyond = Math.sqrt(Math.max(0, sd(o) ** 2 - luck ** 2));
       const at = [300, 400, 500, 600].map((d) => `${d}+: ${((1000 * o.filter((x) => x >= d).length) / o.length).toFixed(1)} (${o.filter((x) => x >= d).length} clean, ${marked.filter((x) => x >= d).length} marked)`);
-      console.log(`${slow} over ${fast}, ${each} each: ${clean.length} clean, ${marked.length} marked; spread ${sd(o).toFixed(0)}, 99th / 99.9th percentile ${quantile(o, 0.99).toFixed(0)} / ${quantile(o, 0.999).toFixed(0)}; per 1,000 clean ${at.join(", ")}`);
+      console.log(`${slow} over ${fast}, ${each} each: ${clean.length} clean, ${marked.length} marked; spread ${sd(o).toFixed(0)} (beyond luck ${beyond.toFixed(0)}), 99th / 99.9th percentile ${quantile(o, 0.99).toFixed(0)} / ${quantile(o, 0.999).toFixed(0)}; per 1,000 clean ${at.join(", ")}`);
       // The actor: a stronger person's slow games, a weaker one's fast ones. The bar: 1 honest person in 1,000.
       const bar = quantile(o, 0.999);
       const near = (r: number, key: "s" | "f") => clean.filter((x) => Math.abs(x[key] - r) <= 60);

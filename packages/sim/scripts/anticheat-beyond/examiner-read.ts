@@ -6,9 +6,8 @@
  * 1 honest person in 1,000 passes, by the normal curve through each kind's mean and spread; the honest row is `person` against the same
  * opponent, or the worst of the honest kinds. The same turned round says how many games clear an honest person.
  */
-import { RANKED_1V1 } from "@chessroyale/core";
+import { RANKED_1V1, mulberry32 } from "@chessroyale/core";
 import { duelAnchor, duelMoveRatio, duelSkip, type DuelMove } from "@chessroyale/anticheat";
-import { duelMoveFromScores } from "@chessroyale/chess/duel";
 import { mean, sd } from "../anticheat-real/stats.ts";
 import { LEVEL, engineChances, lossOf, loadGames, personChance, type Answer } from "./examiner.ts";
 
@@ -24,7 +23,6 @@ function today(a: Answer): number | null {
   return duelSkip(m) === null ? Math.log(duelMoveRatio(m, level).ratio) : null;
 }
 const byMove = (a: Answer) => Math.log((engineChances(a.top, legalOf(a)).get(a.move) ?? 0.05 / legalOf(a)) / personChance(a.maia, a.move, legalOf(a)));
-void duelMoveFromScores;
 
 const games = loadGames();
 const kinds = [...new Set(games.map((g) => g.kind))];
@@ -61,3 +59,25 @@ for (const name of Object.keys(READ)) {
   for (const k of kinds.filter((x) => !honest(x)))
     console.log(`  ${k}: ${opps.map((o) => (ev[`${name}|${k}|${o}`] && ev[`${name}|person|${o}`] ? `${o} ${needed(ev[`${name}|${k}|${o}`]!, ev[`${name}|person|${o}`]!) ?? "never"} / ${cleared(ev[`${name}|${k}|${o}`]!, ev[`${name}|person|${o}`]!) ?? "never"}` : "")).join("; ")}`);
 }
+
+/** How many times fewer games the examiner needs, with the middle 90% of 2,000 redraws of the games. */
+if (opps.includes("usual"))
+  for (const o of opps.filter((x) => x !== "usual")) {
+    const rnd = mulberry32(11);
+    const again = (v: number[]) => v.map(() => v[Math.floor(rnd() * v.length)]!);
+    const rate = (v: number[], h: number[], z: (v: number[], h: number[]) => number) => ((mean(v) - mean(h)) / z(v, h)) ** 2;
+    console.log(`\nGames needed with usual ÷ with ${o} (middle 90% of redraws): to find them / to clear an honest person`);
+    for (const name of Object.keys(READ))
+      for (const k of kinds.filter((x) => !honest(x))) {
+        const e = [ev[`${name}|${k}|${o}`], ev[`${name}|person|${o}`], ev[`${name}|${k}|usual`], ev[`${name}|person|usual`]];
+        if (e.some((x) => !x)) continue;
+        const q = [(_: number[], h: number[]) => sd(h), (v: number[]) => sd(v)].map((z) => {
+          const r = Array.from({ length: 2000 }, () => {
+            const [a, b, c, d] = e.map((x) => again(x!)) as [number[], number[], number[], number[]];
+            return mean(a) <= mean(b) ? 0 : mean(c) <= mean(d) ? 99 : rate(a, b, z) / rate(c, d, z);
+          }).sort((x, y) => x - y);
+          return `${r[1000]!.toFixed(1)} (${r[100]!.toFixed(1)} to ${r[1900]!.toFixed(1)})`;
+        });
+        console.log(`  ${name}, ${k}: ${q.join(" / ")}`);
+      }
+  }
