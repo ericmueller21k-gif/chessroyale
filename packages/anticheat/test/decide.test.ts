@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelLevel, duelLockSettings, duelSkip, pooledAgain, poolRead, poolSays, type DuelGameInput, type DuelMove } from "../src/index.ts";
+import { duelLevel, duelLockSettings, duelSkip, pooledAgain, poolOdds, poolRead, poolSays, type DuelGameInput, type DuelMove } from "../src/index.ts";
 
 /**
  * The silent pool's rules (HunChess AntiCheat, Dec 2; FAIRPLAY.anticheat; reports/anticheat-pool.md): a second pooling, the lock and 1 v 1's
@@ -241,5 +241,54 @@ describe("a pooled player's pool games", () => {
     expect(poolRead(clean(R.games - 1), 1500, NOW, pooled, 0, easy)).toMatchObject({ action: "none", why: expect.stringMatching(/^3 of 4 pool games/) });
     expect(poolRead(clean(R.games), 1500, NOW, pooled, 0, easy).action).toBe("release");
     expect(ENOUGH).toBeGreaterThan(R.games);
+  });
+});
+
+describe("the release by the two-game rule's reading (release.odds: off until its one test on unread people passes)", () => {
+  const on = { ...s, release: { ...R, odds: { ...R.odds, on: true } } } as typeof s;
+  const o = R.odds;
+  /** A person's own first choice, the judge's fourth; and the judge's first, which a person at the level plays 1 time in 10. */
+  const own: Partial<DuelMove> = { rank: 4, place: 3, ties: 1, loss: 3, humanPlayed: 0.5, ...plain };
+  const best: Partial<DuelMove> = { rank: 1, place: 0, ties: 1, loss: 0, humanPlayed: 0.1, ...plain };
+  const g = (k: number, n: number, mv: Partial<DuelMove>, over: Partial<DuelGameInput> = {}) => game(k, Array.from({ length: n }, () => mv.loss!), { above: false, ...over }, mv);
+  /** (A clean game says at most this much against somebody who cheats in `engine.some` of theirs, so a few games more than `games` may be needed.) */
+  const need = Math.max(o.games, Math.ceil(o.evidence / -Math.log(1 - R.engine.some)));
+  const some = (n: number, each = 5) => Array.from({ length: n }, (_, k) => g(k, each, own));
+  const at = (games: DuelGameInput[], settings = on, pricing = 0, pool: Parameters<typeof poolRead>[3] = pooled) => poolRead(games, 1500, NOW, pool, pricing, settings);
+
+  it("is off, and off it changes nothing", () => {
+    expect(o.on).toBe(false);
+    expect(at(some(need), s).action).toBe("none");
+  });
+  it("lets a person out on fewer counted moves than today's rule, but never under its own games or counted moves", () => {
+    expect(need * 5).toBeLessThan(R.moves);
+    expect(at(some(need))).toMatchObject({ action: "release", why: expect.stringMatching(/games-in-a-row/) });
+    expect(at(some(need - 1)).action).toBe("none");
+    const thin = some(need).map((x) => { const moves = x.moves.map((m, i) => (i < 2 ? m : { ...m, human: undefined })); return { ...x, moves, deep: moves }; });
+    expect(2 * need).toBeLessThan(o.counted);
+    expect(poolOdds(thin)).toMatchObject({ games: need, counted: 2 * need });
+    expect(at(thin).action).toBe("none");
+  });
+  it("one game that leans to an engine holds them, however many clean ones stand beside it", () => {
+    const games = [...some(8), g(20, 5, { ...best, humanPlayed: 0.5 })];
+    const read = poolOdds(games);
+    expect(read.person).toBeGreaterThan(o.evidence);
+    expect(read.most).toBeGreaterThan(o.most);
+    expect(at(games).why).not.toMatch(/games-in-a-row/);
+  });
+  it("won positions count: an engine's moves there hold somebody whose counted moves are a person's", () => {
+    const games = some(need).map((x) => ({ ...x, moves: [...x.moves, ...Array.from({ length: 8 }, (_, i) => move(60 + 2 * i, 0, { ...best, bestExp: 0.99, human: undefined }))] }));
+    expect(poolOdds(games).counted).toBe(5 * need);
+    expect(at(games).action).toBe("none");
+  });
+  it("still waits for the deep check and for prices, and never for a second pooling or the crowd's", () => {
+    const games = some(need);
+    expect(at([{ ...games[0]!, deep: undefined, deepWait: true }, ...games.slice(1)]).action).toBe("none");
+    expect(at(games, on, 1).action).toBe("none");
+    expect(at(games, on, 0, { ...pooled, again: true }).action).toBe("none");
+    expect(at(games, on, 0, { ...pooled, mode: "crowd" }).action).toBe("none");
+  });
+  it("lets out everybody today's rule does, at the same game", () => {
+    for (let n = 1; n <= ENOUGH; n++) if (poolRead(clean(n), 1500, NOW, pooled).action === "release") expect(at(clean(n)).action).toBe("release");
   });
 });
