@@ -5,7 +5,7 @@ import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { caseDetail, caseLine, casePage, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
-import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
+import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, raiseCase, reportPlayer, setCase } from "../src/fairplay.ts";
 import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { fileNow } from "../src/fairplay-file.ts";
 import { retireResidents } from "../src/residents.ts";
@@ -919,15 +919,15 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     expect((await row(s.sql, id))!.server_wait).toBe(1);
   });
 
-  it("PROBE: a watch by the room record alone asks for no deep check in 1 v 1", async () => {
+  it("a watch by the room record alone asks for no deep check in 1 v 1; one by anything else does", async () => {
     const s = await setup();
     await s.sql.run("UPDATE ranked_1v1 SET games = 200");
-    const plain = await agreed(s, line(102), T0, { w: human, b: human });
-    const before = (await side(s.sql, plain, "w")).want;
-    await setCase(s.sql, s.ann.id, "watch", "detection", "the room record: 108 moves of 12 matches read 9 on an engine's best move, 9 with its 2nd and 3rd", T0 + MIN);
-    const id = await agreed(s, line(103), T0 + 10 * MIN, { w: human, b: human });
-    console.log("1V1 WANT before:", before, "after:", JSON.stringify(await side(s.sql, id, "w")));
-    expect((await side(s.sql, id, "w")).want).not.toBe("the player is at watch");
+    await setCase(s.sql, s.ann.id, "watch", "detection", "the room record: 108 moves of 12 matches read 9 on an engine's best move, 9 with its 2nd and 3rd", T0);
+    const quiet = await agreed(s, line(103), T0 + MIN, { w: human, b: human });
+    expect((await side(s.sql, quiet, "w")).want).not.toBe("the player is at watch");
+    await raiseCase(s.sql, s.ann.id, "watch", "judges", "judge strikes in match X:1: a failed audit", T0 + 2 * MIN);
+    const asked = await agreed(s, line(104), T0 + 10 * MIN, { w: human, b: human });
+    expect((await side(s.sql, asked, "w")).want).toBe("the player is at watch");
   });
 
   it("a side it can't read is marked and waits behind its tier; after failTries it stops waiting", async () => {

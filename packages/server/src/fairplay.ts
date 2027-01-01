@@ -260,15 +260,16 @@ function closeAppeals(userId: string, by: string, reason: string, reply: string,
 
 // ---------------- Bans: identities, devices, the check ----------------
 
+/** SQL over a log line (`rl`): the room record's. */
+const ROOM_SAID = `(rl.by = 'detection' AND substr(rl.reason, 1, ${ROOM_LINE.length}) = '${ROOM_LINE}')`;
 /**
  * SQL over a case row (`c`): at watch by the room record alone: a line of its since the case's last decision, and none from anything else
  * (a place in the deep check's queue, a prize's hold and a person's note aren't evidence). It holds no prize and asks for no deep check.
  */
 export const ROOM_ONLY = (c: string) => {
   const since = `rl.user_id = ${c}.user_id AND rl.at >= COALESCE(${c}.decided_at, 0) AND rl.action IN ('watch', 'note')`;
-  const room = `(rl.by = 'detection' AND substr(rl.reason, 1, ${ROOM_LINE.length}) = '${ROOM_LINE}')`;
-  return `(${c}.status = 'watch' AND EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND ${room})
-    AND NOT EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND NOT ${room} AND NOT ${PLACE_LINE("rl")} AND rl.by NOT IN ('santa', 'snowman') AND NOT (rl.action = 'note' AND rl.by LIKE 'admin:%')))`;
+  return `(${c}.status = 'watch' AND EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND ${ROOM_SAID})
+    AND NOT EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND NOT ${ROOM_SAID} AND NOT ${PLACE_LINE("rl")} AND rl.by NOT IN ('santa', 'snowman') AND NOT (rl.action = 'note' AND rl.by LIKE 'admin:%')))`;
 };
 /** Whether this account is at watch by the room record alone (ROOM_ONLY). */
 export const roomOnly = async (sql: Sql, userId: string): Promise<boolean> => !!(await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${ROOM_ONLY("c")}`, userId));
@@ -1152,13 +1153,15 @@ async function weighed(sql: Sql, userId: string, c: Case | null): Promise<{ at: 
   return { at, look };
 }
 
+/** How many of a player's newest stored matches today's rules read; past them only the room record reads on (FAIRPLAY.room.matches). */
+const LEVEL_MATCHES = 20;
 /** A player's stored matches as playerLevel reads them: those the case's last decision didn't weigh (weighed). */
 function levelInputs(history: readonly HistoryRow[], w: { at: number; look: number }): LevelInput[] {
-  // (Past the newest 20, the room record alone is read: today's rules read 20, and a review mustn't come from further back.)
+  // (Past the newest 20 only the room's numbers go on: a review averages the matches it's given, and mustn't reach further back for them.)
   return history.flatMap((h, i): LevelInput[] => {
     if (!(h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1))) return [];
     const m = releaseInput(h);
-    return [i < 20 ? m : { at: m.at, score: 0, perf: null, counted: 0, ...(m.room ? { room: m.room } : {}) }];
+    return [i < LEVEL_MATCHES ? m : { at: m.at, score: 0, perf: null, counted: 0, ...(m.room ? { room: m.room } : {}) }];
   });
 }
 
@@ -1273,6 +1276,8 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
   const mode = FAIRPLAY.enforcement as Enforcement;
   const why = verdict.reasons.join("; ");
   if (verdict.level === "watch" || mode === "watch") {
+    // (The room record says the same after every match while it stands: one line a day on an open case.)
+    if (verdict.path === "room" && pooled && OPEN.includes(pooled.status) && (await sql.first(`SELECT 1 AS n FROM fairplay_log rl WHERE rl.user_id = ? AND rl.at > ? AND ${ROOM_SAID}`, userId, now - DAY))) return "watch";
     await raiseCase(sql, userId, "watch", "detection", verdict.level === "watch" ? why : `level ${verdict.level}, not acted on (watch only): ${why}`, now);
     return "watch";
   }

@@ -979,7 +979,7 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
   // (Its index named, as residentsJudgeList's: only the games waiting are read.)
   const first = await sql.all<GameRow>(
     `SELECT ${cols} FROM ranked_1v1_games g INDEXED BY ranked_1v1_games_wait WHERE g.server_wait > 0
-       AND EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool'))
+       AND EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool') AND NOT ${ROOM_ONLY("c")})
      ORDER BY g.ended_at DESC LIMIT ?`,
     n,
   );
@@ -1147,7 +1147,7 @@ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
     await sql.run(
       `UPDATE ranked_1v1_games AS g SET checked = json_remove(g.checked, '$.${c}.want', '$.${c}.t')
        WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2
-         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool'))`,
+         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool') AND NOT ${ROOM_ONLY("c")})`,
       before,
     );
   }

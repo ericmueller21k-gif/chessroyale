@@ -80,6 +80,13 @@ describe("the room's answers, kept with each pick", () => {
     expect(JSON.stringify(out.get("ann"))).not.toMatch(/"(ann|bo|cy|di|res)"/);
   });
 
+  it("a room counts only with enough others in it (room.others)", () => {
+    const people = new Set(["ann", "bo", "cy", "di"]);
+    const mine = crowdPicks([board([ann, bo, cy, di])], people, new Set(), {}, ratings).get("ann")![0]!;
+    expect([mine.crowd, roomPicks([mine]).length]).toEqual([3, 0]);
+    expect([R.others - 1, R.others].map((crowd) => roomPicks([{ ...mine, crowd }]).length)).toEqual([0, 1]);
+  });
+
   it("one's own pick is read out of it: the same reading as a room without them", () => {
     const people = new Set(["ann", "bo", "cy", "di"]);
     const mine: FairMove = { ...crowdPicks([board([ann, bo, cy, di])], people, new Set(), {}, ratings).get("ann")![0]!, crowd: R.others };
