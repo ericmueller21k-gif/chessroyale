@@ -22,7 +22,7 @@
  *
  *   ANTICHEAT_MONTH=2026-08 [FRESH=1] [CHECKS=1] npx tsx packages/sim/scripts/anticheat-ideas/read.ts [maxGames=24]
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelHumanClasses, duelLevel, duelMoveRatio, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
 import { CACHE, fnv1a } from "../anticheat-real/common.ts";
@@ -405,7 +405,8 @@ const PREPARED = [2, 4];
 
 const readable = players.filter((p) => p.games.flat().length >= 30);
 if (!CHOICE && !existsSync(DIR + "seen.json")) writeFileSync(DIR + "seen.json", JSON.stringify(readable.map((p) => p.key)));
-const seen = new Set(CHOICE ? [] : (JSON.parse(readFileSync(DIR + "seen.json", "utf8")) as string[]));
+// (FRESH=seen-first.json: another list of players already looked at.)
+const seen = new Set(CHOICE ? [] : (JSON.parse(readFileSync(DIR + (process.env.FRESH?.endsWith(".json") ? process.env.FRESH : "seen.json"), "utf8")) as string[]));
 const people = (process.env.FRESH ? readable.filter((p) => !seen.has(p.key)) : readable).filter((p) => !process.env.FROZEN || p.half === 1);
 {
   const plies = people.flatMap((p) => p.games.flatMap((g) => g.slice(0, 4).map((x) => x.real.ply)));
@@ -563,6 +564,11 @@ for (const r of results) {
   }
   const own = honest.map((h) => people.map((pl, i) => read(pl, h.games[i]!)));
   const users = planted.map((v) => v.map((x) => ({ ...x, read: read(x.pl, x.games) })));
+  if (process.env.DUMP) {
+    // (Each career's reading after every game, in shares of today's bars: numbers only, for the equal-count comparison and its ranges.)
+    const line = (x: Read) => x.pk.one.map((v, i) => +Math.max(v / D.fast.one, x.pk.run[i]! / D.levels.review).toFixed(3));
+    appendFileSync(process.env.DUMP, JSON.stringify({ name: r.name, add: r.add, who: people.map((p) => ({ set: p.set, level: p.games.flat()[0]!.s.level, half: p.half })), honest: Object.fromEntries(honest.map((h, k) => [h.name, own[k]!.map(line)])), kinds: Object.fromEntries(KINDS.map((k, i) => [k.name, users[i]!.map((x) => ({ i: people.indexOf(x.pl), v: line(x.read) }))])) }) + "\n");
+  }
   for (const how of HOW) {
     if (how === "frozen bars" && (r.add !== "run" || !frozen?.bars[r.name])) continue;
     const bars = ([0, 1] as const).map((h) => barsFor(r, how, frozen ? 1 : ((1 - h) as 0 | 1)));

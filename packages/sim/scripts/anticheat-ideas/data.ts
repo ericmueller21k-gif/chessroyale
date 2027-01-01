@@ -320,22 +320,34 @@ async function batch(): Promise<void> {
   process.exit(0);
 }
 
-/** An unzipped artifact's players, into the cache as `games` and `run` leave theirs. */
+/**
+ * An unzipped artifact's players, into the cache as `games` and `run` leave theirs. Every shard takes the same players first (one order by
+ * name), so a busy player comes from several, at different times of the month: their games are put together, oldest first, at the speed
+ * they have most of.
+ */
 function open(dir: string): void {
   const have = new Set(readFileSync(DIR + "sides.jsonl", "utf8").split("\n").filter(Boolean).map((l) => (JSON.parse(l) as Side).key));
-  let players = 0;
-  let sides = 0;
+  type Got = Side & { set: string; plies: Judged[] };
+  const by = new Map<string, Map<string, Got>>();
   for (const f of sealedFiles(dir, "part-"))
-    for (const l of unseal(f, DIR + "key.pem")) {
-      const g = JSON.parse(l) as (Side & { plies: Judged[] })[];
-      if (have.has(g[0]!.key)) continue;
-      have.add(g[0]!.key);
-      players++;
-      sides += g.length;
-      appendFileSync(DIR + "sides.jsonl", g.map(({ plies: _p, ...x }) => JSON.stringify(x)).join("\n") + "\n");
-      appendFileSync(DIR + "judged-99.jsonl", g.map((x) => JSON.stringify({ key: x.key, g: x.g, plies: x.plies })).join("\n") + "\n");
-    }
-  console.log(`${players} players and ${sides} sides added`);
+    for (const l of unseal(f, DIR + "key.pem"))
+      for (const x of JSON.parse(l) as Got[]) {
+        if (have.has(x.key)) continue;
+        const m = by.get(x.key) ?? new Map<string, Got>();
+        by.set(x.key, m.set(x.g, x));
+      }
+  let sides = 0;
+  for (const m of by.values()) {
+    const all = [...m.values()];
+    const of = (sp: string | null) => all.filter((x) => speedOf(x.tc) === sp);
+    const most = all.map((x) => speedOf(x.tc)).sort((a, b) => of(b).length - of(a).length)[0]!;
+    const g = of(most).sort((a, b) => a.at - b.at);
+    const set = g.some((x) => x.set === "I") ? "I" : "R";
+    sides += g.length;
+    appendFileSync(DIR + "sides.jsonl", g.map(({ plies: _p, ...x }, n) => JSON.stringify({ ...x, n, set })).join("\n") + "\n");
+    appendFileSync(DIR + "judged-99.jsonl", g.map((x) => JSON.stringify({ key: x.key, g: x.g, plies: x.plies })).join("\n") + "\n");
+  }
+  console.log(`${by.size} players and ${sides} sides added`);
 }
 
 const [mode, a, b] = process.argv.slice(2);
