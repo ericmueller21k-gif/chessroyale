@@ -5,6 +5,7 @@
  *   npx tsx packages/sim/scripts/anticheat-edge/plain-edge.ts <work dir>
  */
 import { readFileSync } from "node:fs";
+import { mulberry32 } from "@chessroyale/core";
 import { PLAIN, ownQuickest, plainAnswers, plainEvidence, plainKind, plainStep } from "../../../anticheat/src/plain-answers.ts";
 import type { DuelMove } from "@chessroyale/anticheat";
 import { toUci } from "../anticheat-real/judge.ts";
@@ -56,3 +57,13 @@ for (const kind of [...new Set(people.map((p) => p.kind)), "everybody"]) {
   const e = people.filter((p) => kind === "everybody" || p.kind === kind).map(withPremoves).filter((x): x is number => x !== null);
   console.log(`| ${kind} | ${e.length} | ${[1, 2, 3].map((b) => e.filter((x) => x > b).length).join(" / ")}, ${Math.max(...e).toFixed(1)} |`);
 }
+// What the rule costs: the same people passing a share of their moves along by hand (ASSUMED: 4 s in the middle, spread 0.35 in logs, every move asked about, no premove then).
+const byHand = (p: (typeof people)[number], share: number, rnd: () => number): (typeof people)[number] => ({ ...p, games: p.games.slice(0, 30).map((g) => ({ ...g, moves: g.moves.map((m) => (rnd() < share ? { ...m, thinkMs: 4000 * Math.exp(0.35 * Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd())) } : m)) })) });
+console.log("\nBy hand (made-up times), over 3: the Reader as it is / with premoves counted, of the people it reads");
+for (const kind of ["premove", "everybody"])
+  for (const share of [1, 0.5, 0.25]) {
+    const rnd = mulberry32(11);
+    const v = people.filter((p) => kind === "everybody" || p.kind === kind).map((p) => byHand(p, share, rnd));
+    const a = v.map((p) => ev(p, 0, 30)).filter((x): x is number => x !== null), b = v.map(withPremoves).filter((x): x is number => x !== null);
+    console.log(`| ${kind}, ${share * 100}% of moves | ${a.filter((x) => x > 3).length} of ${a.length} | ${b.filter((x) => x > 3).length} of ${b.length} |`);
+  }
