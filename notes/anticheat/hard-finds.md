@@ -63,4 +63,4 @@ Memorized engine moves planted past move 10 in every game, 25 games, honest peop
 ## How it was done
 Lichess's open database, September 2025 (CC0), only games with Lichess's evaluations, names outside every earlier run and the ideas lane's list. Maia's chances alone are nearly right: where she says 2 to 5%, people find it 5% of the time; where she says 10 to 15%, 15%.
 What our live check already stores of a move does almost as well as everything we tried (33% to 35%, 1 honest person over in place of 0): no new data needed.
-Allowing for a lasting difference between honest people costs catch (20% users at 25 games, 54% to 33%) and is what keeps honest people from drifting over the bar in long careers.
+**The allowance for a lasting difference isn't shown to help.** Over 50 games, without it, the same 3 honest people are over at a bar of about 5, and 20% users are found about 78% of the time against 72% with it. What it does is keep the number meaning what it says: at 20 to 1, 3 honest people are ever over with it, 7 without.
