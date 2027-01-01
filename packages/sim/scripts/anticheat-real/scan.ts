@@ -115,6 +115,9 @@ function* frames(buf: Buffer, at: number, until = Infinity): Generator<string> {
 const MOVE =
   /\d+\.(?:\.\.)? (\S+?)[?!]* \{ (?:\[%eval ([^\]]+)\] )?\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\] \}/g;
 
+/** A copy that holds only itself: a piece cut from a longer string keeps the whole of it in memory (here a frame's text, about 35 MB a game kept). */
+const own = (s: string): string => Buffer.from(s, "utf8").toString("utf8");
+
 interface PlayerStat {
   games: number;
   evalGames: number;
@@ -125,6 +128,8 @@ interface PlayerStat {
   first: number;
   last: number;
 }
+
+export type Keep = (name: string, title: string, seen: number) => boolean;
 
 /** A PGN reader fed text piece by piece: headers, then the move line closes a game. */
 export class Reader {
@@ -138,11 +143,14 @@ export class Reader {
   /**
    * `out` gets each kept game and its place among the range's kept games (0, 1, …; the scale run finds a game by its range and place).
    * `bullet11`: keep HunChess's 1+1 too (Lichess's 60+1, faster than speedOf reads), as "bullet".
+   * `keep`: whose games are kept (the sampled eighth and the titled, unless another sample is asked for), asked with the game's place
+   * among all the range's games at our clocks, which `out` gets too: the same number whoever is kept.
    */
   constructor(
-    private out: (r: GameRec, at: number) => void,
+    private out: (r: GameRec, at: number, seen: number) => void,
     skipFirst: boolean,
     private bullet11 = false,
+    private keep: Keep = (name, title) => sampled(name) || !!title,
   ) {
     this.started = !skipFirst;
   }
@@ -185,13 +193,13 @@ export class Reader {
     if (!speed) return;
     this.seen++;
     this.bySpeed[speed]++;
-    const wt = h.WhiteTitle ?? "";
-    const bt = h.BlackTitle ?? "";
+    const wt = own(h.WhiteTitle ?? "");
+    const bt = own(h.BlackTitle ?? "");
     if (wt === "BOT" || bt === "BOT") return;
-    const w = h.White!;
-    const b = h.Black!;
-    const keepW = sampled(w) || !!wt;
-    const keepB = sampled(b) || !!bt;
+    const w = own(h.White!);
+    const b = own(h.Black!);
+    const keepW = this.keep(w, wt, this.seen - 1);
+    const keepB = this.keep(b, bt, this.seen - 1);
     if (!keepW && !keepB) return;
     const welo = Number(h.WhiteElo);
     const belo = Number(h.BlackElo);
@@ -221,12 +229,12 @@ export class Reader {
     const ts = Math.round(
       Date.parse(`${d}T${h.UTCTime ?? "00:00:00"}Z`) / 1000,
     );
-    const id = (h.Site ?? "").slice(-8);
+    const id = own((h.Site ?? "").slice(-8));
     this.kept++;
     this.out([
       id,
       ts,
-      h.TimeControl!,
+      own(h.TimeControl!),
       w,
       b,
       welo,
@@ -234,11 +242,11 @@ export class Reader {
       wt,
       bt,
       res,
-      h.Termination ?? "",
+      own(h.Termination ?? ""),
       san.join(" "),
       clk,
       anyEval ? ev : null,
-    ], this.kept - 1);
+    ], this.kept - 1, this.seen - 1);
     for (const [name, keep, r, t] of [
       [w, keepW, welo, wt],
       [b, keepB, belo, bt],
@@ -276,7 +284,7 @@ export class Reader {
  * Range `i` of the month's file (CHUNK bytes, read past its end to finish its last game) through a Reader: every kept game to `out`, in
  * order. `tmp`: where the range's bytes wait while read (deleted after). Returns the reader (its counts and players).
  */
-export async function chunkGames(i: number, size: number, tmp: string, out: (r: GameRec, at: number) => void, bullet11 = false): Promise<Reader> {
+export async function chunkGames(i: number, size: number, tmp: string, out: (r: GameRec, at: number, seen: number) => void, bullet11 = false, keep?: Keep): Promise<Reader> {
   const from = i * CHUNK;
   const to = Math.min(size, from + CHUNK + MARGIN);
   const last = from + CHUNK >= size;
@@ -285,7 +293,7 @@ export async function chunkGames(i: number, size: number, tmp: string, out: (r: 
   unlinkSync(tmp);
   const f0 = nextFrame(buf, 0);
   if (f0 < 0 || f0 >= CHUNK) throw new Error(`chunk ${i}: no frame in range`);
-  const reader = new Reader(out, i !== 0, bullet11);
+  const reader = new Reader(out, i !== 0, bullet11, keep);
   // The range's frames: those whose head is inside it.
   let at = f0;
   let n = 0;

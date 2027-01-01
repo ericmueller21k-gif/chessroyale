@@ -14,23 +14,13 @@ import { availableParallelism } from "node:os";
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelLevel, duelMoveOdds, duelOdds, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
 import { rndOf } from "./release-options.ts";
-import { ENGINES, gapsSeen, people, type Engine, type Person, type PersonGame } from "./spikes-people.ts";
+import { ENGINES, gapsSeen, none, people, spike, type Engine, type Person, type PersonGame, type Plan } from "./spikes-people.ts";
 
 const d = FAIRPLAY.duel;
 const OUT = process.env.OUT ?? "spikes-out";
 const DRAWS = Number(process.env.DRAWS ?? 4);
 const SHARES = Number(process.env.SHARES ?? 16);
 
-/** Which of a game's own moves (by `at`) are the engine's. */
-type Plan = (g: PersonGame, rnd: () => number) => (at: number, i: number) => boolean;
-const none = () => false;
-export const spike = (share: number, least = 2, most = 8, from: (g: PersonGame) => number = (g) => g.from, to: (g: PersonGame) => number = (g) => g.to): Plan => (g, rnd) => {
-  if (rnd() >= share) return none;
-  const length = least + Math.floor(rnd() * (most - least + 1));
-  const last = Math.max(from(g), to(g) - length + 1);
-  const at = from(g) + Math.floor(rnd() * (last - from(g) + 1));
-  return (x) => x >= at && x < at + length;
-};
 /** The own move that is a game's ninth readable one: a run from there on can't be taken for a learned opening by version 1's own cut. */
 const ninth = (g: PersonGame) => g.spots[d.odds.late.after]?.at ?? g.to;
 export const KINDS: [string, Plan][] = [

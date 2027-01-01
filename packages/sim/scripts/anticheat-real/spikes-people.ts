@@ -17,6 +17,9 @@ type Score = [string, number, ...unknown[]];
 /** One own move that version 1 can read: `at` counts the player's own moves from the game's first (0), read or not. */
 export interface Spot {
   at: number;
+  ply: number;
+  /** Any move read in its place (`more`: scores our judge gave later). Null: our judge has no score for it. */
+  play: (move: string, more?: readonly Score[]) => DuelMove | null;
   own: DuelMove;
   /** Our judge's own first choice here: what somebody who learned the opening at home would play. */
   learned: DuelMove;
@@ -65,7 +68,9 @@ function spot(x: Ply, asked: AskedGame | undefined): Spot | null {
   const likely = x.maia.filter(([mv]) => list.some((z) => z[0] === mv));
   const all = likely.reduce((t, y) => t + y[1], 0);
   const person = (u: number) => { let t = u * all; return play((likely.find((y) => (t -= y[1]) <= 0) ?? [move])[0]); };
-  return { at: x.ply >> 1, person, own: play(move), learned: play(list[0]![0]), best };
+  const any: Spot["play"] = (mv, more = []) => (list.some((z) => z[0] === mv) ? play(mv) : more.some((z) => z[0] === mv) ? { ...play(mv), ...placed(mv, more) } : null);
+  const placed = (mv: string, more: readonly Score[]) => { const { rank, loss, place, ties, bestExp, gap } = kept(x.ply, mv, [...list, ...more.filter((y) => !list.some((z) => z[0] === y[0]))], x.maia!, legal); return { rank, loss, place, ties, bestExp, gap }; };
+  return { at: x.ply >> 1, ply: x.ply, play: any, person, own: play(move), learned: play(list[0]![0]), best };
 }
 function gameOf(n: number, plies: readonly Ply[], asked: AskedGame | undefined): PersonGame {
   const v = [...plies].sort((a, b) => a.ply - b.ply);
@@ -119,3 +124,14 @@ export function people(dir = process.env.FILES!, key = process.env.KEY!): Person
   return out;
 }
 export const gapsSeen = () => gaps;
+
+/** Which of a game's own moves (by `at`) are the engine's. */
+export type Plan = (g: PersonGame, rnd: () => number) => (at: number, i: number) => boolean;
+export const none = () => false;
+export const spike = (share: number, least = 2, most = 8, from: (g: PersonGame) => number = (g) => g.from, to: (g: PersonGame) => number = (g) => g.to): Plan => (g, rnd) => {
+  if (rnd() >= share) return none;
+  const length = least + Math.floor(rnd() * (most - least + 1));
+  const last = Math.max(from(g), to(g) - length + 1);
+  const at = from(g) + Math.floor(rnd() * (last - from(g) + 1));
+  return (x) => x >= at && x < at + length;
+};
