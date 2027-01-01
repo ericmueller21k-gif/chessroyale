@@ -1,10 +1,11 @@
 /**
  * levels.ts's question on real people: do real 1400s and real 2200s choose the moves Maia says they do, well enough to tell them apart, and
  * does it hold when they move within PACE seconds? Moves from public games, a few a person: `slow` (blitz and rapid, over 60 s left, 5 s or
- * more spent) and `fast` (one-minute games, 15 s or more left, PACE seconds or less spent, the rating a bullet one). For each: the log of
+ * more spent) and `fast` (one-minute games, 15 s or more left, PACE seconds or less spent, the rating a bullet one), and `quick` (blitz and rapid, over 60 s left, PACE seconds or less spent: moves too
+ * quick to pass through an engine by hand, in the games people play anyway). For each: the log of
  * Maia LOW's chance of the move over Maia HIGH's.
  *
- *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-beyond/picks.ts run <slow|fast> <positions a group> | read
+ *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-beyond/picks.ts run <slow|fast|quick> <positions a group> | read
  */
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,6 +28,8 @@ async function run(): Promise<void> {
   mkdirSync(DIR, { recursive: true });
   const fast = pace === "fast";
   const got: Record<number, { who: number; fen: string; move: string; h: number }[]> = { [LOW]: [], [HIGH]: [] };
+  /** Games of each rating, and their moves of this kind. */
+  const seen: Record<number, [number, number]> = { [LOW]: [0, 0], [HIGH]: [0, 0] };
   const tmp = tmpdir() + `/beyond-picks-${pace}.zst`;
   const first = Number(process.env.RANGE ?? (fast ? 90 : 140));
   for (let c = first; c < first + Number(process.env.RANGES ?? 1); c++) await chunkGames(c, fileSize(), tmp, (g) => {
@@ -40,7 +43,11 @@ async function run(): Promise<void> {
       for (let p = 16 + side; p < clk.length; p += 2) {
         const left = clk[p - 2]!;
         const spent = left - clk[p]! + inc;
-        if (fast ? left >= 15 && spent <= PACE : left > 60 && spent >= 5) plies.push(p);
+        if (fast ? left >= 15 && spent <= PACE : left > 60 && (pace === "quick" ? spent <= PACE : spent >= 5)) plies.push(p);
+      }
+      if (!fast) {
+        seen[level]![0]++;
+        seen[level]![1] += plies.length;
       }
       if (plies.length < 3) continue;
       const moves = toUci(g[11].split(" "));
@@ -75,7 +82,7 @@ async function run(): Promise<void> {
     out[level] = rows;
   }
   writeFileSync(DIR + `picks-${LOW}-${HIGH}-${pace}${process.env.TAG ?? ""}.json`, JSON.stringify(out));
-  console.log(`${pace}: ${LOW}: ${out[LOW]!.length} of ${got[LOW]!.length}, ${HIGH}: ${out[HIGH]!.length} of ${got[HIGH]!.length}`);
+  console.log(`${pace}: ${LOW}: ${out[LOW]!.length} of ${got[LOW]!.length}, ${HIGH}: ${out[HIGH]!.length} of ${got[HIGH]!.length}; such moves a game: ${[LOW, HIGH].map((l) => (seen[l]![1] / Math.max(1, seen[l]![0])).toFixed(1)).join(" and ")}`);
   process.exit(0);
 }
 

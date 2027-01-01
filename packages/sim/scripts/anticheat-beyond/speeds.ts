@@ -170,6 +170,11 @@ function read(): void {
       const beyond = Math.sqrt(Math.max(0, sd(o) ** 2 - luck ** 2));
       const at = [300, 400, 500, 600].map((d) => `${d}+: ${((1000 * o.filter((x) => x >= d).length) / o.length).toFixed(1)} (${o.filter((x) => x >= d).length} clean, ${marked.filter((x) => x >= d).length} marked)`);
       console.log(`${slow} over ${fast}, ${each} each: ${clean.length} clean, ${marked.length} marked; spread ${sd(o).toFixed(0)} (beyond luck ${beyond.toFixed(0)}), 99th / 99.9th percentile ${quantile(o, 0.99).toFixed(0)} / ${quantile(o, 0.999).toFixed(0)}; per 1,000 clean ${at.join(", ")}`);
+      // (The other way round: what a point of slow strength says for the fast one; look.ts's SLOPE and STRAY.)
+      const [ms, mf] = [mean(clean.map((x) => x.s)), mean(clean.map((x) => x.f))];
+      const back = clean.reduce((q, x) => q + (x.s - ms) * (x.f - mf), 0) / clean.reduce((q, x) => q + (x.s - ms) ** 2, 0);
+      const strong = clean.filter((x) => x.s >= 2100);
+      console.log(`   ${fast} from ${slow}: ${back.toFixed(2)} a point, spread ${sd(clean.map((x) => x.f - mf - back * (x.s - ms))).toFixed(0)}; at 2100 and over ${strong.length} people, spread ${strong.length > 20 ? sd(strong.map((x) => x.f - mf - back * (x.s - ms))).toFixed(0) : "?"}`);
       // The actor: a stronger person's slow games, a weaker one's fast ones. The bar: 1 honest person in 1,000.
       const bar = quantile(o, 0.999);
       const near = (r: number, key: "s" | "f") => clean.filter((x) => Math.abs(x[key] - r) <= 60);

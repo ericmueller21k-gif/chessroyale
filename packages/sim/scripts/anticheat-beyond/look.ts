@@ -11,8 +11,8 @@ import { mulberry32 } from "@chessroyale/core";
 
 /** From speeds.ts read, "blitz over bullet, 20 each": how far people stray from what their other speed says, beyond luck. */
 const STRAY = Number(process.env.STRAY ?? 135);
-/** Points of bullet strength a point of blitz strength carries (the line's slope the other way round). */
-const SLOPE = Number(process.env.SLOPE ?? 0.9);
+/** Points of bullet strength a point of blitz strength carries (speeds.ts read, "bullet from blitz"). */
+const SLOPE = Number(process.env.SLOPE ?? 1.06);
 const N = 40_000;
 const rnd = mulberry32(3);
 const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-12, rnd()))) * Math.cos(2 * Math.PI * rnd());
