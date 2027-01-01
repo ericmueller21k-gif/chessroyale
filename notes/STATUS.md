@@ -17,6 +17,17 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 01:32Z.** Main 4433d5c13 (#1996 live, pages look ok). Pause at 02:40Z / 02:57Z as scheduled (two scheduled messages).
+  - Eric (01:21Z): odd openings followed by engine play deserve a look more than memorized ones. Ideas helper session_01JuCWRsQqeitAY9iJ8E9GAB is measuring it (1 v 1, logged only if it helps). Today: first 4 moves a side never count; 1 v 1 theory never counts; 50 v 50 leaves out only the first 4.
+  - Opened: #2003 the 50 v 50 limit (0ece96ebc), #2004 the Control Room's guard (78be1dc1b), both full-e2e, reviewers SHIP.
+  - #2001: one real failure (pt-BR "Muito bem!" 2 px too wide): session_01JuCWRuX9y94Jch2Hf1tMWt rewords to "Boa!" and pushes.
+  - Waiting on green: #1995, #1997, #2000, #2002 (then the link to Eric).
+  - Reviewers started: judges session_01JuCWRuN23Er7GRf3rRc2ox; room record's watch (6354bbae0) session_01JuCWRuHGYcX3q13VUKkrSU; real people session_01JuCWRsnyfTRwbwxjM1JLQ5.
+  - Control Room player tools: fixes 1 to 9 asked of session_01JuCWRvnfejwFLtatpKUX5z. Contact form: session_01JuCWRsY8TEHRznCmRthSDn merges main and pushes its nine fixes, then its reviewer's last look.
+  - Judges helper: next the exact re-run on our own host before a strike, then 2 re-scored moves a side in 1 v 1. The engine host needs 2 vCPU before 1,000 daily players: ask Eric before opening.
+  - Helper B builds one pricing change for both new readings (claude/anticheat-prices), logged only. 1 v 1 goes with "move after", guard 4, one-game bar 9.
+  - Before launch: a full-length 50 v 50 with 100 real people may pass the lobby's 2 MB save limit (estimate, crowd helper).
+  - Climb clips with real runs sent to Eric (fe8e6fcc6); waits for his yes and the confirmed runs.
 
 - **Jan 01 01:09Z.** ACTOR first findings (anticheat/actor.md): "strong but not perfect" from an engine's list stands out in about 5 games, today's check sees almost none; a human-like engine on every move can't be told from a real 2200. Eric: tell him plainly. Its runner batch waits for J4's and people's. Guard fixed: claude/control-lock 78be1dc1bc4dc2d44f4bf2c89d9339da38db4cc1 → reviewer session_01JuCWRrZF91g8vSeZuXe73H's last look → PR (pr-body-control-lock.md, full-e2e). Frame permission patch comes by message (for part 3). Decoy done (decoy.md), its one file goes to J1; helper C stopped. Ideas: only refit+move after with guard 4, bar 9, after duel's second July run; base on main after #1995.
 
