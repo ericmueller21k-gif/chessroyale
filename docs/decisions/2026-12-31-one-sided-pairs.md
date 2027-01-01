@@ -6,6 +6,7 @@ Ranked 1 v 1 limits what two accounts can move between them in a day, but nothin
   standard deviations above what their ratings said.
 - **Shown only:** no case, no level, nothing stored. It is worked out from the stored games when the tab opens.
 - **Why 70%:** a coach who lets a pupil win some games was listed up to 97% of the time without it.
+- **One pair at a time:** ten accounts that each lose 14 games to one player show no pair. Next: one account that gains from many.
 - **No rule for losing on purpose or second accounts yet:** throwing placements costs rank (`reports/ranked-1v1.md`), and new accounts already meet new accounts first.
 
 Numbers: `reports/one-sided-pairs.md`. Settings: `FAIRPLAY.duel.pairs`.

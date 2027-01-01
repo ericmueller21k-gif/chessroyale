@@ -15,7 +15,7 @@
  *     no points: it lowers the placed rank through the hidden rating; RANK_PROTECTION.placementLoss at even, less against a stronger
  *     player, so losing placements to a strong partner can't be farmed). 50 v 50: a result is the average of one pair per opponent, so the banned
  *     player cost each player behind them one pair: ceil(the result's lost points ÷ its opponents), never to the banned player's own
- *     party, nor to an account that shared a device with them then (never measured against them). Each row is one player, one match and one banned player, paid once, so two banned players
+ *     party, nor to an account that shared a device with them then (`rp_apart` on its result: never measured against them). Each row is one player, one match and one banned player, paid once, so two banned players
  *     in one match each give back their own share, and a second ban decision or a retry pays nothing more. Not to a banned opponent,
  *     nor, in 1 v 1, for a game they played while in the silent pool after their row's record was taken (a 1 v 1 release puts their 1 v 1
  *     rank back to that record, and a ban means they're a cheater too; a game before it is paid: the delta 3 review's R1). 50 v 50 pays
@@ -30,7 +30,7 @@
  *   - **The notice:** the player's next visit, once (`pointsBackNotice`, with the profile; `pointsBackSeen`).
  * PAUSE_POINTS_BACK rests the paying (index.ts, admin.ts).
  */
-import { CROWD_SHARED_DEVICE, GLICKO_Q, RANK_PROTECTION, RANKED_1V1 } from "@chessroyale/core";
+import { GLICKO_Q, RANK_PROTECTION, RANKED_1V1 } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
 
@@ -57,20 +57,11 @@ const honest = (who: string) =>
   `EXISTS (SELECT 1 FROM users WHERE id = ${who}) AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = ${who} AND c.status = 'banned')`;
 
 /**
- * SQL: the 50 v 50 result `r` is an account's that shared a device with `who` when it was played (CROWD_SHARED_DEVICE, `days` in ms; mode-ranks.ts
- * sharedDeviceAccounts), so the two weren't measured against each other. Only a result from since that rule (`rp_stayed`, kept from the
- * same day): before it they were.
- */
-const sharedThen = (r: string, who: string, days: string) =>
-  `(${r}.rp_stayed IS NOT NULL AND EXISTS (SELECT 1 FROM fairplay_devices x JOIN fairplay_devices y ON y.device = x.device
-     WHERE x.user_id = ${who} AND y.user_id = ${r}.user_id AND MAX(x.first_seen, y.first_seen) <= ${r}.played_at AND MIN(x.last_seen, y.last_seen) > ${r}.played_at - ${days}))`;
-
-/**
  * The statements that list what a banned player's opponents lost to them (INSERT OR IGNORE: a row already listed stays as it is), for
  * the ban's own write and the schedule's re-listing. 1 v 1: each game where the other side's stored points are below 0, or a placement
  * game they lost (no points, fewer than RANKED_1V1.placements.games before it: `pre`), for core placementBack of its odds; never one the
  * opponent played in the silent pool (`pooledThen`). 50 v 50: each result of the same match (its lobby code, within
- * RANK_PROTECTION.crowdMatchMs of theirs) outside their party, on no device of theirs (`sharedThen`), that finished behind them and moved its player's rank points down: the
+ * RANK_PROTECTION.crowdMatchMs of theirs) outside their party, not kept out of the result by a device the two shared (`rp_apart`, written with it), that finished behind them and moved its player's rank points down: the
  * pair's share, ceil(−rp ÷ opponents), pooled then or not (no release gives crowd points back). A tie in place is left out (half the
  * place part either way: the pair is near even). Not Squads yet: its victims get nothing until this lists Squads (a named follow-up).
  */
@@ -105,12 +96,11 @@ export function listOwed(cheater: string, now: number): Stmt[] {
        FROM results c JOIN results r ON r.lobby = c.lobby AND r.rp IS NOT NULL AND r.played_at BETWEEN c.played_at - ?3 AND c.played_at + ?3
        WHERE c.user_id = ?1 AND c.mode = 'crowd' AND c.online = 1 AND c.lobby IS NOT NULL
          AND r.mode = 'crowd' AND r.online = 1 AND r.user_id != ?1 AND r.rp < 0 AND r.rp_opponents > 0 AND r.placement > c.placement
-         AND (c.rp_party IS NULL OR r.rp_party IS NOT c.rp_party) AND NOT ${sharedThen("r", "?1", "?4")}
+         AND (c.rp_party IS NULL OR r.rp_party IS NOT c.rp_party) AND NOT EXISTS (SELECT 1 FROM json_each(r.rp_apart) WHERE value = ?1)
          AND ${honest("r.user_id")}`,
       cheater,
       now,
       RANK_PROTECTION.crowdMatchMs,
-      CROWD_SHARED_DEVICE.days * 24 * HOUR,
     ),
   ];
 }

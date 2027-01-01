@@ -111,7 +111,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   below 0, the ladder's real change since the Wood floor is in the points; and a placement game they lost, `pre`'s games below the
   placements, for core `placementBack`: 2 × `placementLoss` (100) × the loser's expected score from `pre`, at most 100, so 100 at even
   and about 2 against a player 800 stronger: losing placements to a strong partner can't be farmed), and 50 v 50's results of the same match (its lobby code, within `crowdMatchMs`) outside the
-  banned player's party (`rp_party`), and not from an account that shared a device with them then (Jan 1, `sharedThen`), that finished behind them with `rp` below 0, for the pair's share, ceil(−`rp` ÷ `rp_opponents`);
+  banned player's party (`rp_party`), and not from an account a shared device kept out of the match with them (Jan 1, `results.rp_apart`, written with the result), that finished behind them with `rp` below 0, for the pair's share, ceil(−`rp` ÷ `rp_opponents`);
   not Squads yet (a named follow-up: open items). Not a banned opponent, nor a 1 v 1 game they played in the silent pool after its row's
   record was taken (after `MAX(since, snap_at)`, the bound a release undoes from), or one with an `undone` event: a 1 v 1 release puts
   their 1 v 1 rank back to that record. 50 v 50 pays a player pooled then as anyone: no release puts crowd

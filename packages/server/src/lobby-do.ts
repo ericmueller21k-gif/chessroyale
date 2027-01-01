@@ -16,7 +16,7 @@ import { liveHub } from "./live-hub.ts";
 import { countRecluseNoResult, serverAllMovesAt, serverJudgeAt, serverRecheck, warmEngine } from "./engine.ts";
 import { serveNodes } from "./judges.ts";
 import { queueReplay, type JudgeReplay } from "./judge-replays.ts";
-import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SNOWMAN_MATCH, XP, battleCounts, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
+import { CAPACITY, CHAT_MOD, DEFAULT_SETTINGS, JUDGES, MATCH_SAVE, RECLUSE_ONLINE, SANTA_MATCH, SNOWMAN_MATCH, XP, battleCounts, crowdApart, emptyStats, gameEtchings, isTowerItem, towerPool, withResult, type ItemLook } from "@chessroyale/core";
 import type { ChatBlock } from "@chessroyale/chess";
 import { chatBlock } from "./chat-mod.ts";
 import { BANNED_MESSAGE, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes } from "./fairplay.ts";
@@ -1344,6 +1344,8 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   // for a judge whose job went unchecked (unauditedFor).
   const entrants = c.modeRanks && c.mode === "crowd" && crowdRankedLobby(rec) && !rec.unvouched && !unauditedFor(rec, p.playerId) && rec.modes?.[p.playerId] ? crowdEntrantsOf(rec) : null;
   const me = entrants?.find((e) => e.id === p.playerId);
+  // (Who a shared device kept out of their field, as accounts: kept on the result for Rank Protection.)
+  const apart = entrants && me ? crowdApart(me, entrants).flatMap((id) => rec.accounts?.[id] ?? []) : [];
   // (A rank that still can't be written once the result is lenient (failing past MATCH_SAVE.strictMinutes): logged and counted, and the
   // result row goes in alone, rp null, so the player keeps their result. No double count: a landed rank write put its result row in
   // the same batch, and the plain insert then writes nothing. The review of #1111, S1.)
@@ -1351,7 +1353,7 @@ export async function writeResult(c: SaveContext, rec: LobbyRecord, p: PendingRe
   const etch = lobbyEtch(rec, p);
   const ranked =
     entrants && me
-      ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, leave: me.left, penalties: c.penalties !== false, held, ...(etch ? { etch } : {}) }).then(() => true), false)
+      ? await soft("modeRank", recordCrowdResult(c.sql, p.userId, row, p.at, since, { playerId: p.playerId, entrants, apart, leave: me.left, penalties: c.penalties !== false, held, ...(etch ? { etch } : {}) }).then(() => true), false)
       : false;
   if (!ranked) await recordResult(c.sql, p.userId, row, p.at, { since }, undefined, etch);
   // Fair play's boss results guard (fairplay-bosses.ts): a boss battle's result, who hosted him and whether his moves were checked.

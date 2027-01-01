@@ -104,6 +104,8 @@ export const modeSeatOf = (r: ModeRecord): ModeSeat => ({ rating: Math.round(r.r
 export interface CrowdRankWork {
   playerId: string;
   entrants: readonly CrowdEntrant[];
+  /** The accounts a shared device kept out of their field (core crowdApart; left out: none), kept on a result that lost points. */
+  apart?: readonly string[];
   /** Left mid-match: LEAVES.leaveRp more and a mark (unless `penalties` is off: PAUSE_LEAVE_PENALTIES). */
   leave: boolean;
   penalties: boolean;
@@ -124,6 +126,8 @@ export interface ModeRankWork {
   held: boolean;
   /** Their matchmade party in the lobby (a 50 v 50's, kept on the result for Rank Protection; null or left out: none). */
   party?: string | null;
+  /** The accounts a shared device kept out of their 50 v 50 field (CrowdRankWork.apart). */
+  apart?: readonly string[];
   /** Scoresheets' counts (Dec 17), written with the result row (accounts.ts recordResult). */
   etch?: ResultEtch;
 }
@@ -244,6 +248,7 @@ export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { l
       held: work.held,
       // (Their matchmade party in this lobby, kept on the result: Rank Protection never pays a banned player's own party.)
       party: work.entrants.find((e) => e.id === work.playerId)?.party ?? null,
+      ...(work.apart?.length ? { apart: work.apart } : {}),
       ...(work.etch ? { etch: work.etch } : {}),
     },
     tries,
@@ -287,7 +292,7 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
     const { next, change, fee } = withLeaveFee(mode, fresh.record, done, leaving);
     const write = rankWrite(mode, userId, key, next, fresh.record, `NOT ${RESULT_IN}`, userId, r.lobby, since);
     const pre = [write, ...(leaving ? [leaveMark(mode, userId, key, at, next.games, fee, IS_MINE, userId, key)] : [])];
-    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null, stayed: change.stayed ?? null }, work.etch);
+    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null, stayed: change.stayed ?? null, apart: (change.points ?? 0) < 0 ? (work.apart ?? null) : null }, work.etch);
     // In: this try's (or, its answer lost, an earlier one's: nothing more to do either way).
     if (await resultIn()) return { next, change };
     // (The account went meanwhile: nothing will go in.)

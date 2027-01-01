@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CROWD_SHARED_DEVICE, RANKED_1V1, RANK_PROTECTION, expectedScore, placementBack, rankedGame, ratingNow, type RankedRecord } from "@chessroyale/core";
+import { RANKED_1V1, RANK_PROTECTION, expectedScore, placementBack, rankedGame, ratingNow, type RankedRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, getUser, profile, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { caseDetail } from "../src/admin.ts";
@@ -437,22 +437,16 @@ describe("50 v 50: each result of the banned player's match outside their party 
     expect((await pointsBackNotice(sql, ann))?.modes).toEqual([{ mode: "crowd", points: Math.ceil(12 / 5) }]);
   });
 
-  it("never to an account that shared a device with them then (not each other's opponents: CROWD_SHARED_DEVICE); before that rule, or on a device one of them had left, the share", async () => {
-    const { sql, cheat, ann, bob, carl, dee, at, result } = await crowdSetup();
-    const DAY = 24 * 60 * MIN;
-    const played = (device: string, u: string, first: number, last: number) => sql.run("INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES (?, ?, ?, ?)", device, u, first, last);
-    for (const d of ["home", "later", "old"]) await played(d, cheat, at - 90 * DAY, at + DAY);
-    await played("home", ann, at - DAY, at + DAY);
-    await played("home", bob, at - DAY, at + DAY);
-    await played("later", carl, at + 1, at + DAY);
-    await played("old", dee, at - 80 * DAY, at - CROWD_SHARED_DEVICE.days * DAY);
+  it("never to an account a shared device kept out of the match with them (rp_apart, written with the result); one on a device of theirs that it didn't, the share", async () => {
+    const { sql, cheat, ann, bob, carl, at, result } = await crowdSetup();
+    for (const u of [cheat, ann, bob]) await sql.run("INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES ('home', ?, 0, ?)", u, at + MIN);
     await result(cheat, 2, null);
-    for (const u of [ann, bob, carl, dee]) await result(u, 30, -14, { opponents: 7 });
-    // (Bob's result is from before the rule: he was measured against them.)
-    await sql.run("UPDATE results SET rp_stayed = 7 WHERE user_id != ?", bob);
+    for (const u of [ann, bob, carl]) await result(u, 30, -14, { opponents: 7 });
+    await sql.run("UPDATE results SET rp_apart = json_array('another', ?) WHERE user_id = ?", cheat, ann);
+    await sql.run("UPDATE results SET rp_apart = json_array('another') WHERE user_id = ?", carl);
     await setCase(sql, cheat, "banned", ADMIN, "engine use", T0 + 60 * MIN);
     expect(await owed(sql, ann)).toEqual([]);
-    for (const u of [bob, carl, dee]) expect((await owed(sql, u)).map((r) => r.points)).toEqual([2]);
+    for (const u of [bob, carl]) expect((await owed(sql, u)).map((r) => r.points)).toEqual([2]);
   });
 
   it("never to the banned player's own party (never measured against them: the review of #1143, P2); another party behind them is paid", async () => {

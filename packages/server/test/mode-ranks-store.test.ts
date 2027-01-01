@@ -125,7 +125,7 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
     // (#1263's review, B1: the server's own rule, core crowdCounts over the entrants its results are written with.)
     const seat = { rating: 1600, rd: 80, lastAt: null };
     /** A 50 v 50 (`auto`: matchmade) with `people` seated (a matchmade party's members by its pass; `read`: their record kept), to its start. */
-    const lobbyWith = (people: { read: boolean; pass?: string }[], auto = true) => {
+    const lobbyWith = (people: { read: boolean; pass?: string; shares?: string[] }[], auto = true) => {
       let now = T0;
       const inbox = new Map<string, { t: string; ranked?: true }[]>();
       const send = (id: string, m: { t: string }) => inbox.set(id, [...(inbox.get(id) ?? []), m]);
@@ -134,7 +134,7 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
       for (const pass of new Set(people.flatMap((p) => p.pass ?? []))) core.reserveParty(people.filter((p) => p.pass === pass).length, pass, 50_000);
       people.forEach((p, i) => {
         core.connect(undefined, `P${i + 1}`, "phone", false, 1500, undefined, `u${i + 1}`, null, null, false, p.pass ? { pass: p.pass } : {});
-        if (p.read) core.keepModeSeat(`p${i + 1}`, seat);
+        if (p.read) core.keepModeSeat(`p${i + 1}`, { ...seat, ...(p.shares ? { shares: p.shares } : {}) });
       });
       if (!auto) core.message("p1", { t: "start" });
       for (let i = 0; i < 40 && core.record.phase === "lobby"; i++) {
@@ -153,6 +153,12 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
     // One real player outside the party: it counts for everyone in it.
     const one = lobbyWith([{ read: true, pass: "PASS" }, { read: true, pass: "PASS" }, { read: true }]);
     expect([one("p1"), one("p2"), one("p3")]).toEqual([true, true, true]);
+    // Each person's own answer (the review of Jan 1, F1): someone whose only others are their party and an account on their device, or two
+    // accounts each on a device of theirs, has nobody; nor does someone with no record. The others have each other.
+    const both = lobbyWith([{ read: true, pass: "PASS", shares: ["u3"] }, { read: true, pass: "PASS" }, { read: true, shares: ["u1"] }, { read: false }]);
+    expect(["p1", "p2", "p3", "p4"].map(both)).toEqual([undefined, true, true, undefined]);
+    const two = lobbyWith([{ read: true, shares: ["u2", "u3"] }, { read: true, shares: ["u1"] }, { read: true, shares: ["u1"] }]);
+    expect(["p1", "p2", "p3"].map(two)).toEqual([undefined, true, true]);
     // A private lobby never counts, whoever is in it.
     expect(lobbyWith([{ read: true }, { read: true }], false)("p1")).toBeUndefined();
   });
@@ -178,6 +184,24 @@ describe("while the lobby fills (Dec 30: the queue's word)", () => {
     expect([told("p1"), told("p2"), told("p3")]).toEqual([true, true, true]);
     core.leave("p3");
     expect([told("p1"), told("p2")]).toEqual([undefined, undefined]);
+  });
+
+  it("a record read tells only those whose own answer it changes", () => {
+    const seat = { rating: 1600, rd: 80, lastAt: null };
+    const sent: [string, true | undefined][] = [];
+    const core = new LobbyCore(newLobbyRecord("ABCDE", T0, { mode: "crowd" } as LobbyRecord["overrides"]), { now: () => T0, send: (id, m) => void (m.t === "lobby" && sent.push([id, (m as { ranked?: true }).ranked])) }, library, mulberry32(7), { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }) });
+    core.setAuto(T0 + 60_000);
+    const read = (i: number, shares?: string[]) => {
+      core.connect(undefined, `P${i}`, "phone", false, 1500, undefined, `u${i}`, null, null, false, {});
+      sent.length = 0;
+      core.keepModeSeat(`p${i}`, { ...seat, ...(shares ? { shares } : {}) });
+      return [...sent];
+    };
+    expect(read(1)).toEqual([]);
+    // (On one device with the first: still nobody for either.)
+    expect(read(2, ["u1"])).toEqual([]);
+    expect(read(3)).toEqual([["p1", true], ["p2", true], ["p3", true]]);
+    expect(read(4)).toEqual([["p4", true]]);
   });
 });
 

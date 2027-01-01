@@ -4,7 +4,7 @@ import type { PerMoveWindow } from "../src/match.ts";
 import { expectedScore, glickoUpdate, ladderRating, placeLadder, rankView } from "../src/ranked.ts";
 import { mulberry32 } from "../src/rng.ts";
 import {
-  crowdCounts,
+  crowdApart, crowdCounts,
   crowdField,
   crowdIsLast,
   crowdPairScore,
@@ -622,8 +622,19 @@ describe("mode ranks: one player's change, their own row fresh (the write)", () 
     }
     expect([...crowdRanks(lobby({}), NOW).values()].map((d) => d.change.opponents)).toEqual([2, 2, 2]);
     // (Only the two of them: nobody to compare with, as a party alone.)
-    expect(crowdCounts(lobby({ a: ["b"] }).slice(0, 2))).toBe(false);
-    expect(crowdRanks(lobby({ a: ["b"] }).slice(0, 2), NOW).size).toBe(0);
+    const two = lobby({ a: ["b"] }).slice(0, 2);
+    expect(two.map((e) => crowdCounts(e, two))).toEqual([false, false]);
+    expect(crowdRanks(two, NOW).size).toBe(0);
+    // Whom the device kept out, from both sides; never a party mate, who is out already.
+    expect(two.map((e) => crowdApart(e, two))).toEqual([["b"], ["a"]]);
+    const mates = two.map((e) => ({ ...e, party: "x" }));
+    expect(mates.map((e) => crowdApart(e, mates))).toEqual([[], []]);
+  });
+
+  it("50 v 50: whether it counts is each person's own answer: someone in a party with one and on a device with the other has nobody, and those two have each other", () => {
+    const all = [seat("a", 1, settled(1500), { party: "x", shares: ["c"] }), seat("b", 2, settled(1500), { party: "x" }), seat("c", 3, settled(1500)), seat("bot", 4, null)];
+    expect(all.map((e) => crowdCounts(e, all))).toEqual([false, true, true, false]);
+    expect([...crowdRanks(all, NOW).keys()]).toEqual(["b", "c"]);
   });
 
   it("50 v 50's daily limit: a gain against fewer than SMALL_CROWD.opponents is cut to what's left, a loss and a bigger match never; the hidden rating as ever", () => {

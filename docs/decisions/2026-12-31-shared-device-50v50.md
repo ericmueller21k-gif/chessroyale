@@ -11,5 +11,8 @@ don't: it's the rule parties already have. A match with other real people stays 
 - 30 days is the Weekly Cup's number for the same question.
 - If the two are the only real players, the match moves no rank, as with a party alone.
 - A device read that fails leaves nobody out.
-- Rank Protection follows it: when a player is banned, an account that shared a device with them then gets no points back for a 50 v 50 they
-  were both in, as their party doesn't, because it lost none to them. Matches from before this rule are paid as they were.
+- Each person is told for themselves whether the match counts. Someone in a party with one player and on a device with the only other has
+  nobody to be ranked against, while those two have each other.
+- Rank Protection follows it. A result that lost points keeps the accounts left out (`results.rp_apart`), and a ban pays nothing back for
+  those. The devices can't be read again then: they have changed.
+- Those accounts aren't in the data download, as fair play's device records aren't.

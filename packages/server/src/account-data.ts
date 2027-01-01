@@ -81,11 +81,11 @@ export interface AccountStore {
 const all = (sql: Sql, q: string, ...p: unknown[]) => sql.all<Record<string, unknown>>(q, ...p);
 const DAY = 86_400_000;
 
-/** A result's columns in the download (not `held`, which would say fair play is looking at the account). */
+/** A result's columns in the download (not `held`, which would say fair play is looking at the account; nor `rp_apart`, a device record of fair play's naming other accounts). */
 const RESULT_COLUMNS =
   "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed";
 /** A kept result's columns (every column but its id and account: a test pins the table's columns, so a new one is seen). */
-const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed";
+const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed, rp_apart";
 
 export const ACCOUNT_STORES: AccountStore[] = [
   {
@@ -136,13 +136,20 @@ export const ACCOUNT_STORES: AccountStore[] = [
     // Kept as nobody's, written again with new ids (an old id sits between its match's other rows, which keep the
     // lobby and the time), in no order: only the day, and nothing that could find the match (the lobby, the exact time, a solo
     // game's id) or the player (the rating, a 50 v 50's or Squads' rank points, a 50 v 50's opponents' counts and party), and no rank
-    // still to come (`rank_wait`).
+    // still to come (`rank_wait`). Another player's 50 v 50 result that names this account as one on a shared device (`rp_apart`) no
+    // longer does (Rank Protection's store, above, has listed what it owes first).
     erase: (u) => [
+      stmt(
+        `UPDATE results SET rp_apart = (SELECT NULLIF(json_group_array(value), '[]') FROM json_each(results.rp_apart) WHERE value <> ?1)
+         WHERE rp IS NOT NULL AND rp_apart IS NOT NULL AND lobby IN (SELECT lobby FROM results WHERE user_id = ?1 AND mode = 'crowd' AND lobby IS NOT NULL)
+           AND EXISTS (SELECT 1 FROM json_each(results.rp_apart) WHERE value = ?1)`,
+        u.id,
+      ),
       stmt(
         `INSERT INTO results (user_id, ${KEPT_RESULT})
          SELECT ?, mode, online, placement, players, team, team_won, avg_score, NULL, played_at - played_at % ${DAY}, brilliant, NULL,
            cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, NULL, ranked, held, NULL, abandoned,
-           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL, NULL, NULL, NULL, NULL
+           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL, NULL, NULL, NULL, NULL, NULL
          FROM results WHERE user_id = ? ORDER BY random()`,
         DELETED_ID,
         u.id,

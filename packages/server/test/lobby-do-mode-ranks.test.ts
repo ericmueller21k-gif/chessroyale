@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { CROWD_CUTS, CROWD_SHARED_DEVICE, MATCH_SAVE, MODE_RANKS_LIVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
-import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { accountDownload, deleteAccount } from "../src/account-data.ts";
+import { createGuest, ensureSchema, getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
+import { setCase } from "../src/fairplay.ts";
 import { crowdEntrantsOf, newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import { modeSeatOf } from "../src/mode-ranks.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -187,6 +189,47 @@ describe("writing a result with its rank", () => {
     await writeResult(F.c, F.rec, F.pending("p1", F.ann, 1));
     expect(await rankRow(F.sql, F.ann)).toEqual({ games: 1, wins: 1 });
     expect(await F.sql.all("SELECT COUNT(*) AS n FROM results")).toEqual([{ n: 2 }]);
+  });
+
+  /** Six placed players, first to last: the banned one to be, Dee, Eli, Flo, Cy, and Bo (on a device with the first as they took their seats). */
+  async function banned() {
+    const F = await finished();
+    const [dee, eli, flo, cy] = [await account(F.sql, "Dee", null), await account(F.sql, "Eli", null), await account(F.sql, "Flo", null), await account(F.sql, "Cy", null)];
+    const ids = [F.ann, dee, eli, flo, cy, F.bo];
+    const seat = { rating: 1500, rd: 80, lastAt: null };
+    Object.assign(F.rec, {
+      accounts: Object.fromEntries(ids.map((id, i) => [`p${i + 1}`, id])),
+      modes: Object.fromEntries(ids.map((_, i) => [`p${i + 1}`, i === 5 ? { ...seat, shares: [F.ann] } : seat])),
+      placements: Object.fromEntries(ids.map((_, i) => [`p${i + 1}`, i + 1])),
+      runner: { state: { players: ids.map((_, i) => ({ id: `p${i + 1}`, isBot: false, placement: i + 1, perMoveAt: [] })) } },
+    });
+    for (const id of ids) await F.sql.run("INSERT INTO ranked_modes (user_id, mode, rating, rd, games, wins, ladder, peak, last_at) VALUES (?, 'crowd', 1500, 80, 20, 2, 500, 500, 1)", id);
+    for (const [i, id] of ids.entries()) await writeResult(F.c, F.rec, F.pending(`p${i + 1}`, id, i + 1));
+    const apart = (id: string) => F.sql.first<{ rp: number; rp_opponents: number; rp_apart: string | null }>("SELECT rp, rp_opponents, rp_apart FROM results WHERE user_id = ?", id);
+    return { ...F, dee, cy, apart };
+  }
+
+  it("who a shared device kept out of your field is kept on a result that lost points; a ban then pays by that, whatever the devices say by now (the review of Jan 1, F2)", async () => {
+    const { sql, ann, bo, dee, cy, apart } = await banned();
+    expect(await apart(bo)).toMatchObject({ rp_opponents: 4, rp_apart: JSON.stringify([ann]) });
+    for (const id of [bo, cy]) expect((await apart(id))!.rp).toBeLessThan(0);
+    for (const id of [cy, dee]) expect(await apart(id)).toMatchObject({ rp_opponents: 5, rp_apart: null });
+    // (The one on a device with Bo gained: nothing kept.)
+    expect(await apart(ann)).toMatchObject({ rp_opponents: 4, rp_apart: null });
+    // After the match Cy plays on a device of the banned player's, which Cy had last used long before it: measured against them, so paid.
+    for (const [id, first] of [[ann, 0], [cy, 0]] as const) await sql.run("INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES ('home', ?, ?, ?)", id, first, 6_000);
+    await setCase(sql, ann, "banned", "admin:someone", "engine use", 7_000);
+    const owed = async (id: string) => (await sql.all("SELECT points FROM rank_protection WHERE user_id = ?", id)).length;
+    expect([await owed(bo), await owed(cy)]).toEqual([0, 1]);
+  });
+
+  it("the accounts kept on a result aren't in the download, and one that's deleted is taken out of it", async () => {
+    const { sql, ann, bo, apart } = await banned();
+    const mine = await accountDownload(sql, (await getUser(sql, bo))!, 8_000);
+    expect(JSON.stringify(mine)).not.toContain(ann);
+    await sql.run("UPDATE results SET rp_apart = json_array(?, 'another') WHERE user_id = ?", ann, bo);
+    await deleteAccount(sql, (await getUser(sql, ann))!, 9_000);
+    expect((await apart(bo))!.rp_apart).toBe('["another"]');
   });
 
   it("a rank that can't be written, once the result is lenient: the result goes in alone (rp null), the rank unmoved; strict, it waits (the review of #1111, S1)", async () => {
