@@ -1,0 +1,24 @@
+# An engine on every move, from its first game (work in progress)
+
+Measures how soon the 1 v 1 check can notice and act on somebody who plays an engine's move every time, with honest people beside them.
+All scripts read `judge.ts`'s cache (`packages/sim/data/anticheat-real/<month>/`, never committed) and print rates only.
+Run each with `ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/<file>`.
+
+| File | What it does |
+|---|---|
+| `first-games.ts <i> 3` | Every counted move's odds, a game at a time: own play, prepared openings, planted engine users |
+| `first-read.ts one` | Step 1: today's rule after 1 to 5 games, by rating, and why it misses |
+| `first-rule.ts` | Other ways to price a move and other bars: set on half of the people, counted on the other half (`GUARD=4`) |
+| `first-deep.ts <slot> <slots> <people>` | The deep check over every move after the book in two games, won positions too; `near <games>` reads honest games closest to an engine's |
+| `first-other.ts <slot> <slots>` | The same games with the small network as the cheater's engine, and a device's numbers in won positions |
+| `first-deep-read.ts` | The evidence after one and two games, by which moves are read |
+
+## The reading being tried
+
+- **Moves:** every move after the book where the best is above 3%. That takes in only moves, recaptures and won positions (best at 97% or more).
+- **Scores a position:** the judge at its usual budget, top 8, and the move played if it's outside them. In a won position the winning
+  chance is flat, so rank by centipawns and put mates first.
+- **Maia:** at the game's `level`, her 20 likeliest moves. Outside them: half of what's left.
+- **A move's evidence:** `log(0.05 + 0.95 * engine / max(0.05, person))`. `engine` is how often an engine plays a move of this rank
+  (1, 2, 3, lower) with this lead for the best (under 1, 3, 8 points, more), apart for won positions; `person` is Maia's chance of that move.
+- **Bars:** two, for one game and for two in a row, set on one half of the honest people and counted on the other. Not settled yet.
