@@ -43,7 +43,7 @@ export const ENGINES: Kind[] = [
 ];
 
 /** A plain UCI engine: its best moves in a position, best first. (UciEngine reads win/draw/loss lines, which the older ones don't give.) */
-class Plain {
+export class Plain {
   private child: ChildProcessWithoutNullStreams;
   private wait: ((l: string) => void) | null = null;
   dead = false;
@@ -65,7 +65,13 @@ class Plain {
         this.wait = null;
         done(got);
       };
-      this.child.stdin.write(send);
+      // (A line at a time: npm's Stockfish 10 reads only the first of several that come together.)
+      const l = send.split("\n").filter(Boolean);
+      const next = (i: number): void => {
+        this.child.stdin.write(l[i]! + "\n");
+        if (i + 1 < l.length) setTimeout(next, this.kind.cmd[0] === "node" ? 40 : 0, i + 1);
+      };
+      next(0);
     });
   }
   async start(): Promise<void> {
@@ -73,7 +79,7 @@ class Plain {
     await new Promise((r) => setTimeout(r, 1000));
     await this.ask("uci\n", /^uciok/, 10_000);
     const set = (k: string, v: string | number) => `setoption name ${k} value ${v}\n`;
-    await this.ask(set("OwnBook", "false") + set("Threads", 1) + set("Hash", 32) + (this.kind.lines ? set("MultiPV", this.kind.lines) : "") + "isready\n", /^readyok/, 10_000);
+    await this.ask((this.kind.cmd[0] === "node" ? "" : set("OwnBook", "false") + set("Threads", 1)) + set("Hash", 32) + (this.kind.lines ? set("MultiPV", this.kind.lines) : "") + "isready\n", /^readyok/, 10_000);
   }
   async best(fen: string): Promise<string[]> {
     const out = await this.ask(`ucinewgame\nposition fen ${fen}\ngo ${this.kind.go}\n`, /^bestmove/, 60_000);

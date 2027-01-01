@@ -364,7 +364,7 @@ if (process.argv[1]?.endsWith("anticheat-ideas/data.ts")) {
   else if (mode === "games") await games();
   else if (mode === "labels") await labels();
   else if (mode === "keys") console.log(makeKeys(DIR));
-  else if (mode === "batch") await batch();
+  else if (mode === "batch") void batch(); // (Not awaited here: MANY's import needs this module finished first.)
   else if (mode === "open") open(a!);
   else if (mode === "run") await run(Number(a), Number(b));
   else throw new Error("players | games | run <slot> <slots>");
