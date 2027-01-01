@@ -12,7 +12,9 @@ import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { Chess } from "chess.js";
 import { DEFAULT_SETTINGS, FAIRPLAY } from "@chessroyale/core";
+import { HumanUciEngine } from "@chessroyale/chess";
 import { STOCKFISH_FULL_BUILD, createNodeEngine } from "@chessroyale/chess/node";
+import { maiaProcess } from "../../src/maia-process.ts";
 
 /** One judged move of a real player: `p` the player, `g` their game, `e` the full network's first choice. */
 export interface RealMove {
@@ -28,6 +30,8 @@ export interface RealMove {
   /** The played move's expected score. */
   mine: number;
   e: string;
+  /** Maia's chances of each move for a person at their rating + 120 (1 v 1's level for a settled rating), down to 0.5%. */
+  h: [string, number][];
 }
 const BANDS = [1000, 1200, 1400, 1600, 1800, 2000, 2200];
 const PER_BAND = 40;
@@ -45,7 +49,9 @@ async function choose(month: string, out: string, mb: number): Promise<void> {
   // (Only the month's first part is read: zstd stops at the cut, and says so.)
   const read = spawn("bash", ["-c", `curl -sS --retry 5 -r 0-${mb * 1_000_000} https://database.lichess.org/standard/lichess_db_standard_rated_${month}.pgn.zst | zstd -dcq 2>/dev/null`], { stdio: ["ignore", "pipe", "inherit"] });
   let [w, b, we, be, ok] = ["", "", 0, 0, true];
+  let lines = 0;
   for await (const line of createInterface({ input: read.stdout })) {
+    if (++lines % 2_000_000 === 0) console.log(`${lines / 1e6} million lines, ${seen.size} names`);
     if (line.startsWith("[")) {
       const v = line.slice(line.indexOf('"') + 1, line.lastIndexOf('"'));
       if (line.startsWith("[White ")) [w, ok] = [v, true];
@@ -84,6 +90,8 @@ async function judge(file: string, out: string, w: number, n: number, minutes: n
   const players = JSON.parse(readFileSync(file, "utf8")) as Raw[][];
   const light = await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
   const full = await createNodeEngine({ nodes: 100_000, hashMb: 32 }, STOCKFISH_FULL_BUILD);
+  const maia = new HumanUciEngine(maiaProcess());
+  if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error ?? "no reason"}`);
   const t0 = Date.now();
   const count = new Map<number, number>();
   let all = 0;
@@ -115,7 +123,9 @@ async function judge(file: string, out: string, w: number, n: number, minutes: n
         if (best >= 1 - FAIRPLAY.signals.decided || best <= FAIRPLAY.signals.decided) continue;
         const mine = top.find((x) => x[0] === move)?.[1] ?? (await light.scoreMoves(fen, [move]))[0]!.expected;
         const e = (await full.topMoves(fen, 1))[0]!.move;
-        const row: RealMove = { p, elo: game.elo, g, ply, legal, move, last: last?.to ?? "", top, mine, e };
+        const ans = await maia.candidates(fen, Math.min(2500, Math.max(1000, game.elo + 120)), null, { temperature: 0, topP: 1, multipv: 20 });
+        const h = (ans?.moves ?? []).filter((x, i) => i === 0 || x.p >= 0.005).map((x) => [x.move, Math.round(x.p * 1e4) / 1e4] as [string, number]);
+        const row: RealMove = { p, elo: game.elo, g, ply, legal, move, last: last?.to ?? "", top, mine, e, h };
         // (The planted move's own score, when the judge's list lacks it.)
         if (!top.some((x) => x[0] === e) && e !== move) row.top = [...top, ...(await light.scoreMoves(fen, [e])).map((x) => [x.move, x.expected] as [string, number])];
         appendFileSync(out, JSON.stringify(row) + "\n");

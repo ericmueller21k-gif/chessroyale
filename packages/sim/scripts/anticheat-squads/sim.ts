@@ -10,7 +10,7 @@ import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelMoveRatio, duelScoredClasses, matchSignals, skipReason, type DuelMove, type FairMove } from "@chessroyale/anticheat";
-import { squadsEvidence, squadsTally } from "../../../anticheat/src/squads-read.ts";
+import { squadsEvidence, squadsTally } from "@chessroyale/anticheat";
 import type { BankGame } from "../fairplay-bank.ts";
 import type { DuelMaiaEntry } from "../fairplay-duel-maia.ts";
 
