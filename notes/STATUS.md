@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 12:22Z. Mixers getting back out of the pool:** by 20 games 0.1 to 0.9% (any of the top 3), 0.1 to 0.4% (best half), 6 to 9% (only 2nd or 3rd); without the second reading two thirds of the last kind would be out by 40. **For the lock PR:** few mixers are ever locked (about 1 in 10; none of the last kind). To settle: 77% of people's own moves out within 10 here, 22 of 97 in the two-game note. Helper on three retried tests: session_01JuCWRv4X71Ad7vQwvR6CLS (claude/three-retries).
+
 - **Jan 1, 12:08Z.** Main green: the whole run on 28d776a41 passed with no retry, and `check` on a426b0271 is green (its whole run 53134237320 going). #2023: 3 of 20 shards in, 0 failed.
 
 - **Jan 1, 12:00Z. The proof's third report:** residents do come to the pool (in 64 to 118 s), but a wrongly moved 1500 had only 16 of 30 counted moves after 6 games; 3 of 6 residents were about 2430 and won fast. 3b is wired up: 6 of 6 mixers moved after game 2 (the easiest case; the old rule got them in 2 to 3). "Needs you" listed the 20-game look with a date up to 14 days ahead: fixed. Its PR comes after #2023, page included. **First thing after version 1: the way out.** Idea: a pooled player gets the free resident nearest their rating; the helper is reading what it takes.
