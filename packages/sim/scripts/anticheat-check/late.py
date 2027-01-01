@@ -49,3 +49,21 @@ for ph,nm in enumerate(('before ply 20','ply 20 to 27','ply 28 on')):
     bs=[fit([r for w in random.choices(W,k=len(W)) for r in T[w] if r[0]==ph]) for _ in range(200)]
     A=sorted(x[0] for x in bs); M=sorted(x[1] for x in bs)
     print(f'{nm:14s} n {len(v):5d} level {sum(r[5] for r in v)/max(1,len(v)):.0f} ({sum(r[6] for r in v)/max(1,len(v)):+.0f} on the rating)  best {a:+.2f} ({A[5]:+.2f} to {A[194]:+.2f})  mistake {b:+.2f} ({M[5]:+.2f} to {M[194]:+.2f})')
+# The same with a slope a 400 points (of s.level: run on the set priced at their own rating, shift.ts -120), by gradient steps.
+import numpy as np
+def fit2(v):
+    x=np.array([[r[1],r[2],r[3]] for r in v]); c=np.array([r[4] for r in v]); d=(np.array([r[5] for r in v])-1500)/400; b=np.zeros(4)
+    X=np.stack([np.ones_like(d),d],1)
+    for _ in range(25):
+        e=np.stack([x[:,0]*np.exp(X@b[:2]),x[:,1]*np.exp(X@b[2:]),x[:,2]],1); p=e/e.sum(1,keepdims=True)
+        g=np.concatenate([X.T@((c==0)-p[:,0]),X.T@((c==1)-p[:,1])])
+        H=np.block([[X.T@(X*(p[:,0]*(1-p[:,0]))[:,None]),-X.T@(X*(p[:,0]*p[:,1])[:,None])],[-X.T@(X*(p[:,0]*p[:,1])[:,None]),X.T@(X*(p[:,1]*(1-p[:,1]))[:,None])]])
+        b=b+np.linalg.solve(H+1e-6*np.eye(4),g)
+    return b
+for ph,nm in enumerate(('before ply 20','ply 20 to 27','ply 28 on')):
+    b=fit2([r for w in W for r in T[w] if r[0]==ph]); bs=[]
+    for _ in range(200):
+        try: bs.append(fit2([r for w in random.choices(W,k=len(W)) for r in T[w] if r[0]==ph]))
+        except Exception: pass
+    q=np.quantile(np.array(bs),[.025,.975],axis=0)
+    print(f'{nm:14s} best [{b[0]:+.3f}, {b[1]:+.3f}] miss [{b[2]:+.3f}, {b[3]:+.3f}]   ranges '+', '.join(f'{q[0][i]:+.2f} to {q[1][i]:+.2f}' for i in range(4)))
