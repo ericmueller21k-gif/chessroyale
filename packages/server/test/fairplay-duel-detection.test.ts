@@ -1029,6 +1029,31 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
       expect([(await side(s.sql, s.a, "w")).t, (await side(s.sql, s.a, "b")).want]).toEqual([1, undefined]);
       expect(await listed(s.sql, later)).toEqual([`${s.a}:w`]);
     }, 60_000);
+
+    it("the clean-up gives a game its place again when one side moves up past the other's (the review of #1995)", async () => {
+      const s = await world();
+      // (Ann's side waits at tier 1; Bob's at 2, and he's in review since before a case moved his games up.)
+      await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w.t', 1, '$.b.want', 'x', '$.b.t', 2), server_wait = 2 WHERE id = ?", s.a);
+      await s.sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'review', 'x', ?, ?)", s.bob.id, T0, T0);
+      await endStaleWaits(s.sql, T0 + FAIRPLAY.duel.deep.waitDays * 1440 * MIN + 200 * MIN);
+      expect([(await side(s.sql, s.a, "w")).t, (await side(s.sql, s.a, "b")).t, (await row(s.sql, s.a))!.server_wait]).toEqual([1, 0, 1]);
+    }, 60_000);
+
+    it("each scan of the queue stops inside every tier: none reads a whole tier to keep a few (the review of #1995)", async () => {
+      const s = await setup();
+      const asked: string[] = [];
+      const seen: Sql = { ...s.sql, all: (q, ...p) => (asked.push(q), s.sql.all(q, ...p)) };
+      await residentsDeepList(seen, 20, T0);
+      await residentsJudgeList(seen, 20, T0);
+      const tiers = asked.filter((q) => /server_wait = /.test(q)).map((q) => q.split("UNION ALL"));
+      expect(tiers.length).toBe(2);
+      // (Each tier's own LIMIT, before the UNION or the whole query's.)
+      for (const parts of tiers) {
+        for (const q of parts) expect(q).toMatch(/server_wait = [\d.]+ AND server_wait > 0/);
+        expect(parts.slice(0, -1).every((q) => /LIMIT [^)]+\)\s*$/.test(q))).toBe(true);
+        expect(parts.at(-1)).toMatch(parts.length > 1 ? /LIMIT [^)]+\)/ : /LIMIT/);
+      }
+    });
   });
 
   it("N2 (the #1127 review): the case page's press sends 1 v 1 games to the deep check with no engine server configured", async () => {

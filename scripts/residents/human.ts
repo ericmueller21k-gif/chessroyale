@@ -223,6 +223,10 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
   // (The judge's own build and budget, for the moves Maia would play that the judge didn't score: Fable's point 7.)
   const judgeReady = async (): Promise<UciEngine> => (eng.judge ??= await stockfish({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb }, STOCKFISH_BUILD, "the judge"));
   const deepReady = async (): Promise<UciEngine> => (eng.deep ??= await stockfish({ nodes: deepNodes, hashMb: 128 }, STOCKFISH_FULL_BUILD, "the full network"));
+  const close = (which: "maia" | "judge" | "deep"): void => {
+    eng[which]?.close();
+    eng[which] = null;
+  };
   /**
    * One question to one of the engines, asked once more of a fresh one if it fails: an engine that died is ours, so a side is charged only
    * when the fresh one fails on the same position too, and the positions read so far are kept. `ready` starts it if it isn't running (its
@@ -234,10 +238,13 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
         const a = await answered(question(await ready()), what, ms);
         if (last || ok(a)) return a;
       } catch (e) {
-        if (last || e instanceof EngineStart) throw e;
+        if (last || e instanceof EngineStart) {
+          // (Stuck twice: the next question starts a fresh one rather than wait behind this.)
+          close(which);
+          throw e;
+        }
       }
-      eng[which]?.close();
-      eng[which] = null;
+      close(which);
     }
   };
   const maia: Pick<HumanUciEngine, "candidates"> = {
@@ -245,7 +252,7 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
       return ask("maia", "Maia", maiaReady, (m) => m.candidates(...q), (a) => !!a?.moves.length, answerMs);
     },
   };
-  // (A search over the moves, then one more, far quicker, for each it left out: time for them all.)
+  // (A search over the moves, then one more, at the same budget, for each it left out: time for them all.)
   const scorer = (which: "judge" | "deep", what: string, ready: () => Promise<UciEngine>) => ({
     scoreMoves: (fen: string, moves: readonly string[]) => ask(which, what, ready, (e) => e.scoreMoves(fen, moves), () => true, answerMs * (1 + moves.length / 4)),
   });
@@ -262,14 +269,11 @@ export function humanWork(answerMs = ANSWER_MS, deepNodes: number = FAIRPLAY.dee
     },
     reset(what) {
       if (what !== "deep") {
-        eng.maia?.close();
-        eng.maia = null;
-        eng.judge?.close();
-        eng.judge = null;
+        close("maia");
+        close("judge");
       }
       if (what !== "maia") {
-        eng.deep?.close();
-        eng.deep = null;
+        close("deep");
       }
     },
   };

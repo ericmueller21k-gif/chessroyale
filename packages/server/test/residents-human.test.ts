@@ -61,6 +61,18 @@ describe("pricing a side", () => {
     expect(asked).toEqual([["zz", "yy"]]);
   });
 
+  it("an engine stuck twice on a position is closed: the next question starts a fresh one (the review of #1995)", async () => {
+    // (No answer comes within a millisecond.)
+    const { work, eng } = humanWork(1);
+    try {
+      const moves = ["e2e4", "e7e5", "g1f3", "b8c6", "f1b5"];
+      await expect(work.price({ game: "G", side: "w", moves, level: 1500, plies: [{ ply: 2, near: ["g1f3"], good: [], best: 0.5 }] })).rejects.toThrow();
+      expect(eng.maia).toBeNull();
+    } finally {
+      work.reset("all");
+    }
+  }, 120_000);
+
   it("the same build and input price the same, to the last digit, in two separate Maia processes (the cross-check)", async () => {
     const moves = line(7, 40);
     const fens = duelPositions(moves);

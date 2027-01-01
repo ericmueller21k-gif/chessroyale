@@ -1150,7 +1150,7 @@ export async function duelRun(sql: Sql, now: number, opts: { queries?: number } 
  * and the late scan (residentsJudgeList) read the oldest waiting rows: a stale backlog would hide newer games. A reported side, and
  * one of a player at watch, in review or the pool, waits until it's read (the delta review's D2): a case or a report moves it up as it comes
  * (raiseWaits), and one still at tier 2 or 3 here (it waited before that rule) goes up to that tier now, where the list finds it. Three
- * statements a run; the last touches only rows whose every waiting side was at tier 2 or 3 (N-b).
+ * statements a run; the last writes only rows whose place changed (N-b).
  */
 export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
   const before = now - FAIRPLAY.duel.deep.waitDays * 86_400_000;
@@ -1167,7 +1167,7 @@ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
     );
   }
   // (The index named, with its own WHERE beside ours: by itself SQLite picked the games' end times, and read a year of games every 15 minutes.)
-  await sql.run(`UPDATE ranked_1v1_games INDEXED BY ranked_1v1_games_wait SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 0 AND server_wait > 2 AND ended_at < ?`, before);
+  await sql.run(`UPDATE ranked_1v1_games INDEXED BY ranked_1v1_games_wait SET server_wait = ${SERVER_WAIT_SQL} WHERE server_wait > 0 AND server_wait > 1 AND server_wait <> ${SERVER_WAIT_SQL} AND ended_at < ?`, before);
 }
 
 /**
