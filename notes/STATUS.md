@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 18:10Z. HOLD: no anti-cheat change merges until Eric answers** (#2029 included, even when green). He asked how an honest player ever gets flagged, how Chess.com and Lichess compare, and wants to give input "before we do anything". Told him: 0 of 1,135 honest people moved by the main check; 4 in 1,000 is a projection to 100 games, not a count; "honest" means not banned by Lichess. Asked: OK to move people after two very suspicious games, with the faster way out beside it? Measuring (the spikes trial) goes on.
+- **The re-score's follow-up is built** (session_01JuCWRtWVkafY8ikhuYHd1q): 28cd638f3 on claude/anticheat-judges (D3, D4, F5, F7); 6bfa51d87 adds the release that waits for our program's drawn moves (48 h per game at most), with #2029 inside. After #2029: main in, retest, an independent look, then its PR.
+- #2028 is live, 0 errors.
+
 - **Jan 1, 17:48Z. Spikes, step 1** (session_01JuCWRuiP94K5FEUrMkK6Vq, claude/anticheat-spikes 9bd44ac7c, used people, 268 cheaters, 725 honest). Version 1 pools within 20 / 40 games: spikes in 4 games of 5 about 2 / 4% (noticed 65%), spikes in half the games 1 / 2%, 3 moves in 10 about 8.5 / 18%. **The ceiling on today's numbers:** half found after 47 games (spikes, 4 in 5), over 200 (half the games), 26 (3 in 10); with the exact engine known 7 to 8, 14 to 16, 4 to 5. So adding games up can't fix spikes: our reading of each move loses the evidence. A light-use sum past the first 8 moves: 3 in 10 to 25 / 56% at 4.8 honest per 1,000, but hard on people read too low (up to 40 per 1,000 in small groups).
   The Jan 1 read's "pooled in 20 ordinary games" figures draw on each person's first 6 games and read high (3 in 10: 13% there, 9% on 10 to 12 games).
   Told it: b first (a better reading of each move, several engines, on noticed players only; dead if spikes need more than about 25 games), then a's rule for people read too low. Used people only.
