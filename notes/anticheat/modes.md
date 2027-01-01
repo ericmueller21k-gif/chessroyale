@@ -39,4 +39,4 @@ Branch `claude/anticheat-modes`. Read from the code and area pages (main 9404c07
 
 **Director's picks (Dec 31):** 1 a Cup prize waits while its winner's case is open; 2 each winner's reading on the sign-off card; 3 the Squads read on real people's games. Not now: pooled players barred from the Cup. Signing off by itself is Eric's to decide.
 
-**Status:** 1 and 2 are built on `claude/anticheat-modes` (PR body: `notes/pr-body-anticheat-modes.md`), full lane. The review's findings are fixed at b17d3e0, with the difference for whoever moves up; the reviewer takes a last look. 3 waits for `claude/fair-reviews`; the people lane keeps the judged moves and seals its learn and choose parts to this lane.
+**Status:** 1 and 2 are built on `claude/anticheat-modes` (PR body: `notes/pr-body-anticheat-modes.md`), full lane. The review's findings are fixed at 0ef11a7e3, with the difference for whoever moves up; the reviewer looks once more at the last two fixes. 3 waits for `claude/fair-reviews`; the people lane keeps the judged moves and seals its learn and choose parts to this lane.
