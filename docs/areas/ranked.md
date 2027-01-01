@@ -16,7 +16,7 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   What decides the game is shared with the normal screen (`duel-game.tsx`, `VoteFrame.tsx`, `StageFrame.tsx`); it never imports a pawn, champion, chat, etching or the finisher. While it's on, everything that pops up by itself waits behind one gate (`Popups.tsx` in `main.tsx`: a new pop-up goes inside it) and only the moves, a check, your low clock and a draw offered or made sound (`sound.ts` `FOCUS_SOUNDS`). The normal end page follows,
   loaded as the game ends (at most `RANKED_1V1.focusEndWaitMs`). See it: `?scene=duel-play&focus`, `duel-voting`, `duel-versus`. Tests: `focus-mode.test.ts`, `e2e/focus-mode.spec.ts`.
 - **A tap already on its way** (Dec 31; [2026-12-31-duel-taps.md](../decisions/2026-12-31-duel-taps.md)): a result's buttons (the end page's and the card's over the board) take no tap for their first
-  `RANKED_1V1.drawAnswerWaitMs`, as a draw offer's Accept and Decline (`useTapReady`, `duel-game.tsx`); they look the same. Test: `e2e/finisher-1v1.spec.ts`. Back on the page with the connection gone,
+  `RANKED_1V1.drawAnswerWaitMs`, as a draw offer's Accept and Decline (`useTapReady`, `hooks.ts`); they look the same. Test: `e2e/finisher-1v1.spec.ts`. Back on the page with the connection gone,
   "Reconnecting…" waits `WAKE.quietMs`, as in a 50 v 50 (`MatchLink.downShown`).
   Known limit: back online after the finished game is gone (`resultsKeepMinutes`, 10), it says "That game has ended.", not how.
 - Extra checks (Jan 1, an experiment; 2027-01-01-extra-checks.md): `checks-run.ts` (`DuelChecks`) runs one over a bot game: jump around (three
