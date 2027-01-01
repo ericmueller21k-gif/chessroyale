@@ -417,11 +417,13 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     verdict's ask past Maia's range (`deepFirst`: the newest game there it hasn't read, once a watch) and upsets (`upsetGap`); 2 new
     accounts (`newGames`) and fast risers (`riseGap` over `riseGames`); reported first within a tier, then the newest; a side it failed
     on last, and after `deep.failTries` it stops waiting. A tier 2 or 3 wait ends `deep.waitDays` after its game (`endStaleWaits`, run by
-    `duelRun`; the #1127 review's S5: at launch nearly every account is new), unless the game is reported or a player in it is at watch or
-    review (D2). The pricing loop reads a deep side whenever a pass priced
+    `duelRun`; the #1127 review's S5: at launch nearly every account is new), unless the side is reported or its player is at watch, in
+    review or the pool (D2): a case or a report moves the player's waiting games up as it comes (`fairplay-queue.ts` `raiseWaits`). The pricing loop reads a deep side whenever a pass priced
     nothing (M1), starts its engines outside the per-side catch so one that won't load charges no side, and posts a deep read refused
     as malformed (400) again as failed (D1). The case page's press sends a player's 20 newest games at tier 0
-    (`checkDuelGames`), with or without the engine server (N2).
+    (`checkDuelGames`), with or without the engine server (N2). Dec 31: the list looks through the newest 100 of each tier
+    ([why](../decisions/2026-12-31-bounded-deep-queue.md)), and between two of a read's positions the program prices the games that came
+    in meanwhile (`deep.priceEvery`; [why](../decisions/2026-12-31-pricing-between-deep-reads.md)).
     The engine server no longer checks 1 v 1.
   - **The 1 v 1 level** (core `duelLevel`, after every check: `duelRelevel`): the newest `windowGames` checked games of `windowDays`
     since the case's last decision. Every counted, priced move is near the engine's best, good or a mistake; a person at the game's
