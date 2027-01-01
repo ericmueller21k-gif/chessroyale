@@ -6,7 +6,7 @@ His words: "I want something like that's implemented in the game, that is like a
 
 ## In version 1 (the whole list; nothing is added to it)
 1. LIVE: one file per player, the 50 v 50 room record, the 1 v 1 review's rules, the way out of the cheater queue (#2015); fair device scores (#2014); the Weekly Cup holds a suspected winner's prize (#2016); reports buy checks; the cheater queue itself.
-2. The two-game rule with J1's six follow-ups (claude/anticheat-duel), after the review's fixes.
+2. LIVE: the two-game rule with J1's six follow-ups (#2018).
 3. LIVE: cheating without an engine (#2017).
 4. **The proof:** the real server, started locally, with made-up accounts that play ranked games from sign-up on: cheaters (best move every time; any of the top 3; only 2nd and 3rd choices) and honest ones. It shows each step happen by itself: noticed after game 1, moved before game 3, paired only with others in the cheater queue, a wrongly moved person getting out, leaderboards without them, nothing a player can read giving it away. It stays as a test.
 5. One page, docs/areas/anticheat-v1.md: what it does, step by step, with its numbers and limits.
