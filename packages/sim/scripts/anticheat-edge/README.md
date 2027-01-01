@@ -13,7 +13,7 @@ drew from, the sixteenth the case reader's exams draw from, and the half of name
 | new and strong | account made in the month or the 30 days before, first game at 1500, reached 1950; read from game 1 |
 | theory | top 1% by how many plies their games stay in our theory set |
 | one opening | top 1% by the share of games that start with the same four moves of their own, each color apart (changed before any reading: hardly anybody repeats 16 plies) |
-| tactics | puzzle rating furthest above their game rating: top 2% of those with 300 puzzles or more |
+| tactics | puzzle rating furthest above their game rating: top 3% of those with 300 puzzles or more (2% at first; changed before any reading, for want of people) |
 | very slow | top 1% by least clock left at move 20 |
 | very fast | top 1% by the shortest middle think time for the clock |
 | mouse-slow | top 1% by the middle time a plain recapture takes them (15 or more of them) |

@@ -13,16 +13,29 @@ import { duelAnchor, duelGameAnchored } from "@chessroyale/anticheat";
 import { ROOT, fnv1a } from "../anticheat-real/common.ts";
 import type { Planned } from "../anticheat-people/score.ts";
 import type { Game, Person } from "./features.ts";
+import { KINDS, type Chosen, type Kind } from "./kinds.ts";
 
-export const KINDS = ["new and strong", "back", "improver", "one speed", "tactics", "theory", "one opening", "premove", "mouse-slow", "very slow", "very fast", "control"] as const;
-export type Kind = (typeof KINDS)[number];
-export interface Chosen { p: number; k: string; kind: Kind; also: Kind[]; /** Read as if rated this (one speed: the weaker speed's middle). */ as?: number; games: Game[] }
 type Label = { mark: string; created?: number; perfs?: Record<string, [number, number, number]> };
 const R = RANKED_1V1.rating;
 const [mode, dir, ...rest] = process.argv.slice(2) as [string, string, ...string[]];
 const load = <T,>(f: string): T => JSON.parse(readFileSync(`${dir}/${f}`, "utf8")) as T;
 const median = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
-const cand = load<{ imp: [string, number, number][]; new: [string, number][]; back: [string, number, number][]; gap: [string, string, number, string, number, number][]; pool: string[] }>("cand.json");
+const cand = !process.argv[1]?.endsWith("choose.ts") ? null! : load<{ imp: [string, number, number][]; new: [string, number][]; back: [string, number, number][]; gap: [string, string, number, string, number, number][]; pool: string[] }>("cand.json");
+
+/** A chosen person's games as the plan names them: the level each is read at, as the game would set it. */
+export function planned(x: Chosen): Planned[] {
+  // (A new account's deviation narrows game by game, as ours does.)
+  const isNew = x.kind === "new and strong";
+  let rd: number = isNew ? R.startRd : R.minRd;
+  return x.games.map((g, n) => {
+    const d = rd;
+    if (isNew) rd = glickoUpdate({ rating: g.rating, rd }, { rating: g.opp, rd: R.minRd }, g.score).rd;
+    const own = duelAnchor({ r: g.rating, rd: d }, g.then === null ? null : { r: g.then, rd: R.minRd });
+    const level = x.as !== undefined ? duelAnchor({ r: x.as, rd: d }, null) : own;
+    const top = x.as !== undefined ? own : g.then !== null && !own.above && duelGameAnchored({ level: own.level, rating: g.rating, rd: d }) ? duelAnchor({ r: g.rating, rd: Math.min(d, R.minRd) }, null) : null;
+    return { p: x.p, n, day: Math.round(((g.ts - x.games[0]!.ts) / 86400) * 100) / 100, tc: g.tc, speed: g.speed as Planned["speed"], side: g.side ? "b" : "w", rating: g.rating, opp: g.opp, score: g.score, rd: Math.round(d), then: g.then, level: level.level, above: level.above, ...(top ? { top: top.level, topAbove: top.above } : {}), lv: [...new Set([level.level, ...(x.as !== undefined ? [own.level] : [])])] };
+  });
+}
 
 async function* people(): AsyncGenerator<Person> {
   for (const f of readdirSync(`${dir}/feat`).filter((x) => /^people-\d\.jsonl$/.test(x)))
@@ -38,7 +51,8 @@ const first = (games: Game[], from = 1): { speed: string; games: Game[] } | null
   return speed && main.length >= 25 ? { speed, games: main } : null;
 };
 
-if (mode === "rank") {
+const main = process.argv[1]?.endsWith("choose.ts");
+if (main && mode === "rank") {
   const pool = new Set(cand.pool);
   const rows: { k: string; speed: string; v: Partial<Record<Kind, number>>; rating: number }[] = [];
   for await (const x of people()) {
@@ -84,7 +98,7 @@ if (mode === "rank") {
   console.log(`${rows.length} people in the pool with 25+ games in one speed`);
 }
 
-if (mode === "plan") {
+if (main && mode === "plan") {
   const [name, want, per, from, to] = [rest[0]!, rest[1]!.split(",") as Kind[], Number(rest[2]), Number(rest[3]), Number(rest[4])];
   const labels = load<Record<string, Label>>("labels.json");
   const top = load<Partial<Record<Kind, string[]>>>("top.json");
@@ -97,8 +111,8 @@ if (mode === "plan") {
   lists.improver = mix(cand.imp.map((x) => x[0]));
   lists["one speed"] = mix(cand.gap.filter((x) => x[2] - x[4] >= 400).map((x) => x[0]));
   const rated = load<{ k: string; speed: string; rating: number }[]>("rows.json").filter((x) => (labels[x.k]?.perfs?.puzzle?.[2] ?? 0) >= 300).map((x) => ({ k: x.k, d: labels[x.k]!.perfs!.puzzle![0] - x.rating })).sort((a, b) => b.d - a.d);
-  lists.tactics = mix(rated.slice(0, Math.ceil(rated.length / 50)).map((x) => x.k));
-  if (rated.length) console.log(`tactics: ${rated.length} people with 300+ puzzles, middle ${median(rated.map((x) => x.d))} above their game rating, top 2% from ${rated[Math.ceil(rated.length / 50) - 1]!.d}`);
+  lists.tactics = mix(rated.slice(0, Math.ceil(rated.length / 33)).map((x) => x.k));
+  if (rated.length) console.log(`tactics: ${rated.length} people with 300+ puzzles, middle ${median(rated.map((x) => x.d))} above their game rating, top 3% from ${rated[Math.ceil(rated.length / 33) - 1]!.d}`);
   const file = `${dir}/chosen.json`;
   const old = existsSync(file) ? load<Chosen[]>("chosen.json") : [];
   const ids = new Set(old.map((x) => x.p));
@@ -130,25 +144,11 @@ if (mode === "plan") {
   writeFileSync(file, JSON.stringify([...old, ...picked]));
   const rows: { at: number; r: unknown }[] = [];
   for (const x of picked) {
-    const person = all.get(x.k)!;
-    // (A new account's deviation narrows game by game, as ours does.)
-    const isNew = x.kind === "new and strong";
-    const rds = new Map<number, number>();
-    let rd: number = isNew ? R.startRd : R.minRd;
-    for (const g of person.games) {
-      if (g.speed !== x.games[0]!.speed) continue;
-      rds.set(g.n, rd);
-      if (isNew) rd = glickoUpdate({ rating: g.rating, rd }, { rating: g.opp, rd: R.minRd }, g.score).rd;
+    for (const r of planned(x)) {
+      if (r.n < from || r.n >= to) continue;
+      const g = x.games[r.n]!;
+      rows.push({ at: Math.floor(r.n / 6) * 1e6 + (fnv1a(`${x.p}|${r.n}`) % 1e6), r: [r, x.p % 3 === 0 || x.kind === "control" ? 1 : 0, g.san, g.clk] });
     }
-    x.games.forEach((g, n) => {
-      if (n < from || n >= to) return;
-      const d = rds.get(g.n)!;
-      const own = duelAnchor({ r: g.rating, rd: d }, g.then === null ? null : { r: g.then, rd: R.minRd });
-      const level = x.as !== undefined ? duelAnchor({ r: x.as, rd: d }, null) : own;
-      const topAt = x.as !== undefined ? own : g.then !== null && !own.above && duelGameAnchored({ level: own.level, rating: g.rating, rd: d }) ? duelAnchor({ r: g.rating, rd: Math.min(d, R.minRd) }, null) : null;
-      const s: Planned = { p: x.p, n, day: Math.round(((g.ts - x.games[0]!.ts) / 86400) * 100) / 100, tc: g.tc, speed: g.speed as Planned["speed"], side: g.side ? "b" : "w", rating: g.rating, opp: g.opp, score: g.score, rd: Math.round(d), then: g.then, level: level.level, above: level.above, ...(topAt ? { top: topAt.level, topAbove: topAt.above } : {}), lv: [...new Set([level.level, ...(x.as !== undefined ? [own.level] : [])])] };
-      rows.push({ at: Math.floor(n / 6) * 1e6 + (fnv1a(`${x.p}|${n}`) % 1e6), r: [s, x.p % 3 === 0 || x.kind === "control" ? 1 : 0, g.san, g.clk] });
-    });
   }
   rows.sort((a, b) => a.at - b.at);
   const to_ = ROOT + "packages/sim/data/anticheat-real-batch/";
