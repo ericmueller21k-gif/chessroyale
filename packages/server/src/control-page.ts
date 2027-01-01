@@ -34,7 +34,7 @@ const STYLE = `
 body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.45 system-ui,sans-serif}main{max-width:560px;margin:0 auto;padding:24px 16px}
 h1{font-size:26px;margin:0 0 12px}h2{font-size:19px;margin:28px 0 8px}a{color:var(--gold)}.muted{color:var(--muted);font-size:15px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0;display:flex;gap:12px;align-items:center;justify-content:space-between}
-button{font:inherit;min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}button:disabled{opacity:.45;cursor:default}
+button{font:inherit;min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}button+button{margin-top:12px}button:disabled{opacity:.45;cursor:default}
 button.main{width:100%;background:var(--gold);border-color:var(--gold);color:#141412;font-weight:700}button.bad{border-color:var(--bad);color:var(--bad)}
 label{display:block;margin:12px 0}input{font:inherit;box-sizing:border-box;width:100%;min-height:48px;margin-top:4px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
 #said{min-height:26px;margin:14px 0}`;
