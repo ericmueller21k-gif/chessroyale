@@ -1,16 +1,28 @@
 import type { ComponentType } from "preact";
-import type { Route } from "./routes.ts";
+import { Back } from "./give/Back.tsx";
+import { Give } from "./give/Give.tsx";
+import { Home } from "./home/Home.tsx";
+import { Card, Top } from "./parts.tsx";
+import { Player } from "./players/Player.tsx";
+import { Players } from "./players/Players.tsx";
+import { ROOT, type Route } from "./routes.ts";
 
 export interface PageProps {
   route: Route;
 }
 
-/** (A page not built yet: the pages come with Eric's yes to the pictures.) */
+/** (A page not built yet, or no page at all.) */
 function Soon({ route }: PageProps) {
   return (
     <>
-      <h1>{route.page === "missing" ? "This page isn't here." : "HunChess Control Room"}</h1>
-      {route.page !== "home" && <a href="/">Home</a>}
+      <Top page={route.page} title="Control Room" />
+      <main class="narrow">
+        <Card title={route.page === "missing" ? "This page isn't here." : "This page isn't ready yet."}>
+          <a class="btn" href={ROOT}>
+            Home
+          </a>
+        </Card>
+      </main>
     </>
   );
 }
@@ -20,10 +32,13 @@ function Soon({ route }: PageProps) {
  * here with one line.
  */
 export const PAGES: Readonly<Record<Route["page"], ComponentType<PageProps>>> = {
-  home: Soon,
-  players: Soon,
-  player: Soon,
-  give: Soon,
+  home: Home,
+  players: Players,
+  player: Player,
+  give: Give,
+  take: Soon,
+  undo: Back,
+  back: Back,
   change: Soon,
   requests: Soon,
   request: Soon,

@@ -13,6 +13,9 @@ import { pathOf, routeOf, type Route } from "./routes.ts";
  */
 const here = () => routeOf(location.pathname, location.search);
 
+/** From this width every step of a gift is on screen at once and stays there, so picking something doesn't scroll the page to its top. */
+const WIDE = 1100;
+
 /** A link inside the Control Room is opened by the page itself; one with a key held, to another site or to a server page loads as any link. */
 function innerLink(e: MouseEvent): string | null {
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
@@ -30,9 +33,10 @@ function useRoute(): Route {
       const to = innerLink(e);
       if (to === null) return;
       e.preventDefault();
+      const from = here();
       if (to !== location.pathname + location.search) history.pushState(null, "", to);
       setRoute(here());
-      scrollTo(0, 0);
+      if (from.page !== here().page || innerWidth < WIDE) scrollTo(0, 0);
     };
     addEventListener("popstate", back);
     document.addEventListener("click", click);
@@ -55,4 +59,5 @@ function ControlRoom() {
 }
 
 watchTheme();
+document.title = "HunChess Control Room";
 render(<ControlRoom />, document.getElementById("app")!);
