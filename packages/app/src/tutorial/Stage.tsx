@@ -17,7 +17,7 @@ import { crateComing, crateToEarn, crateWaits } from "./crates.ts";
 import { walkWith } from "../welcome-chest/got.ts";
 import { Edge } from "./Edge.tsx";
 import { EndCard } from "./EndCard.tsx";
-import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, named, onKey, openBoards, opensWith, placeFor, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
+import { aboutOf, boardsIn, boxesOf, atRest, bringUp, coming, covers, farFrom, inside, named, onKey, openBoards, opensWith, placeFor, placeUnder, placesFor, sameBoxes, standBy, thingsIn, wayOf, whole, type Area } from "./light.ts";
 import { leaveAll } from "./leave.ts";
 import { warmMumble } from "./mumble-sound.ts";
 import { Narrator, lineMs } from "./Narrator.tsx";
@@ -560,7 +560,8 @@ function useLight(over: { current: HTMLDivElement | null }, step: Step<unknown> 
       const css = getComputedStyle(root);
       const safe = { top: parseFloat(css.paddingTop) || 0, bottom: parseFloat(css.paddingBottom) || 0 };
       const keep = [...clear, ...way].map((x) => ({ left: x.left, top: x.top, right: x.left + x.width, bottom: x.top + x.height, cost: 1000, px: 0 }));
-      place = wide ? standBy(W, H, { lit: all, about, boards, things: black ? [] : [...thingsIn(root), ...keep], was: fresh && !moved ? place : null }) : placeFor(placesFor(W, H, all, safe), all, clear);
+      const under = wide && step?.under ? boxesOf(step.under, root)[0] : undefined;
+      place = (under && placeUnder(W, H, under, [...all, ...clear])) || (wide ? standBy(W, H, { lit: all, about, boards, things: black ? [] : [...thingsIn(root), ...keep], was: fresh && !moved ? place : null }) : placeFor(placesFor(W, H, all, safe), all, clear));
     }
     const gliding = performance.now() < glideUntil.current;
     const was = last.current;
