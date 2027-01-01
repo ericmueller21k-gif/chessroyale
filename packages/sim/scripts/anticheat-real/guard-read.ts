@@ -8,7 +8,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelLevel, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
+import { duelLevel, duelMixture, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
 import { CACHE, fnv1a } from "./common.ts";
 import { gameInput } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
@@ -24,6 +24,9 @@ const LATER: Record<string, (ms: DuelMove[]) => DuelMove[]> = {
   "past move 14": (ms) => ms.filter((m) => m.ply >= 28),
 };
 const BARS = [2, 3, 4, 6, 7.2];
+/** GUARD_WAYS=1: only the first cut, with the moves as one mixture, and with the hard moments a mixture of their own (as the main check adds them up). */
+const WAYS = process.env.GUARD_WAYS === "1";
+const NAME = WAYS ? "guard-ways" : "guard";
 interface Out {
   /** The first game the live rules review; at each guard, the first game they do and the later moves agree; on the later moves alone. */
   first: Record<string, number | null>;
@@ -37,7 +40,7 @@ function readAll(p: Person, moves: DuelMove[][]): Out {
     return k < 0 ? null : k;
   };
   const out: Out["first"] = { "live rules": first((k) => live[k]!) };
-  for (const [name, later] of Object.entries(LATER)) {
+  for (const [name, later] of WAYS ? [] : Object.entries(LATER)) {
     const cut = moves.map(later);
     const ratios = cut.map((ms, i) => counted(ms).map((m) => valued(m, p.games[i]!.side.level)).map((v) => v.first / v.person[v.outcome]));
     const seconds = cut.map((ms, i) => counted(ms).map((m) => valued(m, p.games[i]!.side.level)).map((v) => v.other / v.person[v.outcome]));
@@ -52,6 +55,20 @@ function readAll(p: Person, moves: DuelMove[][]): Out {
       return most;
     };
     for (const b of BARS) out[`${name}: ${b}`] = first((k) => live[k]! && says(k) >= b);
+  }
+  if (WAYS) {
+    const vs = moves.map((ms, i) => counted(without(ms, 4)).map((m) => valued(m, p.games[i]!.side.level)));
+    const firsts = vs.map((g) => g.map((v) => ({ ratio: v.first / v.person[v.outcome], crit: v.person[2]! >= D.human.critMistake })));
+    const seconds = vs.map((g) => g.map((v) => v.other / v.person[v.outcome]));
+    const most = (k: number, f: (from: number) => number) => Math.max(...Array.from({ length: Math.min(D.windowGames, k + 1) }, (_, n) => f(k - n)));
+    const runs = (k: number) => ({
+      one: most(k, (x) => mixtureFit(firsts.slice(x, k + 1).flat().map((v) => v.ratio)).evidence),
+      apart: most(k, (x) => duelMixture(firsts.slice(x, k + 1).flat()).evidence),
+      second: most(k, (x) => mixtureFit(seconds.slice(x, k + 1).flat()).evidence),
+    });
+    const at = live.map((y, k) => (y ? runs(k) : null));
+    for (const b of [3, 4, 5]) out[`as one: ${b}`] = first((k) => !!at[k] && Math.max(at[k]!.one, at[k]!.second) >= b);
+    for (const b of [3, 4, 5, 6]) out[`hard moments apart: ${b}`] = first((k) => !!at[k] && Math.max(at[k]!.apart, at[k]!.second) >= b);
   }
   return { first: out };
 }
@@ -72,12 +89,12 @@ async function part(i: number, n: number): Promise<void> {
       const row = (kind: string, moves: DuelMove[][]): Row => ({ kind, set: p.set, split: p.split, inRange: p.rating < 2380, out: readAll(p, moves) });
       return [row("honest", own(p)), ...(p.set === "R" ? [...[...PREPS, ...PLANTS].map((k, j) => row(k.name, plant(p, k, seed + 7919 * j))), ...extra.map((k, j) => row(k.name, k.moves(p, seed + 6007 * (j + 1))))] : [])];
     });
-  writeFileSync(CACHE + `guard-${i}of${n}.json`, JSON.stringify(rows));
+  writeFileSync(CACHE + `${NAME}-${i}of${n}.json`, JSON.stringify(rows));
   console.log(`part ${i}: ${rows.length} rows`);
 }
 function tables(n: number): void {
   const half = process.env.GUARD_HALF;
-  const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `guard-${i}of${n}.json`, "utf8")) as Row[]).flat().filter((r) => half === undefined || r.split === Number(half));
+  const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `${NAME}-${i}of${n}.json`, "utf8")) as Row[]).flat().filter((r) => half === undefined || r.split === Number(half));
   for (const inRange of [true, false]) {
     const here = rows.filter((r) => r.inRange === inRange);
     if (!here.length) continue;
