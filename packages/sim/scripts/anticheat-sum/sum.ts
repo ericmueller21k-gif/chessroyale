@@ -37,6 +37,7 @@
  *    august.json. 6 and 8 prepared moves were added to the table after that (the ideas lane: 2 and 4 can't fail); they have no pass mark.
  *
  * VERDICT ON `added` (01:23 UTC, July's held-out half, 267 honest people at 10 games, read frozen): FAILED. 5 points over refit 5+ (-17 to 10).
+ *    (02:38 UTC, run again with every engine move filled in, engine users on 188 of them: 5 points, -15 to 10, and -2, -15 to 6, at 20 games. Still failed.)
  * WRITTEN BEFORE ITS RESULT WAS SEEN (Jan 1, about 01:25 UTC), one more try: `two keys`. In both months `refit` found at least as much as the sums but
  *    takes an opening for an engine. August sets its key and bar; the verdict is on October's players (and the edge lane's, if they can be
  *    read), frozen. It passes if it finds more of the faint kinds than refit 5+ with the range above 0 at 10 or at 20 games, and with 2 and
