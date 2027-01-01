@@ -3,7 +3,7 @@
 **Handoff**
 1. Done: the bank (12 kinds, 292 people), and every finished 1 v 1 reading on all of them at 24 to 30 games. The seconds readings are on 12,315 and 480 people.
 2. Today's 1 v 1 check flags 0 of 292. `refit+move late` and `refit+move after` flag the same 1 person. One game past Maia's range makes that flag.
-3. Not done: the 1 v 1 lane's new reading (moves in won positions, priced by rating). It isn't on a branch yet, and these sides can't feed it as they are: see "The new reading" below.
+3. The passed-over moves (won positions, only moves, recaptures) are read again for the even half, and its helper has them. The odd half is run 53098601130. The 1 v 1 lane's new reading has no frozen numbers yet.
 4. The unseen half, as offered to the 1 v 1 lane: people with an even random number are for setting the new bar. Odd ones stay unseen by that reading until its final test. Every older reading has been run on everybody.
 5. The key that opens every sealed file is never on a branch: one copy is on this session's machine and a sealed one is with the director (`backup.ts open`).
 6. To read again: `backup.ts people <work dir> <edge-a> <edge-b> <edge-c>`, put the key in `<work dir>/key/key.pem`, then `FITS=packages/sim/scripts/anticheat-edge/frozen.json MIN=20 USERS=1 npx tsx packages/sim/scripts/anticheat-edge/read-edge.ts <work dir> packages/sim/data/anticheat-edge`. `IN_RANGE=1` keeps only the games inside Maia's range.
@@ -78,7 +78,7 @@ Flagged means watch or review for today's check, and a review for the other two.
 
 ## The new reading (won positions): what it needs from these people
 - Of these players' own moves past the book, 33% are counted, 52% were passed over as already decided, and 15% are only moves, recaptures and the like. The middle game has 8 counted moves.
-- The decided moves were never searched or priced here, so they hold no engine scores and no Maia chances. Their games are all saved (`edge-a`, `edge-b`, `edge-c`), so those 135,303 moves can be read again without picking new people.
+- The decided moves were never searched or priced in the first read, and only moves and recaptures had scores without Maia's prices. `score-won.ts` reads them again in the 1 v 1 lane's form, leaving out lost positions. Even half: 4,301 games, 55,242 moves (42,186 won, 8,941 only moves, 3,987 recaptures, 128 that count after all). All 16,268 moves judged before came out the same. 38 have a score without its centipawns.
 - Even and odd numbers by kind: new and strong 16 and 13, back 12 and 9, improver 13 and 16, one speed 15 and 14, tactics 9 and 12, theory 13 and 16, one opening 10 and 11, premove 12 and 9, mouse-slow 12 and 9, very slow 8 and 13, very fast 11 and 10, control 15 and 14. That is 146 each.
 
 ## Its own kind: strong in one clock, read at another clock's rating
