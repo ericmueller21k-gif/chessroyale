@@ -98,7 +98,16 @@ describe("the full file", () => {
     const f = fullFile(games({ duel: list(6, (k) => duel(k, 1, { above: true, level: FAIRPLAY.duel.human.levelMax, rating: 2600 })) }));
     expect(f.readings).toEqual([]);
     expect(f.sum).toBe(0);
-    expect(f.missing.join(" ")).toContain("6 1 v 1 games left out");
+    expect(f.missing.join(" ")).toContain(`6 games of 1 v 1 left out: past ${FAIRPLAY.duel.human.levelMax}`);
+  });
+
+  it("games that give no reading are said so: an improver's, not priced yet at the top of their rating", () => {
+    const climbing = { level: 1500, top: 1620 };
+    const f = fullFile(games({ duel: list(6, (k) => duel(k, 1, climbing)) }));
+    expect(f.readings).toEqual([]);
+    expect(f.missing).toContain("6 games of 1 v 1 left out: no counted move, or none priced yet at the level a review reads.");
+    const priced = list(6, (k) => duel(k, 1, climbing)).map((g) => ({ ...g, moves: g.moves.map((m) => ({ ...m, humanTop: [0.5, 0.3] as const })) }));
+    expect(evidence(fullFile(games({ duel: priced })), "1 v 1, every move")).toBeLessThan(evidence(fullFile(games({ duel: list(6, (k) => duel(k, 1)) })), "1 v 1, every move")!);
   });
 
   it("the deep check's numbers stand where it read a game", () => {
@@ -113,21 +122,27 @@ describe("the full file", () => {
     expect(f.waiting).toBe(3);
     expect(f.missing).toEqual([
       "Too few games for any check to say anything.",
-      "2 1 v 1 games still waiting for the first check.",
+      "2 games of 1 v 1 still waiting for the first check.",
       "1 game still waiting for the deep check.",
       "1 crowd match left out: fewer than 4 counted moves.",
     ]);
     expect(fullFile(games({})).missing).toEqual(["No checked 1 v 1 games.", "No crowd matches.", "Too few games for any check to say anything."]);
   });
 
-  it("checks of the same games are averaged, different games added: a check said twice changes nothing", () => {
-    expect(addUp([{ of: "a", evidence: 4 }, { of: "a", evidence: 2 }, { of: "b", evidence: 1 }])).toBe(4);
-    expect(addUp([{ of: "a", evidence: 4 }, { of: "a", evidence: 4 }])).toBe(addUp([{ of: "a", evidence: 4 }]));
+  it("checks of the same games are averaged, different games added: a check said twice, or one over all the games, never adds the same games again", () => {
+    const newest = { mode: "1 v 1", part: "newest" } as const;
+    const older = { mode: "1 v 1", part: "older" } as const;
+    const all = { mode: "1 v 1" } as const;
+    const crowd = { mode: "crowd" } as const;
+    expect(addUp([{ of: newest, evidence: 4 }, { of: newest, evidence: 2 }, { of: older, evidence: 1 }, { of: crowd, evidence: -1 }])).toBe(3);
+    expect(addUp([{ of: newest, evidence: 4 }, { of: newest, evidence: 4 }])).toBe(4);
+    expect(addUp([{ of: newest, evidence: 4 }, { of: older, evidence: 2 }, { of: all, evidence: 6 }])).toBe(6);
+    expect(addUp([{ of: all, evidence: 3 }])).toBe(3);
     expect(addUp([])).toBe(0);
   });
 
   it("a new check is one line in the list; one that gives no number is left out", () => {
     const say = (evidence: number): Reading => ({ name: "New", evidence, games: 1, moves: 1, from: 0, to: 1, said: "" });
-    expect(fullFile(games({}), [{ read: () => say(2), of: "x" }, { read: () => say(NaN), of: "y" }, { read: () => null, of: "z" }])).toMatchObject({ readings: [{ name: "New", of: "x" }], sum: 2 });
+    expect(fullFile(games({}), [{ read: () => say(2), of: { mode: "crowd" } }, { read: () => say(NaN), of: { mode: "crowd" } }, { read: () => null, of: { mode: "1 v 1" } }])).toMatchObject({ readings: [{ name: "New" }], sum: 2 });
   });
 });

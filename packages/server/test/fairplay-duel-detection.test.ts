@@ -7,6 +7,7 @@ import { createGuest, createSession, ensureSchema, signInWithIdentity } from "..
 import { caseDetail, caseLine, casePage, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
 import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
+import { fileNow } from "../src/fairplay-file.ts";
 import { retireResidents } from "../src/residents.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -453,6 +454,23 @@ describe("a flag from the games, for a person", () => {
     expect(page.duel).toMatchObject({ level: "review" });
     // The case page's first line, in plain words (Dec 23).
     expect(caseLine(page, null, false, T0 + 90 * MIN)).toMatch(/^1 v 1: moves an engine plays and people rarely do, (in one of|over) \d+ games, [\d.]+ times the review bar of \d+\.$/);
+  });
+
+  it("the full file reads the same checked games (Jan 1): the engine user's far above 0, their opponent's not; one not checked yet is missing", async () => {
+    // (Reviewed, not pooled: a locked player's games aren't scored.)
+    using _ = enforcement("review");
+    const s = await setup();
+    for (let k = 0; k < 5; k++) {
+      await agreed(s, line(10 + k), T0 + k * 10 * MIN);
+      await price(s.sql, { w: RARE, b: PLAIN }, T0 + k * 10 * MIN + 2 * MIN);
+    }
+    await s.play(line(40), T0 + 90 * MIN);
+    const [ann, bob] = [(await fileNow(s.sql, s.ann.id, T0 + 100 * MIN))!, (await fileNow(s.sql, s.bob.id, T0 + 100 * MIN))!];
+    const every = (f: typeof ann) => f.readings.find((r) => r.name === "1 v 1, every move")!;
+    expect(every(ann).evidence).toBeGreaterThan(10);
+    expect(every(ann).said).toMatch(/^In their newest \d games of 1 v 1, \d+ moves measured against a person at \d+( to \d+)? are more than 1,000 times likelier from an engine user/);
+    expect(every(bob).evidence).toBeLessThan(3);
+    expect(ann.missing).toContain("1 game of 1 v 1 still waiting for the first check.");
   });
 
   it("the case page's 1 v 1 level: one line open, the numbers folded without the case's reason again, and the games that were read before the ones that weren't", async () => {

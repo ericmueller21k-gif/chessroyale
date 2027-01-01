@@ -59,6 +59,8 @@ export function shareEvidence(ratios: readonly number[]): number {
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+/** "1 game of 1 v 1" ("1 1 v 1 game" can't be read). */
+const duels = (n: number) => count(n, "game of 1 v 1", "games of 1 v 1");
 
 /** Evidence in words: "about 20 times likelier from an engine user than from an honest player of that level". */
 export function inWords(evidence: number): string {
@@ -104,7 +106,7 @@ const duelLevels: Reader = ({ duel }) => {
   if (!enough(xs)) return null;
   const weights = xs.flatMap((x) => x.weights);
   const evidence = shareEvidence(weights);
-  return { name: "1 v 1, every move", evidence, games: xs.length, moves: weights.length, ...span(xs.map((x) => x.g)), said: `In their newest ${count(xs.length, "1 v 1 game")}, ${count(weights.length, "move")} measured against ${levelsOf(xs)} are ${inWords(evidence)}.` };
+  return { name: "1 v 1, every move", evidence, games: xs.length, moves: weights.length, ...span(xs.map((x) => x.g)), said: `In their newest ${duels(xs.length)}, ${count(weights.length, "move")} measured against ${levelsOf(xs)} are ${inWords(evidence)}.` };
 };
 
 /** The older games, as the slow total adds them up: less its step a game, which never takes the evidence below 0. */
@@ -114,7 +116,7 @@ const duelSlow: Reader = ({ duel }) => {
   const weights = xs.flatMap((x) => x.weights);
   const raw = shareEvidence(weights);
   const evidence = raw <= 0 ? raw : Math.max(0, round2(raw - FAIRPLAY.duel.slow.step * xs.length));
-  return { name: "1 v 1, older games", evidence, games: xs.length, moves: weights.length, ...span(xs.map((x) => x.g)), said: `In the ${count(xs.length, "1 v 1 game")} before those, ${count(weights.length, "move")} are ${inWords(evidence)}, after the allowance made for a long run of games.` };
+  return { name: "1 v 1, older games", evidence, games: xs.length, moves: weights.length, ...span(xs.map((x) => x.g)), said: `In the ${duels(xs.length)} before those, ${count(weights.length, "move")} are ${inWords(evidence)}, after the allowance made for a long run of games.` };
 };
 
 /** The same newest games against a player who takes the engine's 2nd or 3rd choice. */
@@ -153,25 +155,39 @@ const crowdScores: Reader = ({ crowd }) => {
 
 // ---------------- The list, and adding them up ----------------
 
-/** Every Reader, and the games whose moves it reads: readings `of` the same moves say one thing more than once (addUp). */
-export const READERS: readonly { read: Reader; of: string }[] = [
-  { read: duelLevels, of: "1 v 1, newest" },
-  { read: duelSecond, of: "1 v 1, newest" },
-  { read: duelSlow, of: "1 v 1, older" },
-  { read: crowdScores, of: "crowd" },
+/** Which games a Reader reads: all of a mode's, or one `part` of them that no other part shares. */
+export interface ReadsOf {
+  mode: "1 v 1" | "crowd";
+  part?: "newest" | "older";
+}
+
+/** Every Reader, and which games it reads (addUp counts no game twice by it). */
+export const READERS: readonly { read: Reader; of: ReadsOf }[] = [
+  { read: duelLevels, of: { mode: "1 v 1", part: "newest" } },
+  { read: duelSecond, of: { mode: "1 v 1", part: "newest" } },
+  { read: duelSlow, of: { mode: "1 v 1", part: "older" } },
+  { read: crowdScores, of: { mode: "crowd" } },
 ];
 
-export type FiledReading = Reading & { of: string };
+export type FiledReading = Reading & { of: ReadsOf };
+
+const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /**
- * The readings added up: the average of those that read the same moves, then the sum over different games. An average never counts one
- * thing twice, whatever the overlap: if each reading is right about honest players, so is their average. It can hide a strong reading
- * beside a weak one. The adding-up lane (claude/anticheat-sum) measures the real overlap; its sum replaces this function.
+ * The readings added up: readings of the same games are averaged, readings of different games added. Within a mode, the parts' averages are
+ * added, and that total is averaged with each reading of all the mode's games; then the modes are added. An average never counts one thing
+ * twice, whatever the overlap: if each reading is right about honest players, so is their average. It can hide a strong reading beside a
+ * weak one. The adding-up lane (claude/anticheat-sum) measures the real overlap; its sum replaces this function.
  */
 export function addUp(readings: readonly Pick<FiledReading, "of" | "evidence">[]): number {
-  const of = new Map<string, number[]>();
-  for (const r of readings) of.set(r.of, [...(of.get(r.of) ?? []), r.evidence]);
-  return round2([...of.values()].reduce((t, es) => t + es.reduce((a, b) => a + b, 0) / es.length, 0));
+  let sum = 0;
+  for (const mode of new Set(readings.map((r) => r.of.mode))) {
+    const mine = readings.filter((r) => r.of.mode === mode);
+    const of = (part: ReadsOf["part"]) => mine.filter((r) => r.of.part === part).map((r) => r.evidence);
+    const parts = [...new Set(mine.map((r) => r.of.part))].filter((x) => x !== undefined);
+    sum += mean([...of(undefined), ...(parts.length ? [parts.reduce((t, x) => t + mean(of(x)), 0)] : [])]);
+  }
+  return round2(sum);
 }
 
 /** One player's file: what every Reader said, and what the file couldn't read. */
@@ -196,15 +212,18 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
   const { duel, crowd, duelWaiting } = games;
   const deepWait = duel.filter((g) => g.deepWait).length + crowd.filter((g) => g.deepWait).length;
   const past = duel.filter((g) => !inRange(g)).length;
+  // (No weight for any of their moves: too short, none that counts, or an anchored game with no prices at the top of their rating.)
+  const silent = duel.filter((g) => inRange(g) && !duelWeights(g).length).length;
   const cleared = crowd.filter((g) => !g.moves).length;
   const short = crowd.filter((g) => g.summary.counted < FAIRPLAY.levels.reviewCounted).length;
   const missing = [
     ...(duel.length ? [] : ["No checked 1 v 1 games."]),
     ...(crowd.length ? [] : ["No crowd matches."]),
     ...(readings.length ? [] : ["Too few games for any check to say anything."]),
-    ...(duelWaiting ? [`${count(duelWaiting, "1 v 1 game")} still waiting for the first check.`] : []),
+    ...(duelWaiting ? [`${duels(duelWaiting)} still waiting for the first check.`] : []),
     ...(deepWait ? [`${count(deepWait, "game")} still waiting for the deep check.`] : []),
-    ...(past ? [`${count(past, "1 v 1 game")} left out: past ${FAIRPLAY.duel.human.levelMax} these checks read any strong player as an engine.`] : []),
+    ...(past ? [`${duels(past)} left out: past ${FAIRPLAY.duel.human.levelMax} these checks read any strong player as an engine.`] : []),
+    ...(silent ? [`${duels(silent)} left out: no counted move, or none priced yet at the level a review reads.`] : []),
     ...(cleared ? [`${count(cleared, "crowd match", "crowd matches")} read from ${cleared === 1 ? "its" : "their"} summary: the moves are deleted.`] : []),
     ...(short ? [`${count(short, "crowd match", "crowd matches")} left out: fewer than ${FAIRPLAY.levels.reviewCounted} counted moves.`] : []),
   ];
