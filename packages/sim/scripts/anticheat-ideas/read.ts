@@ -430,6 +430,24 @@ const frozen = process.env.FROZEN ? (JSON.parse(readFileSync(process.env.FROZEN,
 const M = frozen ? ([modelOf(frozen.raw), modelOf(frozen.raw)] as const) : ([modelOf(fitRaw(readable.filter((p) => p.half === 1))), modelOf(fitRaw(readable.filter((p) => p.half === 0)))] as const);
 console.log(`${people.length} clean players (${people.filter((p) => p.set === "I").length} improvers), ${people.reduce((t, p) => t + p.games.length, 0)} games, median ${median(people.map((p) => p.games.length))} a player; ${people.reduce((t, p) => t + p.games.flat().length, 0)} counted moves`);
 
+if (process.env.MOVES_OUT) {
+  // (share.ts's input: each counted move as numbers, the player's own and the same position with the second engine's best; no name, no move.)
+  const side = (m: DuelMove, M1: Model, p: Pos) => [duelOutcome(m), +M1.within(p, m).toFixed(4), +today(p, m).ratio.toFixed(4)];
+  const out = people.filter((pl) => pl.games.flat().every((p) => p.j.other?.length)).map((pl) => {
+    const Mx = M[pl.half];
+    return { half: pl.half, set: pl.set, level: pl.games.flat()[0]!.s.level, games: pl.games.map((g) => g.map((p) => {
+      const x = features(p, p.real, false);
+      const f = [1, (p.real.gap ?? 0) >= D.hardGap ? 1 : 0, p.real.near >= 2 ? 1 : 0];
+      const lin = (w: readonly number[]) => w.reduce((t, c, i) => t + c * f[i]!, 0);
+      const e0 = Math.min(0.98, sigm(lin(D.cheat.best)));
+      const e1 = Math.max(e0 + 0.02 * (1 - e0), Math.min(0.98, sigm(lin(D.cheat.good))));
+      return { a: +lineOf(Mx.raw.plain.near, x).toFixed(4), b: +lineOf(Mx.raw.plain.ok, x).toFixed(4), e0: +e0.toFixed(4), g: +((e1 - e0) / (1 - e0)).toFixed(4), c: today(p, p.real).crit ? 1 : 0, own: side(p.real, Mx, p), eng: side(replaced(p.s, p.j, p.j.other![0]!) ?? p.real, Mx, p) };
+    })) };
+  });
+  writeFileSync(process.env.MOVES_OUT, out.map((x) => JSON.stringify(x)).join("\n") + "\n");
+  console.log(`${out.length} players' moves written`);
+  process.exit(0);
+}
 // How well each person model explains real people's moves it wasn't fitted on (mean log chance of the outcome; higher is better).
 {
   const rows: Record<string, number[]> = { refit: [], clock: [] };
