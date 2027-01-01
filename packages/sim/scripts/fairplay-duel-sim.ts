@@ -642,6 +642,13 @@ if (process.env.POOL) {
   process.exit(0);
 }
 
+if (process.env.REPORTS) {
+  // Who the deep check's spare reads go to (fairplay-report-sim.ts), with this sim's bank, players and checks.
+  const { runReports } = await import("./fairplay-report-sim.ts");
+  runReports({ bankGames, setSeed: (seed: number) => (draw = mulberry32(seed)), rng, gauss, skillMove, maiaPick, engineMove, humanMistake, gameOf, deepOf, withSet, root } as unknown as import("./fairplay-pool-sim.ts").PoolLib);
+  process.exit(0);
+}
+
 const t0 = Date.now();
 const N_HONEST = PLAYERS;
 const N_CHEAT = Math.round(PLAYERS / 2);

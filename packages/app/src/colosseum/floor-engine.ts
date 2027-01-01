@@ -17,7 +17,8 @@ function transport(): UciTransport {
   const start = () => {
     const w = new Worker(`${ENGINE_JS}#${encodeURIComponent(ENGINE_WASM)}`);
     w.onmessage = (e: MessageEvent) => {
-      if (typeof e.data !== "string") return;
+      // (A worker already ended is never heard: its late lines would read as its successor's, engine.ts.)
+      if (w !== worker || typeof e.data !== "string") return;
       for (const line of e.data.split("\n")) for (const l of listeners) l(line.trim());
     };
     w.onerror = (e) => {

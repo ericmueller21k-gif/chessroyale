@@ -70,6 +70,8 @@ import { counted } from "./query-count.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
 import { handleOpsAdmin } from "./ops-admin.ts";
 import { handlePaymentsAdmin } from "./payments-admin.ts";
+import { controlFront, handleControl, isControlPath, onControlHost } from "./control.ts";
+import type { ControlEnv } from "./control-call.ts";
 import { isTester } from "./testers.ts";
 import { handleTestersAdmin } from "./testers-admin.ts";
 import { checkAlerts, type AlertEnv } from "./alerts.ts";
@@ -341,8 +343,12 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
   // (The soundtrack's songs: through the same gates as the API's requests, then `soundtrackRoute`.)
   const tracks = url.pathname.startsWith("/tracks/");
+  // The Control Room's own address (control.ts, docs/areas/control-room.md): its pages and actions, and today's admin pages behind its locks,
+  // nothing else. On the game's address none of it exists, its built files included.
+  const control = onControlHost(rawEnv as ControlEnv, url);
+  if (control ? !admin && !isControlPath(url.pathname) : isControlPath(url.pathname)) return json({ message: "Not found" }, 404);
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
-  if (!url.pathname.startsWith("/api/") && !admin && !tracks) return appFile(rawEnv.ASSETS, request);
+  if (!url.pathname.startsWith("/api/") && !admin && !tracks && !control) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
   // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused
   // here, before any route runs. A request with no Origin is no browser's (a script: the residents program, the e2e's own requests, a
@@ -374,6 +380,14 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   if (wait !== null) {
     countRoute("429", 0);
     return json({ message: TOO_MANY, retryMs: wait }, 429, { "retry-after": String(Math.ceil(wait / 1000)) });
+  }
+  if (control) {
+    const opts = { now: t, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
+    const env = (await withSecrets(rawEnv)) as ControlEnv;
+    if (!admin) return (await handleControl(request, env, opts)) ?? json({ message: "Not found" }, 404);
+    const on = await controlFront(request, env, opts);
+    if (on instanceof Response) return on;
+    request = on;
   }
   // A ban means you can't sign in (Eric, Nov 13; ban-gate.ts): a banned session, or a browser marked banned with no live session, gets
   // the ban answer on every /api/* route (the lobbies' WebSockets too), before the route runs. Not the admin pages (only admins see them,

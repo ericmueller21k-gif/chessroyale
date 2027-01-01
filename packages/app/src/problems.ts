@@ -188,6 +188,17 @@ function refusedWhat(blocked: string): string {
   }
 }
 
+let crashed: ((error: unknown) => void) | null = null;
+/** The error boundary's way to its page ("Something went wrong", Reload), for what fails outside a drawing. */
+export function onCrash(show: (error: unknown) => void) {
+  crashed = show;
+}
+/** The game can't go on here: the error boundary's page. */
+export function crash(error: unknown) {
+  if (crashed) crashed(error);
+  else captureError("error", error);
+}
+
 /** Starts listening: the page's errors, unhandled rejections and refusals by the site's policy; what's waiting goes as the page is hidden. */
 export function watchErrors() {
   addEventListener("error", (e) => {

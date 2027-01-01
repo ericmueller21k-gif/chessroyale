@@ -111,6 +111,10 @@ export interface BoardGame {
   /** His command (`strike`: his Strike) would be taken here now (SoloMatch.kingCan: the same tests the board and its runner make). */
   kingCan(strike: boolean, now: number): boolean;
   dispose(): void;
+  /** Keeps its game as it stands and stops it (SoloMatch.freeze). */
+  freeze?(): void;
+  /** Told when no engine is left to play it on (SoloMatch.onStuck). */
+  stuckTo?(fn: () => void): void;
   /** The God King's charges on this board (null before its boss is there). */
   kingCharges(): number | null;
   /** Sets them (the match's pool). */
@@ -217,6 +221,7 @@ export class TwoBoardMatch {
     this.boards = this.options.opponents.map((o, i) => this.make(o, i, from?.boards[i]));
     this.kept = this.boards.map((_, i) => from?.boards[i] ?? null);
     if (this.options.keep) this.boards.forEach((b, i) => b.keepTo?.((g) => this.keep(i, g)));
+    for (const b of this.boards) b.stuckTo?.(() => this.freeze());
     // (A fresh tracker each round, so Try again shows the three again from nothing.)
     const t = (this.challenges = this.challengeIds && this.kit ? this.kit.tracker(this.challengeIds) : null);
     if (t) this.boards.forEach((b, i) => b.shareChallenges?.(t, i));
@@ -313,6 +318,14 @@ export class TwoBoardMatch {
     this.timer = null;
     this.stopBoards();
     this.listeners.clear();
+  }
+
+  /** No engine left: every board and your clock kept as they stand, then stopped (the page to reload is shown). */
+  private freeze(): void {
+    for (const b of this.boards) b.freeze?.();
+    this.bank = this.bankLeft();
+    this.run = null;
+    this.dispose();
   }
 
   subscribe(fn: () => void): () => void {
@@ -564,6 +577,8 @@ export function soloBoard(m: SoloMatch): BoardGame {
     kingCan: (strike, now) => m.kingCan(strike, now),
     winForm: () => m.winForm(),
     dispose: () => m.dispose(),
+    freeze: () => m.freeze(),
+    stuckTo: (fn) => void (m.onStuck = fn),
     kingCharges: () => {
       const b = m.runner?.state.boss;
       return b ? (b.kingCharges ?? 0) : null;

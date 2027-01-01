@@ -6,7 +6,7 @@ import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/ch
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { caseDetail, caseLine, casePage, fairPlayDigest, handleAdmin, poolPlayers } from "../src/admin.ts";
 import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
-import { acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
+import { DEEP_SCAN, acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, endStaleWaits, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
 import { fileNow } from "../src/fairplay-file.ts";
 import { retireResidents } from "../src/residents.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
@@ -809,7 +809,12 @@ describe("the slow total (Fable's 1.1, Dec 2): the level reads on past the newes
       });
       await purgeDuelGames(opening, due);
       expect(opened).toBe(1);
-      expect(await row(s.sql, id)).toEqual(whole);
+      // (Whole but for its place in the deep check's queue: the case moved Ann's waiting side up to tier 1.)
+      const checks = JSON.parse(whole!.checked!);
+      expect(checks.w.t).toBe(2);
+      checks.w.t = 1;
+      const now = await row(s.sql, id);
+      expect({ ...now, checked: JSON.parse(now!.checked!) }).toEqual({ ...whole, checked: checks, server_wait: 2 });
       expect(await kept(s.sql, id)).toBeNull();
       // (With no case it's cleared, its summary kept.)
       await s.sql.run("DELETE FROM fairplay_cases");
@@ -979,19 +984,74 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     const cat = (await createGuest(s.sql, T0, "Cat")).user;
     const dan = (await createGuest(s.sql, T0, "Dan")).user;
     const a = await agreed(s, line(150), T0, { w: human, b: human });
-    // (Bob, a guest, reports Ann two hours after the game settled: her side's wait is as it was.)
-    expect(await reportPlayer(s.sql, s.bob, s.ann.id, "Cheating", a.slice(0, 5), T0 + 2 * 60 * MIN)).toMatchObject({ ok: true });
+    // (Bob, a guest, reports Ann two hours after the game settled: no place, so her side's wait is as it was.)
     expect((await side(s.sql, a, "w")).t).toBe(2);
+    expect(await reportPlayer(s.sql, s.bob, s.ann.id, "Cheating", a.slice(0, 5), T0 + 2 * 60 * MIN)).toMatchObject({ ok: true });
+    expect([(await side(s.sql, a, "w")).t, (await side(s.sql, a, "b")).t, (await row(s.sql, a))!.server_wait]).toEqual([2, 2, 3]);
     // (A person puts Cat at watch after her game settled.)
     const id = await s.play(line(151), T0, { w: cat.id, b: dan.id });
     const r = reports(line(151), { w: human, b: human });
     await post(s.sql, cat, id, r, T0 + MIN);
     await post(s.sql, dan, id, r, T0 + MIN);
     expect(await decide(s.sql, cat.id, "watch", "admin", "a person's look", T0 + 3 * 60 * MIN)).toMatchObject({ ok: true });
+    expect([(await side(s.sql, id, "w")).t, (await side(s.sql, id, "b")).t, (await row(s.sql, id))!.server_wait]).toEqual([1, 2, 2]);
     await duelRun(s.sql, T0 + FAIRPLAY.duel.deep.waitDays * 86_400_000 + MIN);
     expect((await side(s.sql, a, "w")).want).toBeUndefined();
     expect((await side(s.sql, id, "w")).want).toBeDefined();
     expect((await residentsDeepList(s.sql, 20, T0 + FAIRPLAY.duel.deep.waitDays * 86_400_000 + 2 * MIN)).sides.map((x) => `${x.game}:${x.side}`)).toEqual(expect.arrayContaining([`${id}:w`]));
+  });
+
+  describe("a queue longer than the list looks through (Dec 31)", () => {
+    /** Copies of a settled game, both sides waiting at `t`, each a minute newer than the last. */
+    async function flood(sql: Sql, id: string, prefix: string, from: number, t: number, w: string, b: string, n = DEEP_SCAN + 1) {
+      const src = (await sql.first<Record<string, unknown>>("SELECT * FROM ranked_1v1_games WHERE id = ?", id))!;
+      const checked = JSON.parse(src.checked as string);
+      for (const c of ["w", "b"]) checked[c] = { ...checked[c], want: "x", t };
+      for (let i = 0; i < n; i++) {
+        const r = { ...src, id: `${prefix}${String(i).padStart(3, "0")}-1`, ended_at: from + i * MIN, checked: JSON.stringify(checked), server_wait: t + 1, white_id: w, black_id: b };
+        await sql.run(`INSERT INTO ranked_1v1_games (${Object.keys(r).join(", ")}) VALUES (${Object.keys(r).map(() => "?").join(", ")})`, ...(Object.values(r) as never[]));
+      }
+    }
+    const world = async () => {
+      const s = await setup();
+      const cat = (await createGuest(s.sql, T0, "Cat")).user;
+      const dan = (await createGuest(s.sql, T0, "Dan")).user;
+      const a = await agreed(s, line(150), T0, { w: human, b: human });
+      await flood(s.sql, a, "BB", T0 + MIN, 2, cat.id, dan.id);
+      return { ...s, a, cat, dan };
+    };
+    const listed = async (sql: Sql, now: number) => (await residentsDeepList(sql, 20, now)).sides.map((x) => `${x.game}:${x.side}`);
+
+    for (const how of ["reported", "watch", "review", "pool"] as const)
+      it(`a game waiting behind them is read once its player is ${how === "reported" ? how : `in ${how}`}, and its wait never ends unread`, async () => {
+        const s = await world();
+        const now = T0 + 200 * MIN;
+        expect(await listed(s.sql, now)).not.toContain(`${s.a}:w`);
+        if (how === "reported") {
+          // (A report's place: a signed-in opponent's, on a side past Maia's range.)
+          await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w.hi', 1) WHERE id = ?", s.a);
+          const bob = await signInWithIdentity(s.sql, s.bob, "email", "bob@example.com", {}, T0);
+          expect(await reportPlayer(s.sql, bob, s.ann.id, "Cheating", s.a.slice(0, 5), now)).toMatchObject({ ok: true });
+          expect(await caseOf(s.sql, s.ann.id)).toBeNull();
+        } else expect(await setCase(s.sql, s.ann.id, how, how === "pool" ? "detection" : "admin:a", "a look", now)).toBe("set");
+        expect(await listed(s.sql, now)).toContain(`${s.a}:w`);
+        for (let d = 1; d <= FAIRPLAY.duel.deep.waitDays + 1; d++) {
+          await flood(s.sql, s.a, `D${d}`, T0 + d * 1440 * MIN, 2, s.cat.id, s.dan.id);
+          await endStaleWaits(s.sql, T0 + d * 1440 * MIN + 200 * MIN);
+        }
+        expect(await listed(s.sql, T0 + (FAIRPLAY.duel.deep.waitDays + 1) * 1440 * MIN + 201 * MIN)).toContain(`${s.a}:w`);
+      }, 60_000);
+
+    it("a case from before that rule: the list looks through the newest DEEP_SCAN of the tier alone, and the clean-up moves the game up", async () => {
+      const s = await world();
+      await s.sql.run("INSERT INTO fairplay_cases (user_id, status, reason, opened_at, updated_at) VALUES (?, 'watch', 'x', ?, ?)", s.ann.id, T0, T0);
+      // (The bound itself: with the whole tier read again, as before, this game would be listed.)
+      expect(await listed(s.sql, T0 + 200 * MIN)).not.toContain(`${s.a}:w`);
+      const later = T0 + FAIRPLAY.duel.deep.waitDays * 1440 * MIN + 200 * MIN;
+      await endStaleWaits(s.sql, later);
+      expect([(await side(s.sql, s.a, "w")).t, (await side(s.sql, s.a, "b")).want]).toEqual([1, undefined]);
+      expect(await listed(s.sql, later)).toEqual([`${s.a}:w`]);
+    }, 60_000);
   });
 
   it("N2 (the #1127 review): the case page's press sends 1 v 1 games to the deep check with no engine server configured", async () => {

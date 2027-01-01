@@ -29,6 +29,7 @@ import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report
 import { disqualifyBanned } from "./events.ts";
 import { APPEAL_LIFTED } from "./fairplay-schema.ts";
 import { RELEASED, adoptPool, closePoolWrites, lastRelease, lockPool, openPoolWrite, type PoolMode } from "./fairplay-pool.ts";
+import { raiseWaits } from "./fairplay-queue.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
 import { forgetOwed, listOwed } from "./rank-protection.ts";
 import { voidEtchings } from "./scoresheets-store.ts";
@@ -205,6 +206,8 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       stmt("UPDATE fairplay_matches SET keep_until = MAX(COALESCE(keep_until, 0), ?) WHERE user_id = ? AND moves IS NOT NULL", now + FAIRPLAY.evidenceDays * DAY, userId),
       deepQueued(userId),
     );
+  // (Their 1 v 1 games already waiting for the deep check, whatever their age: to the tier a new one would get.)
+  if (status === "watch" || status === "review" || status === "pool") writes.push(...raiseWaits(userId, status === "watch" ? 1 : 0));
   // Banned: every online result is held, and no rating (out of ranking, percentiles and later leaderboards).
   const held = (c: CaseStatus | undefined) => c === "review" || c === "banned";
   if (status === "banned") writes.push(stmt("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1", userId), stmt("UPDATE users SET rating = NULL WHERE id = ?", userId));

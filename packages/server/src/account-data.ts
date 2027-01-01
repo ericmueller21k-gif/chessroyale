@@ -374,6 +374,14 @@ export const ACCOUNT_STORES: AccountStore[] = [
     erase: (u) => forgetTester(cond("user_id = ? OR email = ?", u.id, u.email)),
   },
   {
+    // The Control Room (control-passkeys.ts, Dec 31): an admin's devices for signing in to it (each one's public key and name), the
+    // questions waiting for one, and the sign-ins and device changes. The download lists the devices and what happened (only an admin's account has any). Deleting: they go.
+    name: "controlRoom",
+    tables: ["control_keys", "control_asks", "control_door"],
+    export: async (sql, u) => ({ devices: await all(sql, "SELECT name, added_at, used_at, removed_at FROM control_keys WHERE user_id = ? ORDER BY added_at", u.id), door: await all(sql, "SELECT at, what FROM control_door WHERE user_id = ? ORDER BY id", u.id) }),
+    erase: (u) => [stmt("DELETE FROM control_keys WHERE user_id = ?", u.id), stmt("DELETE FROM control_asks WHERE user_id = ?", u.id), stmt("DELETE FROM control_door WHERE user_id = ?", u.id)],
+  },
+  {
     // Purchases (purchases.ts, Nov 26, payments PR 5): each coin pack the player began to buy or bought (the pack, its coins and how
     // many are unspent, the price and tax, Stripe's payment reference, the card's country, paid, refunded or disputed, when), and each
     // refund (its kind, money and coins, Stripe's reference, its state, the comment they wrote, when). The account's own columns for
@@ -559,6 +567,7 @@ export const NO_ACCOUNT_DATA: Record<string, string> = {
   fairplay_budget: "the deep re-check's searches per day",
   engine_usage: "the engine server's searches per day (engine.ts)",
   meta: "the schema's version",
+  control_codes: "the Control Room's used set-up codes, hashed (control-passkeys.ts)",
   email_claims: "an address someone just proved is theirs, for the 10 minutes they're asked which account gave it, before any sign-in (typed-emails.ts)",
   password_tries: "wrong passwords this hour, by a keyed hash that names nobody (passwords.ts); gone within the hour and a quarter",
   events: "each week's Weekly Cup: its start, status and settings (events.ts)",
