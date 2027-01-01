@@ -12,6 +12,7 @@
 import { expect } from "vitest";
 import { DEFAULT_SETTINGS, JUDGES, modeSettings, mulberry32, type JudgeConfig } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, sanLineToUci, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { duelJudgeVersion } from "@chessroyale/chess/duel";
 import { LobbyCore, newLobbyRecord, type ServerScoreRequest } from "../src/lobby.ts";
 import type { JudgeReplay } from "../src/judges.ts";
 import { clockedAsks, deviceRechecks, serveAll, type Served, type ServerMode } from "./engine-fake.ts";
@@ -50,6 +51,8 @@ export function ringMatch(o: {
   /** The test answers the devices' re-checks itself (`rechecks`, DeviceAsk); else they're honest, answered as the harness steps on. */
   byHand?: boolean;
   judges?: Partial<JudgeConfig>;
+  /** The judge's build each device's page names (undefined: none, an older app). Unset: this one's. */
+  build?: (id: string) => string | undefined;
   judgeSeed?: number;
   server?: boolean;
   serverSetUp?: boolean;
@@ -98,7 +101,7 @@ export function ringMatch(o: {
     inbox.clear();
     for (let i = 1; i <= o.k; i++) {
       core.connect(undefined, `P${i}`, i <= (o.computers ?? 0) ? "computer" : "phone", false, null, undefined, `u${i}`);
-      core.message(`p${i}`, { t: "speed", nps: 300_000 });
+      core.message(`p${i}`, { t: "speed", nps: 300_000, build: o.build ? o.build(`p${i}`) : duelJudgeVersion() });
     }
     for (let i = 1; i <= (o.bystanders ?? 0); i++) core.connect(undefined, `B${i}`, "phone", false, null, undefined, `v${i}`);
     core.message("p1", { t: "start" });

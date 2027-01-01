@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SETTINGS, ENGINE_SERVER, JUDGES, RANKING, modeSettings, mulberry32, type JudgeConfig } from "@chessroyale/core";
 import { distanceFrom, judgedBoard, legalMoves, quickPart, runJudgeJob, sanLineToUci, verdictBots, verdictMoves, type EngineLike, type JudgeJob, type JudgeReport, type MoveScore, type Opening, type ServerMessage } from "@chessroyale/chess";
+import { duelJudgeVersion } from "@chessroyale/chess/duel";
 import { LobbyCore, newLobbyRecord, unauditedFor, type ServerScoreRequest } from "../src/lobby.ts";
 import { drawJudges, extraMoves, measuredNps, type JudgeCandidate, type JudgeTask } from "../src/judges.ts";
 import { ringMatch } from "./judges-ring.ts";
@@ -2250,29 +2251,29 @@ describe("numbers far from the engine server's wait for our own run on the devic
   const notes = (L: Ring) => Object.values(L.core.record.judges!.devices).flatMap((d) => d.why ?? []);
 
   // Each way a distance from the engine server is found, the devices honest or not: nothing for an account's record, the numbers as sent queued.
-  const ways: [string, (lie?: (r: JudgeReport) => JudgeReport) => Promise<Ring>, string[]][] = [
-    ["an audit", async (lie) => {
-      const L = ring(2, { judges: { auditShare: 1 } });
+  const ways: [string, (lie?: (r: JudgeReport) => JudgeReport, over?: Partial<Parameters<typeof ringMatch>[0]>) => Promise<Ring>, string[]][] = [
+    ["an audit", async (lie, over) => {
+      const L = ring(2, { ...over, judges: { auditShare: 1 } });
       await L.judgeNext([], lie);
       serveFar(L);
       return L;
     }, ["u1", "u2"]],
-    ["one answer alone", async (lie) => {
-      const L = ring(2);
+    ["one answer alone", async (lie, over) => {
+      const L = ring(2, over);
       await L.judgeNext(["p2"], lie);
       for (let n = 0; n < 20 && !L.serverAsks.length; n++) L.advance(500);
       serveFar(L);
       return L;
     }, ["u1"]],
-    ["an audit asked at the first answer", async (lie) => {
-      const L = ring(2, { judges: { pairAudits: 1 } });
+    ["an audit asked at the first answer", async (lie, over) => {
+      const L = ring(2, { ...over, judges: { pairAudits: 1 } });
       await L.judgeNext(["p2"], lie);
       expect(L.serverAsks.map((r) => r.id.split(":")[0])).toEqual(["audit"]);
       serveFar(L);
       return L;
     }, ["u1"]],
-    ["an owed audit", async (lie) => {
-      const L = ring(2, { judges: { auditShare: 1 } });
+    ["an owed audit", async (lie, over) => {
+      const L = ring(2, { ...over, judges: { auditShare: 1 } });
       await L.judgeNext([], lie);
       L.serve("none");
       for (let n = 0; n < 2_000 && !L.serverAsks.some((r) => r.id.startsWith("owed:")); n++) await L.playOn(500);
@@ -2332,6 +2333,72 @@ describe("numbers far from the engine server's wait for our own run on the devic
       expect(await queued(L)).toEqual([own([`u${off.slice(1)}`], false)]);
       expect(notes(L)).toEqual([]);
     }
+  });
+
+  it("a third device matches one of two: the odd one out goes on no record, its own numbers queued, honest or not", async () => {
+    for (const honestOdd of [true, false]) {
+      const L = ring(3);
+      const other = honestOdd ? gross : (r: JudgeReport) => r;
+      const odd = honestOdd ? (r: JudgeReport) => r : gross;
+      let first = "";
+      await L.judgeNext((judges) => ((first = judges[0]!), []), (r, judge) => (judge === first ? odd(r) : other(r)));
+      const [id, ref] = Object.entries(L.core.record.judges!.referees!)[0]!;
+      const asked = L.last(ref.by, "judge")!;
+      const job = (asked.jobs as JudgeJob[]).find((j) => j.id === id)!;
+      L.core.message(ref.by, { t: "judged", key: asked.key, id, report: other(await runJudgeJob(honest, job)) });
+      // (The match counts it as before, and against nobody else.)
+      expect(Object.entries(L.core.record.judges!.devices).filter(([, d]) => d.strikes).map(([p, d]) => [p, d.strikes])).toEqual([[first, 1]]);
+      expect(await queued(L)).toEqual([own([`u${first.slice(1)}`], honestOdd)]);
+      expect(L.replays[0]!.why).toMatch(/^differed from two others on /);
+      expect(notes(L)).toEqual([]);
+    }
+  });
+
+  it("a page open since before a deploy is never compared with our run: its honest numbers come from another build", async () => {
+    for (const build of ["an older build", undefined]) {
+      for (const [name, play, accounts] of ways) {
+        const L = await play(undefined, { build: () => build });
+        expect(L.core.record.judges!.stats.strikes, name).toBe(accounts.length);
+        expect([L.replays, notes(L)], name).toEqual([[], []]);
+      }
+      // (Two on the new build, one on the old, all honest: the odd one out.)
+      let old = "";
+      const L = ring(3, { build: (id) => (id === "p1" ? build : duelJudgeVersion()) });
+      for (let n = 0; n < 40 && !Object.keys(L.core.record.judges?.referees ?? {}).length; n++) await L.judgeNext((judges) => ((old = judges.includes("p1") ? "p1" : ""), []), (r, judge) => (judge === "p1" ? flip(r) : r));
+      expect(old).toBe("p1");
+      const [id, ref] = Object.entries(L.core.record.judges!.referees!)[0]!;
+      const asked = L.last(ref.by, "judge")!;
+      L.core.message(ref.by, { t: "judged", key: asked.key, id, report: await runJudgeJob(honest, (asked.jobs as JudgeJob[]).find((j) => j.id === id)!) });
+      expect(L.core.record.judges!.devices.p1!.strikes).toBe(1);
+      expect([L.replays, notes(L)]).toEqual([[], []]);
+    }
+    // (Of a pair, the one on this build alone.)
+    const M = await ways[0]![1](undefined, { build: (id) => (id === "p1" ? "an older build" : duelJudgeVersion()) });
+    expect(await queued(M)).toEqual([own(["u2"], true)]);
+  });
+
+  it("a page that names another build in the same match (a reload after a deploy) is never queued from then on; the same one again is", async () => {
+    for (const [again, accounts] of [["an older build", ["u2"]], [undefined, ["u2"]], [duelJudgeVersion(), ["u1", "u2"]]] as const) {
+      const L = ring(2, { judges: { auditShare: 1 } });
+      L.core.message("p1", { t: "speed", nps: 300_000, build: again });
+      // (Back on this one: its numbers from before can still be another's.)
+      L.core.message("p1", { t: "speed", nps: 300_000, build: duelJudgeVersion() });
+      await L.judgeNext();
+      serveFar(L);
+      expect(await queued(L)).toEqual([own([...accounts], true)]);
+    }
+  });
+
+  it("with the day's checks spent, a job nobody's build can be checked on fails closed, as with no account; devices on another build re-check nothing", async () => {
+    const L = ring(2, { build: () => "an older build", judges: { auditShare: 1 } });
+    await L.judgeNext();
+    L.serve("refused");
+    expect(L.replays).toEqual([]);
+    expect(Object.keys(L.core.record.unaudited ?? {}).sort()).toEqual(["p1", "p2"]);
+    const M = ring(2, { build: () => "an older build", byHand: true, bystanders: 1, pick: (best, id) => (id === "p3" ? best[7]! : ""), judges: { auditShare: 1 } });
+    await M.judgeNext();
+    for (let n = 0; n < 30; n++) M.advance(500);
+    expect(M.rechecks).toEqual([]);
   });
 
   it("the match still gives it no more jobs at JUDGES.strikes; with no queue, and for a device with no account, nothing is kept", async () => {

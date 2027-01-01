@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { JUDGES, JUDGE_REPLAY, modeSettings, DEFAULT_SETTINGS } from "@chessroyale/core";
 import { deepCheck, distanceFrom, judgedBoard, legalMoves, quickPart, runJudgeJob, verdictBoard, verdictMoves, type JudgeJob, type JudgeReport, type MoveScore, type UciEngine } from "@chessroyale/chess";
@@ -230,6 +230,66 @@ describe("numbers found far off, run again on the devices' own build before any 
     for (const user of [a, b]) expect(await strikesOf(sql, user)).toEqual([]);
   });
 
+  it("a deploy of another build while a check waits, before or after it's searched: dropped, nobody struck", async () => {
+    const { sql, a, b } = await world();
+    const nodes = DEFAULT_SETTINGS.engineNodes;
+    for (const kind of ["audit", "lone", "recheck"] as const)
+      for (const searched of [false, true]) {
+        // (A re-check's job is its moves alone.)
+        const check = await checkOf(`${kind}-${searched}/0`, [a, b], kind);
+        await queueReplay(sql, kind === "recheck" ? { ...check, job: { ...check.job, again: check.moves } } : check, T0);
+        const [ask] = (await replayList(sql, 10, T0)).jobs;
+        const search = (now: number) => replayVerdict(sql, { id: ask!.id, answers: answersFor(ask!, farOff(ask!)) }, now);
+        try {
+          if (searched) expect(await search(T0), kind).toMatchObject({ struck: 0, again: true });
+          DEFAULT_SETTINGS.engineNodes = nodes + 50_000;
+          if (!searched) {
+            const out = await search(T0);
+            expect(out, kind).toMatchObject({ ok: true, struck: 0 });
+            expect(out).not.toHaveProperty("again");
+          } else for (const { id, job } of (await replayList(sql, 10, T0)).own) expect(await replayVerdict(sql, { id, report: gross(await runJudgeJob(honest, quickPart(job))), engine: duelJudgeVersion() }, T0), kind).toEqual({ ok: true, off: null, struck: 0 });
+        } finally {
+          DEFAULT_SETTINGS.engineNodes = nodes;
+        }
+        expect(await waiting(sql)).toBe(0);
+      }
+    for (const user of [a, b]) expect(await strikesOf(sql, user)).toEqual([]);
+  });
+
+  it("taken and never answered, it's listed again; the host restarted halfway, or its answers sent twice: one verdict, nobody honest struck", async () => {
+    const { sql, a, b } = await world();
+    await queueReplay(sql, await checkOf("t1/0", [a, b]), T0);
+    const [ask] = (await replayList(sql, 10, T0)).jobs;
+    const search = { id: ask!.id, answers: answersFor(ask!, farOff(ask!)) };
+    expect(await replayVerdict(sql, search, T0)).toMatchObject({ again: true });
+    expect(await replayVerdict(sql, search, T0)).toMatchObject({ ok: false });
+    expect((await replayList(sql, 10, T0)).own).toHaveLength(1);
+    expect((await replayList(sql, 10, T0 + 60_000)).own).toEqual([]);
+    const later = T0 + JUDGE_REPLAY.retryMinutes * 60_000 + 1;
+    const [own] = (await replayList(sql, 10, later)).own;
+    const mine = { id: own!.id, report: await runJudgeJob(honest, own!.job), engine: duelJudgeVersion() };
+    expect(await replayVerdict(sql, mine, later)).toEqual({ ok: true, off: 0, struck: 0 });
+    expect(await replayVerdict(sql, mine, later)).toMatchObject({ ok: false, status: 409 });
+    for (const user of [a, b]) expect(await strikesOf(sql, user)).toEqual([]);
+  });
+
+  it("the table as it was before `own`, rows in it: the column is added, its rows stay and strike nobody, and the old Worker's writes still go in", async () => {
+    const { sql } = memoryDb();
+    await ensureSchema(sql);
+    await sql.run("ALTER TABLE judge_replays DROP COLUMN own");
+    await sql.run("UPDATE meta SET value = 'before' WHERE key = 'schema'");
+    const a = (await createGuest(sql, T0, "Ann")).user.id;
+    const r = await checkOf("o/0", [a]);
+    const old = (id: string) => sql.run("INSERT INTO judge_replays (id, kind, match, accounts, fen, moves, nodes, job, board, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", id, r.kind, r.match, JSON.stringify(r.accounts), r.fen, JSON.stringify(r.moves), r.nodes, JSON.stringify(r.job), JSON.stringify(r.board), T0);
+    await old("o1");
+    await ensureSchema(sql, {});
+    await old("o2");
+    expect(await sql.all("SELECT id, own FROM judge_replays ORDER BY id")).toEqual([{ id: "o1", own: null }, { id: "o2", own: null }]);
+    for (const ask of (await replayList(sql, 10, T0)).jobs) expect(await replayVerdict(sql, { id: ask.id, answers: answersFor(ask, farOff(ask)) }, T0)).toMatchObject({ ok: true, struck: 0 });
+    expect(await waiting(sql)).toBe(0);
+    expect(await strikesOf(sql, a)).toEqual([]);
+  });
+
   it("the real engines: a sharp position's job, run again in Node with another history, is the device's numbers exactly", { timeout: 120_000 }, async () => {
     const rules = { botCandidateMoves: DEFAULT_SETTINGS.botCandidateMoves, botRandomMoveChance: DEFAULT_SETTINGS.botRandomMoveChance, botPowerUpLoss: DEFAULT_SETTINGS.botPowerUpLoss };
     const job: JudgeJob = { id: "sharp/0", fen: SHARP.fen, picks: SHARP.picks, bots: [], seed: 1, rules };
@@ -311,6 +371,32 @@ describe("the residents' replay loop (scripts/residents/replay.ts)", () => {
     expect(await replayPass(api as never, w, { get: async () => engine, reset: () => undefined }, { get: async () => Promise.reject(new Error("no engine")), reset: () => void resets++ })).toBe(true);
     expect(posts).toEqual([expect.objectContaining({ id: job.id })]);
     expect([resets, errors]).toEqual([1, ["replay-own"]]);
+  });
+
+  it("a run of ours that never answers is given up after a minute: its engine dropped, nothing posted for it, and the searches go on", async () => {
+    vi.useFakeTimers();
+    try {
+      const own = (await checkOf("o2/0", ["u1"])).job;
+      const posts: unknown[] = [];
+      const api = { request: async (method: string, _p: string, o?: { body?: unknown }) => (method === "GET" ? { status: 200, body: { jobs: [job], own: [{ id: "X:1:o2/0", job: own }] } } : (posts.push(o?.body), { status: 200, body: {} })) };
+      const engine: ReplayEngine = { score: async (_f, moves) => moves.map((move) => ({ move, expected: 0.5 })), stop: () => undefined };
+      const never = () => new Promise<never>(() => undefined);
+      // (Silent at its start, or at its first search.)
+      for (const get of [never, async () => ({ topMoves: never, scoreMoves: never }) as unknown as UciEngine]) {
+        posts.length = 0;
+        let resets = 0;
+        const { w, errors } = world();
+        const pass = replayPass(api as never, w, { get: async () => engine, reset: () => undefined }, { get, reset: () => void resets++ });
+        await vi.advanceTimersByTimeAsync(59_000);
+        expect([posts, resets]).toEqual([[], 0]);
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(await pass).toBe(true);
+        expect(posts).toEqual([expect.objectContaining({ id: job.id })]);
+        expect([resets, errors]).toEqual([1, ["replay-own"]]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("its Stockfish is the engine container's own file (engine/Dockerfile)", () => {

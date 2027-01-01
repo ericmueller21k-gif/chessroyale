@@ -46,6 +46,13 @@ const IDLE_MS = 60_000;
 const START_RETRY_MS = 15 * 60_000;
 const SEARCH_MS = 60_000;
 
+/** `work`'s answer, or an error once it has taken SEARCH_MS: a run that hangs never holds up the checks behind it. */
+function inTime<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(`no answer in ${SEARCH_MS / 1000} s`)), SEARCH_MS)));
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /** The replays' counts for the log. */
 export const replayStats = { jobs: 0, searches: 0, ms: 0 };
 
@@ -96,7 +103,7 @@ export async function replayPass(api: Pick<Api, "request">, world: JudgeWorld, e
     const t = Date.now();
     let report: JudgeReport;
     try {
-      report = await ownReport(await own.get(), job);
+      report = await inTime(own.get().then((e) => ownReport(e, job)));
     } catch (e) {
       world.error("replay-own");
       world.log(`replay: ${id}: ${String(e)}`);

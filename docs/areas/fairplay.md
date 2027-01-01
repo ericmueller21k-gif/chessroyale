@@ -147,7 +147,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   [the decision](../decisions/2027-01-01-own-build-before-a-strike.md)). Their numbers within `blameMargin` of it: nothing. Further: a strike on each
   judge's account by `recordJudgeStrikes` (an audit: both; a lone answer: its own), in a note of its own on the match. A check the host hasn't replayed within
   `JUDGE_REPLAY.keepHours` (24) is dropped and strikes no one; a stall pages (ops.md, "The judges' replays"). A judge with no
-  account can't be struck, so its check fails closed as before the replays (Dec 5).
+  account can't be struck, nor one whose page runs another build than our run (`build`, named with its speed check), so its check fails closed as before the replays (Dec 5).
 - **Signals come from the server's own judged data** (the judges' or the engine server's scores for each human pick),
   never numbers a browser makes up: strength, hard finds measured against the crowd, timing. The one exception is the
   look-away count (only the browser can see the page hidden), weak evidence that can add a few points, never ban.

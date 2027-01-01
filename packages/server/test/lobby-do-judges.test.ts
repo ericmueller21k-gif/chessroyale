@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ENGINE_SERVER, JUDGES, modeSettings } from "@chessroyale/core";
 import { legalMoves, runJudgeJob, type JudgeJob, type ScoreJob } from "@chessroyale/chess";
+import { duelJudgeVersion } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { checksCap } from "../src/engine.ts";
 import type { LobbyRecord } from "../src/lobby.ts";
@@ -113,7 +114,7 @@ async function audited(counting: "spent" | "broken" | "healthy" | "daySpent", ho
     ws.serializeAttachment({ userId, guest: false, banned: false });
     sockets.push(ws);
     await send(ws, { t: "hello", name, device: "phone" });
-    if (!host) await send(ws, { t: "speed", nps: 300_000 });
+    if (!host) await send(ws, { t: "speed", nps: 300_000, build: duelJudgeVersion() });
     devices.push(ws);
   }
   const tick = async () => {
