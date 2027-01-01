@@ -115,7 +115,7 @@ function people(): void {
     return { key, title, rows, clock, band: BANDS.findIndex((b, i) => rating >= b && rating < BANDS[i + 1]!), repeats: again / Math.min(90, rows.length), at: climb(rows), fresh: first.some((r, i) => r[2] === R.start && !first.slice(0, i).some((x) => clockOf(x[1]) === clockOf(r[1]))) };
   });
   all.sort((a, b) => order(a.key) - order(b.key));
-  const bar = [...all].map((x) => x.repeats).sort((a, b) => b - a)[Math.floor(all.length * 0.05)]!;
+  const bar = [...all].map((x) => x.repeats).sort((a, b) => b - a)[Math.floor(all.length * 0.01)]!;
   const tagsOf = (x: (typeof all)[number]): Tag[] => [
     ...(x.fresh ? (["new"] as const) : []),
     ...(x.at >= 0 ? (["improver"] as const) : []),
