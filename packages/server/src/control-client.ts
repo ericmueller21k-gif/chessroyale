@@ -15,8 +15,10 @@ window.control = (function () {
     if (raw !== undefined) headers["content-type"] = "application/json";
     if (passkey) headers["x-control-passkey"] = btoa(JSON.stringify(passkey)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
     var res;
-    try { res = await fetch(path, { method: method, headers: headers, body: raw, credentials: "same-origin", redirect: "error" }); }
+    try { res = await fetch(path, { method: method, headers: headers, body: raw, credentials: "same-origin", redirect: "manual" }); }
     catch (e) { throw new Error("No answer from the server. Check your connection, then try again."); }
+    // (Nothing here redirects: that's Cloudflare asking for its own sign-in again.)
+    if (res.type === "opaqueredirect") throw new Error("Cloudflare wants you to sign in again. Reload this page.");
     var data = await res.json().catch(function () { return {}; });
     if (res.ok) return data;
     if (data.signIn) location.href = "/control/sign-in?to=" + encodeURIComponent(location.pathname);

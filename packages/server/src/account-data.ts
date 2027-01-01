@@ -375,11 +375,10 @@ export const ACCOUNT_STORES: AccountStore[] = [
   },
   {
     // The Control Room (control-passkeys.ts, Dec 31): an admin's devices for signing in to it (each one's public key and name), and the
-    // questions waiting for one. Only an admin's account has any, so the download has no part for them (undefined: no key in the file, whoever asks).
-    // Deleting: they go.
+    // questions waiting for one. The download lists the devices (only an admin's account has any). Deleting: they go.
     name: "controlRoom",
     tables: ["control_keys", "control_asks"],
-    export: async () => undefined,
+    export: async (sql, u) => ({ devices: await all(sql, "SELECT name, added_at, used_at, removed_at FROM control_keys WHERE user_id = ? ORDER BY added_at", u.id) }),
     erase: (u) => [stmt("DELETE FROM control_keys WHERE user_id = ?", u.id), stmt("DELETE FROM control_asks WHERE user_id = ?", u.id)],
   },
   {
