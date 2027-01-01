@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 09:00Z.** #2017 not engines MERGED (main 33a883381; 2,626 passed, 0/0), live, looked at. Version 1 has two left: the two-game rule (1 v 1 helper: review fixes + joins) and the proof on the real server (session_01JuCWRuU8tbdwAr9hVjSthq, claude/anticheat-v1-proof). Nothing else merges before the two-game rule's PR.
+
 - **Jan 1, 08:55Z. ERIC: FREEZE A VERSION 1** of the anti-cheat, all wired together and stamped: `notes/anticheat/VERSION-1.md` is the whole list. Nothing is added to it. Weak old engines: dropped. He asks how the rule does on cheaters who pick among the top 3, or 2nd and 3rd choices: the 1 v 1 helper measures it with the frozen numbers (no rule change).
   - #2016 Weekly Cup MERGED (ef0efdbc0), live, looked at; 2,627 passed, 1 retry: recluse.spec:1092, its glint measured from frames on a slow machine (fix: read the animation's own clock). Main's red on fa7d1531c: two retries, languages-guard:199 (known) and tower-party.spec:389 desktop at 900x700 (a champion's words dip 1 px over a teammate during the pop-in when they stand right on the edge: speech-place.ts `edge`, MATE_GAP). Both fixes wait in SMALL.
   - Ready and waiting for after the stamp: the 1 v 1 re-score (claude/anticheat-judges 29e7ca524, needs a fresh reviewer; body in its message 6bd097f0), J7's Squads.
