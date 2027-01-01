@@ -554,6 +554,8 @@ const AFTER_COLUMNS = [
   // (The 1 v 1 games waiting for the deep check. The residents' lists name it (fairplay-duel.ts, INDEXED BY), which fails without it, so
   // it's made here, on every schema run, and not only with its column: a database whose column came first gets it too. Dec 22.)
   `CREATE INDEX IF NOT EXISTS ranked_1v1_games_wait ON ranked_1v1_games (server_wait, ended_at DESC) WHERE server_wait > 0`,
+  // (The few settled games whose drawn plies our program hasn't scored yet: fairplay-duel.ts, spotNumbers.)
+  `CREATE INDEX IF NOT EXISTS ranked_1v1_games_spot ON ranked_1v1_games (ended_at) WHERE fair_at IS NOT NULL AND judged IS NOT NULL`,
   // (Rank Protection's 50 v 50 listing, Dec 2: a banned player's match's other results by its lobby code, only the rows that moved rank
   // points, so the index stays small: rank-protection.ts. After the columns: `rp` is one.)
   `CREATE INDEX IF NOT EXISTS results_lobby_rp ON results (lobby, played_at) WHERE rp IS NOT NULL`,

@@ -8388,6 +8388,11 @@ export const FAIRPLAY = {
      * until a run has spent its share of D1's queries (`OPS.schedule`). The daily digest warns when the oldest game waiting is `alertHours` past that.
      */
     settleMinutes: 30,
+    /**
+     * Plies a side our residents' program scores too in a ranked game both devices scored, drawn at random and after it settles
+     * (docs/decisions/2027-01-01-duel-rescore.md). 0: none.
+     */
+    spotPlies: 2,
     programWaitHours: 24,
     alertHours: 6,
     /** A device judges at most this many of a game's positions (a longer game's last ones go unscored by devices). */

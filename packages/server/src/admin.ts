@@ -1276,7 +1276,7 @@ function duelCard(g: CaseDetail["duels"][number]): string {
   if (!c) return `<div class="card">${head}<br><span class="muted">Not checked yet.</span></div>`;
   const n = c.n;
   const by = c.src === "server" ? "The engine server (before Dec 1)" : c.src === "resident" ? "Our residents' program" : "Both devices, and our residents' program where they didn't agree";
-  const counts = n ? ` · ${n.agreed ?? 0} agreed by both devices, ${n.ours ?? 0} scored by our program${n.builds ? ` (${n.builds} where the devices ran different builds)` : ""}, ${n.missing ?? 0} scored by nobody${c.sameDevice ? " (the two accounts share a device: our program scored every move)" : ""}` : "";
+  const counts = n ? ` · ${n.agreed ?? 0} agreed by both devices, ${n.ours ?? 0} scored by our program${n.spot ? ` (${n.spot[1]} of ${n.spot[0]} drawn at random)` : ""}${n.builds ? ` (${n.builds} where the devices ran different builds)` : ""}, ${n.missing ?? 0} scored by nobody${c.sameDevice ? " (the two accounts share a device: our program scored every move)" : ""}` : "";
   const app = (v: string | undefined) => (v ? ` (app ${esc(v)})` : "");
   const lies = c.lies ? ` · <b>a device's numbers differed from ours on the same build</b>: this player's own on ${c.lies.own} moves${app(c.apps?.own)}, the other player's on ${c.lies.theirs}${app(c.apps?.theirs)}; never scored, since an honest phone can differ too` : "";
   const wait = c.want ? ` · <span class="pill">waiting for the deep check: ${esc(c.want)}</span>` : "";

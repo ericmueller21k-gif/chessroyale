@@ -463,7 +463,7 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
   routes and sockets as the app. Ranked 1 v 1 only so far (50 v 50 is the design's PR 5).
   - **Fair play's 1 v 1 checks** (Dec 1; [fairplay.md](fairplay.md), "1 v 1"): the program scores the person's moves in every game a
     resident played against a person, and every ply two people's devices didn't agree on (Dec 1, simplified: a device that never posted,
-    a difference, two builds), with `judge.ts` (`GET /api/admin/residents/judge` lists them oldest first, `POST` the numbers with its
+    a difference, two builds) and a few drawn at random in settled games (`spotPlies`, 4 a game, Jan 1), with `judge.ts` (`GET /api/admin/residents/judge` lists them oldest first, `POST` the numbers with its
     build), on its own Stockfish process (the WebAssembly build the app runs). About 0.4 s a ply on one core: 10 to 20 s of CPU a game,
     at most $0.0004 at Containers' $0.00002 a vCPU-second. A game it hasn't scored waits `FAIRPLAY.duel.programWaitHours`, then settles
     with those plies left out; the daily digest's 1 v 1 line warns when games wait too long. Its heartbeat has `judged` (games, plies, ms
