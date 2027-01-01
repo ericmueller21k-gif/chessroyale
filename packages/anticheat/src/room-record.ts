@@ -53,7 +53,7 @@ function difficulty(mean: number, sd: number, slope: number, answers: readonly {
 /** A match's counted picks with the room's answers (none from before they were kept, and none in Squads, which has no crowd). */
 export function roomPicks(moves: readonly FairMove[], read: RoomRead = "judge"): RoomPick[] {
   return moves.flatMap((m): RoomPick[] => {
-    if (!m.room || skipReason(m) !== null) return [];
+    if (!m.room || m.crowd < R.others || skipReason(m) !== null) return [];
     const shape = [1, m.gap !== null && m.gap >= FAIRPLAY.duel.hardGap ? 1 : 0, m.gap !== null && m.gap <= FAIRPLAY.signals.foundLoss ? 1 : 0];
     const model = R.model[read];
     // (Everybody but the player: their own pick taken out of its move.)

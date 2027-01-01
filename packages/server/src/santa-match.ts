@@ -1,6 +1,6 @@
 import { FAIRPLAY, SANTA_MATCH, santaMatchSettings, type Settings } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
-import { caseOf, logCase, PLACE_REASON, raiseCase, type FairRecord } from "./fairplay.ts";
+import { roomOnly, caseOf, logCase, PLACE_REASON, raiseCase, type FairRecord } from "./fairplay.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
 import { clausCrateWon, grantClausCrate } from "./locker.ts";
 import { unlockBoss } from "./tower.ts";
@@ -128,8 +128,8 @@ async function holdReason(sql: Sql, userId: string, fair: SantaFair, powerSkips:
   if (counted < FAIRPLAY.score.minCounted) return `${TOO_FEW_JUDGED} (${counted} counted, ${FAIRPLAY.score.minCounted} needed)`;
   if (powerSkips > counted) return `${TOO_MANY_UNCOUNTED} (${powerSkips} left out for his powers, ${counted} counted)`;
   if (fair !== "none") {
-    if (fair.verdict.level !== "none") return `fair play's level after this match is ${fair.verdict.level}`;
-    if (fair.acted !== "none") return `fair play acted on this match (${fair.acted})`;
+    if (fair.verdict.level !== "none" && fair.verdict.path !== "room") return `fair play's level after this match is ${fair.verdict.level}`;
+    if (fair.acted !== "none" && !(fair.acted === "watch" && fair.verdict.path === "room")) return `fair play acted on this match (${fair.acted})`;
     if (fair.summary.score >= FAIRPLAY.levels.watch) return `this match's fair-play score is ${fair.summary.score} (the watch bar is ${FAIRPLAY.levels.watch})`;
   }
   // (Read after the check, which may have opened or raised it.)
@@ -142,7 +142,7 @@ async function caseReason(sql: Sql, userId: string): Promise<string | null> {
   if (c && (c.status === "review" || c.status === "pool" || c.status === "banned")) return `the account's fair-play case is open (${c.status})`;
   // (A watch that only an earlier held crate opened says nothing against this win: it's how a person finds that hold. A later clean win
   // earns the crate past it. Any other watch holds this win too. The review of #1542, N3.)
-  if (c?.status === "watch" && !(await prizesOwnWatch(sql, userId))) return `the account's fair-play case is open (${c.status})`;
+  if (c?.status === "watch" && !(await prizesOwnWatch(sql, userId)) && !(await roomOnly(sql, userId))) return `the account's fair-play case is open (${c.status})`;
   return null;
 }
 

@@ -8019,6 +8019,8 @@ export const FAIRPLAY = {
     latePly: 20,
     late: 2,
     watch: { best: 3, both: 4.5 },
+    /** A pick counts only where this many others picked too: the record was measured with 10 real people or more in the room. */
+    others: 9,
     readerMoves: 20,
     model: {
       judge: { prior: [[-1.26, 0.334, -0.197], [0.335, 0.237, 0.057], [0.992, -0.4, 0.798]], sd: [0.801, 0.943, 1.229], slope: [0.27, 0.342, 0.418], engine: [0.72, 0.25, 0.02, 0.01], second: [0.11, 0.63, 0.1, 0.16] },
