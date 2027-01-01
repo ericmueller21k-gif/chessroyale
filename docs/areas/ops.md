@@ -475,6 +475,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     sides a day. At 500 daily players the report estimates a few hundred sides a day (`reports/fairplay-duel.md`, "The deep check's
     queue"): about one vCPU beside the residents and the judging, so the host needs `standard-3` (2 vCPU) by then. The digest's 1 v 1
     line gives its queue by tier.
+    Pricing and judging the 1 v 1 games alone fill one vCPU at about 3,000 daily players, and the wait then grows to hours, so the host
+    needs its second before that (a timing model, Dec 31: `packages/sim/scripts/anticheat-speed.ts`).
   - **The judges' replays** (Dec 4, verify after; `replay.ts`; [the decision](../decisions/2026-12-04-judge-verify-after.md)): once the
     day's checks on the engine server are spent, the judges' audits and lone answers wait in D1 for this loop (`GET`/`POST
     /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's
