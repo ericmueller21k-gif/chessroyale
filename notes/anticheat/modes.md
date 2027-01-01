@@ -39,4 +39,14 @@ Branch `claude/anticheat-modes`. Read from the code and area pages (main 9404c07
 
 **Director's picks (Dec 31):** 1 a Cup prize waits while its winner's case is open; 2 each winner's reading on the sign-off card; 3 the Squads read on real people's games. Not now: pooled players barred from the Cup. Signing off by itself is Eric's to decide.
 
-**Status:** 1 and 2 are built on `claude/anticheat-modes` (PR body: `notes/pr-body-anticheat-modes.md`), full lane. The review's findings are fixed at 0ef11a7e3, with the difference for whoever moves up; the reviewer looks once more at the last two fixes. 3 waits for `claude/fair-reviews`; the people lane keeps the judged moves and seals its learn and choose parts to this lane.
+**Status:** 1 and 2 are built and reviewed (SHIP, once CI is green) on `claude/anticheat-modes` at 0ef11a7e3. PR body: `notes/pr-body-anticheat-modes.md`. 3 waits for `claude/fair-reviews`.
+
+**Handoff (Jan 1, 02:20Z)**
+1. **Wait for the director:** #2006 and #2004 go into main first. Then merge main once, run all server, app and core tests and the typecheck, put the new sha and numbers in the PR body, push once, and tell the director, who opens the PR. Then watch its CI.
+2. **The clashes, tried in a throwaway copy** (typecheck clean; the events, account-data, alerts, detection, scheduled-run and schema tests passed):
+   - `alerts.ts`, the morning digest: keep this branch's Weekly Cup line ("… left, … held by fair play … No prize is paid until …") and drop the chat reports line above it, as #2006 does.
+   - `alerts.ts`, the imports: keep `needsDigest` from #2006 and `{ fairPlayDigest, noEmails }` from #2004, with the plain `fairPlayDigest` import gone.
+   - `account-data.test.ts`: `event_payouts` ends with `unread paid_chest`, and #2004's four `control_…` lines stay.
+3. **For the director:** #2006's to-do list (`needs.ts`, "Weekly Cup: sign off the prizes") also lists an event whose prizes left all wait for fair play, where there's nothing to sign off. `awaitingSignOff` gives `left` and `waiting`, so its title can say which.
+4. **`claude/after-caught`** adds one line at the top of `advancePayouts`' loop; whoever merges second keeps it.
+5. **Pick 3's data:** the learn part (run 53063231357, 2,952 good sides of 100 players) is downloaded and opens. Skip the 48 with `error`. Two players' clocks need the people lane's small fix for a side that gave up its increment (their message, Jan 1, 02:14Z). Choose's main part starts at 02:35Z. **The private key is only on this session's box.** If the box is replaced, both parts must be sealed again to a new key; GitHub drops the learn files on Jan 4 from 01:35Z.
