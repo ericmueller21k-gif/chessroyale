@@ -1,0 +1,341 @@
+/**
+ * The actor: simulated accounts that play like a strong person, read beside real strong players (data.ts's games). Every simulated move sits
+ * on a real player's position; everybody is read by the same signals, over careers of LENGTHS games. Detection research: totals only.
+ *
+ * Signals, each an average over a career's counted moves (the first SKIP counted moves of a game left out: what's prepared is left out):
+ *   odd        how unlikely the moves are for a person of that rating, against how unlikely that person's moves usually are
+ *   odd mist.  the same among the mistakes only: the mistake made, against the mistakes people there make
+ *   odd sound  the same among the sound moves only
+ *   mistakes, best   how many of each, against the number a person there would make
+ *   size       how much the mistakes give away, against what people's give away there
+ *   place      whether mistakes come where the position is hard for a person
+ *   after      whether a mistake makes the next one likelier (people: it does, or doesn't; fitted on them)
+ *   safe       whether mistakes come when the game is already decided one way
+ *   even       how alike the games are
+ *   weaker     whether the moves, class by class, suit a weaker person better than one of this rating
+ *   time       whether the time taken follows how hard the position is (timeline kinds only change this one)
+ * `all` is one linear score over them, fitted on one half's real players and simulated kinds, and read on the other half; `all, unseen kind`
+ * is fitted without the kind it reads. Bars: 1 in 100 of the other half's real careers, by a normal tail and by count, the higher.
+ *
+ *   ANTICHEAT_MONTH=2026-09 npx tsx packages/sim/scripts/anticheat-actor/read.ts [set=2200]
+ */
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
+import { duelLevel, duelSkip, type DuelMove } from "@chessroyale/anticheat";
+import { CACHE, fnv1a } from "../anticheat-real/common.ts";
+import { duelMove, gameInput } from "../anticheat-real/analyze.ts";
+import { maiaChance, type Side } from "../anticheat-real/judge.ts";
+import { mean, quantile, sd } from "../anticheat-real/stats.ts";
+import type { ActorPly } from "./data.ts";
+
+const DIR = process.env.ACTOR_DIR ?? CACHE + "actor/";
+const SET = process.argv[2] ?? "2200";
+const SKIP = Number(process.env.SKIP ?? 4);
+const LENGTHS = (process.env.LENGTHS ?? "10,25,50,100").split(",").map(Number);
+const MIN_GAMES = Number(process.env.MIN_GAMES ?? 8);
+const GOOD = FAIRPLAY.duel.goodLoss;
+const NEAR = FAIRPLAY.deep.nearBestLoss;
+
+export interface Pos {
+  s: Side;
+  m: DuelMove;
+  moves: string[];
+  loss: number[];
+  /** A person's chance of each move at the account's rating, and at each weaker strength. */
+  p: number[];
+  low: number[][];
+  menu: number[];
+  menuLoss: number[];
+  played: number;
+  /** The person model, filled in once fitted: log chance of each move; of each class. */
+  lp: number[];
+  pc: [number, number, number];
+}
+export interface Person { key: string; half: 0 | 1; games: Pos[][] }
+const cls = (l: number): 0 | 1 | 2 => (l <= NEAR ? 0 : l <= GOOD ? 1 : 2);
+
+function posOf(s: Side, j: ActorPly): Pos | null {
+  const m = duelMove(s, j);
+  if (!m || duelSkip(m) !== null || !j.scores?.length || !j.at || !j.menu?.length) return null;
+  const best = Math.max(...j.scores.map((x) => x[1]));
+  const loss = new Map<string, number>();
+  for (const [mv, e] of [...j.scores, ...(j.more ?? [])]) if (!loss.has(mv)) loss.set(mv, Math.max(0, (best - e) * 100));
+  const moves = [...loss.keys()];
+  const chance = (v: [string, number][]) => { const t = v.map(([move, p]) => ({ move, p })); const c = moves.map((x) => maiaChance(t, x, m.legal)); const z = c.reduce((a, b) => a + b, 0); return c.map((x) => x / z); };
+  const menu = [...j.menu].filter((x) => loss.has(x[0])).sort((a, b) => b[1] - a[1]);
+  return { s, m, moves, loss: [...loss.values()], p: chance(j.maia ?? []), low: j.at.map(chance), menu: menu.map((x) => moves.indexOf(x[0])), menuLoss: menu.map((x) => Math.max(0, (menu[0]![1] - x[1]) * 100)), played: moves.indexOf(m.move), lp: [], pc: [0, 0, 0] };
+}
+
+export function load(): { people: Person[]; set: Map<string, string> } {
+  const judged = new Map<string, ActorPly[]>();
+  for (const f of readdirSync(DIR).filter((x) => /^judged-\d+\.jsonl$/.test(x)))
+    for (const l of readFileSync(DIR + f, "utf8").split("\n"))
+      try {
+        if (l) (({ key, g, plies }) => judged.set(key + ":" + g, plies))(JSON.parse(l) as { key: string; g: string; plies: ActorPly[] });
+      } catch {
+        // (A line still being written.)
+      }
+  const by = new Map<string, (Side & { set: string })[]>();
+  for (const l of readFileSync(DIR + "sides.jsonl", "utf8").split("\n"))
+    try {
+      if (l) { const s = JSON.parse(l) as Side & { set: string }; by.set(s.key, [...(by.get(s.key) ?? []), s]); }
+    } catch {
+      // (The same.)
+    }
+  const people: Person[] = [];
+  const set = new Map<string, string>();
+  for (const [key, sides] of by) {
+    const games: Pos[][] = [];
+    for (const s of sides.sort((a, b) => a.n - b.n)) {
+      const js = judged.get(key + ":" + s.g);
+      if (!js) continue;
+      games.push(js.map((j) => posOf(s, j)).filter((x): x is Pos => x !== null && x.played >= 0));
+    }
+    if (games.length >= MIN_GAMES) people.push({ key, half: sides[0]!.split, games }), set.set(key, sides[0]!.set);
+  }
+  return { people, set };
+}
+
+// ---------------- The person ----------------
+
+/** Each move's chance: Maia's to a power, less what it gives away. Fitted by likelihood on `from`. */
+function personFit(from: Person[]): { beta: number; kappa: number } {
+  const all = from.flatMap((x) => x.games.flat());
+  const at = ({ beta, kappa }: { beta: number; kappa: number }) => all.reduce((t, p) => t + chances(p, beta, kappa)[p.played]!, 0);
+  let best = { beta: 0.9, kappa: 0.02 };
+  let top = at(best);
+  for (let step = 0.2; step > 0.02; step /= 2)
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (const [b, k] of [[step, 0], [-step, 0], [0, step / 5], [0, -step / 5]] as const) {
+        const c = { beta: best.beta + b, kappa: Math.max(0, best.kappa + k) };
+        const v = at(c);
+        if (v > top + 1e-6) (best = c), (top = v), (moved = true);
+      }
+    }
+  return best;
+}
+function chances(p: Pos, beta: number, kappa: number): number[] {
+  const l = p.p.map((x, i) => beta * Math.log(Math.max(x, 1e-5)) - kappa * Math.min(40, p.loss[i]!));
+  const top = Math.max(...l);
+  const z = top + Math.log(l.reduce((t, x) => t + Math.exp(x - top), 0));
+  return l.map((x) => x - z);
+}
+
+// ---------------- The signals ----------------
+
+type Move = { p: Pos; at: number; think: number };
+type Career = Move[][];
+const own = (g: Pos[]): Move[] => g.map((p) => ({ p, at: p.played, think: p.m.thinkMs }));
+export const NAMES = ["odd", "odd mist.", "odd sound", "mistakes", "best", "size", "place", "after", "safe", "even", "weaker", "time"] as const;
+const hardOf = (p: Pos) => Math.log(Math.min(0.97, Math.max(0.03, p.pc[2])) / (1 - Math.min(0.97, Math.max(0.03, p.pc[2]))));
+const baseOf = (p: Pos) => Number(p.s.tc.split("+")[0]);
+const logT = (ms: number) => Math.log(0.3 + ms / 1000);
+/** What a move's time goes by: the clock and the ply alone, then the position too. */
+const plainX = (p: Pos, pace: number) => [1, pace, Math.log(1 + (p.m.clockMs ?? 0) / 1000) - Math.log(1 + baseOf(p)), Math.min(p.m.ply, 80) / 40, Math.log(baseOf(p))];
+const entropy = (p: Pos) => p.p.reduce((t, x) => t - (x > 0 ? x * Math.log(x) : 0), 0);
+const hardX = (p: Pos) => [entropy(p), Math.max(...p.p), p.pc[0], p.pc[2], Math.min(p.m.gap ?? 0, 20) / 10, Math.abs(p.m.bestExp - 0.5), Math.log(p.m.legal), p.m.recapture ? 1 : 0];
+interface TimeFit { a: number[]; b: number[]; va: number; vb: number }
+const solve = (X: number[][], y: number[], ridge = 1e-6): number[] => {
+  const k = X[0]!.length;
+  const A = Array.from({ length: k }, (_, i) => [...Array.from({ length: k }, (_, j) => (i === j ? ridge : 0)), 0]);
+  X.forEach((x, n) => { for (let i = 0; i < k; i++) { for (let j = 0; j < k; j++) A[i]![j]! += x[i]! * x[j]!; A[i]![k]! += x[i]! * y[n]!; } });
+  for (let i = 0; i < k; i++) {
+    for (let j = i + 1; j < k; j++) if (Math.abs(A[j]![i]!) > Math.abs(A[i]![i]!)) [A[i], A[j]] = [A[j]!, A[i]!];
+    for (let j = 0; j < k; j++) if (j !== i) { const f = A[j]![i]! / A[i]![i]!; for (let c = i; c <= k; c++) A[j]![c]! -= f * A[i]![c]!; }
+  }
+  return A.map((x, i) => x[k]! / x[i]!);
+};
+const dot = (w: number[], x: number[]) => w.reduce((t, v, i) => t + v * x[i]!, 0);
+const paceOf = (g: Move[]) => mean(g.map((x) => logT(x.think) - Math.log(baseOf(x.p))));
+function timeFit(from: Person[]): TimeFit {
+  const t = from.flatMap((x) => x.games.filter((g) => g.length >= 4).flatMap((g) => { const pace = paceOf(own(g)); return g.map((p) => ({ y: logT(p.m.thinkMs), a: plainX(p, pace), b: [...plainX(p, pace), ...hardX(p)] })); }));
+  const a = solve(t.map((x) => x.a), t.map((x) => x.y));
+  const b = solve(t.map((x) => x.b), t.map((x) => x.y));
+  return { a, b, va: mean(t.map((x) => (x.y - dot(a, x.a)) ** 2)), vb: mean(t.map((x) => (x.y - dot(b, x.b)) ** 2)) };
+}
+
+function signals(c: Career, tf: TimeFit): number[] {
+  const g = c.map((x) => x.slice(SKIP)).filter((x) => x.length);
+  const all = g.flat();
+  const n = all.length || 1;
+  let [odd, oddM, nM, oddS, nS, mist, best, size, place, after, nA, safe, weaker, time] = new Array<number>(14).fill(0) as [number, number, number, number, number, number, number, number, number, number, number, number, number, number];
+  const mh = mean(all.map((x) => hardOf(x.p)));
+  const ms = mean(all.map((x) => Math.abs(x.p.m.bestExp - 0.5)));
+  const games: number[] = [];
+  for (const game of g) {
+    const pace = paceOf(game);
+    let last = 0;
+    let sum = 0;
+    game.forEach(({ p, at, think }, i) => {
+      const k = cls(p.loss[at]!);
+      const e = p.lp.map(Math.exp);
+      odd += -p.lp[at]! + p.lp.reduce((t, l, q) => t + e[q]! * l, 0);
+      // (Inside the class of the move played: how odd this one is among its like.)
+      const inK = p.loss.map((l) => (k === 2 ? cls(l) === 2 : cls(l) < 2));
+      const z = e.reduce((t, x, q) => t + (inK[q] ? x : 0), 0);
+      const o = -(p.lp[at]! - Math.log(z)) + e.reduce((t, x, q) => t + (inK[q] ? (x / z) * (p.lp[q]! - Math.log(z)) : 0), 0);
+      const lowP = p.low[1]!;
+      const zl = lowP.reduce((t, x, q) => t + (inK[q] ? x : 0), 0);
+      const tilt = p.lp.map((l, q) => (inK[q] ? Math.log(Math.max(lowP[q]!, 1e-5) / zl) - (l - Math.log(z)) : 0));
+      weaker += tilt[at]! - e.reduce((t, x, q) => t + (inK[q] ? (x / z) * tilt[q]! : 0), 0);
+      if (k === 2) {
+        oddM += o; nM++;
+        size += Math.min(40, p.loss[at]!) - e.reduce((t, x, q) => t + (inK[q] ? (x / z) * Math.min(40, p.loss[q]!) : 0), 0);
+      } else (oddS += o), nS++;
+      const r = (k === 2 ? 1 : 0) - p.pc[2];
+      mist += r;
+      best += (k === 0 ? 1 : 0) - p.pc[0];
+      place += r * (hardOf(p) - mh);
+      safe += r * (Math.abs(p.m.bestExp - 0.5) - ms);
+      if (i) (after += r * last), nA++;
+      last = r;
+      sum += r;
+      const a = plainX(p, pace);
+      const y = logT(think);
+      time += Math.max(-1.5, Math.min(1.5, (((y - dot(tf.b, [...a, ...hardX(p)])) ** 2 / tf.vb + Math.log(tf.vb)) - ((y - dot(tf.a, a)) ** 2 / tf.va + Math.log(tf.va))) / 2));
+    });
+    games.push(sum / Math.sqrt(game.length));
+  }
+  return [odd / n, oddM / Math.max(1, nM), oddS / Math.max(1, nS), mist / n, best / n, size / Math.max(1, nM), place / n, after / Math.max(1, nA), safe / n, sd(games) || 0, weaker / n, time / n];
+}
+
+// ---------------- The simulated accounts ----------------
+
+const any = <T,>(v: T[], rnd: () => number): T => v[Math.floor(rnd() * v.length)]!;
+const near = (v: number[], x: number) => v.reduce((b, l, i) => (Math.abs(l - x) < Math.abs(v[b]! - x) ? i : b), 0);
+const draw = (w: number[], rnd: () => number) => { let x = rnd() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((x -= w[i]!) <= 0) return i; return w.length - 1; };
+const top = (p: Pos) => p.menu[0]!;
+type Play = (g: Pos[], rnd: () => number, real: number[], low: number) => number[];
+interface Kind { name: string; play: Play; lows?: number[]; level?: (p: Pos) => number }
+/** A loss from real players of this rating for each position; the nearest thing on the list. */
+const sized = (pick: (p: Pos, want: number, low: number) => number): Play => (g, rnd, real, low) => g.map((p) => pick(p, any(real, rnd), low));
+const natural = (p: Pos, want: number, low: number) => {
+  const v = p.menu.filter((_, i) => Math.abs(p.menuLoss[i]! - want) <= Math.max(3, want * 0.3));
+  return v.length ? v.reduce((b, i) => (p.low[low]![i]! > p.low[low]![b]! ? i : b)) : p.menu[near(p.menuLoss, want)]!;
+};
+/** The same losses, the big ones where the position is hardest to somebody of the true strength. */
+const placed = (pick: (p: Pos, want: number, low: number) => number): Play => (g, rnd, real, low) => {
+  const want = g.map(() => any(real, rnd)).sort((a, b) => b - a);
+  const hard = g.map((p, i) => ({ i, h: p.low[low]!.reduce((t, x, q) => t + (cls(p.loss[q]!) === 2 ? x : 0), 0) + 0.3 * (rnd() - 0.5) })).sort((a, b) => b.h - a.h);
+  const out = new Array<number>(g.length);
+  hard.forEach((x, k) => (out[x.i] = pick(g[x.i]!, want[k]!, low)));
+  return out;
+};
+let matched = 10;
+let fixShare = [0.5, 0.5, 0.5];
+const KINDS: Kind[] = [
+  { name: "any move within 10 points", play: (g, r) => g.map((p) => any(p.menu.filter((_, i) => p.menuLoss[i]! <= 10), r)) },
+  { name: "any move within a set loss, matched", play: (g, r) => g.map((p) => any(p.menu.filter((_, i) => p.menuLoss[i]! <= matched), r)) },
+  { name: "4th to 10th choice", play: (g, r) => g.map((p) => { const v = p.menu.filter((_, i) => i >= 3 && i < 10 && p.menuLoss[i]! < 10); return v.length ? any(v, r) : top(p); }) },
+  { name: "sound moves, never the top 3", play: (g, r) => g.map((p) => { const v = p.menu.filter((_, i) => i >= 3 && p.menuLoss[i]! <= GOOD); return v.length ? any(v, r) : top(p); }) },
+  { name: "sized mistakes, anywhere", play: sized((p, w) => p.menu[near(p.menuLoss, w)]!) },
+  { name: "sized mistakes, hard places", play: placed((p, w) => p.menu[near(p.menuLoss, w)]!), lows: [0, 1, 2] },
+  { name: "sized, natural to them", play: sized(natural), lows: [0, 1, 2] },
+  { name: "sized, natural, hard places", play: placed(natural), lows: [0, 1, 2] },
+  { name: "own moves, engine mends mistakes", play: (g, r, _real, low) => g.map((p) => { const i = draw(p.low[low]!, r); return cls(p.loss[i]!) === 2 && r() < fixShare[low]! ? top(p) : i; }), lows: [0, 1, 2] },
+  { name: "best moves, human-like mistakes", play: (g, r) => g.map((p) => { const i = draw(p.p, r); return cls(p.loss[i]!) === 2 ? i : top(p); }) },
+  { name: "human-like engine, every move", play: (g, r) => g.map((p) => draw(p.p, r)) },
+];
+const TRUE = [1200, 1600, 2000];
+
+const { people: everyone, set: sets } = load();
+const people = everyone.filter((x) => sets.get(x.key) === SET);
+const fitted = [0, 1].map((h) => personFit(people.filter((x) => x.half !== h)));
+for (const x of everyone) {
+  const f = fitted[x.half]!;
+  for (const p of x.games.flat()) {
+    p.lp = chances(p, f.beta, f.kappa);
+    p.pc = [0, 0, 0];
+    p.lp.forEach((l, i) => (p.pc[cls(p.loss[i]!)] += Math.exp(l)));
+  }
+}
+const tfs = [0, 1].map((h) => timeFit(people.filter((x) => x.half !== h)));
+const flat = people.flatMap((x) => x.games.flat());
+const give = (v: { p: Pos; at: number }[]) => mean(v.map(({ p, at }) => Math.min(40, p.loss[at]!)));
+const target = give(flat.map((p) => ({ p, at: p.played })));
+const realLoss = [0, 1].map((h) => people.filter((x) => x.half !== h).flatMap((x) => x.games.flat().map((p) => Math.min(40, p.loss[p.played]!))));
+{
+  let off = Infinity;
+  for (let s = 4; s <= 80; s += 2) { const d = Math.abs(mean(flat.map((p) => mean(p.menu.filter((_, i) => p.menuLoss[i]! <= s).map((i) => Math.min(40, p.loss[i]!))))) - target); if (d < off) (off = d), (matched = s); }
+  fixShare = [0, 1, 2].map((low) => { const raw = mean(flat.map((p) => p.low[low]!.reduce((t, x, i) => t + x * Math.min(40, p.loss[i]!), 0))); const bad = mean(flat.map((p) => p.low[low]!.reduce((t, x, i) => t + (cls(p.loss[i]!) === 2 ? x * Math.min(40, p.loss[i]!) : 0), 0))); return Math.max(0, Math.min(1, (raw - target) / bad)); });
+}
+console.log(`set ${SET}: ${people.length} real players (${people.filter((x) => !x.half).length} + ${people.filter((x) => x.half).length}), ${people.reduce((t, x) => t + x.games.length, 0)} games, ${flat.length} counted moves, ${flat.length - people.reduce((t, x) => t + x.games.reduce((a, g) => a + Math.min(SKIP, g.length), 0), 0)} read; they give away ${target.toFixed(1)} points a move`);
+console.log(`person fit: ${fitted.map((f) => `Maia's chance to the ${f.beta.toFixed(2)}, ${f.kappa.toFixed(3)} a point`).join("; ")}; time's spread ${tfs.map((t) => `${Math.sqrt(t.va).toFixed(3)} -> ${Math.sqrt(t.vb).toFixed(3)}`).join("; ")}; matched set loss ${matched}; mended share ${fixShare.map((x) => x.toFixed(2)).join("/")}`);
+
+// ---------------- Careers, bars and rows ----------------
+
+interface Read { half: 0 | 1; key: string; x: number[]; c: Career }
+/** Disjoint runs of n games from each player (a shorter player: none). */
+const chunks = (x: Person, n: number): Pos[][][] => Array.from({ length: Math.floor(x.games.length / n) }, (_, i) => x.games.slice(i * n, i * n + n));
+const readAll = (c: { half: 0 | 1; key: string; c: Career }[]): Read[] => c.map((v) => ({ ...v, x: signals(v.c, tfs[v.half]!) }));
+const perGame = (name: string, make: (g: Pos[], rnd: () => number, half: 0 | 1) => Move[], n: number, who = people) =>
+  readAll(who.flatMap((x) => chunks(x, n).map((gs, i) => { const rnd = mulberry32(fnv1a(`${x.key}|${name}|${i}`)); return { half: x.half, key: x.key, c: gs.map((g) => make(g, rnd, x.half)) }; })));
+const kinds = KINDS.flatMap((k) => (k.lows ?? [1]).map((low) => ({ name: k.name + (k.lows ? ` (true ${TRUE[low]})` : ""), make: (g: Pos[], rnd: () => number, half: 0 | 1): Move[] => k.play(g, rnd, realLoss[half]!, low).map((at, i) => ({ p: g[i]!, at, think: g[i]!.m.thinkMs })) })));
+// (Times: everything else the person's own.)
+const TIMES: { name: string; make: (g: Pos[], rnd: () => number, half: 0 | 1) => Move[] }[] = [
+  { name: "times at random", make: (g, rnd) => { const t = g.map((p) => p.m.thinkMs); for (let i = t.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [t[i], t[j]] = [t[j]!, t[i]!]; } return g.map((p, i) => ({ p, at: p.played, think: t[i]! })); } },
+  { name: "times copied from another game", make: (g, rnd, half) => { const from = pools[half]!; const o = from.length ? any(from, rnd) : g; return g.map((p, i) => { const q = o[Math.min(i, o.length - 1)]!; return { p, at: p.played, think: (q.m.thinkMs * baseOf(p)) / baseOf(q) }; }); } },
+  { name: "longer when the engine is unsure", make: (g, rnd) => { const t = g.map((p) => p.m.thinkMs).sort((a, b) => b - a); const order = g.map((p, i) => ({ i, u: p.menuLoss.filter((l) => l <= NEAR).length + 2 * rnd() })).sort((a, b) => b.u - a.u); const out = new Array<Move>(g.length); order.forEach((o, k) => (out[o.i] = { p: g[o.i]!, at: g[o.i]!.played, think: t[k]! })); return out; } },
+];
+const pools = [0, 1].map((h) => people.filter((x) => x.half !== h).flatMap((x) => x.games.filter((g) => g.length >= 8)));
+const honestMake = (g: Pos[]) => own(g);
+const prepared = (k: number) => (g: Pos[]) => own(g).map((m, i) => (i < k ? { ...m, at: top(m.p) } : m));
+
+const z99 = 2.326;
+/** One linear score: honest against kinds, each kind weighing the same, a ridge (the signals standardized on the honest). */
+function linear(honest: Read[], sim: Read[][]): (x: number[]) => number {
+  const k = NAMES.length;
+  const mu = NAMES.map((_, i) => mean(honest.map((r) => r.x[i]!)));
+  const s = NAMES.map((_, i) => sd(honest.map((r) => r.x[i]!)) || 1);
+  const std = (x: number[]) => x.map((v, i) => Math.max(-6, Math.min(6, (v - mu[i]!) / s[i]!)));
+  const X: number[][] = [];
+  const y: number[] = [];
+  const w: number[] = [];
+  for (const r of honest) X.push([1, ...std(r.x)]), y.push(0), w.push(1 / honest.length);
+  for (const v of sim) for (const r of v) X.push([1, ...std(r.x)]), y.push(1), w.push(1 / v.length / sim.length);
+  const b = solve(X.map((x, i) => x.map((v) => v * Math.sqrt(w[i]!))), y.map((v, i) => v * Math.sqrt(w[i]!)), 0.02);
+  void k;
+  return (x) => dot(b, [1, ...std(x)]);
+}
+const barOf = (v: number[]) => Math.max(quantile(v, 0.99), mean(v) + z99 * sd(v));
+const today = (c: Career): boolean => {
+  const inputs = c.filter((g) => g.length).map((g) => gameInput(g[0]!.p.s, g.map(({ p, at, think }) => ({ ...p.m, move: p.moves[at]!, loss: p.loss[at]!, rank: 1 + p.loss.filter((l) => l < p.loss[at]! - 1e-9).length, humanPlayed: p.p[at]!, thinkMs: think }))));
+  return inputs.length > 0 && duelLevel(inputs, inputs.at(-1)!.rating ?? null, inputs.at(-1)!.at + 1000).level !== "none";
+};
+const pct = (v: boolean[]) => `${Math.round((100 * v.filter(Boolean).length) / Math.max(1, v.length))}%`;
+const improvers = everyone.filter((x) => sets.get(x.key) === "I");
+
+for (const n of LENGTHS) {
+  const honest = perGame("real", honestMake, n);
+  const halves = [0, 1].map((h) => honest.filter((r) => r.half === h));
+  if (halves.some((h) => new Set(h.map((r) => r.key)).size < 8)) { console.log(`\n${n} games: too few real players with that many yet (${halves.map((h) => h.length).join(" + ")} careers)`); continue; }
+  const sims = kinds.map((k) => ({ name: k.name, v: perGame(k.name, k.make, n) }));
+  const times = TIMES.map((k) => ({ name: k.name, v: perGame(k.name, k.make, n) }));
+  const rows = [
+    { name: "real players", v: honest, honest: true },
+    { name: "real, first 4 counted moves prepared", v: perGame("prep4", prepared(4), n), honest: true },
+    { name: "real, first 8 prepared", v: perGame("prep8", prepared(8), n), honest: true },
+    ...(improvers.length ? [{ name: "fast improvers", v: perGame("real", honestMake, n, improvers), honest: true }] : []),
+    ...sims.map((s) => ({ ...s, honest: false })),
+    ...times.map((s) => ({ ...s, honest: false })),
+  ];
+  // (Each half is read with the other half's bars and fit.)
+  const mu = [0, 1].map((h) => NAMES.map((_, i) => mean(halves[1 - h]!.map((r) => r.x[i]!))));
+  const s = [0, 1].map((h) => NAMES.map((_, i) => sd(halves[1 - h]!.map((r) => r.x[i]!)) || 1));
+  const score = (without: string) => [0, 1].map((h) => {
+    const use = sims.filter((k) => k.name.replace(/ \(true.*/, "") !== without && k.name !== "human-like engine, every move").map((k) => k.v.filter((r) => r.half !== h));
+    const f = linear(halves[1 - h]!, use);
+    return { f, bar: barOf(halves[1 - h]!.map((r) => f(r.x))) };
+  });
+  const whole = score("");
+  console.log(`\n### ${n} games (${honest.length} real careers of ${new Set(honest.map((r) => r.key)).size} players)\n| Who | gives away | ${NAMES.join(" | ")} | all | all, unseen kind | today: watch or review |\n|${" --- |".repeat(NAMES.length + 5)}`);
+  for (const r of rows) {
+    const base = r.name.replace(/ \(true.*/, "");
+    const other = r.honest || TIMES.some((t) => t.name === r.name) ? whole : score(base);
+    // (Each signal alone: how far the kind's middle is from real players', in their spread, and how many pass 2.33 spreads that way.)
+    const cells = NAMES.map((_, i) => { const d = r.v.map((v) => (v.x[i]! - mu[v.half]![i]!) / s[v.half]![i]!); const m = quantile(d, 0.5); return `${m.toFixed(1)}, ${pct(d.map((x) => (m >= 0 ? x : -x) > z99))}`; });
+    const some = r.v.filter((_, i) => i % Math.max(1, Math.floor(r.v.length / 60)) === 0);
+    console.log(`| ${r.name} (${r.v.length}) | ${give(r.v.flatMap((v) => v.c.flat())).toFixed(1)} | ${cells.join(" | ")} | ${pct(r.v.map((v) => whole[v.half]!.f(v.x) > whole[v.half]!.bar))} | ${pct(r.v.map((v) => other[v.half]!.f(v.x) > other[v.half]!.bar))} | ${pct(some.map((v) => today(v.c)))} |`);
+  }
+}
