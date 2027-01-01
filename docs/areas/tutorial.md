@@ -60,6 +60,8 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 - **The end card** (`EndCard.tsx`): the fifth finished part, whichever it is, has "Open your Welcome Chest" as its one dark button; any other has the next part that isn't finished.
   The button starts the opening itself (`showChest("opening")`), and the card stays until that can be drawn. The chest then shows on the free crate's beam (`BonusStage`'s `wait`:
   its items' drawings and the champion's code). It counts as opened on this device once its first card shows (Dec 30; [2026-12-30-welcome-chest-opens.md](../decisions/2026-12-30-welcome-chest-opens.md)).
+- **An end page's numbers and bars wait for the step about them** (Jan 1; [2027-01-01-tutorial-bars-wait.md](../decisions/2027-01-01-tutorial-bars-wait.md)): the part's View gives the real
+  end page a cue (`EndCued`, `EndScreen.tsx`): `wait` (old values, still), `play`, then `end` for anyone past that step or back at it. With no cue, as in every real game, it plays at once.
 - **Between a part's last line and what follows** the page stays dark (`tut-scrim`), so it never shows in full light for a moment.
 - **A finished part's free crate** (Dec 27, `TUTORIAL.crates`; [2026-12-27-tutorial-crates.md](../decisions/2026-12-27-tutorial-crates.md)): it opens by itself between the
   part and its end card (`Stage.tsx`, `crate/FreeCrate.tsx`; what it draws is made ready during the last step, `warmFreeCrate`; scene `free-crate`), once the server has the finish. One op a part (`tutorial-crate:<account>:<part>`, server `tutorial-crate.ts`)
