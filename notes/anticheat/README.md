@@ -44,16 +44,17 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | Strong every-move users past Maia's range, 85 deep reads a day | 28% | 92% with their games read first; HELD: also flags prepared strong players |
 | Crowd, engine every move: middle match pooled (first bank / held-out positions) | 3 / 6 | record alone 4 / 3; today's rule with the later moves OR the record: 4 / 3, and by match 5 77% / 98% (today 80% / 46%). 0 of 6,000 honest pooled. Simulated |
 | Crowd, 30% / 20% of moves, pooled within 30 matches | 0 to 1% | 44 to 60% / 12 to 13% (10 real people in the room: 10% / 2%) |
-| Crowd honest, sent to review within 30 matches | about 41 per 1,000 human-like (Maia at mixed strengths), nearly all strong; 0 pooled. A harsher mix with Stockfish-like and always-likeliest-move players gave 246: don't quote it as honest people | 0 of 100 real people pooled or watched by the record |
-| Way out, 1 v 1, honest | median about 30 games | about 9 games on evidence (9 players at random, 48 rated under their strength) |
+| Crowd honest, sent to review within 30 matches | about 41 per 1,000 human-like (Maia at mixed strengths), nearly all strong; 0 pooled. A harsher mix with Stockfish-like and always-likeliest-move players gave 246: don't quote it as honest people | 1 of 173 real people watched by the record; 3.5% pooled on redrawn careers (`crowd.md`) |
+| Way out, 1 v 1, honest | median about 30 games | not settled: the first figure (about 9 games) came from 9 players, don't use it |
 | Way out, crowd, honest | middle stay 60 matches | 7 to 8 matches, two steps, then a person (not final) |
 
 ## Known weak spots (help wanted)
-1. **Prepared players.** Honest people who play many memorized engine moves look like engine users to every check, today's 1 v 1 lock included (8 prepared moves a game: all 9 locked over 40 pool games). **Nothing the lock takes away ships before the lock also asks for the later moves** (first test: no honest player locked, 78% of every-move users within 4 pool games). One rule for all lanes: leave out what's prepared, or judge only later moves (the crowd's first test: also needing the picks from move 15 on leaves 5 of 780 pooled).
+1. **Prepared players.** Honest people who play many memorized engine moves look like engine users to every check, today's 1 v 1 lock included (8 prepared moves a game: nearly all reviewed). **Nothing the lock takes away ships before the lock also asks for the later moves** (the first test's figures came from 9 players, don't quote them). One rule for all lanes: leave out what's prepared, or judge only later moves (the crowd's first test: also needing the picks from move 15 on leaves 5 of 780 pooled).
 2. **Bursts** (spikes): barely seen today. In 50 v 50 the record puts runs of 4 on watch within 10 matches in 44% (first bank) to 83% (held-out), runs of 6 in 84 to 97%. In 1 v 1 a spike in the first 8 moves looks like preparation; telling them apart by a player's own earlier games failed (positions hardly ever repeat).
 3. **Engine on under a third of moves,** worse the stronger the player; past Maia's range only the deep check sees anything.
 4. Someone on the engine in some games only.
-5. Somebody who stops in the pool gets out as fast as an honest player: accepted. In the 1 v 1 lane's first table a second free stay, stricter or not, is worse than sending a second pooling to a person, as today.
+5. **Older or weaker engines** read much less like an engine than the modern one nearly every test plants, so catch rates measured with one modern engine are too good for them (first look, 8 people).
+6. Somebody who stops in the pool gets out as fast as an honest player: accepted. In the 1 v 1 lane's first table a second free stay, stricter or not, is worse than sending a second pooling to a person, as today.
 6. Squads has no data of its own; the crowd rests mostly on simulated people.
 7. Two devices scoring a game could agree on a wrong number: our host will re-score a few random moves (planned).
 8. Nobody has measured players back after a break, or one player at two speeds.
@@ -93,7 +94,7 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | The whole thing at once, a season with cheaters in it, `season.md` | claude/anticheat-season | session_01JuCWRsFwNFMciyJD3tqYvu |
 | The modes without a check of their own, `modes.md` | claude/anticheat-modes | session_01JuCWRvVwKi8PHCK3Q5ZajN |
 | A careful cheater acting like a strong person, `actor.md` (to come) | claude/anticheat-actor | session_01JuCWRtvUtPAo7R7XRwxhrQ |
-| What moves can't tell: the examiner bot, other speeds, a look at the top, `beyond-moves.md` (to come) | claude/anticheat-beyond-moves | session_01JuCWRskuu3ciAzxikPrFUv |
+| What moves can't tell: the examiner bot, other speeds, a look at the top, `beyond-moves.md` | claude/anticheat-beyond-moves | session_01JuCWRskuu3ciAzxikPrFUv |
 | How fast people take back a piece (from real games), `decoy.md` | claude/anticheat-decoy | session_01JuCWRrwwPNnJ21BazENsFt |
 | A 1 v 1 with extra checks by choice: playback and fast moves, `opt-in.md` | claude/opt-in-checks | session_01JuCWRsiHdbev4QCanXKR6n |
 | **The surge's eight lanes (Jan 1)**: full file, adding up, hard finds, honest edge, many engines, bench, Squads, checker | see `../briefs/anticheat-surge.md` | J1 session_01JuCWRs3axvKCT5PbJUkcMH, J2 session_01JuCWRsfGp4bcEAHKCLCw5s, J3 session_01JuCWRtJyDEdDYKvyKjH71c, J4 session_01JuCWRv5wgirpdAav8PKbJo, J5 session_01JuCWRtrSYhBVZgYpChUd9Z, J6 session_01JuCWRrKe63kQKLC1KL7T1G, J7 session_01JuCWRvtTuRd7fBUxBhuFAt, J8 session_01JuCWRrKSvs6jwVUJQZR6SA |
