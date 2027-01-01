@@ -85,6 +85,9 @@ describe("fair play in the lobby", () => {
       thinkMs: 4000,
       away: 2,
       legal: 20,
+      // (Everybody's answers there, p1's own in it: nobody here has a rating yet, so each counts as 1500.)
+      room: { e2e4: [1, 1500, 0], d2d4: [1, 1500, 0.2], g1f3: [k, k * 1500, 15] },
+      rated: 1500,
     });
     expect(m!.fen).toBe(r.board!.fen);
     expect(m!.powerUp).toBeUndefined();

@@ -15,7 +15,7 @@ import { countryNames, exceptRegions } from "../handbook/content.ts";
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too). */
 export const CONTACT = SUPPORT_EMAIL;
 /** (The day TUTORIAL.live turns on, this becomes that day's date: the tutorials' sentence, below, shows from then. Until then only admins have their rows.) */
-export const UPDATED = "December 31, 2026";
+export const UPDATED = "January 1, 2027";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -231,7 +231,7 @@ export function Privacy() {
         what={
           <p>
             Each online match's moves and how they compare with strong play, a fair-play score, and the same for your boss battles.
-            For ranked 1 v 1, how your moves compare with the way players at your level usually play, and your hidden rating over
+            For ranked 1 v 1, how your moves compare with the way players at your level and below usually play, and your hidden rating over
             your recent games. How many times you switched away from the game while it was your move. Reports you make and reports about you, our decisions about your account, and any appeal. A random identifier stored in
             your browser, with the accounts that played online with it. If you're banned, or while we look into your account, a
             fingerprint of your email or Google id, so a new account made with it can't be used to get around our decision.

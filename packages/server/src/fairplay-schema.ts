@@ -106,6 +106,16 @@ export const FAIRPLAY_SCHEMA = [
     user_id TEXT PRIMARY KEY,
     trail TEXT NOT NULL
   )`,
+  // The full file (Jan 1, 2027; fairplay-file.ts): one row a player, asked for (`why`, `asked_at`) and built (`built_at`, `file`: anticheat's
+  // FullFile as JSON; null until the schedule builds it). For a person's eyes only; no level or case reads it. Gone with the account.
+  `CREATE TABLE IF NOT EXISTS fairplay_files (
+    user_id TEXT PRIMARY KEY,
+    why TEXT NOT NULL,
+    asked_at INTEGER NOT NULL,
+    built_at INTEGER,
+    waiting INTEGER NOT NULL DEFAULT 0,
+    file TEXT
+  )`,
   // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it;
   // "<day>:look": those made for the crowd's one look, against its share, deep.lookShare).
   `CREATE TABLE IF NOT EXISTS fairplay_budget (
