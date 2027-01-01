@@ -1,0 +1,17 @@
+How often "3 clean, then the best move always" gets out within 20 pool games and isn't pooled again in 20 ordinary games: the 114 people already used, 40 stays each by each engine, in four parts (today's rule, b4).
+{"kind":"best move always","e":"Stockfish 19, full network","n":1160,"today":0,"b4":0,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"best move always","e":"Stockfish 16, phone","n":1160,"today":0,"b4":0,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"3 clean, then the best move always","e":"Stockfish 19, full network","n":1160,"today":0,"b4":6,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"3 clean, then the best move always","e":"Stockfish 16, phone","n":1160,"today":7,"b4":16,"todayStill":4,"b4Still":4,"people":1}
+{"kind":"best move always","e":"Stockfish 19, full network","n":1160,"today":0,"b4":0,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"best move always","e":"Stockfish 16, phone","n":1160,"today":0,"b4":0,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"3 clean, then the best move always","e":"Stockfish 19, full network","n":1160,"today":4,"b4":8,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"3 clean, then the best move always","e":"Stockfish 16, phone","n":1160,"today":1,"b4":3,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"best move always","e":"Stockfish 19, full network","n":1120,"today":0,"b4":0,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"best move always","e":"Stockfish 16, phone","n":1120,"today":0,"b4":0,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"3 clean, then the best move always","e":"Stockfish 19, full network","n":1120,"today":2,"b4":3,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"3 clean, then the best move always","e":"Stockfish 16, phone","n":1120,"today":0,"b4":10,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"best move always","e":"Stockfish 19, full network","n":1120,"today":0,"b4":0,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"best move always","e":"Stockfish 16, phone","n":1120,"today":0,"b4":0,"todayStill":0,"b4Still":0,"people":0}
+{"kind":"3 clean, then the best move always","e":"Stockfish 19, full network","n":1120,"today":0,"b4":3,"todayStill":0,"b4Still":1,"people":1}
+{"kind":"3 clean, then the best move always","e":"Stockfish 16, phone","n":1120,"today":2,"b4":2,"todayStill":0,"b4Still":0,"people":0}

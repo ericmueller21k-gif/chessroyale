@@ -1,0 +1,25 @@
+diff --git a/packages/sim/scripts/anticheat-real/way-out-unseen.ts b/packages/sim/scripts/anticheat-real/way-out-unseen.ts
+index 8cc401261..59f0fe708 100644
+--- a/packages/sim/scripts/anticheat-real/way-out-unseen.ts
++++ b/packages/sim/scripts/anticheat-real/way-out-unseen.ts
+@@ -17,6 +17,7 @@ import { spawn } from "node:child_process";
+ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+ import { availableParallelism } from "node:os";
+ import { duelSkip, type DuelMove } from "@chessroyale/anticheat";
++import { FAIRPLAY } from "@chessroyale/core";
+ import { backIn, good, habitsOf, kindsOf, likeliest, low, OPTIONS, rndOf, same, short, stay, type PoolGame } from "./release-options.ts";
+ import { unseal } from "./seal.ts";
+ import type { AskedGame } from "./two-games-mixed-ask.ts";
+@@ -53,7 +54,11 @@ function load() {
+       const y = more.get(x.ply);
+       if (y?.lost) return [];
+       const [m, scores, maia] = [y?.m ?? x.m, y?.scores ?? x.scores, y?.maia ?? x.maia?.[g.lv.indexOf(g.level)]];
+-      if (!m || !scores?.length || !maia?.length) { bad.unread++; return []; }
++      if (!m || !scores?.length || !maia?.length) {
++        // (Our judge's best at 0.03 or under is a lost position, which the rule never reads: no gap.)
++        if (!scores?.length || Math.max(...scores.map((s) => s[1])) > FAIRPLAY.signals.decided) bad.unread++;
++        return [];
++      }
+       return [{ ply: x.ply, m, scores, maia, ...(x.m && x.human ? { human: [x.human[0], x.human[1]] } : {}) }];
+     });
+     mine.push({ p: g.p, n: g.n, spots });
