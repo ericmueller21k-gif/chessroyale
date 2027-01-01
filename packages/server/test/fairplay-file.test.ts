@@ -85,29 +85,35 @@ describe("who gets a full file", () => {
     expect(await filesRun(sql, T + 20 + 2 * FAIRPLAY.reports.placeDays * DAY)).toEqual({ built: 0 });
   });
 
-  it("a player who reaches watch gets one, and another when they're back there; never a resident", async () => {
-    const { sql, target, ann } = await world();
-    await raiseCase(sql, target.id, "watch", "judges", "a strike", T);
+  it("a player sent to review gets one, and another when they're back there; never for a crowd watch, never a resident", async () => {
+    const { sql, target, ann, bo } = await world();
+    await raiseCase(sql, bo.id, "watch", "detection", "one match at 3", T);
+    await raiseCase(sql, target.id, "review", "detection", "a run of matches", T);
     await sql.run("UPDATE users SET resident = 1 WHERE id = ?", ann.id);
-    await setCase(sql, ann.id, "watch", "admin:mod@example.com", "a look", T);
+    await setCase(sql, ann.id, "review", "admin:mod@example.com", "a look", T);
     expect(await filesRun(sql, T + 1)).toEqual({ built: 1 });
     expect(await asked(sql)).toEqual([target.id]);
-    await raiseCase(sql, target.id, "watch", "judges", "another strike", T + 2);
+    await raiseCase(sql, target.id, "review", "detection", "another match", T + 2);
     expect(await filesRun(sql, T + 3)).toEqual({ built: 0 });
     await setCase(sql, target.id, "cleared", "admin:mod@example.com", "nothing there", T + 4);
-    await raiseCase(sql, target.id, "watch", "judges", "a strike", T + 5);
+    await raiseCase(sql, target.id, "review", "detection", "a new run", T + 5);
     expect(await filesRun(sql, T + 6)).toEqual({ built: 1 });
   });
 
-  it("a reported player's is built before those of the many who only reached watch", async () => {
+  it("a player whose 1 v 1 games are at watch gets one, again only after againDays there, and none for what a person already decided on", async () => {
     const { sql, target, ann, bo } = await world();
-    const watched = await Promise.all(Array.from({ length: F.perRun + 1 }, (_, i) => player(sql, `Watched${i}`)));
-    for (const p of watched) await raiseCase(sql, p.id, "watch", "judges", "a strike", T);
-    await sql.run("UPDATE fairplay_cases SET updated_at = ?", T);
-    for (const p of [ann, bo]) await reportPlayer(sql, p, target.id, "Cheating", null, T);
-    expect(await filesRun(sql, T + 1)).toEqual({ built: F.perRun });
-    expect((await fileOf(sql, target.id))!.builtAt).toBe(T + 1);
-    expect(await filesRun(sql, T + 2)).toEqual({ built: 2 });
+    const atWatch = (id: string, at: number) => sql.run("INSERT OR REPLACE INTO fairplay_duel (user_id, level, score, verdict, at) VALUES (?, 'watch', 10, '{}', ?)", id, at);
+    // (Their case already at watch by the crowd: the 1 v 1 level asks all the same.)
+    await raiseCase(sql, target.id, "watch", "detection", "one match at 3", T);
+    for (const p of [target, ann, bo]) await atWatch(p.id, T);
+    await sql.run("UPDATE users SET resident = 1 WHERE id = ?", ann.id);
+    await setCase(sql, bo.id, "cleared", "admin:mod@example.com", "nothing there", T + 1);
+    expect(await filesRun(sql, T + 2)).toEqual({ built: 1 });
+    expect(await fileOf(sql, target.id)).toMatchObject({ why: "their 1 v 1 games are at watch" });
+    await atWatch(target.id, T + 3);
+    expect(await filesRun(sql, T + F.againDays * DAY)).toEqual({ built: 0 });
+    expect(await filesRun(sql, T + 2 + F.againDays * DAY)).toEqual({ built: 1 });
+    expect(await asked(sql)).toEqual([target.id]);
   });
 });
 
@@ -129,7 +135,7 @@ describe("a full file", () => {
     const { sql, target } = await world();
     await match(sql, target.id, T - HOUR, false, 1);
     await match(sql, target.id, T - 2 * HOUR, false);
-    await raiseCase(sql, target.id, "watch", "judges", "a strike", T);
+    await raiseCase(sql, target.id, "review", "detection", "a run of matches", T);
     await sql.run("UPDATE fairplay_matches SET deep_queued = (played_at = ?)", T - HOUR);
     await filesRun(sql, T);
     expect((await fileOf(sql, target.id))!.file).toMatchObject({ waiting: 1, games: { crowd: 2 } });
@@ -155,7 +161,7 @@ describe("a full file", () => {
 
   it("one that fails is passed on and holds up nobody else", async () => {
     const { sql, target, ann } = await world();
-    for (const p of [target, ann]) await raiseCase(sql, p.id, "watch", "judges", "a strike", T);
+    for (const p of [target, ann]) await raiseCase(sql, p.id, "review", "detection", "a run of matches", T);
     const failing: Sql = { ...sql, all: ((q: string, ...p: unknown[]) => (q.includes("FROM fairplay_matches") && p[0] === target.id ? Promise.reject(new Error("no answer")) : sql.all(q, ...p))) as Sql["all"] };
     const errors: string[] = [];
     expect(await filesRun(failing, T, (e) => errors.push(e.message))).toEqual({ built: 1 });

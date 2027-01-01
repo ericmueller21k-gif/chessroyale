@@ -1,8 +1,9 @@
 /**
  * The full file (Eric, Jan 1, 2027: "If someone gets reported twice, maybe they go through a deeper [check]"; docs/areas/fairplay.md, "The
  * full file"): every stored game of one player, in every mode, read by every Reader (packages/anticheat full-file.ts), and kept for the case
- * page. Asked for when two different people report them for cheating (each within the limits of FAIRPLAY.reports), when they reach watch, or
- * by an admin's button; built by the 15-minute schedule, a few a run.
+ * page. Asked for when two different people report them for cheating (each within the limits of FAIRPLAY.reports), when their case reaches
+ * review or the pool, when their 1 v 1 games reach watch (2.7 of 1,000 real clean players do over 30 games: reports/anticheat-real.md), or by
+ * an admin's button. Never for a crowd watch: one match opens it, and about a fifth of honest people have one. The files are built by the 15-minute schedule, a few a run.
  *
  * Logged only: it writes its own table and nothing else, and no level, case, queue or result reads it
  * (packages/server/test/fairplay-file.test.ts holds it to that). So it asks for no deep reads of its own, which would feed the live levels:
@@ -16,7 +17,7 @@ import { duelInputs } from "./fairplay-duel.ts";
 
 const DAY = 86_400_000;
 const F = FAIRPLAY.file;
-/** The statuses a file is made and kept for. */
+/** A file is kept while its player's case is at one of these. */
 const OPEN = "('watch', 'review', 'pool')";
 
 /** A player's file as stored. */
@@ -49,16 +50,26 @@ const SAME_PERSON = `EXISTS (SELECT 1 FROM fairplay_devices da JOIN fairplay_dev
       JOIN reports r2 ON r2.reporter = db.user_id AND r2.target = k.target AND r2.reason = 'Cheating' AND r2.at > ?2 WHERE da.user_id = k.reporter)`;
 
 /**
- * Asks for the files that are due: a player who went on watch (or straight to review or the pool) since their last file was asked for, and
- * one reported for cheating by FAIRPLAY.file.reporters different people since then, at most once in `reports.placeDays`. Never a resident.
+ * Asks for the files that are due: a player sent to review or the pool since their last file was asked for; one whose 1 v 1 games are at
+ * watch (again after `againDays` there); and one reported for cheating by FAIRPLAY.file.reporters different people since then, at most once
+ * in `reports.placeDays`. Never a resident.
  */
 async function askFiles(sql: Sql, now: number): Promise<void> {
   await sql.run(
     `INSERT INTO fairplay_files (user_id, why, asked_at)
      SELECT c.user_id, 'their case is at ' || c.status, ?1 FROM fairplay_cases c JOIN users u ON u.id = c.user_id AND u.resident IS NOT 1 LEFT JOIN fairplay_files f ON f.user_id = c.user_id
-     WHERE c.status IN ${OPEN} AND (f.user_id IS NULL OR EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = c.user_id AND l.at > f.asked_at AND l.action IN ${OPEN}))
+     WHERE c.status IN ('review', 'pool') AND (f.user_id IS NULL OR EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = c.user_id AND l.at > f.asked_at AND l.action IN ('review', 'pool')))
      ORDER BY c.updated_at DESC LIMIT 20 ${ASKED}`,
     now,
+  );
+  await sql.run(
+    `INSERT INTO fairplay_files (user_id, why, asked_at)
+     SELECT d.user_id, 'their 1 v 1 games are at ' || d.level, ?1 FROM fairplay_duel d JOIN users u ON u.id = d.user_id AND u.resident IS NOT 1
+       LEFT JOIN fairplay_cases c ON c.user_id = d.user_id LEFT JOIN fairplay_files f ON f.user_id = d.user_id
+     WHERE COALESCE(c.status, '') <> 'banned' AND d.at > COALESCE(c.decided_at, 0) AND (f.user_id IS NULL OR f.asked_at <= ?2)
+     ORDER BY d.at DESC LIMIT 20 ${ASKED}`,
+    now,
+    now - F.againDays * DAY,
   );
   // (The cheap count first: each report's limits are read only for a player enough people reported.)
   await sql.run(
@@ -110,15 +121,15 @@ export async function fileNow(sql: Sql, userId: string, now: number): Promise<Fu
 }
 
 /**
- * One scheduled run: the files due are asked for, FAIRPLAY.file.perRun of them built (a new one first, a reported player's before those of
- * the many who only reached watch; then those something was still coming for), and old ones with no open case deleted. One that fails is passed on to `failed`, its turn over until `againHours` from now.
+ * One scheduled run: the files due are asked for, FAIRPLAY.file.perRun of them built (a new one first, then those something was still coming
+ * for), and old ones with no open case deleted. One that fails is passed on to `failed`, its turn over until `againHours` from now.
  */
 export async function filesRun(sql: Sql, now: number, failed: (e: Error) => void = console.error): Promise<{ built: number }> {
   await sql.run(`DELETE FROM fairplay_files WHERE asked_at < ? AND user_id NOT IN (SELECT user_id FROM fairplay_cases WHERE status IN ${OPEN})`, now - F.keepDays * DAY);
   await askFiles(sql, now);
   const due = await sql.all<{ user_id: string }>(
     `SELECT user_id FROM fairplay_files WHERE built_at IS NULL OR built_at < asked_at OR (waiting > 0 AND built_at < ? AND asked_at > ?)
-     ORDER BY (built_at IS NULL OR built_at < asked_at) DESC, why LIKE 'their case is at %', COALESCE(built_at, 0), asked_at LIMIT ?`,
+     ORDER BY (built_at IS NULL OR built_at < asked_at) DESC, COALESCE(built_at, 0), asked_at LIMIT ?`,
     now - F.againHours * 3_600_000,
     now - F.againDays * DAY,
     F.perRun,

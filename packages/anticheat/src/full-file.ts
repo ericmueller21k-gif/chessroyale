@@ -2,11 +2,12 @@
  * The full file (Jan 1, 2027; docs/areas/fairplay.md, "The full file"): everything stored of one player's games, read by every Reader
  * there is, for a person to look at. Logged only: no level, case or result reads it. Pure: no database, no clock.
  *
- * **To add a Reader,** write it (PlayerGames in, a Reading or null out) and add one line to READERS.
+ * **To add a Reader,** write it (PlayerGames in, a Reading or null out) and add one line to READERS. `trial: true` until it's proven.
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelGameAbove, duelGameAnchored, duelGameLevel, duelRatios, duelReviewRatios, duelReviewTop, duelSecondRatio, duelSkip, type DuelGameInput } from "./duel-fairplay.ts";
 import { averageLine, reviewAverage, type FairMove, type FairSummary } from "./fairplay.ts";
+import { plainAnswers } from "./plain-answers.ts";
 
 /** What one way of looking says about one player. */
 export interface Reading {
@@ -153,20 +154,30 @@ const crowdScores: Reader = ({ crowd }) => {
   };
 };
 
+/** How fast they answer the plainest moments (plain-answers.ts). It reads the moves the others skip, so it's a part of its own. */
+const duelPlain: Reader = ({ duel }) => {
+  const r = plainAnswers(duel);
+  return r && { name: "1 v 1, plain answers", ...r };
+};
+
 // ---------------- The list, and adding them up ----------------
 
 /** Which games a Reader reads: all of a mode's, or one `part` of them that no other part shares. */
 export interface ReadsOf {
   mode: "1 v 1" | "crowd";
-  part?: "newest" | "older";
+  part?: "newest" | "older" | "plain answers";
 }
 
-/** Every Reader, and which games it reads (addUp counts no game twice by it). */
-export const READERS: readonly { read: Reader; of: ReadsOf }[] = [
+/**
+ * Every Reader, and which games it reads (addUp counts no game twice by it). `trial`: not proven on real people yet, so its reading is
+ * kept in the stored file only, out of the sum and off the page.
+ */
+export const READERS: readonly { read: Reader; of: ReadsOf; trial?: true }[] = [
   { read: duelLevels, of: { mode: "1 v 1", part: "newest" } },
   { read: duelSecond, of: { mode: "1 v 1", part: "newest" } },
   { read: duelSlow, of: { mode: "1 v 1", part: "older" } },
   { read: crowdScores, of: { mode: "crowd" } },
+  { read: duelPlain, of: { mode: "1 v 1", part: "plain answers" }, trial: true },
 ];
 
 export type FiledReading = Reading & { of: ReadsOf };
@@ -194,6 +205,8 @@ export function addUp(readings: readonly Pick<FiledReading, "of" | "evidence">[]
 export interface FullFile {
   readings: FiledReading[];
   sum: number;
+  /** Readings of checks on trial: not in the sum, and shown to nobody yet. */
+  trial: FiledReading[];
   /** Games and matches stored, and how many of them the deep check has read. */
   games: { duel: number; crowd: number; deep: number };
   /** What's missing, in words. */
@@ -205,9 +218,10 @@ export interface FullFile {
 /** Reads a player's games with every Reader (`readers`: a test's own list). */
 export function fullFile(games: PlayerGames, readers: typeof READERS = READERS): FullFile {
   const readings: FiledReading[] = [];
-  for (const { read, of } of readers) {
+  const onTrial: FiledReading[] = [];
+  for (const { read, of, trial } of readers) {
     const r = read(games);
-    if (r && Number.isFinite(r.evidence)) readings.push({ ...r, of });
+    if (r && Number.isFinite(r.evidence)) (trial ? onTrial : readings).push({ ...r, of });
   }
   const { duel, crowd, duelWaiting } = games;
   const deepWait = duel.filter((g) => g.deepWait).length + crowd.filter((g) => g.deepWait).length;
@@ -227,5 +241,5 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
     ...(cleared ? [`${count(cleared, "crowd match", "crowd matches")} read from ${cleared === 1 ? "its" : "their"} summary: the moves are deleted.`] : []),
     ...(short ? [`${count(short, "crowd match", "crowd matches")} left out: fewer than ${FAIRPLAY.levels.reviewCounted} counted moves.`] : []),
   ];
-  return { readings, sum: addUp(readings), games: { duel: duel.length, crowd: crowd.length, deep: duel.filter((g) => g.deep?.length).length + crowd.filter((g) => g.summary.deepChecked > 0).length }, missing, waiting: duelWaiting + deepWait };
+  return { readings, sum: addUp(readings), trial: onTrial, games: { duel: duel.length, crowd: crowd.length, deep: duel.filter((g) => g.deep?.length).length + crowd.filter((g) => g.summary.deepChecked > 0).length }, missing, waiting: duelWaiting + deepWait };
 }

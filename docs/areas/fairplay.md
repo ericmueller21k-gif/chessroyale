@@ -302,9 +302,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   either without the words and refuses to let it clear such a case: a moderator reads the lines first. The schedule lets go of cases open from
   before Dec 31 that rest only on the rules that ended then (`letGoOld`); one a person opened, decided or added to stays.
 - **The full file** (Jan 1, 2027; [decision](../decisions/2027-01-01-full-file.md); anticheat `full-file.ts`, server `fairplay-file.ts`, table `fairplay_files`, settings `FAIRPLAY.file`): every
-  stored game of one player read by every check, on the case page for a person to weigh. Two different people's cheating reports (within the limits above; two accounts on one device are one), reaching
-  watch, or the page's button asks for it; the schedule builds it. **Logged only:** nothing reads it, and it asks for no deep reads, which would move the live levels; it's built again as the ones asked for come in.
-  To add a check, write a `Reader` and add one line to `READERS`. Checks of the same games are averaged, then different games added (`addUp`), until the overlap is measured.
+  stored game of one player read by every check, on the case page for a person to weigh. Two different people's cheating reports (within the limits above; two accounts on one device are one), a review or the
+  pool, a 1 v 1 watch (never a crowd one: a fifth of honest people get it), or the page's button asks for it; the schedule builds it. **Logged only:** nothing reads it, and it asks for no deep reads, which would move the live levels; it's built again as the ones asked for come in.
+  To add a check, write a `Reader` and add one line to `READERS`. Checks of the same games are averaged, then different games added (`addUp`), until the overlap is measured. `trial: true` keeps an unproven one stored only: now [plain answers](../decisions/2027-01-01-plain-answers.md) (how fast they take back).
 - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd

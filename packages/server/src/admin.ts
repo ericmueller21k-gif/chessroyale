@@ -1365,8 +1365,8 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
 /** The full file (fairplay-file.ts): what every check says of every stored game, for a person to weigh; nothing acts on it. */
 export function fileCard(s: StoredFile | null): string {
   const button = `<form class="row" method="post"><button name="action" value="file">${s?.file ? "Build it again now" : "Build the full file now"}</button></form>`;
-  const intro = `<h2>The full file</h2><p class="muted">Every check, read over every stored game. It's for you to weigh: nothing acts on it, and how far the checks overlap isn't measured yet.</p>`;
-  if (!s) return `${intro}<div class="card">No file. One is made when ${FAIRPLAY.file.reporters} different people report a player for cheating, or when they reach watch.${button}</div>`;
+  const intro = `<h2>The full file</h2><p class="muted">Every check, read over every stored game. It's for you to weigh: nothing acts on it. An honest player who prepares their openings can read high here, and how far the checks overlap isn't measured yet.</p>`;
+  if (!s) return `${intro}<div class="card">No file. One is made when ${FAIRPLAY.file.reporters} different people report a player for cheating, when their case reaches review or the pool, or when their 1 v 1 games reach watch.${button}</div>`;
   const f = s.file;
   if (!f) return `${intro}<div class="card">Asked for ${when(s.askedAt)}: ${esc(s.why)}. ${s.builtAt ? "The last try failed; it's tried again later." : "It's built within about 15 minutes."}${button}</div>`;
   const n = (x: number, one: string, many: string) => `${x} ${x === 1 ? one : many}`;

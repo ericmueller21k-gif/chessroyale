@@ -145,4 +145,15 @@ describe("the full file", () => {
     const say = (evidence: number): Reading => ({ name: "New", evidence, games: 1, moves: 1, from: 0, to: 1, said: "" });
     expect(fullFile(games({}), [{ read: () => say(2), of: { mode: "crowd" } }, { read: () => say(NaN), of: { mode: "crowd" } }, { read: () => null, of: { mode: "1 v 1" } }])).toMatchObject({ readings: [{ name: "New" }], sum: 2 });
   });
+
+  it("a check on trial is kept apart: out of the readings and the sum", () => {
+    const say = (name: string, evidence: number): Reading => ({ name, evidence, games: 1, moves: 1, from: 0, to: 1, said: "" });
+    const f = fullFile(games({}), [{ read: () => say("Proven", 2), of: { mode: "crowd" } }, { read: () => say("New", 9), of: { mode: "1 v 1" }, trial: true }]);
+    expect(f).toMatchObject({ readings: [{ name: "Proven" }], sum: 2, trial: [{ name: "New", evidence: 9 }] });
+    // Plain answers, the first on trial: slow ones show only there.
+    const slow = list(5, (k) => duel(k, 0, { speed: "blitz", moves: Array.from({ length: 24 }, (_, i) => ({ ...move(12 + 2 * i, 0, [0.5, 0.3]), clockMs: 120_000, thinkMs: i % 4 ? 1500 + 200 * i : 4500, ...(i % 4 ? {} : { legal: 1 }) })) }));
+    const real = fullFile(games({ duel: slow }));
+    expect(real.trial).toMatchObject([{ name: "1 v 1, plain answers", moves: 30 }]);
+    expect(real.readings.map((r) => r.name)).not.toContain("1 v 1, plain answers");
+  });
 });
