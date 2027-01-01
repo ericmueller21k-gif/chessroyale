@@ -25,4 +25,4 @@ and try; you change nothing on the branch. First `notes/briefs/rules-common.md`,
 
 Being added by the author now: one switch in `FIT_WINDOWS` that turns it all off in one line.
 **Report** by message to the director AND the author (session_01JuCWRvhCES6zHsthTgyUCq): blockers first, each with how to see it, then small ones, then what
-held. Weaknesses someone could use: to the director only, by message (the repo is public). Don't wait on CI. Stay for a short delta. About an hour.
+held. Weaknesses someone could use: to the director at once. Don't wait on CI. Stay for a short delta. About an hour.

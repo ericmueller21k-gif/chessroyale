@@ -11,5 +11,5 @@ on the branch and `notes/pr-body-soundtrack.md`. (Don't download the songs one b
 4. **The page** on a phone and a computer: play, seek, next song by itself, a failed song, no connection, Back, leaving the page, a search started from it, keyboard and screen reader names, light and dark.
 5. **Costs:** what one listener and one whole download cost us on Cloudflare (requests, CPU), from their own docs.
 
-Weaknesses someone could use: to the director only, by message (the repo is public).
+Weaknesses someone could use: to the director at once.
 **Report** by message to the director AND the author (session_01JuCWRtX2zoF2MLCEYdvu6E): blockers first, then small ones, then what held. Don't wait on CI.

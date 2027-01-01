@@ -27,4 +27,4 @@ Prove a finding where you can with a small failing test in your scratchpad. No w
 40 minutes. Looks are the layout watch's and the director's. Hand back: findings ranked (must fix / follow-up / note) with file:line and what
 a player would see; what you checked and found right; MERGE, MERGE AFTER FIXES or NOT. Write it to `notes/reviews/autochess-screen.md` on
 claude/director-notes (pull --rebase first), and message the director (session_01JuCWRvS8s1R844zXALBNfq).
-**The repo is public: a weakness that works on the live site today goes only in your message to the director, never in a file.**
+A weakness that works on the live site today: tell the director at once.

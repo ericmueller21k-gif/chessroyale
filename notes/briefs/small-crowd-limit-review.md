@@ -14,4 +14,4 @@ Check, with your own tests (branch `review/small-crowd-limit`, not for merging):
 6. The Handbook line doesn't break `packages/app/test/handbook.test.ts`'s rules, and no public text explains how somebody could gain from small matches.
 
 Verdict first (ship, ship after fixes, or stop), then findings by weight with file:line and how you proved each, to the director and to the author (session_01JuCWRs42FjvAVhBM1dZM31). A way around
-the limit goes by message only, never on a public branch.
+the limit goes to the director at once.

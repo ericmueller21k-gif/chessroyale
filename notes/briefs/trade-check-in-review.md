@@ -19,7 +19,7 @@ Check, by reading and by running a test of your own where reading doesn't settle
 7. Queries added per trade request: count them, and say if any reads a whole table.
 
 Report by message to the director: findings in order of weight, each with file:line, what goes wrong for whom, and whether you proved it or read it. Say what you
-didn't check. A weakness that works on the live site today goes in the message only, never in a file (the repo is public).
+didn't check. A weakness that works on the live site today goes in the message only.
 
 The commit to review: `513256fd4aa0d0f99aa5f6e406844057ea4d4074`.
 

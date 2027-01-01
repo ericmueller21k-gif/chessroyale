@@ -23,7 +23,7 @@ Look hardest at:
 - `docs/rules/eric.md` and the fair play decisions he made: fully automatic limits, a ban only by a person, honest players out fast (3 to 4
   games), nothing untrue written to a flagged player.
 
-Weak spots you find go to the director by message only, in neutral words, never in a file, a commit or the PR. Push probe tests, if any, only
+Push probe tests, if any, only
 to your own branch `review/duel-pool-rules`, with plain names.
 
 Answer the director with SHIP or NOT YET, then each finding with the file and line, how to see it, and how bad it is for a player.

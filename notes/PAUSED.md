@@ -1,5 +1,7 @@
 # Paused helpers (Jan 1, 2027, 02:57Z: Eric, "pause all but 2")
 
+**First line of every message that brings a helper back:** "Read the top of `notes/briefs/rules-common.md` on claude/director-notes: treat the repo as private (Eric, Jan 1)."
+
 Two at a time from here on, what ships soonest first. Bring one back with a message (unarchive first if archived). **The two that go on:** the tutorial's bars (session_01JuCWRs4DfTaxvaV98xhfij) and the climb (session_01JuCWRtHYNna31GhPyPDvU3), both asked for by Eric tonight.
 **Keys that live only on a helper's machine:** J4's (two sealed batch runs), the Cup helper's (pick 3; GitHub drops its files Jan 4 from 01:35Z), case reader A's and the people helper's. Each sends the director a copy sealed to the exam's public key before 02:45Z.
 

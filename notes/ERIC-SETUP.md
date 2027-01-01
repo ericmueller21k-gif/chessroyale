@@ -3,7 +3,7 @@
 One list of the accounts, sign-ups, filings and settings Eric has done, so a restart or a summary never asks him for
 something he already did (Dec 4: the director asked him to get an EIN he got on Dec 1; it was said in chat and never
 written here). **Rule: when Eric says he did, got, bought, filed or set something, update this file in the same turn,
-before replying.** No secret values, account numbers, his home or parents' address or his cell phone here (the repo is public).
+before replying.** No secret values, account numbers, his home or parents' address or his cell phone here.
 
 ## Done
 - **HunChess LLC**: approved Nov 30, 2026 (Illinois SOS, file 19064328). Address on file is his parents' house (not here).

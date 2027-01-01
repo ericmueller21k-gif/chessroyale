@@ -16,4 +16,4 @@ Look for, with your own probes (branch `review/anticheat-modes`, not for merging
 7. Changed checks: each really is what the body says.
 
 Verdict first (ship, ship after fixes, or stop), then findings by weight with file:line and how you proved each. To the director and to the author (session_01JuCWRvVwKi8PHCK3Q5ZajN).
-Anything about a way to get coins that is open today goes by message only, never on a public branch.
+Anything about a way to get coins that is open today goes to the director at once.

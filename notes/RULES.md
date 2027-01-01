@@ -1,15 +1,17 @@
 # The director's standing rules (read at every session start)
 
 Kept on branch `claude/director-notes` so a container restart can't lose them (Eric, Nov 1: "these restarts seem to be
-killing us… it can be public in the GitHub"). The repo is public by Eric's choice; **revisit before launch** (move these
-notes to a private place or strip them). Never put a secret value here or anywhere in the repo.
+killing us… it can be public in the GitHub"). The repo becomes private at release. Never put a secret value here or anywhere in the repo.
 
-## The public repo is fine: never raise it again (Eric, Dec 31 and Jan 1)
-"No, you stop worrying about the … public GitHub … It doesn't matter … It will be private. We have to use a public one for now. Don't do it again."
-- All fair play work (numbers, settings, designs, what a check lasts, notes) is committed normally. Never hold it to messages, move it to Cloudflare
-  or a private place, or mention the repo being public to him.
+## Treat the repo as private: never raise it again (Eric, Dec 31 and Jan 1)
+"Make sure every helper knows, put it … everywhere … This will be set private, so it can stop flagging that it's public … we can't afford it to be
+private right now. It will be private, and we'll make sure it's private when the game's released."
+- All work (fair play numbers, settings, designs, how long a check lasts, results, reviews' findings) is committed normally. Never hold it to messages,
+  move it elsewhere, or mention the repo being public to him, in a brief, a PR or a review.
 - "Players must never know X" means the text players read: the game, the Handbook, tutorials, the FAQ. Not code or notes.
-- Unchanged: no keys, passwords, tokens, real names or player emails in the repo.
+- As in any repo: no keys, passwords, tokens, real names, player emails or personal photos.
+- **Every helper hears it:** it's in `CLAUDE.md` and `notes/briefs/rules-common.md`; a helper brought back from before Jan 1 gets it in its first message.
+- **Release step:** make the repo private (`ROADMAP.md`, "At launch").
 
 ## Remembering what Eric said (Eric, Dec 4: "I'm the human... that's what I'm leaning on you for")
 - **The notes are the memory, written as it happens.** Anything Eric says that might matter later (something he did, got,
@@ -183,7 +185,7 @@ checks it (stills at phone + computer sizes). Guard: docs/rules/eric.md + a chec
 - Arm a .done/.question watcher on a helper's branch the moment it starts (Nov 17: a finished helper sat unseen 5 h 20 min).
 - The fireworks giraffe boss (id `grex`) is **Grex** in all player text (Eric, Nov 23; was Jefferson). Code ids stay.
 - The town paints everything on its loading screen, never while you walk (Eric, Nov 11, restated Nov 23: 'load first in order to not have slow FPS'). A longer load for that is expected; optimize within it, never by moving painting to walk time.
-- Eric's personal photos and product photos never go on a branch (the repo is public); keep them in the scratchpad and pass them to art sessions another way (Nov 23: Birdie's photos were pushed to director-notes by mistake, removed).
+- Eric's personal photos and product photos never go on a branch; keep them in the scratchpad and pass them to art sessions another way (Nov 23: Birdie's photos were pushed to director-notes by mistake, removed).
 - Watchers name the branch they check (`origin/<branch>:.done`), never FETCH_HEAD: several watchers fetching at once overwrite FETCH_HEAD and one reads another branch's .done (Nov 23: a watcher fired early).
 - Every brief that starts a branch gives the exact command: `git fetch origin main && git checkout -B <branch> origin/main` (Nov 23: a Haiku helper branched from a weeks-old main and its work had to be redone).
 - Before merging any PR, read `git diff --stat origin/main...origin/<branch>` and check it matches what the PR says it changes (Nov 23: #891's branch carried a commit that took the move-list fix back out; merging it silently undid #890 on main, and CI couldn't see it because @perf isn't in CI). A helper that moves work to another branch resets its own branch, never reverts.

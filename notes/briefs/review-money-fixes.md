@@ -21,5 +21,5 @@ Check these, each with a failing case you ran if it's wrong:
 Break the two most important guards on purpose, and check that a test fails for each. Run only the touched packages' tests, not the whole suite.
 
 **Report** by one message to the director (session_01JuCWRvS8s1R844zXALBNfq): MERGE or FIX FIRST, findings ranked with the failing case and a fix
-each, and what you didn't check. A weakness that works on the live game today goes in that message only, never in a file (the repo is public).
+each, and what you didn't check. A weakness that works on the live game today goes in that message only.
 Push nothing. About 60 minutes. Then wait: a delta review may follow.

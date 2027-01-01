@@ -18,6 +18,6 @@ the branch. First `notes/briefs/rules-common.md`, then the branch's decision not
 7. **Old code gone:** nothing left of the sword's moment (styles, sounds, texts nobody reads); no other screen changed by the shared styles or sounds.
 8. **The changed checks:** none is weaker than before.
 
-A weakness someone could use goes to the director by message ONLY (the repo is public).
+A weakness someone could use goes to the director at once.
 **Report** by message to the director AND to the author (session_01JuCWRu5gXRUCcv2ESVPnhj): blockers first, each with how to see it, then small ones, then
 what held. Don't wait on CI. Stay for a short delta. Aim for about 45 minutes.

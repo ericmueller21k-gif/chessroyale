@@ -17,4 +17,4 @@ Check, with your own tests (branch `review/after-caught`, not for merging):
 8. Changed checks: each really is what the body says; no guard of docs/rules/eric.md touched.
 
 Verdict first (ship, ship after fixes, or stop), then findings by weight with file:line and how you proved each, to the director and to the author (session_01JuCWRs95cnjMGpLHsu9cwE). A way around a
-limit goes by message only, never on a public branch.
+limit goes to the director at once.
