@@ -75,6 +75,7 @@
   "notices.leftEarly": "Du hast das Match vor dem Start verlassen.",
   "notices.leftOut": "Du hast das Match nach deinem Ausscheiden verlassen.",
   "notices.leftKicked": "Du wurdest aus der Party entfernt.",
+  "notices.kickedFloorLife": "Aus der Party entfernt: 1 Leben weg.",
   "notices.leftAfk": "Du wurdest wegen Abwesenheit aus dem Match entfernt ({n} verpasste Züge): Es zählt als Niederlage.",
   "notices.leftResigned": "Du hast das Match aufgegeben.",
   "notices.matchEnded": "Das Match ist beendet.",
