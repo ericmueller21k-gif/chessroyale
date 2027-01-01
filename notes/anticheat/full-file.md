@@ -6,7 +6,7 @@
 3. Not measured: whether the sum finds more than the best single reading. That's J2's table; nothing should rest on the sum before it.
 4. It waits for an independent review, and for `claude/fair-reviews` to merge. That branch will change once more: merge it in again.
 5. Plain answers (the decoy lane) is in, on trial: stored in the file, out of the sum and off the page. Taking `trial: true` away switches it on, after the lane's bench.
-6. Next: the ideas helper's two Readers (`hardMoves`, `everyMove`), on trial. Written and tested, **not pushed yet**; they give the same numbers as the lane's own code on 371 random readings. Their fitted numbers go in the settings file (the director, 01:40Z); the ideas lane still has to send them. For the page, once shown: a player who prepares long openings can look like this. The same change corrects a comment in `index.ts` that still says "who reached watch".
+6. Next: the ideas helper's two Readers (`hardMoves`, `everyMove`). Written and tested, sent to the director as a patch on `ed5519f0e` (01:55Z, sha256 deef8895…), to go on this branch once the PR has merged. They're off the list: where their fitted numbers may be kept is being asked of Eric. Then two lines in `READERS`, both on trial. For the page, once shown: a player who prepares long openings can look like this. The patch also corrects a comment in `index.ts` that still says "who reached watch".
 7. Then the crowd's room record (the crowd lane writes the Reader), and J2's sum in place of `addUp`.
 8. Helper B's quick moves (`claude/anticheat-beyond-moves`, 001444453), once in main: `{ read: ({ duel }) => duelQuick(duel), of: { mode: "1 v 1" }, trial: true }`.
 
