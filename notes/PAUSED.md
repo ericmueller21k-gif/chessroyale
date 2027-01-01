@@ -1,14 +1,14 @@
 # Paused helpers (Jan 1, 2027, 02:57Z: Eric, "pause all but 2")
 
 Two at a time from here on, what ships soonest first. Bring one back with a message (unarchive first if archived). The two that go on, and the order: filled in at 02:57Z.
-**Two keys live only on their helper's machine:** the crowd helper's (sealed 247) and J4's (two sealed batch runs). Wake those before their machines are gone, or the work is done again (1.5 hours; 1 hour).
+**Keys that live only on a helper's machine:** J4's (two sealed batch runs), the Cup helper's (pick 3; GitHub drops its files Jan 4 from 01:35Z), case reader A's and the people helper's. Each sends the director a copy sealed to the exam's public key before 02:45Z.
 
 ## Crowd: session_01JuCWRsxLEWTcmfGWm5e5nJ
 1. Branch claude/anticheat-crowd at abaa8a831, everything live pushed. The PR waits for the full file and the reviewer. Before it opens, the simulation files come out in a last commit.
 2. Uncommitted here on purpose: crowd-held-sim.ts, the same file as your da5bace32.
 3. SEALED RUN, when the 247 are scored: `picks <file> real <seed>` with TODAY=1 PLANTED=1, seeds 21 to 24, TILT = each of the two room files, then `frozen` for each room. Marks in both rooms: watch at most 24 people and at most half of today's rule; look at most 2; sound at most 2.
 4. THE WAY OUT on the same file: `real` mode, SEED 21 to 24, BOOT=0, both rooms. Out within 30 matches: `jclear` at -2.5 or below with 40+ picks, or both `jlate` and `jtail` at -4.5 or below with 80+. Marks: at least 65% of real people, at most 5% with the best move on half the moves (`mixed`, 0.5). My small reader for it exists only here; this line is enough to write it again.
-5. RISK: the key to the sealed file is only in this container. If it's wiped, I make a new one and the scoring runs again (about 1.5 hours). I've asked the people helper to score after I'm back if that costs nothing.
+5. The 247 are scored only after the crowd helper is back and confirms its key or sends a new one. Nothing is sealed to its key yet.
 6. LOBBY SIZE, for your before-launch job: a saved 50 v 50 of 100 real people at 60 picks each is 1,929 KB on main and 1,783 KB on my branch, against the 2,048 KB one stored value may be. At the full 160 turns (80 picks each) it would be about 2,570 and 2,380 KB, both over.
 7. How I got that: made-up rounds with 15 different moves answered, run through crowdPicks, every pick kept as the lobby stores it, sized with node:v8 serialize. The 160-turn figures are in proportion, not run. Never seen in a real lobby.
 8. Next, in order: the reviewer's findings if any; the sealed run; the way out as its own small change, merged only if line 4 holds; then the sound reading, only if line 3 holds and after its own review.
