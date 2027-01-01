@@ -1,8 +1,9 @@
 """One person over N games: hard finds seen against expected, and engine users planted on the same people. Bars come from the other half."""
 import numpy as np, sys, json, glob, os
 z=np.load('fit.npz'); R,p,pu,y,half=z['R'],z['p'],z['pu'],z['y'],z['half']; C={n:i for i,n in enumerate(z['cols'])}; c=lambda n:R[:,C[n]]
-P=json.load(open('people2.json')); more=json.load(open('more.json')); CLEAN=json.load(open('clean.json'))+[a for a,b in more if not b]; MARK=json.load(open('marked.json'))+[a for a,b in more if b]
-HARD=float(os.environ.get('HARD',.2)); NS=[int(x) for x in os.environ.get('NS','10,25,50,100').split(',')]; UP='UP' in os.environ; TH=float(os.environ.get('TH',.03)); DR=int(os.environ.get('DR',3))
+P=json.load(open('people2.json')); more=json.load(open('more.json')); FRESH='FRESH' in os.environ
+CLEAN=[a for a,b in more if not b] if FRESH else json.load(open('clean.json')); MARK=[a for a,b in more if b] if FRESH else json.load(open('marked.json'))
+HARD=float(os.environ.get('HARD',.2)); NS=[int(x) for x in os.environ.get('NS','10,25,50,100').split(',')]; UP='UP' in os.environ; TH=float(os.environ.get('TH',.01)); DR=int(os.environ.get('DR',3))
 k=c('k').astype(int); g=c('g').astype(int); g3=c('g3'); p=np.clip(p,.004,.996); lo=np.log(p/(1-p)); hardq=p<=HARD
 if UP: pu=np.clip(pu,.004,.996); lu=np.log(pu/(1-pu))
 # how often another engine's move (the full network, 150,000 nodes) is in the small search's near-best set, by Maia's chance (other.py)
@@ -69,9 +70,7 @@ USERS=(('20% random','random',.2),('25% random','random',.25),('30% random','ran
 for N in NS:
     I=[i for i in idx if ng[i]>=N*.96 and len(idx[i])]
     if len(I)<40: continue
-    SP=[fitspread([i for i in I if H[i]!=h],N) for h in (0,1)]; SA=[]
-    for h in (0,1):
-        t=[shift(lo[idx[i]][g[idx[i]]<N],y[idx[i]][g[idx[i]]<N],9) for i in I if H[i]!=h]; w=[1/(p[idx[i]][g[idx[i]]<N]*(1-p[idx[i]][g[idx[i]]<N])).sum() for i in I if H[i]!=h]; SA.append(max(.05,np.var(t)-np.mean(w))**.5)
+    SP=[(.45,.2)]*2; SA=[.22,.22]  # (fitted on the first 217 people at 25 games, then frozen)
     hon={i:reads(i,N,y[idx[i]]) for i in I}; f=lambda n:np.array([hon[i][n] for i in I],'f8')
     ra=f('O')/f('X'); luck=np.mean(f('V')/f('X')**2); good=max(0,ra.var(ddof=1)-luck)
     print(f'\n== {N} games, {len(I)} honest: hard positions {f("n").mean():.0f}, expected finds {f("X").mean():.1f}; found/expected 5% {np.quantile(ra,.05):.2f}, median {np.median(ra):.2f}, 95% {np.quantile(ra,.95):.2f}, 99% {np.quantile(ra,.99):.2f}, max {ra.max():.2f}; z sd {f("z").std():.2f}; spread for good {good**.5:.2f} against luck {luck**.5:.2f}; (beta,tau) {SP}, all tau {np.round(SA,2)}')

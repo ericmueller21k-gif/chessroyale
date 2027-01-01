@@ -2,7 +2,7 @@
 Positions whose sixth move is still near-best are left out: nearly anything goes there, and what lies past the six isn't known."""
 import json,glob,sys,os,numpy as np
 K=0.00368208; E=lambda c:1/(1+np.exp(-K*np.clip(c,-2000,2000)))
-TH=float(os.environ.get('TH',.03)); UP=int(os.environ.get('UP',0))
+TH=float(os.environ.get('TH',.01)); UP=int(os.environ.get('UP',0))
 NAMES='k g ply elo loss g3 g1 g6 ng d2 d3 d6 mt mtg n ec e inc clk m1 depth rapid rec cap chk use top1 pm i found'.split()
 def row(s,p,top,elo):
     sf=p['sf']; ev=E(np.array([v[1] for v in sf],'f8')); d=ev[0]-ev; mm=dict(map(tuple,top)); ma=np.array([mm.get(v[0],0.) for v in sf]); good=d<=TH
@@ -38,10 +38,13 @@ def newton(A,t,l2=3.):
 X=feats(R); sg=lambda v:1/(1+np.exp(-v))
 y=c('found').astype(int); k=c('k').astype(int); half=np.where(k>=0,(k*2654435761%2**32)>>31,c('i').astype(int)%2)
 M=set(json.load(open('marked.json')))|{a for a,b in json.load(open('more.json')) if b} if os.path.exists('more.json') else set()
-fitok=~np.isin(k,list(M)); p=np.zeros(len(y)); pu=np.full(len(y),np.nan); U=np.array(urow,'f8') if UP else None
+fitok=~np.isin(k,list(M))&(k<245);  # (the fresh people, 245 and up, are never fitted on)
+p=np.zeros(len(y)); pu=np.full(len(y),np.nan); U=np.array(urow,'f8') if UP else None
 for h in (0,1):
     w=newton(X[(half!=h)&fitok],y[(half!=h)&fitok]); q=half==h; p[q]=sg(X[q]@w); print('weights',w.round(2))
     if UP: q&=~np.isnan(U[:,0]); pu[q]=sg(feats(U[q])@w)
+q=k>=245
+if q.any(): p[q]=sg(X[q]@newton(X[fitok],y[fitok]))
 np.savez('fit.npz',R=R,p=p,pu=pu,y=y,half=half,cols=np.array(NAMES),meta=np.array(meta))
 L=lambda q:round(float(-(y*np.log(q)+(1-y)*np.log(1-q)).mean()),4)
 print(len(y),'positions',len(set(k))-1,'people; found',y.mean().round(3),'logloss',L(p),"raw Maia",L(np.clip(c('g3'),.02,.98)),'base',L(np.full(len(y),y.mean())))
