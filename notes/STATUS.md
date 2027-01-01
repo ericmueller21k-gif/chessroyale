@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 10:24Z. #2020** (354fffa18, my branch: the Cup's card fix 6f20a4c2e + the 1 v 1 helper's two small ones 949e00c07), full-e2e, with #2018's reviewer. Merge before Saturday's Cup.
+
 - **Jan 1, 10:12Z. J7's Squads is finished** (claude/anticheat-squads 08f08c643, main a71dc203c in it): `levels.squadsHold` false, logged only (reviews on 20% engine users would go 13 to 9 of 92; honest 9 to 5). Body notes/pr-body-anticheat-squads.md, reviewer's data notes/patches/squads-review/. After the stamp: merge main, fresh reviewer, PR full-e2e.
 
 - **Jan 1, 10:08Z. A second reading for cheaters who mix looks strong** (1 v 1 helper; before the joint honest limit, half the 114 people unseen by the fit), with it, game 2/4/6, Stockfish 19: any of the top 3 44/75/93; best half 50/79/94; only 2nd or 3rd 36/68/88; always best 69/90/97. Both together up to about 6 per 1,000 honest over 100 games, so the bars go up to 3 to 4. Then frozen, priced, read once on 300 of People's 546.
