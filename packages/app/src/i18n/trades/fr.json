@@ -15,6 +15,7 @@
   "trades.whyCup": "Les prix de la Coupe hebdo ne peuvent pas être échangés.",
   "trades.whyCrate": "Cet objet vient d'une caisse dont les objets ne peuvent pas être échangés.",
   "trades.whyForgeCrate": "Les objets de la Forge Crate ne peuvent pas être échangés.",
+  "trades.whyGift": "Nous vous avons offert cet objet : il ne peut pas être échangé.",
   "trades.whyAdmin": "Les copies admin ne peuvent pas être échangées.",
   "trades.finish": "{color}, pureté {purity}",
   "trades.goldBlack": "HunChess or et noir",

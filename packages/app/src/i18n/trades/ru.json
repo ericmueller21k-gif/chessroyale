@@ -15,6 +15,7 @@
   "trades.whyCup": "Призы Кубка недели нельзя обменять.",
   "trades.whyCrate": "Это из кейса, предметы которого нельзя обменять.",
   "trades.whyForgeCrate": "Предметы из Forge Crate нельзя обменять.",
+  "trades.whyGift": "Это наш подарок тебе, поэтому обменять это нельзя.",
   "trades.whyAdmin": "Копии админа нельзя обменять.",
   "trades.finish": "{color}, чистота {purity}",
   "trades.goldBlack": "Золото и чёрный HunChess",

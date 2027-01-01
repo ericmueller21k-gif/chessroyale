@@ -15,6 +15,7 @@
   "trades.whyCup": "Weekly Cup prizes can't be traded.",
   "trades.whyCrate": "This came from a crate whose items can't be traded.",
   "trades.whyForgeCrate": "Items from the Forge Crate can't be traded.",
+  "trades.whyGift": "We gave you this, so it can't be traded.",
   "trades.whyAdmin": "Admin copies can't be traded.",
   "trades.finish": "{color}, purity {purity}",
   "trades.goldBlack": "HunChess gold and black",

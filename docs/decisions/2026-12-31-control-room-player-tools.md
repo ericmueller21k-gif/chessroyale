@@ -1,0 +1,10 @@
+# The Control Room's player tools: how giving, taking and undoing work (Dec 31, 2026)
+
+Eric asked for one protected place to help a player. These are the calls made building its server side (`control-acts.ts`).
+
+- **Everything goes through the ledger**, once per confirm screen, so a second tap does nothing and every count still adds up.
+- **Given things are marked.** Items, and what comes out of a given crate, never trade unless he ticks it. Given coins are earned coins, so no refund or sale counts them, and what they buy trades as usual.
+- **Undo takes back only what's still there.** An item since traded stays with its new owner, one etched since stays, and spent coins stay spent. Bought coins are never touched.
+- **Deleted items keep their details a year** (`items_gone`), so they can be given back as they were. One deleted before this shipped can only be given again by hand.
+- **Limits a day:** Eric 50 gifts, 50,000 coins, 25 items and 100 crates, keys and tokens; past one he's asked once more. Claude 10 gifts, 1,000 coins (500 to one player), 5 items and 10 counted things; anything bigger, and every take, waits for Eric's yes.
+- **The log can't be changed and names nobody,** so deleting an account leaves it whole. The reason he typed goes with the account.

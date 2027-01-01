@@ -254,7 +254,7 @@ describe("the schema run's statements: the same schema and rows as one at a time
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const db = memoryDb();
     await ensureSchema(counted(db, { refuse: (q) => q.startsWith("CREATE TRIGGER") }).sql, {});
-    expect(errors.mock.calls.map((c) => String(c[0]).split(":")[0])).toEqual(["ledger trigger not made", "ledger trigger not made"]);
+    expect(errors.mock.calls.map((c) => String(c[0]).split(":")[0])).toEqual(schemaParts.LEDGER_TRIGGERS.map(() => "ledger trigger not made"));
     expect(schemaOf(db)).toEqual(schemaOf(want).filter((r) => (r as { type: string }).type !== "trigger"));
     expect(versionOf(db)).toBe(schemaParts.version);
   });

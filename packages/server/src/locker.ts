@@ -35,7 +35,7 @@ import { coinsGivenAt } from "./testers.ts";
 import { welcomeState, type WelcomeState } from "./welcome.ts";
 import { chestState } from "./welcome-chest.ts";
 import { tutorialCratesOpened, type TutorialCrateOpened } from "./tutorial-crate.ts";
-import { ACCOUNT_THERE, applyOp, bonusAsset, cond, deleteItems, firstLeg, keyFor, leg, ledgerAccount, opKeys, type Cond, type Leg } from "./ledger.ts";
+import { ACCOUNT_THERE, applyOp, bonusAsset, cond, deleteItems, firstLeg, giftAsset, keyFor, leg, ledgerAccount, opKeys, type Cond, type Leg } from "./ledger.ts";
 import { etchingInsert, etchingsOf, forgeCrateOf, forgesOf, trackersOpen, type EtchingView, type ForgeCrateView, type ForgeView } from "./scoresheets-store.ts";
 import { seriesFromWallet, seriesHoldings } from "./rewards.ts";
 
@@ -302,13 +302,13 @@ export const openEtching = (items: readonly Etched[], now: number) => ({
 /**
  * An opening's bonus crate, opened on the spot (Dec 23; core bonus-crate.ts), from the opening's own stream (`rng`: after the
  * opening's item, its bonus roll and its etching): its item, then that item's etching. `legs`: the item in, for the opening's own
- * op; no crate and no key is ever given. None: no legs.
+ * op; no crate and no key is ever given. `noTrade`: the opening's crate was one we gave, so its bonus's item never trades either. None: no legs.
  */
-export function bonusOpening(rng: Rng, userId: string, crate: CrateDef | null, opts: OpenOptions, now: number): { legs: Leg[]; etched: Etched[] } {
+export function bonusOpening(rng: Rng, userId: string, crate: CrateDef | null, opts: OpenOptions, now: number, noTrade = false): { legs: Leg[]; etched: Etched[] } {
   if (!crate) return { legs: [], etched: [] };
   const roll = rollCrate(rng, crate);
   const id = newItemId();
-  return { legs: [leg.item(userId, { ...roll, id }, crate.id, now)], etched: [{ item: id, etch: etchingOf(rng, opts, roll, id, crate.id) }] };
+  return { legs: [leg.item(userId, { ...roll, id, noTrade }, crate.id, now)], etched: [{ item: id, etch: etchingOf(rng, opts, roll, id, crate.id) }] };
 }
 /** The bonus crate an opening gives, from its own roll (`rng`, already used for the item); null: none. */
 export function bonusOf(rng: Rng, mode: BonusMode = "off", admin = false): CrateDef | null {
@@ -327,8 +327,8 @@ const newItemId = () => [...crypto.getRandomValues(new Uint8Array(9))].map((b) =
  * bonus crate, that crate's item in too (Dec 23: it opens on the spot), applied only if the crate and the key are there (checked in the same transaction), keyed by
  * the app's request id for the open (`open:<ledger id>:<request>`): a retry of it opens nothing more, rolls nothing more and answers the
  * first open's items, and two opens at once with one key open one. (An older app's open, with none: a fresh key.)
- * Holding ordinary and bonus crates of a kind, an ordinary one opens first (it rolls a bonus: you keep your chance), the bonus ones
- * after (they never roll one). Another open that took the one picked first: the other kind, if you hold it.
+ * Holding ordinary and bonus crates of a kind, an ordinary one opens first (it rolls a bonus: you keep your chance), then one we gave
+ * (its items never trade: ledger.ts giftAsset), the bonus ones last (they never roll one). Another open that took the one picked first: the other kind, if you hold it.
  */
 export async function openCrate(
   sql: Sql,
@@ -351,19 +351,22 @@ export async function openCrate(
     const opened = await openedItem(sql, userId, op);
     return opened ? { ok: true as const, ...opened, locker: await lockerState(sql, userId, admin) } : null;
   };
+  const kinds = [crate.id, giftAsset(crate.id), bonusAsset(crate.id)];
   let tried: string | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const held = await sql.all<{ crate: string }>("SELECT crate FROM series_crates WHERE user_id = ? AND crate IN (?, ?) AND n >= 1", userId, crate.id, bonusAsset(crate.id));
-    const take = held.some((h) => h.crate === crate.id) ? crate.id : held.length ? bonusAsset(crate.id) : null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const held = await sql.all<{ crate: string }>("SELECT crate FROM series_crates WHERE user_id = ? AND crate IN (?, ?, ?) AND n >= 1", userId, ...kinds);
+    const take = kinds.find((k) => held.some((h) => h.crate === k)) ?? null;
     // (None, or the same one refused again: no key, or none left.)
     if (!take || take === tried) break;
     tried = take;
     const rng = opts.rng ?? openingRng();
     const roll = rollCrate(rng, crate, force);
-    const bonus = take === crate.id ? bonusOf(rng, opts.bonus, admin) : null;
+    const bonus = take === bonusAsset(crate.id) ? null : bonusOf(rng, opts.bonus, admin);
+    // (One we gave: nothing from it ever trades. Dec 31.)
+    const noTrade = take === giftAsset(crate.id);
     const id = newItemId();
     const etch = etchingOf(rng, opts, roll, id, crate.id);
-    const second = bonusOpening(rng, userId, bonus, opts, now);
+    const second = bonusOpening(rng, userId, bonus, opts, now, noTrade);
     const op = keyed ?? `open:${id}`;
     const holds = cond("EXISTS (SELECT 1 FROM series_crates WHERE user_id = ? AND crate = ? AND n >= 1)", userId, take);
     const done = await applyOp(sql, me, {
@@ -372,7 +375,7 @@ export async function openCrate(
       now,
       when: crate.keyless ? holds : cond(`${holds.sql} AND EXISTS (SELECT 1 FROM wallets WHERE user_id = ? AND crate_keys >= 1)`, ...holds.params, userId),
       legs: [
-        leg.item(userId, { ...roll, id }, crate.id, now),
+        leg.item(userId, { ...roll, id, noTrade }, crate.id, now),
         leg.seriesCrates(userId, take, -1, id),
         ...(crate.keyless ? [] : [leg.keys(userId, -1, id)]),
         ...second.legs,

@@ -14,7 +14,7 @@ import { countryNames, exceptRegions } from "../handbook/content.ts";
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too). */
 export const CONTACT = SUPPORT_EMAIL;
 /** (The day TUTORIAL.live turns on, this becomes that day's date: the tutorials' sentence, below, shows from then. Until then only admins have their rows.) */
-export const UPDATED = "December 30, 2026";
+export const UPDATED = "January 1, 2027";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -136,9 +136,9 @@ export function Privacy() {
       />
       <Item
         title="Your inventory and rewards"
-        what={<p>Your items,{CHAMPIONS_GIVEN ? " champions," : ""} coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. The bosses you've unlocked for Boss Battle, and when.{TUTORIAL.live && " The tutorials you've started and finished, and when."}</p>}
+        what={<p>Your items,{CHAMPIONS_GIVEN ? " champions," : ""} coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. If support gives you something, takes something back or returns something you lost: what, when and why. The bosses you've unlocked for Boss Battle, and when.{TUTORIAL.live && " The tutorials you've started and finished, and when."}</p>}
         why="so what you own and earn is yours on every device, each reward counts once, and every coin and item can be accounted for."
-        kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. After you delete your account, the record of changes stays without it."
+        kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. We keep the details of an item you delete for a year, so support can give it back. After you delete your account, the record of changes, and of what support gave or took, stays without it."
       />
       <Item
         title="Purchases"

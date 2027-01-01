@@ -115,6 +115,10 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   (`TESTERS`) and a note; the account with exactly that address is marked and paid once ever, at once or as it signs in (`joinTester` in
   `signInAs`; a failure never stops the sign-in, and the next one tries again). The mark is in `testers` alone, never in a player's answers
   or download; all it opens is Auto chess against people (`isTester`, asked at each search). Remove or deleting the account leaves a paid row's hash only. Tests: `testers.test.ts`, `e2e/testers.spec.ts`.
+- **The Control Room's player tools** (Dec 31, [note](../decisions/2026-12-31-control-room-player-tools.md)): find a player, read their page and their story from the
+  ledger, give, take, put back what they lost, undo. Each act is one ledger op keyed by its confirm screen's request id, with a row in `control_log` (never edited or
+  deleted; it names an account only by its ledger id) and its reason in `control_why` (erased with the account). A day's limits: `CONTROL_GIFTS`. What Claude may not do
+  alone waits in `control_waiting`. **A new ledger `reason` needs its sentence in `control-story.ts` SAYS.** Tests: `control-acts`, `control-players`, `control-catalog.test.ts`.
 - **Sign-in buttons appear only once their secrets are set** (`/api/auth/config`): `GOOGLE_CLIENT_ID` /
   `GOOGLE_CLIENT_SECRET` for Google, `RESEND_API_KEY` for email. They live in the account's Secrets Store (bound in
   `wrangler.jsonc`, `secrets_store_secrets`); `withSecrets()` reads them from the store or as Worker secrets.
@@ -426,6 +430,7 @@ Who's online, who's in a match and what they're doing (`?doing=`) stay in the li
 | The session's read: the ban gate's brings the account for its own request, once (`userOfRequest`, Dec 22, [note](../decisions/2026-12-22-session-read-once.md)); else `userFromToken`'s own. Tests: `arrival.test.ts` | `accounts.ts`, `ban-gate.ts` |
 | The account API (`/api/me`, `/api/auth/*`, `/api/profile/*`, `/api/results`, …) | `packages/server/src/api.ts`, routed from `index.ts` |
 | Throwaway email addresses: the bundled list and its refresh, the check (`throwawayAddress`, `newThrowaway`, `THROWAWAY_LINE`), the relays never refused (`PRIVACY_RELAYS`) | `packages/server/src/throwaway-domains.ts` (`scripts/throwaway-domains.mjs`), `throwaway-emails.ts`; used by `api.ts`'s email start and check |
+| The Control Room's player tools: the acts, the reads, the story's sentences, the item search, the log's tables, the routes | `packages/server/src/control-acts.ts`, `control-read.ts`, `control-story.ts`, `control-catalog.ts`, `control-log-schema.ts`, `control-players.ts`; shapes in `packages/core/src/control-types.ts` |
 | Beta testers: the mark and the coins; the admins' tab | `packages/server/src/testers.ts`, `testers-admin.ts` |
 | App side: your account, signing in | `packages/app/src/account.ts`, `components/SignIn.tsx` |
 | App side: the account not loading (why, Try again), signed out of the site's gate | `account.ts` (`failed`, `retryAccount`; `inLine`: a sign-in waiting on busy servers, said in the sign-in box), `site-gate.ts`, `components/AccountTrouble.tsx`, `components/SiteGateNotice.tsx` |

@@ -677,7 +677,7 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   left of `OPS.schedule.queries` (800) and go on at the next run. The log's `"ops":"schedule"` line gives each run's count by job. The worst
   case: `test/scheduled-run.test.ts`. A new job is a `step` there; one with a backlog takes `queries` and a `share`.
 - **The 15-minute cron's jobs**, each failing apart (`scheduled()` in `index.ts`): old errors and reports
-  (`pruneProblems`), sign-in code records an hour old (`purgeEmailCodes`), chat moderators' decisions past keeping
+  (`pruneProblems`), sign-in code records an hour old (`purgeEmailCodes`), deleted items' details after a year (`purgeItemsGone`), chat moderators' decisions past keeping
   (`pruneChatMod`, [chat.md](chat.md)), refunds whose money failed sent again within 23 hours (`retryRefunds`, Dec 3), a deleted account's
   sales records past 7 years erased (`eraseOldSales`, Dec 3), once a day at `OPS.ledgerCheck.hourUtc` the day's coins in one log line
   (`coinsDay`, `"ops":"coins"`, Dec 3: [shop.md](shop.md)) and the item ledger's check (`ledgerCheck`: each account whose balances and

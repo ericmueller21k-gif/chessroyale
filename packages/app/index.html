@@ -24,6 +24,11 @@
          page starts below it. docs/decisions/2026-11-20-ios-standalone-top.md -->
     <meta name="apple-mobile-web-app-title" content="HunChess" />
     <script>
+      // The Control Room's address (docs/areas/control-room.md) serves the same files: the game never starts there, it goes to its page.
+      if (/^control\./.test(location.hostname)) {
+        stop();
+        location.replace("/control");
+      }
       // The theme, before the first paint: this device's pick (Settings), else the device's own
       // setting. src/theme.ts keeps it in step after this, by the same rules (a unit test checks they agree).
       (function () {

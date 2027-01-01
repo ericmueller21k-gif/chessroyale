@@ -73,6 +73,7 @@ const WHY = {
   cup: "trades.whyCup",
   crate: "trades.whyCrate",
   forgeCrate: "trades.whyForgeCrate",
+  gift: "trades.whyGift",
 } as const satisfies Record<TradeWhys[string], string>;
 
 /** Why a copy of yours is greyed, in a sentence: what a tap on it says. Null: no reason came (an older server). */

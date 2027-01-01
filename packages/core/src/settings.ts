@@ -6055,6 +6055,19 @@ export const PAYMENTS = {
 } as const;
 
 /**
+ * The Control Room's gifts (Dec 31; server control-acts.ts, docs/areas/accounts.md): the most one admin (`you`) and Claude (`claude`) may give in a
+ * UTC day. `gifts`: how many acts; `coins`; `things`: items, champions and coin-shop items; `counts`: crates, keys and boss tokens together;
+ * `coinsEach`: coins to one player. An undone gift still counts. Past a limit an admin confirms with their passkey; Claude's gift waits for
+ * an admin's yes. `goneDays`: how long a copy that left the game can be given back. `waitingMax`: what Claude may have waiting at once.
+ */
+export const CONTROL_GIFTS = {
+  you: { gifts: 50, coins: 50_000, things: 25, counts: 100, coinsEach: 50_000 },
+  claude: { gifts: 10, coins: 1_000, things: 5, counts: 10, coinsEach: 500 },
+  goneDays: 365,
+  waitingMax: 50,
+} as const;
+
+/**
  * Friend trades (Eric, Dec 14 and 16; docs/decisions/2026-12-16-friend-trades.md; core trades.ts, server trades.ts): two friends move
  * locker copies to each other, a trade both ways or a gift one way. Any money is between them, off our site: we sell no items, take no
  * fee and pay nothing out. The server's rules read these; the app shows the same numbers.
@@ -6574,6 +6587,18 @@ export const ADMIN = {
    * (server admin.ts playsAsAdmin).
    */
   viewCookie: "hc_tools",
+} as const;
+
+/**
+ * The Control Room (Eric, Dec 31: "it would have to be very well protected"; server control.ts, docs/areas/control-room.md). `askSeconds`: how
+ * long the server's one question for a passkey lasts; `setupCodeMin`: the shortest set-up code it takes; `bodyMax`: a request's most bytes,
+ * unless its route names its own; `keysMax`: devices at once.
+ */
+export const CONTROL = {
+  askSeconds: 120,
+  setupCodeMin: 20,
+  bodyMax: 65_536,
+  keysMax: 6,
 } as const;
 
 /**

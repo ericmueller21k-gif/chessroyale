@@ -1,4 +1,4 @@
-import { OPS, championAsset, crateDef, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan, type TutorialPartId } from "@chessroyale/core";
+import { CONTROL_GIFTS, OPS, championAsset, crateDef, xpDayStart, type ChampionCopy, type CrateRoll, type SpendPlan, type TutorialPartId } from "@chessroyale/core";
 import type { Sql, Stmt } from "./accounts.ts";
 
 /** The shop's `equipped` slots for the board you play on as White and as Black (Dec 30; accounts.ts setBoard); White's was the one board's before. */
@@ -62,7 +62,32 @@ export const LEDGER_SCHEMA = [
     n INTEGER NOT NULL CHECK (n >= 0),
     PRIMARY KEY (user_id, crate)
   )`,
+  // A copy that left the game for good (Dec 31: the player deleted it, or the Control Room took it), as it was, so support can say what it
+  // was and give it back (control-acts.ts): the ledger keeps only its id and crate. `etchings`: JSON, its etchings with their counts. `back_as`:
+  // the copy it was given back as (once). Goes with the account, and CONTROL_GIFTS.goneDays after it left.
+  `CREATE TABLE IF NOT EXISTS items_gone (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    gone_at INTEGER NOT NULL,
+    def TEXT NOT NULL,
+    color TEXT NOT NULL,
+    color2 TEXT,
+    blemish REAL NOT NULL,
+    seed INTEGER NOT NULL,
+    crate TEXT NOT NULL,
+    fischer INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    got_at INTEGER,
+    forged_at INTEGER,
+    no_trade INTEGER,
+    etchings TEXT NOT NULL,
+    back_as TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS items_gone_user ON items_gone (user_id, gone_at)`,
+  `CREATE INDEX IF NOT EXISTS items_gone_at ON items_gone (gone_at)`,
 ];
+/** The Worker's schedule forgets the copies that left too long ago to be given back (index.ts). */
+export const purgeItemsGone = (sql: Sql, now: number): Promise<void> => sql.run("DELETE FROM items_gone WHERE gone_at < ?", now - CONTROL_GIFTS.goneDays * 86_400_000);
 
 /** Append-only in the database too: an UPDATE or a DELETE on the ledger is refused (a second lock beside the code's). */
 export const LEDGER_TRIGGERS = [
@@ -222,6 +247,9 @@ export type NewItem = Pick<CrateRoll, "def" | "color" | "color2" | "blemish" | "
   id: string;
   /** Never tradeable (items.no_trade, Dec 17: the Forge Crate's copy; core trades.ts copyTradeableAt). */
   noTrade?: boolean;
+  /** When it came to its owner and when a forge was last used on it, for a copy given back (items.got_at, forged_at; Dec 31). */
+  gotAt?: number;
+  forgedAt?: number | null;
 };
 
 /** The legs there are. Each says what changes and writes that change. */
@@ -313,7 +341,7 @@ export const leg = {
     source: crate,
     writes: (o) => [
       stmt(
-        `INSERT INTO items (id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at, no_trade) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${o.sql}`,
+        `INSERT INTO items (id, user_id, def, color, color2, blemish, seed, crate, fischer, created_at, no_trade, got_at, forged_at) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${o.sql}`,
         it.id,
         user,
         it.def,
@@ -325,9 +353,19 @@ export const leg = {
         it.fischer ? 1 : 0,
         now,
         it.noTrade ? 1 : null,
+        it.gotAt ?? null,
+        it.forgedAt ?? null,
         ...o.params,
       ),
     ],
+  }),
+  /** A copy taken off its owner for good (Dec 31, the Control Room; control-acts.ts): as the locker's delete, its look kept in `items_gone`. */
+  itemOut: (user: string, id: string, crate: string, now: number): Leg => ({
+    kind: "item",
+    asset: id,
+    delta: -1,
+    source: crate,
+    writes: (o) => copiesGone(user, [id], now, () => o),
   }),
   /** A boss crate bought (row `id`), or opened (taken off). */
   bossCrateIn: (user: string, id: string, crate: string, now: number): Leg => ({
@@ -442,13 +480,28 @@ export const leg = {
     source: championAsset(c),
     writes: (o) => [stmt(`UPDATE champion_capsules SET opened_at = ?, champion = ?, chroma = ? WHERE user_id = ? AND opened_at IS NULL AND ${o.sql}`, now, c.champion, c.chroma, user, ...o.params)],
   }),
-  /** A champion in one of his colors, got from the Shop (Dec 21; champions.ts), or free and never tradeable (`noTrade`). There's no leg out: a champion is kept for good. */
+  /** A champion in one of his colors, got from the Shop (Dec 21; champions.ts), or free and never tradeable (`noTrade`). Kept for good, but for one the Control Room takes back (championOut). */
   champion: (user: string, c: ChampionCopy, now: number): Leg => ({
     kind: "champion",
     asset: championAsset(c),
     delta: 1,
     source: null,
     writes: (o) => [stmt(`INSERT INTO champions (user_id, champion, chroma, got_at, no_trade) SELECT ?, ?, ?, ?, ? WHERE ${o.sql}`, user, c.champion, c.chroma, now, c.noTrade ? 1 : 0, ...o.params)],
+  }),
+  /** A champion taken back (Dec 31, the Control Room; control-acts.ts), and off if he was worn in what's no longer owned. */
+  championOut: (user: string, c: ChampionCopy): Leg => ({
+    kind: "champion",
+    asset: championAsset(c),
+    delta: -1,
+    source: null,
+    writes: (o) => [
+      stmt(`DELETE FROM champions WHERE user_id = ? AND champion = ? AND chroma = ? AND ${o.sql}`, user, c.champion, c.chroma, ...o.params),
+      stmt(
+        `DELETE FROM champion_on WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM champions c WHERE c.user_id = champion_on.user_id AND c.champion = champion_on.champion AND (champion_on.chroma IS NULL OR c.chroma = champion_on.chroma)) AND ${o.sql}`,
+        user,
+        ...o.params,
+      ),
+    ],
   }),
   /**
    * A Forge used on a copy of yours (Dec 17): the forge marked used (kept: where it went and the etching it made), and the copy's
@@ -504,14 +557,23 @@ export function giveBackLegs(user: string, ref: string, coins: number, unspent: 
 export const BONUS_PREFIX = "bonus:";
 /** A bonus crate's stored id: "bonus:winter-1". */
 export const bonusAsset = (crate: string) => `${BONUS_PREFIX}${crate}`;
-/** Holdings by stored id, as every crate held by its own id (`all`, bonus ones included) and how many of those are bonus ones (`bonus`). */
+/**
+ * A crate we gave that stays with its player (Dec 31, the Control Room; control-acts.ts): held as a bonus crate is, under this prefix, and what
+ * comes out of it is never tradeable (its items' no_trade). It rolls a bonus as any crate does, locked too, and opens after the ordinary
+ * ones of its kind.
+ */
+export const GIFT_PREFIX = "gift:";
+export const giftAsset = (crate: string) => `${GIFT_PREFIX}${crate}`;
+/** A crate's own id, from the id it's stored under. */
+export const crateOfAsset = (stored: string) => stored.replace(/^(bonus|gift):/, "");
+/** Holdings by stored id, as every crate held by its own id (`all`, bonus and given ones included) and how many of those are bonus ones (`bonus`). */
 export function foldBonus(held: Record<string, number>): { all: Record<string, number>; bonus: Record<string, number> } {
   const all: Record<string, number> = {};
   const bonus: Record<string, number> = {};
   for (const [stored, n] of Object.entries(held)) {
-    const crate = stored.startsWith(BONUS_PREFIX) ? stored.slice(BONUS_PREFIX.length) : stored;
+    const crate = crateOfAsset(stored);
     all[crate] = (all[crate] ?? 0) + n;
-    if (crate !== stored) bonus[crate] = (bonus[crate] ?? 0) + n;
+    if (stored.startsWith(BONUS_PREFIX)) bonus[crate] = (bonus[crate] ?? 0) + n;
   }
   return { all, bonus };
 }
@@ -640,6 +702,40 @@ export const firstLeg = (sql: Sql, opId: string) =>
   sql.first<{ asset_kind: string; asset_id: string; delta: number; source_id: string | null }>("SELECT asset_kind, asset_id, delta, source_id FROM ledger WHERE op_id = ? AND leg = 0", opId);
 
 /**
+ * An owner's copies gone for good (the locker's delete, a take: leg.itemOut), after their ledger legs in the same batch: how each was kept
+ * in `items_gone`, each taken off if worn, its etchings, then the copies. `ours(col)`: the copy named by that column is this attempt's.
+ */
+function copiesGone(user: string, ids: readonly string[], now: number, ours: (col: string) => Cond): Stmt[] {
+  const list = JSON.stringify(ids);
+  const change = (sql: string, col: string, ...params: unknown[]) => stmt(`${sql} AND ${ours(col).sql}`, ...params, ...ours(col).params);
+  return [
+    change(
+      `INSERT OR IGNORE INTO items_gone (id, user_id, gone_at, def, color, color2, blemish, seed, crate, fischer, created_at, got_at, forged_at, no_trade, etchings)
+       SELECT id, user_id, ?, def, color, color2, blemish, seed, crate, fischer, created_at, got_at, forged_at, no_trade,
+         (SELECT json_group_array(json_object('id', e.id, 'etching', e.etching, 'slot', e.slot, 'tier', e.tier, 'made', e.made_at,
+           'count', e.count + COALESCE((SELECT SUM(g.count) FROM etching_games g WHERE g.etching_id = e.id), 0),
+           'moves', e.moves + COALESCE((SELECT SUM(g.moves) FROM etching_games g WHERE g.etching_id = e.id), 0),
+           'checks', e.checks + COALESCE((SELECT SUM(g.checks) FROM etching_games g WHERE g.etching_id = e.id), 0))) FROM etchings e WHERE e.item_id = items.id)
+       FROM items WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))`,
+      "items.id",
+      now,
+      user,
+      list,
+    ),
+    change("DELETE FROM equipped_items WHERE user_id = ?", "equipped_items.item_id", user),
+    // (A crate board on your boards goes off with its copy: the shop's `equipped` row, slot "board", names it (Dec 19). Dec 21.)
+    // (Black's place is set free, its row kept: with none it would be White's board. Dec 30.)
+    change(`UPDATE equipped SET item_id = '${NO_BOARD}' WHERE user_id = ? AND slot = '${BOARD_SLOT.b}' AND item_id IN (SELECT value FROM json_each(?))`, "equipped.item_id", user, list),
+    change(`DELETE FROM equipped WHERE user_id = ? AND slot = '${BOARD_SLOT.w}' AND item_id IN (SELECT value FROM json_each(?))`, "equipped.item_id", user, list),
+    // (Its etchings go with it, counts and all: Dec 17, scoresheets. Their games' rows first, while the etchings still name the copy.)
+    // (Each by the copies' ids first, so each is a search by its index, never a scan of every etching: the review of #1441, M2.)
+    stmt(`DELETE FROM etching_games WHERE etching_id IN (SELECT e.id FROM etchings e WHERE e.item_id IN (SELECT value FROM json_each(?)) AND ${ours("e.item_id").sql})`, list, ...ours("e.item_id").params),
+    change("DELETE FROM etchings WHERE item_id IN (SELECT value FROM json_each(?))", "etchings.item_id", list),
+    change("DELETE FROM items WHERE user_id = ? AND id IN (SELECT value FROM json_each(?))", "items.id", user, list),
+  ];
+}
+
+/**
  * Deletes items you own, for good (the locker's hold-to-delete): op `delete:<item id>` each, in one batch, whatever the count (the ids
  * go in as one JSON list). An id that isn't yours, or is gone already, writes nothing. Taken off first if worn.
  */
@@ -660,16 +756,7 @@ export async function deleteItems(sql: Sql, a: LedgerAccount, ids: readonly stri
       a.user,
       a.account,
     ),
-    stmt(`DELETE FROM equipped_items WHERE user_id = ? AND ${ours("equipped_items.item_id")}`, a.user, nonce),
-    // (A crate board on your boards goes off with its copy: the shop's `equipped` row, slot "board", names it (Dec 19). Dec 21.)
-    // (Black's place is set free, its row kept: with none it would be White's board. Dec 30.)
-    stmt(`UPDATE equipped SET item_id = '${NO_BOARD}' WHERE user_id = ? AND slot = '${BOARD_SLOT.b}' AND ${ours("equipped.item_id")}`, a.user, nonce),
-    stmt(`DELETE FROM equipped WHERE user_id = ? AND slot = '${BOARD_SLOT.w}' AND ${ours("equipped.item_id")}`, a.user, nonce),
-    // (Its etchings go with it, counts and all: Dec 17, scoresheets. Their games' rows first, while the etchings still name the copy.)
-    // (Each by the copies' ids first, so each is a search by its index, never a scan of every etching: the review of #1441, M2.)
-    stmt(`DELETE FROM etching_games WHERE etching_id IN (SELECT e.id FROM etchings e WHERE e.item_id IN (SELECT value FROM json_each(?)) AND ${ours("e.item_id")})`, JSON.stringify(ids), nonce),
-    stmt(`DELETE FROM etchings WHERE item_id IN (SELECT value FROM json_each(?)) AND ${ours("etchings.item_id")}`, JSON.stringify(ids), nonce),
-    stmt(`DELETE FROM items WHERE user_id = ? AND ${ours("items.id")}`, a.user, nonce),
+    ...copiesGone(a.user, ids, now, (col) => cond(ours(col), nonce)),
   ]);
 }
 
@@ -827,7 +914,7 @@ export function eraseMoves(userId: string, now: number, keptAs: string): Stmt[] 
       keptAs,
       userId,
     ),
-    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "tower_items", "welcome_crates", "event_chests", "forges", "forge_crates", "champions", "champion_capsules", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
+    ...["wallets", "inventory", "items", "boss_tokens", "boss_crates", "series_crates", "tower_items", "welcome_crates", "event_chests", "forges", "forge_crates", "champions", "champion_capsules", "items_gone", "ledger_accounts"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, userId)),
   ];
 }
 
@@ -840,6 +927,8 @@ export const ledgerDownload = async (sql: Sql, userId: string) => ({
      WHERE a.user_id = ? ORDER BY l.created_at, l.op_id, l.leg`,
     userId,
   ),
+  /** Items that left the locker for good, as they were (`items_gone`). */
+  itemsGone: await sql.all("SELECT id, def, color, color2, blemish, crate, created_at, gone_at FROM items_gone WHERE user_id = ? ORDER BY gone_at, id", userId),
 });
 
 /**
