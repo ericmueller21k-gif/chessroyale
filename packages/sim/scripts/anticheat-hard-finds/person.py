@@ -71,7 +71,7 @@ USERS=(('15% random','random',.15),('20% random','random',.2),('25% random','ran
 for N in NS:
     I=[i for i in idx if ng[i]>=N*.96 and len(idx[i])]
     if len(I)<40: continue
-    SP=[(.45,.2)]*2; SA=[.22,.22]  # (fitted on the first 217 people at 25 games, then frozen)
+    SP=[(.45,.2)]*2; SA=[float(os.environ.get('TAU',.22))]*2  # (fitted on the first 217 people at 25 games, then frozen)
     hon={i:reads(i,N,y[idx[i]]) for i in I}; f=lambda n:np.array([hon[i][n] for i in I],'f8')
     ra=f('O')/f('X'); luck=np.mean(f('V')/f('X')**2); good=max(0,ra.var(ddof=1)-luck)
     print(f'\n== {N} games, {len(I)} honest: hard positions {f("n").mean():.0f}, expected finds {f("X").mean():.1f}; found/expected 5% {np.quantile(ra,.05):.2f}, median {np.median(ra):.2f}, 95% {np.quantile(ra,.95):.2f}, 99% {np.quantile(ra,.99):.2f}, max {ra.max():.2f}; z sd {f("z").std():.2f}; spread for good {good**.5:.2f} against luck {luck**.5:.2f}; (beta,tau) {SP}, all tau {np.round(SA,2)}')
@@ -85,6 +85,7 @@ for N in NS:
         for nm0,bar in (('2 in 100 over',v[round(len(I)*.02)]),('none over',v[0])):
             print(f'   {rd:5s} {nm0:13s} bar {bar:5.1f} | '+' | '.join(f'{nm} {100*np.mean([w[rd]>bar for w in u.values()]):.0f}%' for nm,u in us.items()))
         if rd!='z': print(f'         at 20 to 1 (3.0): honest {sum(v>3)} of {len(I)}, at 100 to 1 {sum(v>4.6)}, five highest {np.round(v[:5],1)}; '+' | '.join(f'{nm} {100*np.mean([w[rd]>3 for w in u.values()]):.0f}%' for nm,u in us.items()))
+    print('   found at 3.0 by rating (all):',' | '.join(f'{BN[a]} ({sum(band[i]==a for i in I)}) honest {sum(hon[i]["all"]>3 for i in I if band[i]==a)}, '+', '.join(f'{nm} {100*np.mean([w["all"]>3 for q,w in us[nm].items() if band[q[0]]==a]):.0f}%' for nm in ('20% random','25% random','40% random')) for a in range(6) if any(band[i]==a for i in I)))
     for nm in ('prepared 2','prepared 4'):
         u=[reads(i,N,plant(i,nm,0,1)) for i in I]; print(f'   honest, {nm} moves a game past move 10: over 3.0 hard {sum(w["hard"]>3 for w in u)}, all {sum(w["all"]>3 for w in u)} of {len(I)}')
     mk=[i for i in MARK if ng[i]>=N*.96 and (k==i).any()]

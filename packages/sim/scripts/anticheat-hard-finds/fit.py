@@ -42,7 +42,7 @@ if SIMPLE:  # what the live check stores of a move: Maia's chance, the gap to th
 X=feats(R); sg=lambda v:1/(1+np.exp(-v))
 y=c('found').astype(int); k=c('k').astype(int); half=np.where(k>=0,(k*2654435761%2**32)>>31,c('i').astype(int)%2)
 M=set(json.load(open('marked.json')))|{a for a,b in json.load(open('more.json')) if b} if os.path.exists('more.json') else set()
-fitok=~np.isin(k,list(M))&(k<245);  # (the fresh people, 245 and up, are never fitted on)
+fitok=~np.isin(k,list(M))&(k<245)&(c('g')<int(os.environ.get('GFIT',100))+1900*(k<0));  # (the fresh people, 245 and up, are never fitted on)
 p=np.zeros(len(y)); pu=np.full(len(y),np.nan); U=np.array(urow,'f8') if UP else None
 for h in (0,1):
     w=newton(X[(half!=h)&fitok],y[(half!=h)&fitok]); q=half==h; p[q]=sg(X[q]@w); print('weights',w.round(2))
