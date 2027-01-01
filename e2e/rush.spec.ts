@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { RUSH } from "@chessroyale/core";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { asAdmin, test } from "./helpers.ts";
 
 /**
@@ -209,20 +210,36 @@ test("the Pieces page, from the start page: all twelve, each whole in its box, a
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
 });
 
-test("an admin's home keeps Auto chess's card until Rush has been opened on the device", async ({ page }) => {
+test("Rush is the fourth card on an admin's home (Eric, Jan 1), at every key size: one row, the same size, Events last, every word whole", async ({ page }) => {
   await asAdmin(page);
-  await page.goto("/?nolanding");
-  const rush = page.getByRole("button", { name: "Rush", exact: true });
-  const auto = page.locator(".rd-card", { hasText: "Auto chess" });
-  await expect(auto).toBeVisible();
-  // (Known as an admin by now: the card would have changed.)
+  for (const { width, height } of KEY_SIZES) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?nolanding&noevents");
+    const cards = page.locator(".rd-trio .rd-card");
+    await expect(cards, `${width}`).toHaveCount(4);
+    await expect(cards).toHaveText([/Boss Battle/, /Auto chess/, /Rush/, /Events/]);
+    const row = await cards.evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        const inside = [...el.querySelectorAll("strong, .ev-chip")].every((x) => {
+          const range = document.createRange();
+          range.selectNodeContents(x);
+          const b = range.getBoundingClientRect();
+          return b.left >= r.left + 4 && b.right <= r.right - 4;
+        });
+        return { y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), inside };
+      }),
+    );
+    for (const c of row) expect(c, `${width} x ${height}`).toEqual({ ...row[0]!, w: c.w, inside: true });
+    expect(Math.max(...row.map((c) => c.w)) - Math.min(...row.map((c) => c.w)), `${width}: the same width`).toBeLessThanOrEqual(1);
+  }
+  await page.getByRole("button", { name: "Rush", exact: true }).click();
+  await expect(page.locator(".rk-start .fd-play")).toBeVisible();
+});
+
+test("a player's home has three cards, and no Rush", async ({ page }) => {
+  await page.goto("/?nolanding&noevents");
+  await expect(page.locator(".rd-trio .rd-card")).toHaveCount(3);
   await page.evaluate(() => fetch("/api/me"));
-  await expect(rush).toHaveCount(0);
-  await page.goto("/rush");
-  await expect(page.locator(".rk-start .fd-play")).toBeVisible();
-  await page.goto("/?nolanding");
-  await expect(rush).toBeVisible();
-  await expect(auto).toHaveCount(0);
-  await rush.click();
-  await expect(page.locator(".rk-start .fd-play")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rush", exact: true })).toHaveCount(0);
 });
