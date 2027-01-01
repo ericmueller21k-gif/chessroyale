@@ -13,11 +13,11 @@ Four small things in the Battle Tower, two from playing whole games in the brows
 | Kick's tap area, phones and the upright tablet | 40 x 24 px | 44 x 44 px or more, over no other button |
 | Note after a kick that took a life | "You were removed from the party." | says the life too, on as many lines or fewer |
 
-**Calls made:** "You resigned" for a party and not the solo floor's "Defeat", because the party plays on and may win. The line saying every climb is saved with the party's result is gone for someone who left: it wasn't true for them. The kicked note waits until your climb has been read, so it never changes under your eye.
+**Calls made:** "You resigned" for a party and not the solo floor's "Defeat", because the party plays on and may win. The line saying every climb is saved with the party's result is gone for someone who left: it wasn't true for them. The kicked note waits until your climb has been read, so it never changes under your eye; with no answer in 8 s it's the plain line and stays so.
 
 **Changed checks, old → new** (none removed, none loosened)
 - `back-in-crowd.test.ts`: two added: a boss battle you're back in starts one move back; two moves that arrive together both play. (Its group's title: "a 50 v 50's board" → "a board".)
-- `tower-party.spec.ts`: added the end page of a floor you resigned; "a party's floor left after N moves": away only → away and kicked, plus every word the note says and its lines in six languages at the 8 sizes.
+- `tower-party.spec.ts`: added the end page of a floor you resigned; "a party's floor left after N moves": away only → away and kicked, plus every word the note says, its lines in six languages at the 8 sizes, and a kick whose read is never answered (both projects).
 - `party-pawns.ts` (a party of four, a Boss Battle's party): added each Kick's tap area.
 - Each new e2e check fails on the old code. New scene: `?scene=tower-party&left`.
 
@@ -25,7 +25,7 @@ Four small things in the Battle Tower, two from playing whole games in the brows
 
 **Not checked:** a real phone; Santa's fight, the seal's shop and the room between floors by hand (their specs only); a party's win page after loading the page again.
 
-Lane: targeted. On `1772cdb3c`: typecheck clean; app, server and core units 10,485 passed; nine specs (tower, party, two boards, Stranger, dungeon tokens, boss result, match menu, boss party) pass on phone and desktop, `@perf` left out.
+Lane: targeted. On `45ccf9d72`: typecheck clean; app, server and core units 10,491 passed; the kicked tests pass. On `1772cdb3c`, before the 8 s fallback and the last merge of main: nine specs (tower, party, two boards, Stranger, dungeon tokens, boss result, match menu, boss party) pass on phone and desktop, `@perf` left out.
 Stills: branch `stills/sweep-tower` (`kicked-free-and-life-*`: left a kick that costs nothing, right one that took a life).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
