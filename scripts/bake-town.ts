@@ -18,14 +18,11 @@
  *   phone). So adding a building usually changes its district's file and no other. Under `common` if more than one district draws it (the
  *   lamps, most hedges, a building that stands in two: one page, `shared`) and for the sidekicks, who walk everywhere (a page each).
  *   A district's files and `common`'s are everything it draws.
- * - far copies: each district's pictures again at half size (`halve`), packed as the full ones are: one file a district and its
- *   towns (`far.<district>`). None for `common`, whose full pages a device always holds.
  * - the sidekicks' frames (phase 1c): each sheet (packages/app/src/town/sidekicks/<name>.png, made by scripts/bake-sidekicks.ts) cut
  *   into its frames, each a picture of its own with the atlas's clear pixels round it (`sidekick:<name>:<animation>#<frame>`), a
  *   file a sidekick. As a sheet a frame has 0 to 2 clear pixels at its edge, so a smoothed draw would read its neighbor.
- * - manifest.<hash>.json (`TownManifest`, town/manifest.ts): each file (its district; whether it's a far copy), each picture's place
- *   (and its place on its district's far copy), the start district, the roofs' and glows' pieces, the
- *   animations' frame times, the boxes' tops. Named by its contents too (phase 1b): the build hands the app its name
+ * - manifest.<hash>.json (`TownManifest`, town/manifest.ts): each file (its district), each picture's place, the start district, the
+ *   roofs' and glows' pieces, the animations' frame times, the boxes' tops. Named by its contents too (phase 1b): the build hands the app its name
  *   (`__TOWN_PICTURES__`), so an app the service worker kept reads its own town, never a newer one's.
  * - order.json: each town's loading screen's pictures in its order, by their index in the manifest's `pictures`, and the manifest's
  *   name (a check's and a tool's way in: the app never reads it).
@@ -40,7 +37,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import type * as Bake from "../packages/app/src/town/bake.ts";
-import { COMMON, TOWNS, TOWN_PICTURES_DIR, aheadOf, halfOf, type TownFile, type TownKind, type TownManifest } from "../packages/app/src/town/manifest.ts";
+import { COMMON, TOWNS, TOWN_PICTURES_DIR, type TownFile, type TownKind, type TownManifest } from "../packages/app/src/town/manifest.ts";
 import { SIDEKICK_SHEETS, type SidekickSheet } from "../packages/app/src/town/sidekick-sheets.ts";
 import { png, unpng } from "./png.ts";
 
@@ -58,18 +55,17 @@ export interface BakeResult {
   /** Every source file the pictures were painted from (the bake's bundles' inputs, absolute paths): the dev server bakes again when one changes. */
   inputs: string[];
   order: TownOrder;
-  /** Each file's distinct pictures and their pixels (the printed table), far copies too (their own, smaller pixels). */
+  /** Each file's distinct pictures and their pixels (the printed table). */
   rows: { file: number; pictures: number; pixels: number }[];
   /**
-   * Pictures by name; pictures stored (the same pixels once); the full files' pixels, bytes and count, and the far copies' (`far`);
-   * each district's (`COMMON` among them); a town's own counts and bytes (`ahead`: what its first frame and every far view need, manifest.ts `aheadOf`).
+   * Pictures by name; pictures stored (the same pixels once); the files' pixels, bytes and count; each district's (`COMMON` among them);
+   * a town's own counts and bytes.
    */
   totals: Sum & {
     names: number;
     stored: number;
-    far: Sum;
-    districts: Record<string, Sum & { pictures: number; far: Sum }>;
-    towns: Record<TownKind, Sum & { names: number; ahead: Sum }>;
+    districts: Record<string, Sum & { pictures: number }>;
+    towns: Record<TownKind, Sum & { names: number }>;
   };
   ms: { load: number; paint: number; pack: number; write: number; total: number };
 }
@@ -78,9 +74,6 @@ export interface BakeResult {
 export const FULL = "full";
 /** Every picture more than one district draws (`COMMON`'s, beside a page a sidekick). */
 export const SHARED = "shared";
-/** A far copy: its district's pictures at half size. */
-export const FAR = "far";
-
 /** Some files' count, their pictures' pixels and their bytes. */
 export interface Sum {
   files: number;
@@ -91,36 +84,6 @@ interface Px {
   w: number;
   h: number;
   data: Uint8ClampedArray;
-}
-
-/**
- * A picture at half size, each side rounded up: a pixel is the mean of the 2 x 2 of the picture's it covers (clear past an odd edge),
- * the colors weighed by their alpha (the mean of the premultiplied pixels), so a clear pixel's color never shows in a half-clear one.
- */
-export function halve(px: Px): Px {
-  const w = halfOf(px.w);
-  const h = halfOf(px.h);
-  const data = new Uint8ClampedArray(w * h * 4);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      let a = 0;
-      for (let j = 2 * y; j < Math.min(px.h, 2 * y + 2); j++)
-        for (let i = 2 * x; i < Math.min(px.w, 2 * x + 2); i++) {
-          const o = (j * px.w + i) * 4;
-          const al = px.data[o + 3]!;
-          r += px.data[o]! * al;
-          g += px.data[o + 1]! * al;
-          b += px.data[o + 2]! * al;
-          a += al;
-        }
-      const alpha = Math.round(a / 4);
-      if (!alpha) continue;
-      data.set([Math.round(r / a), Math.round(g / a), Math.round(b / a), alpha], (y * w + x) * 4);
-    }
-  return { w, h, data };
 }
 
 /** The app's bake code (town/bake.ts) for one town, bundled for Node and loaded; and the source files it was bundled from. */
@@ -270,13 +233,11 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     at: Set<string>;
     towns: Set<TownKind>;
     place: [file: number, x: number, y: number];
-    /** Its place on its district's far copy (none: `COMMON`'s). */
-    far: [file: number, x: number, y: number] | null;
   }
   const stored = new Map<string, Stored>();
   for (const p of byName.values()) {
     const s = stored.get(p.hash);
-    if (!s) stored.set(p.hash, { px: p.px, sheet: p.sheet, at: new Set(p.at), towns: new Set(p.towns), place: [0, 0, 0], far: null });
+    if (!s) stored.set(p.hash, { px: p.px, sheet: p.sheet, at: new Set(p.at), towns: new Set(p.towns), place: [0, 0, 0] });
     else {
       for (const t of p.towns) s.towns.add(t);
       for (const d of p.at) s.at.add(d);
@@ -331,23 +292,12 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
     const { at, pages } = pack(list.map((s) => [s.px.w, s.px.h] as const));
     pages.forEach((size, pg) => writePage(list.map((s) => s.px), at, pg, size, { group, district, towns: fileTowns }, only, (i, x, y) => (list[i]!.place = [files.length, x, y])));
   }
-  // The far copies, after every full file (so the full ones' indexes are the first): each district's full page's pictures, halved.
-  const fullFiles = files.length;
-  for (const key of [...sets.keys()].sort()) {
-    const list = sets.get(key)!;
-    const [district, , ts] = key.split("|") as [string, string, string];
-    if (district === COMMON) continue;
-    const fileTowns = ts.split(",") as TownKind[];
-    const halves = list.map((s) => halve(s.px));
-    const { at, pages } = pack(halves.map((h) => [h.w, h.h] as const));
-    pages.forEach((size, pg) => writePage(halves, at, pg, size, { group: FAR, district, far: true, towns: fileTowns }, fileTowns.length < TOWNS.length ? `.${fileTowns.join("-")}` : "", (i, x, y) => (list[i]!.far = [files.length, x, y])));
-  }
   const pictures: TownManifest["pictures"] = {};
   for (const [name, p] of byName) {
     const s = stored.get(p.hash)!;
-    pictures[name] = s.far ? [...s.place, p.px.w, p.px.h, ...s.far] : [...s.place, p.px.w, p.px.h];
+    pictures[name] = [...s.place, p.px.w, p.px.h];
   }
-  const manifest: TownManifest = { v: 5, start, files, pictures, roofs: merge("roofs"), glows: merge("glows"), anims: merge("anims"), tops: merge("tops"), rows: merge("rows") };
+  const manifest: TownManifest = { v: 6, start, files, pictures, roofs: merge("roofs"), glows: merge("glows"), anims: merge("anims"), tops: merge("tops"), rows: merge("rows") };
   const manifestText = JSON.stringify(manifest);
   const manifestName = `manifest.${hashOf(manifestText).slice(0, 12)}.json`;
   const index = new Map(Object.keys(pictures).map((n, i) => [n, i]));
@@ -363,32 +313,27 @@ export async function bakeTown(out: string = join(APP, "public", TOWN_PICTURES_D
   tWrite += performance.now() - tw;
 
   /** The files that `keep`: how many, their pictures' pixels and their bytes. */
-  const sum = (keep: (f: TownFile, i: number) => boolean): Sum => ({
+  const sum = (keep: (f: TownFile) => boolean): Sum => ({
     files: files.filter(keep).length,
-    pixels: rows.reduce((n, r) => n + (keep(files[r.file]!, r.file) ? r.pixels : 0), 0),
-    bytes: files.reduce((n, f, i) => n + (keep(f, i) ? f.bytes : 0), 0),
+    pixels: rows.reduce((n, r) => n + (keep(files[r.file]!) ? r.pixels : 0), 0),
+    bytes: files.reduce((n, f) => n + (keep(f) ? f.bytes : 0), 0),
   });
-  const full = (f: TownFile) => !f.far;
   const totals: BakeResult["totals"] = {
     names: byName.size,
     stored: stored.size,
-    ...sum(full),
-    far: sum((f) => !full(f)),
+    ...sum(() => true),
     districts: Object.fromEntries(
-      [...districts, COMMON].map((d) => [d, { ...sum((f) => full(f) && f.district === d), pictures: rows.reduce((n, r) => n + (r.file < fullFiles && files[r.file]!.district === d ? r.pictures : 0), 0), far: sum((f) => !full(f) && f.district === d) }]),
+      [...districts, COMMON].map((d) => [d, { ...sum((f) => f.district === d), pictures: rows.reduce((n, r) => n + (files[r.file]!.district === d ? r.pictures : 0), 0) }]),
     ),
     towns: Object.fromEntries(
-      TOWNS.map((t, ti) => {
-        const ahead = new Set(aheadOf(manifest, t));
-        return [t, { names: towns[ti]!.pictures.size + sidekicks[t], ...sum((f) => full(f) && f.towns.includes(t)), ahead: sum((_, i) => ahead.has(i)) }];
-      }),
+      TOWNS.map((t, ti) => [t, { names: towns[ti]!.pictures.size + sidekicks[t], ...sum((f) => f.towns.includes(t)) }]),
     ) as BakeResult["totals"]["towns"],
   };
   return { manifest, manifestName, inputs, order, rows, totals, ms: { load: tLoad, paint: tPaint, pack: tPack, write: tWrite, total: performance.now() - t0 } };
 }
 
 /**
- * The bake's report: a line a file (its group, its district, who draws it, its pictures, pixels and bytes; the far copies last), a
+ * The bake's report: a line a file (its group, its district, who draws it, its pictures, pixels and bytes), a
  * line a district, then the totals and the time.
  */
 export function report(r: BakeResult): string {
@@ -401,13 +346,13 @@ export function report(r: BakeResult): string {
     lines.push(`${f.name.padEnd(58)} ${f.towns.join("+").padEnd(13)} ${String(row.pictures).padStart(9)}  ${mp(row.pixels).padStart(10)}  ${kb(f.bytes)}`);
   }
   const t = r.totals;
-  lines.push(`${"district".padEnd(18)} files  pictures  pixels (M)      KB   far: files  pixels (M)      KB`);
+  lines.push(`${"district".padEnd(18)} files  pictures  pixels (M)      KB`);
   for (const [d, s] of Object.entries(t.districts))
-    lines.push(`${`${d}${d === r.manifest.start ? " (start)" : ""}`.padEnd(18)} ${String(s.files).padStart(5)} ${String(s.pictures).padStart(9)}  ${mp(s.pixels).padStart(10)}  ${kb(s.bytes)}   ${String(s.far.files).padStart(10)}  ${mp(s.far.pixels).padStart(10)}  ${kb(s.far.bytes)}`);
-  lines.push(`all: ${t.files} files, ${t.names} pictures by name (${t.stored} stored: the same pixels once), ${mp(t.pixels).trim()} M pixels, ${mb(t.bytes)} MB; and ${t.far.files} far copies, ${mp(t.far.pixels).trim()} M pixels, ${mb(t.far.bytes)} MB`);
+    lines.push(`${`${d}${d === r.manifest.start ? " (start)" : ""}`.padEnd(18)} ${String(s.files).padStart(5)} ${String(s.pictures).padStart(9)}  ${mp(s.pixels).padStart(10)}  ${kb(s.bytes)}`);
+  lines.push(`all: ${t.files} files, ${t.names} pictures by name (${t.stored} stored: the same pixels once), ${mp(t.pixels).trim()} M pixels, ${mb(t.bytes)} MB`);
   for (const k of TOWNS) {
     const s = t.towns[k];
-    lines.push(`${k === "admin" ? "an admin" : "a player"}'s town: ${s.files} files, ${s.names} pictures, ${mp(s.pixels).trim()} M pixels, ${mb(s.bytes)} MB; its start, ${COMMON} and the rest from afar: ${s.ahead.files} files, ${mp(s.ahead.pixels).trim()} M pixels, ${mb(s.ahead.bytes)} MB`);
+    lines.push(`${k === "admin" ? "an admin" : "a player"}'s town: ${s.files} files, ${s.names} pictures, ${mp(s.pixels).trim()} M pixels, ${mb(s.bytes)} MB`);
   }
   lines.push(`${r.manifestName} ${(JSON.stringify(r.manifest).length / 1024).toFixed(0)} KB; baked in ${(r.ms.total / 1000).toFixed(1)} s (bundling ${(r.ms.load / 1000).toFixed(1)}, painting ${(r.ms.paint / 1000).toFixed(1)}, packing ${(r.ms.pack / 1000).toFixed(1)}, PNGs and writing ${(r.ms.write / 1000).toFixed(1)})`);
   return lines.join("\n");
