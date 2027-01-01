@@ -3,7 +3,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { atRoomWatch, matchSignals, roomPicks, roomRecord, type FairMove } from "@chessroyale/anticheat";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { caseDetail, caseLine, openCases } from "../src/admin.ts";
-import { caseOf, decide, eligibleForRanked, LET_GO, letGoOld, recordFairPlay, setCase } from "../src/fairplay.ts";
+import { caseOf, decide, eligibleForRanked, LET_GO, letGoOld, purgeEvidence, raiseCase, recordFairPlay, roomOnly, setCase } from "../src/fairplay.ts";
 import { settleSantaWin } from "../src/santa-match.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -120,5 +120,45 @@ describe("its lines in the case's log", () => {
     await sql.run("UPDATE fairplay_cases SET status = 'closed' WHERE user_id = ?", target.id);
     await recordFairPlay(sql, target.id, { lobby: "NEXT3", mode: "crowd", moves: room("bbsbbbbbs") }, later + DAY + 3_600_000);
     expect([(await caseOf(sql, target.id))?.status, await lines(sql, target.id)]).toEqual(["watch", 3]);
+  });
+});
+
+const santa = async (sql: Sql, id: string, at: number) => {
+  const fair = await recordFairPlay(sql, id, { lobby: `S${++made}`, mode: "crowd", moves: room("bagsagbas").map(({ room: _r, ...m }) => m) }, at);
+  return settleSantaWin(sql, { userId: id, matchId: `lobby:S${made}:1`, at, fair });
+};
+describe("beside another watch, over time", () => {
+  /** One match at the watch bar, then 45 days of play, `over` the room's bar or not; then a clean Santa win. */
+  const later = async (over: boolean) => {
+    const { sql, target } = await world();
+    const from = T - 60 * DAY;
+    await scored(sql, target.id, from, 5);
+    await raiseCase(sql, target.id, "watch", "detection", "a match scored 5", from);
+    for (let i = 1; i <= 45; i++) {
+      await recordFairPlay(sql, target.id, { lobby: `L${++made}`, mode: "crowd", moves: room(over ? "bbsbbbbbs" : "bagsagbas") }, from + i * DAY);
+      await purgeEvidence(sql, from + i * DAY + 1, true);
+    }
+    return [(await caseOf(sql, target.id))?.status, await roomOnly(sql, target.id, from + 46 * DAY), await santa(sql, target.id, from + 46 * DAY)];
+  };
+  it("an ordinary watch closes after 30 quiet days, and the prize is paid", async () => {
+    expect(await later(false)).toEqual(["closed", false, "granted"]);
+  });
+  it("the room record's lines don't keep that watch's holds alive past those days", async () => {
+    expect((await later(true))[2]).toBe("granted");
+  });
+  const letGo = async (withRoom: boolean) => {
+    const { sql, target } = await world();
+    await setCase(sql, target.id, "review", "detection", "a match scored 9", T - 20 * DAY);
+    const summary = { ...matchSignals(room("bbsbbbbbs"), null), score: 0 };
+    for (let i = 0; i < 12; i++) await scored(sql, target.id, T - DAY - i, 0, 9, summary);
+    if (withRoom) await raiseCase(sql, target.id, "watch", "detection", "the room record: 108 moves of 12 matches", T - 1000);
+    await letGoOld(sql, T);
+    return [(await caseOf(sql, target.id))?.status, await roomOnly(sql, target.id, T)];
+  };
+  it("an old review is let go to a room-only watch", async () => {
+    expect(await letGo(false)).toEqual(["watch", true]);
+  });
+  it("the same with a room record's line in its log", async () => {
+    expect(await letGo(true)).toEqual(["watch", true]);
   });
 });

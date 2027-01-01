@@ -186,7 +186,7 @@ export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[nu
   const long = LONG_POOLED("c", longCutoff(now));
   const where =
     status === "open"
-      ? `(c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open'))${opts.reviewer ? ` AND NOT ${LINK_LIVE("c", now)} AND NOT ${OLDER_REVIEW("c")} AND NOT ${ROOM_ONLY("c")}` : ""}`
+      ? `(c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open'))${opts.reviewer ? ` AND NOT ${LINK_LIVE("c", now)} AND NOT ${OLDER_REVIEW("c")} AND NOT ${ROOM_ONLY("c", now)}` : ""}`
       : status === "all"
         ? "1 = 1"
         : "c.status = ?";

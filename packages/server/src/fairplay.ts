@@ -260,19 +260,20 @@ function closeAppeals(userId: string, by: string, reason: string, reply: string,
 
 // ---------------- Bans: identities, devices, the check ----------------
 
-/** SQL over a log line (`rl`): the room record's. */
-const ROOM_SAID = `(rl.by = 'detection' AND substr(rl.reason, 1, ${ROOM_LINE.length}) = '${ROOM_LINE}')`;
+/** SQL over a log row `l`: a line of the room record's. */
+const ROOM_SAID = (l: string) => `(${l}.by = 'detection' AND substr(${l}.reason, 1, ${ROOM_LINE.length}) = '${ROOM_LINE}')`;
 /**
  * SQL over a case row (`c`): at watch by the room record alone: a line of its since the case's last decision, and none from anything else
- * (a place in the deep check's queue, a prize's hold and a person's note aren't evidence). It holds no prize and asks for no deep check.
+ * (a place in the deep check's queue, a prize's hold and a person's note aren't evidence) in the last FAIRPLAY.evidenceDays: by then that
+ * watch would have closed (purgeEvidence), and the room record's lines mustn't keep it alive. It holds no prize and asks for no deep check.
  */
-export const ROOM_ONLY = (c: string) => {
+export const ROOM_ONLY = (c: string, now: number) => {
   const since = `rl.user_id = ${c}.user_id AND rl.at >= COALESCE(${c}.decided_at, 0) AND rl.action IN ('watch', 'note')`;
-  return `(${c}.status = 'watch' AND EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND ${ROOM_SAID})
-    AND NOT EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND NOT ${ROOM_SAID} AND NOT ${PLACE_LINE("rl")} AND rl.by NOT IN ('santa', 'snowman') AND NOT (rl.action = 'note' AND rl.by LIKE 'admin:%')))`;
+  return `(${c}.status = 'watch' AND EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND ${ROOM_SAID("rl")})
+    AND NOT EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND rl.at >= ${Math.floor(now - FAIRPLAY.evidenceDays * DAY)} AND NOT ${ROOM_SAID("rl")} AND NOT ${PLACE_LINE("rl")} AND rl.by NOT IN ('santa', 'snowman') AND NOT (rl.action = 'note' AND rl.by LIKE 'admin:%')))`;
 };
 /** Whether this account is at watch by the room record alone (ROOM_ONLY). */
-export const roomOnly = async (sql: Sql, userId: string): Promise<boolean> => !!(await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${ROOM_ONLY("c")}`, userId));
+export const roomOnly = async (sql: Sql, userId: string, now: number): Promise<boolean> => !!(await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${ROOM_ONLY("c", now)}`, userId));
 
 /** Every answer to a banned account (Eric, Nov 13): core's BANNED_LINE. */
 export const BANNED_MESSAGE = BANNED_LINE;
@@ -678,7 +679,7 @@ export async function decide(
     // (So is a pooled player's possible new account while its link lives (LINK_LIVE): the reviewer's routine Watch would end the link
     // before any evidence. The #1169 review's M1.)
     // (And an older account of a deleted pooled one, in review for its identity (OLDER_REVIEW): the #1177 review's S1.)
-    const held = await sql.first<{ linked: number; older: number; room: number }>(`SELECT ${ROOM_ONLY("c")} AS room, ${LINK_LIVE("c", now)} AS linked, ${OLDER_REVIEW("c")} AS older FROM fairplay_cases c WHERE c.user_id = ?`, userId);
+    const held = await sql.first<{ linked: number; older: number; room: number }>(`SELECT ${ROOM_ONLY("c", now)} AS room, ${LINK_LIVE("c", now)} AS linked, ${OLDER_REVIEW("c")} AS older FROM fairplay_cases c WHERE c.user_id = ?`, userId);
     if (held?.room) return { ok: false, status: 409, message: "a watch by the room record alone is for a person" };
     if (held?.linked) return { ok: false, status: 409, message: "an account linked to a pooled one is for a person" };
     if (held?.older) return { ok: false, status: 409, message: "an older account of a deleted pooled one is for a person" };
@@ -758,7 +759,7 @@ export async function raiseCase(sql: Sql, userId: string, status: "watch" | "rev
     const same = await sql.first("UPDATE fairplay_cases SET updated_at = MAX(updated_at, ?) WHERE user_id = ? AND status = ? RETURNING user_id", now, userId, c.status);
     if (!same) return raiseCase(sql, userId, status, by, reason, now);
     // (A watch from anything else, on a case the room record opened: its matches go to the deep check, as they would have.)
-    if (c.status === "watch" && c.reason?.startsWith(ROOM_LINE) && !reason.startsWith(ROOM_LINE)) await queueDeep(sql, userId);
+    if (c.status === "watch" && !reason.startsWith(ROOM_LINE) && (await roomOnly(sql, userId, now))) await queueDeep(sql, userId);
     await logCase(sql, userId, "note", by, reason, now);
     return false;
   }
@@ -1277,7 +1278,7 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
   const why = verdict.reasons.join("; ");
   if (verdict.level === "watch" || mode === "watch") {
     // (The room record says the same after every match while it stands: one line a day on an open case.)
-    if (verdict.path === "room" && pooled && OPEN.includes(pooled.status) && (await sql.first(`SELECT 1 AS n FROM fairplay_log rl WHERE rl.user_id = ? AND rl.at > ? AND ${ROOM_SAID}`, userId, now - DAY))) return "watch";
+    if (verdict.path === "room" && pooled && OPEN.includes(pooled.status) && (await sql.first(`SELECT 1 AS n FROM fairplay_log rl WHERE rl.user_id = ? AND rl.at > ? AND ${ROOM_SAID("rl")}`, userId, now - DAY))) return "watch";
     await raiseCase(sql, userId, "watch", "detection", verdict.level === "watch" ? why : `level ${verdict.level}, not acted on (watch only): ${why}`, now);
     return "watch";
   }
@@ -1380,7 +1381,7 @@ const OLD_REASON = `((c.status = 'review' AND (c.reason LIKE 'a match scored %' 
 export async function letGoOld(sql: Sql, now: number, limit = 10): Promise<void> {
   const since = "l.user_id = c.user_id AND l.at >= COALESCE(c.decided_at, 0)";
   // (What else the case has: a watch-level line that isn't a cheating report's, a chat report say, or 1 v 1's watch.)
-  const watched = `(EXISTS (SELECT 1 FROM fairplay_log l WHERE ${since} AND l.action IN ('watch', 'note') AND NOT ${REPORTS_OLD("l")} AND NOT ${PLACE_REASON("l.reason")})
+  const watched = `(EXISTS (SELECT 1 FROM fairplay_log l WHERE ${since} AND l.action IN ('watch', 'note') AND NOT ${REPORTS_OLD("l")} AND NOT ${PLACE_REASON("l.reason")} AND NOT ${ROOM_SAID("l")})
       OR EXISTS (SELECT 1 FROM fairplay_duel d WHERE d.user_id = c.user_id AND d.level = 'watch' AND d.at > COALESCE(c.decided_at, 0)))`;
   const rows = await sql.all<Case & { watched: number }>(
     `SELECT c.user_id, c.status, c.reason, c.opened_at, c.updated_at, c.decided_at, c.decided_by, ${watched} AS watched
@@ -1388,7 +1389,7 @@ export async function letGoOld(sql: Sql, now: number, limit = 10): Promise<void>
      WHERE c.status IN ('review', 'watch') AND ${OLD_REASON} AND (c.status = 'review' OR NOT ${watched})
        AND EXISTS (SELECT 1 FROM fairplay_log l WHERE ${since} AND l.action = c.status AND l.reason = c.reason AND l.by IN ('detection', 'reports'))
        AND NOT EXISTS (SELECT 1 FROM fairplay_log l WHERE ${since} AND l.at > COALESCE(c.decided_at, 0) AND NOT (l.by IN ('reports', 'judges', 'santa', 'snowman')
-         OR (l.by = 'detection' AND (l.action IN ('watch', 'closed') OR l.reason LIKE 'a match scored %' OR l.reason LIKE 'two matches scored %' OR l.reason LIKE '1 v 1:%'))))
+         OR (l.by = 'detection' AND (l.action IN ('watch', 'closed') OR l.reason LIKE 'a match scored %' OR l.reason LIKE 'two matches scored %' OR l.reason LIKE '1 v 1:%' OR ${ROOM_SAID("l")}))))
        AND NOT EXISTS (SELECT 1 FROM fairplay_duel d WHERE d.user_id = c.user_id AND d.level = 'review' AND d.at > COALESCE(c.decided_at, 0))
      ORDER BY c.updated_at LIMIT ?`,
     limit,
