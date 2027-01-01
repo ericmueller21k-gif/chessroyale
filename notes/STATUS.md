@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 01 01:07Z.** MERGED #1999 (town half-size pictures) → main 85b2c0ef (0/0, 20 of 20); its main run covers ce04f44d and f71a0b14 too (f71a's queued runs canceled). Climb clips SENT to Eric again without the black fade (claude/tutorial-climb stills 4b8d7508e). J7 and J8 both RUNNING since 01:06Z. GitHub's queue is long: anti-cheat batch runs share the 40 machines.
+
 - **Jan 01 01:06Z.** ce04f44d looked at LIVE: pages and a guest boss fight normal. Crowd: today's one-match WATCH holds about 1 in 4 to 1 in 6 honest people (replayed, not counted live) → the full file (J1) is asked for only by two reporters, pool/review or a person's button, never by a crowd watch; the room record is added to watch now, replaces the one-match rule later as its own change after logging. Crowd helper works on claude/anticheat-crowd only (no new branch). People helper keeps 250 people of choose sealed for the crowd rule's one test (lead and B get about 670). Draw-offer fault in scan.ts (1 side of 182 lost as an error): fix at the next fresh draw. Archived, all pushed: clean-ups 5-10, 50 v 50 A and the blind player. J7 and J8 nudged 01:05Z.
 
 - **Jan 01 01:01Z.** CROWD FINAL TABLE in (anticheat/crowd.md): the room record finds far more (every move 100% by match 10, today 78%) but flags real honest people about 3.5% over 30-match careers (twins 1.1%, today 0.4%): built for WATCH and evidence only, never pools by itself; baseline to be corrected on real people, one fresh test. Climb tutorial: 13 boards with provisional numbers (f2235cb33); the whole-page black fade between the players is being taken out → then send Eric the new clips.
