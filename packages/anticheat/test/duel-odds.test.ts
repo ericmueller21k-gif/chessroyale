@@ -108,6 +108,11 @@ describe("somebody who mixes in the engine's 2nd and 3rd choices (the second rea
     expect(v.level).toBe("review");
     expect(v.reasons[0]).toMatch(/^1 v 1: an engine's moves over 2 games in a row.*mixing in its 2nd and 3rd choices/);
   });
+  it("is noticed by the second reading alone where the first doesn't: a game of 2nd and 3rd choices", () => {
+    const g = [game(0, Array.from({ length: 12 }, (_, i) => first(10 + 2 * i, { rank: 2 + (i % 2), place: 1 + (i % 2), loss: 1 + (i % 2), humanPlayed: 0.1 })))];
+    expect(duelOdds(g, [], alone).noticed).toBe(false);
+    expect(duelOdds(g)).toMatchObject({ cross: false, noticed: true });
+  });
   it("leaves the first reading as it was for somebody on the best move every time", () => {
     const two = [game(0, many(12)), game(1, many(12))];
     const r = duelOdds(two);
