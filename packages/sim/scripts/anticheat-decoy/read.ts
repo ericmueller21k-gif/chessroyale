@@ -28,7 +28,7 @@ const clear = (r: Row) => (r[2] === "queen" || r[2] === "rook" || r[2] === "mate
 const swing = (r: Row) => r[14] - r[16] >= 0.2;
 
 export interface Moment { p: number; t: number; usual: number; row: Row; kind: Kind; next: number | null }
-export interface Person { key: string; set: string; half: 0 | 1; band: number; sp: number; usual: number[][]; m: Moment[]; big: Moment[]; bait: Moment[]; rec: Moment[]; only: Moment[]; perGame: Moment[][]; missed: number; pre: number; all: number; games: number }
+export interface Person { key: string; set: string; half: 0 | 1; band: number; sp: number; usual: number[][]; m: Moment[]; big: Moment[]; bait: Moment[]; rec: Moment[]; only: Moment[]; perGame: Moment[][]; seen: number | null; missed: number; pre: number; all: number; games: number }
 
 const calm = (m: Moment) => left(m.row) < 2 && m.row[4] >= 15;
 function people(): Person[] {
@@ -65,7 +65,7 @@ function people(): Person[] {
         bait: rows.filter((r) => (r[2] === "queen" || r[2] === "rook") && r[10] === 1 && r[13] - r[14] > 0.1 && r[3] >= PREMOVE).map(of).filter((x) => x !== null),
         rec: rows.filter((r) => r[2] === "recapture" && r[9] && r[3] >= PREMOVE && r[1] >= 12).map(of).filter((x) => x !== null),
         only: rows.filter((r) => r[8] === 1 && r[3] >= PREMOVE && r[1] >= 12).map(of).filter((x) => x !== null),
-        perGame: [],
+        perGame: [], seen: k.seen,
         missed: cl.filter((r) => !r[9]).length, pre: cl.filter((r) => r[9] && r[3] < PREMOVE).length, all: cl.length, games: k.ratings.length,
       });
     }
@@ -80,7 +80,9 @@ function people(): Person[] {
 
 const P = people();
 const H = P.filter((p) => p.set === "random");
-const M = P.filter((p) => p.set === "marked");
+/** GONE=1: only marked accounts not seen since two months past the month's end, the likeliest to have been caught for this month's play. */
+const GONE = Date.parse("2026-11-01T00:00:00Z");
+const M = P.filter((p) => p.set === "marked" && (!process.env.GONE || (p.seen ?? Infinity) < GONE));
 const line = (who: string, m: Moment[]) => {
   if (m.length < 20) return console.log(`| ${who} | ${m.length} | too few |`);
   const t = m.map((x) => x.t);
@@ -145,8 +147,9 @@ function table(what: "m" | "big" | "rec", ks: number[], name: string, pool: Pers
       const w = odds(pool.filter((p) => p.half !== half), what);
       const score = (p: Person, act?: Act, share = 1) => {
         let s = 0;
+        const d = [...p[what]];
         for (let i = 0; i < k; i++) {
-          const m = pick(p[what]);
+          const m = d.splice(Math.floor(rnd() * d.length), 1)[0]!;
           s += w[bin(act && rnd() < share ? act(p, m) : m.p)]!;
         }
         return s;
@@ -200,7 +203,7 @@ function seconds(what: What, ks: number[], name: string, sps: number[]): void {
     for (const half of [0, 1] as const) {
       const w = weights(pool.filter((p) => p.half !== half), what);
       const get = (g: Person[]) => g.map((p) => ({ p, c: p[what].filter(calm) })).filter((x) => x.c.length >= Math.max(5, k));
-      const sc = ({ p, c }: { p: Person; c: Moment[] }, a?: [number, number]) => { let s = 0; for (let i = 0; i < k; i++) { const m = pick(c); s += w[p.sp]![tb(a && rnd() < a[1] ? a[0] * Math.exp(0.3 * normal()) : m.t)]!; } return s; };
+      const sc = ({ p, c }: { p: Person; c: Moment[] }, a?: [number, number]) => { let s = 0; const d = [...c]; for (let i = 0; i < k; i++) { const m = d.splice(Math.floor(rnd() * d.length), 1)[0]!; s += w[p.sp]![tb(a && rnd() < a[1] ? a[0] * Math.exp(0.3 * normal()) : m.t)]!; } return s; };
       const other = get(pool.filter((p) => p.half !== half));
       const here = get(pool.filter((p) => p.half === half));
       if (other.length < 20 || here.length < 20) return console.log("too few players");
@@ -223,8 +226,8 @@ console.log(`\nA game gives (random players, time left to think): ${per(H, "m").
  * that also hangs a queen or allows mate once a game (one more answer drawn from the player's own). Somebody who passes moves along by
  * hand does it for `share` of these moments. The same assumed times as above.
  */
-function byGames(name: string, read: "seconds" | "place" | "both", extra: number, kinds: What[], only?: number, rich = false): void {
-  const ok = (p: Person) => p.games >= 20 && p.big.filter(calm).length + (extra ? 0 : 3) >= 3 && (only === undefined || p.sp === only);
+function byGames(name: string, read: "seconds" | "place" | "both", extra: number, kinds: What[], only?: number, rich = false, big = extra ? 5 : 0): void {
+  const ok = (p: Person) => p.games >= 20 && p.big.filter(calm).length >= big && (only === undefined || p.sp === only);
   const pool = H.filter(ok);
   const acts: [number, number][] = [[3, 1], [4, 1], [6, 1], [4, 0.5], [4, 0.25]];
   console.log(`\n${name}\n| Games (honest / marked people) | honest over the bar, per 1,000 (bar: 10 / 1 per 1,000 on the other half) | by hand, 3 s | 4 s | 6 s | 4 s, half of them asked | 4 s, a quarter asked | marked accounts |\n|---|---|---|---|---|---|---|---|`);
@@ -233,7 +236,7 @@ function byGames(name: string, read: "seconds" | "place" | "both", extra: number
     return Object.fromEntries(kinds.map((k) => [k, { s: weights(g, k), p: odds(g, k) }])) as Record<What, { s: number[][]; p: number[] }>;
   });
   const what = (m: Moment): What => (m.row[8] === 1 && m.kind === "" ? "only" : m.kind === "recapture" ? "rec" : "m");
-  for (const k of [3, 5, 10, 20, 30]) {
+  for (const k of big ? [3, 5] : [3, 5, 10, 20, 30]) {
     const res = [0, 1].map(() => ({ h: [] as number[], a: acts.map(() => [] as number[]), mk: [] as number[] }));
     for (const half of [0, 1] as const) {
       const w = W[half]!;
@@ -249,9 +252,11 @@ function byGames(name: string, read: "seconds" | "place" | "both", extra: number
       const bigs = new Map(pool.concat(M.filter(ok)).map((p) => [p, p.big.filter(calm)]));
       const sc = (p: Person, a?: [number, number]) => {
         let s = 0;
+        // (Different ones each time: a few drawn again and again would say more about those few than about the player.)
+        const b = [...bigs.get(p)!];
         for (let i = 0; i < k; i++) {
           for (const m of pick(gamesOf.get(p)!)) s += one(p, m, a);
-          for (let e = 0; e < extra; e++) s += one(p, pick(bigs.get(p)!), a);
+          for (let e = 0; e < extra; e++) s += one(p, b.splice(Math.floor(rnd() * b.length), 1)[0]!, a);
         }
         return s;
       };
@@ -266,13 +271,29 @@ function byGames(name: string, read: "seconds" | "place" | "both", extra: number
         for (const x of M.filter((p) => p.half === half && ok(p))) res[i]!.mk.push(over(x));
       });
     }
-    console.log(`| ${k} (${res[0]!.h.length} / ${res[0]!.mk.length}) | ${res.map((r) => (1000 * mean(r.h)).toFixed(1)).join(" / ")} | ${acts.map((_, j) => res.map((r) => pc(mean(r.a[j]!))).join(" / ")).join(" | ")} | ${res.map((r) => pc(mean(r.mk))).join(" / ")} |`);
+    // (In brackets: honest people over the bar more often than not, so the same few, not luck.)
+    console.log(`| ${k} (${res[0]!.h.length} / ${res[0]!.mk.length}) | ${res.map((r) => `${(1000 * mean(r.h)).toFixed(1)} [${r.h.filter((x) => x > 0.5).length}]`).join(" / ")} | ${acts.map((_, j) => res.map((r) => pc(mean(r.a[j]!))).join(" / ")).join(" | ")} | ${res.map((r) => pc(mean(r.mk))).join(" / ")} |`);
   }
 }
-if (process.argv[2] === "games") {
+if (process.argv[2] === "weights") {
+  // For helper B's examiner: the evidence of one answer by its time, everybody's games (log odds; + toward passing moves along by hand).
+  console.log(`| Clock, moment | ${EDGE.map((e) => "under " + e).join(" | ")} | ${EDGE.at(-1)}+ |`);
+  for (const w of ["rec", "only", "big"] as const) weights(H, w).forEach((x, i) => console.log(`| ${SPEEDS[i]}, ${{ rec: "recapture", only: "only move", big: "queen free or mate in one" }[w]} | ${x.map((v) => v.toFixed(1)).join(" | ")} |`));
+} else if (process.argv[2] === "b") {
+  byGames("(c) on the players (b) is read on", "seconds", 0, ["m", "rec", "only"], undefined, false, 5);
+  byGames("(b) the same and a practice bot's blunder each game", "seconds", 1, ["m", "rec", "only"]);
+  byGames("(b) a practice bot's blunder each game, blunders alone", "seconds", 1, ["m"]);
+} else if (process.argv[2] === "people") {
+  // Each person's middle time for a plain recapture (10 or more, time left to think): do some marked people stand apart?
+  for (const [i, sp] of SPEEDS.entries()) for (const [n, g] of [["random", H], ["marked", M]] as const) {
+    const t = g.filter((p) => p.sp === i).map((p) => p.rec.filter(calm)).filter((c) => c.length >= 10).map((c) => median(c.map((m) => m.t)));
+    console.log(`${sp}, ${n}: ${t.length} people, middle recapture time ${[0.1, 0.5, 0.9, 0.95, 1].map((q) => s1(quantile(t, q))).join(" / ")} s (10th, 50th, 90th, 95th percentile, highest)`);
+  }
+} else if (process.argv[2] === "games") {
   for (const read of ["seconds", "place", "both"] as const) byGames(`(c) What every game gives, read by ${read}`, read, 0, ["m", "rec", "only"]);
   byGames("(c) real blunders alone, seconds", "seconds", 0, ["m"]);
   byGames("(c) recaptures alone, seconds", "seconds", 0, ["rec"]);
+  byGames("(c) again, on the players (b) is read on", "seconds", 0, ["m", "rec", "only"], undefined, false, 5);
   byGames("(b) the same and a practice bot's blunder each game, seconds", "seconds", 1, ["m", "rec", "only"]);
   byGames("(b) a practice bot's blunder each game, blunders alone, seconds", "seconds", 1, ["m"]);
   byGames("(e) an opponent who trades a lot (the richest quarter of each player's games), seconds", "seconds", 0, ["m", "rec", "only"], undefined, true);

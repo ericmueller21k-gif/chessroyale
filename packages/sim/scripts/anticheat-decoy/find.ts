@@ -155,7 +155,9 @@ async function games(): Promise<void> {
       const b = bandOf(all[n]!.r);
       return b >= 0 && count[b]![SPEEDS.indexOf(speedFor(all[n]!))]! < PER_BAND / 3;
     };
-    const c = m ?? known.find((n) => !marks[n]!.tos && !marks[n]!.closed && room(n));
+    // (From the emptiest rating band that has somebody waiting, so strong players, who are few, aren't left for last.)
+    const fill = (n: string) => count[bandOf(all[n]!.r)]!.reduce((a, b) => a + b, 0);
+    const c = m ?? known.filter((n) => !marks[n]!.tos && !marks[n]!.closed && room(n)).reduce<string | undefined>((a, b) => (a === undefined || fill(b) < fill(a) ? b : a), undefined);
     if (c) await fetchOne(c, m ? "marked" : "random");
     else if (at >= order.length) break;
     else await sleep(3);
