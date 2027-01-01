@@ -1,5 +1,5 @@
 /** Node-only: runs the WebAssembly Stockfish build in a child process. */
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,6 +15,22 @@ export const STOCKFISH_FULL_BUILD = join(dirname(require.resolve("stockfish/pack
 
 /** The preload that pins a Stockfish process's clock (nodeTransport's `clock`). */
 const PIN_CLOCK = join(dirname(fileURLToPath(import.meta.url)), "node-clock.cjs");
+
+/** A child process's end as a transport tells it (UciTransport.onEnd): it couldn't start, or it exited (its last output read first). */
+export function processEnd(child: ChildProcess, what: string): (listener: (why: string) => void) => void {
+  let why: string | null = null;
+  const listeners: ((why: string) => void)[] = [];
+  const end = (reason: string) => {
+    if (why !== null) return;
+    why = reason;
+    for (const l of listeners) l(reason);
+  };
+  child.on("error", (e) => end(`${what} didn't start: ${e.message}`));
+  child.on("close", (code, signal) => end(`${what} ended (${signal ?? `code ${code}`})`));
+  // (A write to a process that ended is dropped, never an error that ends this program: whoever asked hears it from here.)
+  child.stdin?.on("error", () => undefined);
+  return (l) => void (why === null ? listeners.push(l) : l(why));
+}
 
 /**
  * `clock` (sims only): the Stockfish process's clock pinned at that many ms (not 0), so UCI_LimitStrength's draw, which
@@ -39,11 +55,18 @@ export function nodeTransport(build = STOCKFISH_BUILD, clock?: number): UciTrans
     send: (c) => child.stdin.write(c + "\n"),
     onLine: (l) => listeners.push(l),
     close: () => child.kill(),
+    onEnd: processEnd(child, "Stockfish"),
   };
 }
 
+/** Rejects if its process ends before it's ready; once it is, whatever it's asked rejects from the moment its process ends. */
 export async function createNodeEngine(options: EngineOptions, build = STOCKFISH_BUILD, clock?: number): Promise<UciEngine> {
   const engine = new UciEngine(nodeTransport(build, clock), options);
-  await engine.init();
+  try {
+    await engine.init();
+  } catch (e) {
+    engine.close();
+    throw e;
+  }
   return engine;
 }

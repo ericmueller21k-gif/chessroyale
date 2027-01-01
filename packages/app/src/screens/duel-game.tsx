@@ -22,6 +22,7 @@ import { useLookBack } from "../duel-back.ts";
 import { takenIn, useMoveRows, type TakenKind } from "../captures.ts";
 import { Captured } from "../components/Captured.tsx";
 import type { PlyRow } from "../move-list.ts";
+import { CheckCard, CheckLayer } from "../components/CheckCard.tsx";
 
 /**
  * A 1 v 1 game, shared by its two screens (Dec 30): the normal one (Duel.tsx: pawns, champions, chat, scoresheets) and Focus mode's
@@ -67,6 +68,7 @@ export function VersusLine({ snap }: { snap: DuelSnapshot }) {
       {snap.event && snap.voteAt !== null
         ? t(you === "w" ? "duel.youPlayWhiteRound" : "duel.youPlayBlackRound", { round: snap.event.round, time: clockTime(snap.voteAt) })
         : t(you === "w" ? "duel.youPlayWhite" : "duel.youPlayBlack")}
+      {snap.checksOn !== undefined && <span class="ck-versus">{snap.checksOn ? "Extra checks are on." : "No extra checks this time. Nobody else had them on."}</span>}
     </p>
   );
 }
@@ -156,6 +158,8 @@ export interface StripProps {
   running: boolean;
   clockShownNow: boolean;
   away: boolean;
+  /** An extra check is on (checks.ts): the seconds left in the clock's place, or null, the clock stopped. */
+  check?: number | null;
   /** The pieces they've taken. */
   taken: readonly TakenKind[];
   lead?: ComponentChildren;
@@ -166,7 +170,7 @@ export interface StripProps {
  * A player's strip: their pawn (`pawn`: the normal screen's), name (and their flag), rank, the pieces they've taken, and their clock (always in the same place, readable at a glance). `lead`: what sits before
  * those on a computer (the mode and time control in the opponent's strip, "Your move" in yours).
  */
-export function StripRow({ p, c, you, below = you, ms, running, clockShownNow, away, taken, lead, tail, ranked, pawn, flag, pop }: StripProps & { pawn?: ComponentChildren; flag?: ComponentChildren; /** Over the strip, by the clock (a scoresheet's pop). */ pop?: ComponentChildren }) {
+export function StripRow({ p, c, you, below = you, ms, running, clockShownNow, away, taken, lead, tail, ranked, pawn, flag, pop, check }: StripProps & { pawn?: ComponentChildren; flag?: ComponentChildren; /** Over the strip, by the clock (a scoresheet's pop). */ pop?: ComponentChildren }) {
   const low = clockShownNow && ms < 20_000;
   // (Beside a long name the rank gives up its points, then its words, and then the name gets smaller, down to 11 px; Dec 30.)
   const strip = useRef<HTMLDivElement>(null);
@@ -189,8 +193,8 @@ export function StripRow({ p, c, you, below = you, ms, running, clockShownNow, a
       <Captured taken={taken} of={other(c)} tut={you ? "duel-your-taken" : undefined} label={you ? t("duel.youTook", { n: took }) : t("duel.theyTook", { name: p.name, n: took })} />
       {/* (An end page's `tail`, the steps: your own final time shows beside them; Dec 30.) */}
       {(!tail || clockShownNow) && (
-        <span data-tut={you ? "duel-your-clock" : undefined} class={`dv-clock${running ? " on" : ""}${low ? " low" : ""}`} aria-label={((time) => (you ? t("duel.yourClock", { time }) : t("duel.theirClock", { name: p.name, time })))(clockShownNow ? clockShown(ms, { tenths: true }) : t("duel.clockNotSet"))}>
-          {clockShownNow ? clockShown(ms, { tenths: true }) : "–:––"}
+        <span data-tut={you ? "duel-your-clock" : undefined} class={`dv-clock${running ? " on" : ""}${check !== undefined ? (check === null ? " ck-held" : " ck-secs") : low ? " low" : ""}`} aria-label={((time) => (you ? t("duel.yourClock", { time }) : t("duel.theirClock", { name: p.name, time })))(clockShownNow ? clockShown(ms, { tenths: true }) : t("duel.clockNotSet"))}>
+          {check != null ? Math.ceil(check) : clockShownNow ? clockShown(ms, { tenths: true }) : "–:––"}
         </span>
       )}
       {tail}
@@ -342,7 +346,8 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   );
   const theirName = snap.players[them].name;
   const rows = useMoveRows(snap.moves);
-  const side = (c: Color) => ({ p: snap.players[c], c, you: c === you, ranked: !snap.town && !snap.bot, ms: clockAt(snap, c, now), running: snap.running && toMove === c && !over, clockShownNow: set, taken: taken[c] });
+  const check = snap.check;
+  const side = (c: Color) => ({ p: snap.players[c], c, you: c === you, ranked: !snap.town && !snap.bot, ms: clockAt(snap, c, now), running: snap.running && toMove === c && !over, clockShownNow: set, taken: taken[c], check: check && check.seconds[c] });
   const offered = !over && snap.drawOffer === them;
   // (A dropped socket, or your move waiting on the server (F04, Dec 17): the status line says so in its own place, so nothing moves; the
   // move shows in the premove color, and the board takes no other until the server answers.)
@@ -351,6 +356,8 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   // (`wide`: the line is the chip in your strip, one size whatever it says, so it never has their name in it: Dec 22.)
   const status = over || snap.loading
     ? null
+    : check
+      ? check.line
     : link.line
       ? link.line
       : snap.phase === "vote"
@@ -362,6 +369,8 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
           ? myTurn
             ? t("duel.yourFirstMove", { s: first })
             : (wide ? t("duel.theirFirstMove", { s: first }) : t("duel.namedFirstMove", { name: theirName, s: first }))
+          : snap.checkOver
+            ? "Clocks are running"
           : myTurn
             ? t("duel.yourMove")
             : wide
@@ -373,7 +382,7 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
   const premove = snap.phase === "play" && !over && !snap.loading ? { key: seatKey(session, "duel", you), side: you } : undefined;
   const { can, looking, view, words } = useLookBack(session, snap, premove);
   // (Up to the position on the board, as on the end page.)
-  const shown = looking ? view.ply : rows.length;
+  const shown = looking ? view.ply : (check?.ply ?? rows.length);
   const taken = useMemo(() => takenIn(rows.slice(0, shown)), [rows, shown]);
   // (Looking back: a tap on the line returns to the game. A dropped connection still says so there.)
   const back = looking && (
@@ -382,6 +391,10 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
     </button>
   );
   const seen = looking ? { fen: view.fen!, lastMove: view.lastMove } : { fen: snap.fen, lastMove: snap.lastMove, interactive: myTurn && !snap.pending, marks: waitMarks, arrows, premove };
+  if (check) Object.assign(seen, { fen: check.fen, lastMove: check.lastMove, interactive: check.yours, marks: undefined, arrows: undefined, premove: undefined });
+  if (check) chat = <CheckCard check={check} />;
+  // (A game with no chat keeps the card's place all along: nothing moves as it comes.)
+  else if (snap.checksOn && !chat && !over) chat = <div class="lchat dv-chat" />;
   const board = (
     <Board live {...seen} orientation={orientation} onMove={(m) => session.move(m)}>
       {/* A town bot's game: Maia's loading step over the board first (Boss alone's; its Leave goes back to the town). */}
@@ -396,10 +409,11 @@ export function DuelPlay({ session, snap, now, onHome, strip, vote, voteLine, ic
       {/* The vote, then its result and the countdown on the same layer (Dec 13): its pawns are never drawn again. */}
       {(snap.phase === "vote" || snap.phase === "overlay") && !snap.loading && snap.voteAt !== null && snap.voteEndsAt !== null && vote({ you, picks: snap.picks, voteAt: snap.voteAt, voteEndsAt: snap.voteEndsAt, startsAt: snap.startsAt, control, fixed: !!snap.event, now })}
       {layer}
+      {check && <CheckLayer check={check} />}
     </Board>
   );
   const resignWord = (exit ? exit.kind === "leave" : snap.moves.length < 2 && !snap.event) ? t("duel.leave") : t("duel.resign");
-  const canDraw = !over && snap.phase === "play" && !snap.loading && snap.canOffer[you];
+  const canDraw = !over && !check && snap.phase === "play" && !snap.loading && snap.canOffer[you];
   if (bare) {
     // (Focus mode, Dec 30: no "Your move", as the running clock says it. The line says only what it must, and keeps its room when empty.)
     const says =

@@ -113,7 +113,7 @@ describe("an account deleted while something of its own is being written", () =>
         now: T0,
         run: async (sql) => {
           const see: Sql = { ...sql, first: async (q, ...p) => ((r) => ((written ||= /INTO reports/.test(q) && !!r), r))(await sql.first(q, ...p)) as never };
-          const r = await reportPlayer(see, w.ann, w.bob.id, "Cheating", null, T0);
+          const r = await reportPlayer(see, w.ann, w.bob.id, "Something else", null, T0);
           // (The reported player gone before they're looked up: no such player.)
           if (!r.ok) expect([gone, r.message]).toEqual(["reported", SERVER_LINES.noPlayer]);
         },

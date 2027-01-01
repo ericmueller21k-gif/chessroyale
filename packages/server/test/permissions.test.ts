@@ -8,6 +8,7 @@ import { LiveHub } from "../src/live-hub.ts";
 import { addTester } from "../src/testers.ts";
 import { saveContact } from "../src/contact.ts";
 import { memoryDb } from "./memory-db.ts";
+import { CONTROL_ROUTES } from "../src/control-routes.ts";
 import { ROUTES, TOO_BIG, type Answer, type Row } from "./permissions-table.ts";
 
 // (The engine server's container needs the Workers runtime; nothing here reaches it.)
@@ -205,19 +206,26 @@ const envOf = (r: Row, live = false) => (r.who === "test" && !live ? { TEST_SWIT
 const said = (a: { status: number; message: string | null; text: string }, no: Answer): Answer => [a.status, no[1] === null ? null : (a.message ?? a.text)];
 
 describe("the table", () => {
-  it("has a row for every address the server's code names", () => {
+  it("has a row for every address the server's code names (the Control Room's are its own list, asked below)", () => {
     const src = new URL("../src/", import.meta.url);
     const rows = new Set(ROUTES.map((r) => r.path.split("?")[0]));
     const missing = new Set<string>();
     for (const f of readdirSync(src).filter((x) => x.endsWith(".ts"))) {
       const code = readFileSync(new URL(f, src), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-      for (const [, path] of code.matchAll(/["'`](\/(?:api|admin)\/[\w./-]*\w)["'`]/g)) if (!rows.has(path!) && path !== "/api/admin/fairplay") missing.add(`${path} (${f})`);
+      for (const [, path] of code.matchAll(/["'`](\/(?:api|admin)\/[\w./-]*\w)["'`]/g)) if (!rows.has(path!) && path !== "/api/admin/fairplay" && !path!.startsWith("/api/control/")) missing.add(`${path} (${f})`);
     }
     expect([...missing]).toEqual([]);
   });
 });
 
 describe("who may ask", () => {
+  // (Every row the Control Room has, as it runs them: control.test.ts asks them on its own address.)
+  it.each(CONTROL_ROUTES.map((r) => [`${r.method} ${r.path}`, r] as const))("%s: not here, whoever asks", async (_, r) => {
+    for (const who of [null, w.cy, w.tess, w.boss]) {
+      const a = await w.askRow({ method: r.method, path: r.path.replace(/:\w+/g, "x1"), who: "admin", body: {} }, who);
+      expect([a.status, a.message]).toEqual([404, "Not found"]);
+    }
+  });
   it.each(ROUTES.map((r) => [nameOf(r), r] as const))("%s", async (_, r) => {
     // Signed out: in for "anyone"; else asked to sign up, before the route runs. The admins' and the programs' own say what they say to anyone else.
     const [path] = r.path.split("?");

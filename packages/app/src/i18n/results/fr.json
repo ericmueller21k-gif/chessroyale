@@ -168,6 +168,7 @@
   "results.rankSame": "{rank} (inchangé)",
   "results.noChangeSquads": "Rang inchangé : que des escouades de bots",
   "results.noChangePlayers": "Rang inchangé : pas d'autres joueurs",
+  "results.smallLimit": "Limite de RP du jour atteinte en petites parties.",
   "results.placedAt": "Placé : {rank}",
   "results.squadLeaveCosts": "Partir compte comme la plus mauvaise place encore possible pour votre escouade et coûte {n} RP de plus.",
   "results.squadLeaveRecord": "Partir compte comme la plus mauvaise place encore possible pour votre escouade et est noté dans vos départs.",

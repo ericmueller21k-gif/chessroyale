@@ -88,6 +88,7 @@ import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-sche
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
 import { CHAMPIONS_SCHEMA, championsOf } from "./champions-schema.ts";
 import { TESTERS_SCHEMA } from "./testers.ts";
+import { CONTROL_SCHEMA } from "./control-schema.ts";
 import { CAPSULE_SCHEMA, grantCapsule } from "./champion-capsule.ts";
 import { FRIENDS_COLUMNS, FRIENDS_SCHEMA, SIGNED_IN } from "./friends.ts";
 import type { ModeSummary, RankMode, RankedLeaves, StreakView, TutorialPartId } from "@chessroyale/core";
@@ -341,6 +342,7 @@ const SCHEMA = [
   ...CAPSULE_SCHEMA,
   // Beta testers an admin added by email, and whose starting coins were given (Dec 23; testers.ts).
   ...TESTERS_SCHEMA,
+  ...CONTROL_SCHEMA,
 ];
 
 /**

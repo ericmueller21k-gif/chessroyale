@@ -15,8 +15,9 @@ const SAID = new Set(["aria-label", "aria-description", "aria-roledescription", 
 /** Whole files in English on purpose. */
 const FILES: readonly (readonly [RegExp, string])[] = [
   [/^screens\/Legal\.tsx$/, "the privacy policy and the terms"],
-  [/^(dev|sizes)\//, "our own pages"],
+  [/^(change|dev|sizes)\//, "our own pages"],
   [/(^|\/)(scenes|scene-views)\.tsx$/, "our own pages' made-up screens"],
+  [/^bench\//, "fair play's bench, which only admins see (docs/areas/fairplay.md)"],
   [/^rush\//, "Rush, a prototype only admins see (docs/areas/rush.md)"],
   [/^tutorial\/sample\//, "the tutorial kit's example, never shown"],
   [/^screens\/Tower\.tsx$/, "an earlier Battle Tower page, opened from nowhere, kept for later at Eric's word (2026-11-19-tower-flow.md)"],
@@ -59,6 +60,20 @@ const TEXTS: Readonly<Record<string, readonly string[]>> = {
   "screens/Squads.tsx": ["Skip votes", "Skip votes (test)"],
   "screens/SquadsMatch.tsx": ["Next round (test)", "Cheat lines (test)"],
   "screens/SquadsParty.tsx": ["Test lobbies", "TEST LOBBY", "Start", "Relay", "Pairs", "Final"],
+  // A 1 v 1's extra checks, drawn only on the admins' bench and in the scenes: translated once Eric has approved the look, before any player
+  // sees them (2027-01-01-extra-checks.md).
+  "components/CheckCard.tsx": ["Your real game is waiting."],
+  "components/CheckSwitch.tsx": [
+    "Extra checks",
+    "What are extra checks?",
+    "Experimental",
+    "Extra checks (experimental)",
+    "Extra checks help keep 1 v 1 fair. You play with someone who has them on too, when there is one.",
+    "At a random moment, both clocks stop and the board goes back to earlier positions. You each play some moves again, as you played them in the game.",
+    "Then you each make two fast moves, with three seconds for each. If you run out, it costs you a little time on your clock.",
+    "Everyone makes mistakes when they hurry, and that's fine. One check never decides anything.",
+  ],
+  "screens/duel-game.tsx": ["Extra checks are on.", "No extra checks this time. Nobody else had them on."],
 };
 
 const isWords = (s: string) => /[A-Za-z]{2,}/.test(s.replace(/&\w+;/g, ""));

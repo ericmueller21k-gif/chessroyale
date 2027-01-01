@@ -21,9 +21,9 @@ export async function newestChatReport(sql: Sql): Promise<number | null> {
   return (await sql.first<{ at: number | null }>("SELECT MAX(at) AS at FROM reports WHERE reason IN (?, ?)", ...CHAT_REASONS))?.at ?? null;
 }
 
-/** How many wait. */
+/** How many wait. One on a deleted account doesn't, as in the list below. */
 export async function chatReportsWaiting(sql: Sql, now: number): Promise<number> {
-  return (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM reports r WHERE ${WAITING}`, ...CHAT_REASONS, since(now)))?.n ?? 0;
+  return (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM reports r JOIN users u ON u.id = r.target WHERE ${WAITING}`, ...CHAT_REASONS, since(now)))?.n ?? 0;
 }
 
 /** The players they're about, whoever has waited longest first: how many each, and when the oldest was made. */
