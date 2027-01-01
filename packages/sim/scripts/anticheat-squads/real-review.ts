@@ -133,23 +133,24 @@ function read(deepFile: string, files: string[]): void {
   const scored = (gs: Game[]) => gs.flatMap((g) => g.picks.map((q) => ({ g, q }))).filter(({ q }) => skipReason(asMove(q, q.move, 0)) === null);
   /** People whose every counted pick the deep engine read: the only ones the deep columns speak of. */
   const whole = (gs: Game[]) => scored(gs).every(({ g, q }) => deepOf.has(key(g, q.ply)));
-  const pct = (xs: boolean[]) => `${((100 * xs.filter(Boolean).length) / Math.max(1, xs.length)).toFixed(0)}% (${xs.filter(Boolean).length})`;
-  const table = (title: string, ps: Game[][], f: (a: After) => boolean, held?: (a: After) => boolean) => {
-    console.log(`\n${title}: ${ps.length} people\nwho | at review | with Squads' hold | matches until then (middle): without, with | the reading at 3 or more | with their rating known`);
-    for (const [i, [name, plan]] of WHO.entries()) {
-      const all = ps.map((gs) => follow(gs, plan, 1000 * i + gs[0]!.p));
-      const ever = (g: (a: After) => boolean) => pct(all.map((as) => as.some(g)));
-      const first = (g: (a: After) => boolean) => { const at = all.map((as) => as.findIndex(g) + 1).filter((x) => x > 0).sort((a, b) => a - b); return at.length ? at[at.length >> 1]! : "-"; };
-      console.log(`${name} | ${ever(f)} | ${held ? ever(held) : ""} | ${first(f)}, ${held ? first(held) : ""} | ${ever((a) => a.read >= 3)} | ${ever((a) => a.known >= 3)}`);
-      if (i === 0) {
-        console.log(`  the honest people at review: ${all.filter((as) => as.some(f)).map((as) => as.filter(f).map((a) => `${a.read.toFixed(1)}/${a.known.toFixed(1)}`).slice(-1)[0]).join(" ")} (the reading, rating unknown/known, at their last match there)`);
-        console.log(`  highest honest readings at the end: ${all.map((as) => as.at(-1)?.read ?? 0).sort((a, b) => b - a).slice(0, 6).map((x) => x.toFixed(1)).join(", ")}; rating known ${all.map((as) => as.at(-1)?.known ?? 0).sort((a, b) => b - a).slice(0, 6).map((x) => x.toFixed(1)).join(", ")}`);
-      }
-    }
-  };
-  table("Today's check, the judge's numbers", people, (a) => a.light, (a) => a.lightHeld);
-  console.log(`(${people.length ? Math.round(people.reduce((t, gs) => t + Math.floor(gs.flatMap((g) => g.picks).length / MATCH), 0) / people.length) : 0} matches a person on average, ${(counted.reduce((a, b) => a + b, 0) / counted.length).toFixed(1)} counted picks a match)`);
-  if (deepOf.size) for (const [title, f] of [["Today's check as the server runs it: a review opens", (a: After) => a.opens], ["… and is still at review once that match is deep-checked", (a: After) => a.stays], ["… at the level that pools", (a: After) => a.pool]] as const) table(title, people.filter(whole), f, title.startsWith("Today") ? (a) => a.opensHeld : title.includes("still") ? (a) => a.staysHeld : undefined);
+  const COLUMNS: [string, (a: After) => boolean][] = [
+    ["judge's numbers, today", (a) => a.light],
+    ["with the rule", (a) => a.lightHeld],
+    ["as the server runs it, today", (a) => a.opens],
+    ["with the rule", (a) => a.opensHeld],
+    ["after that match's deep check, today", (a) => a.stays],
+    ["with the rule", (a) => a.staysHeld],
+    ["the pool's level", (a) => a.pool],
+    ["the file's reading at 3 or more", (a) => a.read >= 3],
+    ["the same, rating known", (a) => a.known >= 3],
+  ];
+  const checked = deepOf.size ? people.filter(whole) : [];
+  console.log(`People ever at review: ${people.length} on the judge's numbers, ${checked.length} whose every counted pick has the deep check.\n\n| | ${COLUMNS.map(([name]) => name).join(" | ")} |\n|${"---|".repeat(COLUMNS.length + 1)}`);
+  for (const [i, [name, plan]] of WHO.entries()) {
+    const all = people.map((gs) => ({ deep: checked.includes(gs), after: follow(gs, plan, 1000 * i + gs[0]!.p) }));
+    console.log(`| ${name} | ${COLUMNS.map(([, f], c) => all.filter((x) => (x.deep || c < 2 || c > 6) && x.after.some(f)).length).join(" | ")} |`);
+  }
+  console.log(`\n${Math.round(people.reduce((t, gs) => t + Math.floor(gs.flatMap((g) => g.picks).length / MATCH), 0) / Math.max(1, people.length))} matches a person on average, ${(counted.reduce((a, b) => a + b, 0) / counted.length).toFixed(1)} counted picks a match.`);
   if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(people.map((gs) => [gs[0]!.p, follow(gs, () => false, 0).some((a) => a.light)])));
 }
 

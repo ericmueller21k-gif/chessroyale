@@ -88,9 +88,15 @@ describe("the review's hold in Squads (squadsHold)", () => {
     expect(playerLevel(human, 10, { ...FAIRPLAY.levels, squadsHold: false }).level).toBe("review");
   });
 
-  it("opens it when the reading can't be made: no counts kept, or too few picks from move 15", () => {
+  it("opens it when the reading can't be made: no counts kept, or under 20 picks", () => {
     expect(squadsHold([{ ...human[0]!, squads: null }, ...human.slice(1)])).toBeNull();
-    expect(playerLevel([0, 4, 9, 0, 4].map((loss, i) => level(5 - i, { ply: 12, loss, gap: 1 })), 10).level).toBe("review");
+    expect(playerLevel(human.map((m, i) => ({ ...m, squads: match(5 - i, 3, { ply: 40, loss: 9, gap: 1 }).tally })), 10).level).toBe("review");
+  });
+
+  it("opens it for an engine used only before move 15, though the full file's reading doesn't lean to one", () => {
+    const opening = [1, 2, 3, 4, 5].map((at) => ({ at, score: 6, perf: 2000, counted: 20, squads: squadsTally([...Array.from({ length: 12 }, () => pick({ ply: 12, gap: 6 })), ...[0, 3, 8, 8, 12, 0, 8, 3].map((loss) => pick({ ply: 40, loss }))]) }));
+    expect(squadsReading(opening.map((m) => ({ at: m.at, tally: m.squads })))!.evidence).toBeLessThanOrEqual(0);
+    expect(playerLevel(opening, 10).level).toBe("review");
   });
 
   it("never holds other modes' matches, nor the level that pools", () => {

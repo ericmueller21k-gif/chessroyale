@@ -89,10 +89,11 @@ export function squadsReading(matches: readonly SquadsMatchTally[], top?: number
 }
 
 /**
- * The same evidence for the review's rule (fairplay.ts squadsHold), or null where it can't be made: too few matches or picks, or fewer than
- * `minPicks` of them from move 15 on, where the smaller of the two readings would be 0 for want of moves.
+ * The evidence of every pick, for the review's rule (fairplay.ts squadsHold), or null with too few matches or picks. The picks before move 15
+ * count here as the later ones do: an engine used only in the opening must not be easier to hide, and holding back is all this does.
  */
 export function squadsLean(matches: readonly SquadsMatchTally[]): number | null {
-  const later = matches.reduce((t, m) => t + m.tally.slice(9).reduce((a, n) => a + n, 0), 0);
-  return later < SQUADS_READ.minPicks ? null : (squadsReading(matches)?.evidence ?? null);
+  const all = Array.from({ length: 9 }, (_, i) => matches.reduce((t, m) => t + m.tally[i]! + m.tally[9 + i]!, 0));
+  if (matches.length < SQUADS_READ.minMatches || all.reduce((a, b) => a + b, 0) < SQUADS_READ.minPicks) return null;
+  return Math.round(squadsEvidence(all) * 100) / 100;
 }

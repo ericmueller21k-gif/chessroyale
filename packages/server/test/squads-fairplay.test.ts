@@ -638,13 +638,13 @@ describe("Squads fair play, written with each result and read by the existing sc
       expect((await log(sql, cheat.id)).filter((l) => l.reason.startsWith(HELD_LINE))).toHaveLength(1);
     });
 
-    it("opens as before when the reading can't be made: a match with no counts kept, or too few later picks", async () => {
+    it("opens as before when the reading can't be made: a match with no counts kept, or too few picks", async () => {
       const { sql, cheat } = await world();
       const now = Date.now();
       for (let i = 0; i < 5; i++) await store(sql, cheat.id, i, person(), now - 5000 + i, { tally: i > 0 });
       expect((await relevel(sql, cheat.id, now)).acted).toBe("review");
       const bo = await signInWithIdentity(sql, (await createGuest(sql, T0, "Bo")).user, "email", "bo@example.com", {}, T0);
-      for (let i = 0; i < 5; i++) await store(sql, bo.id, 100 + i, person().map((m) => ({ ...m, ply: 20 })), now - 5000 + i);
+      for (let i = 0; i < 4; i++) await store(sql, bo.id, 100 + i, person(4), now - 5000 + i);
       expect((await relevel(sql, bo.id, now)).acted).toBe("review");
     });
 
