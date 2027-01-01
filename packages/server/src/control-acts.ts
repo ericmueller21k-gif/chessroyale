@@ -61,7 +61,8 @@ import { takeOutOfOpenTrades } from "./trades.ts";
 
 /** Who acts: an admin ("admin:<email>"; `past`: they said to go past a day's limit), or Claude. */
 export type Actor = { by: string; past?: boolean };
-const isClaude = (a: Actor) => a.by === "claude";
+/** (Whoever isn't an admin: a program of any name gets Claude's smaller limits, never an admin's.) */
+const isClaude = (a: Actor) => !a.by.startsWith("admin:");
 
 /** The crate an item we gave is from, as `items.crate` keeps it. */
 export const GIFT_CRATE = "gift";

@@ -42,6 +42,11 @@ A row in `CONTROL_ROUTES` (`control-routes.ts`); types and `refuse` come from `c
 - The guard's own pages: `/control/sign-in` and `/control/devices` (`control-page.ts`).
 - Cloudflare serves any other address there as a file, without the Worker: `index.html` stops the game and moves on to `/control…`.
 
+## The player tools (`control-players.ts`)
+
+Find a player, read their page and story, give, take, put back, undo, the log, and what waits for a yes: [accounts.md](accounts.md), "The Control Room's
+player tools". Every address with its request and answer: `packages/core/src/control-types.ts`; an example of each: `packages/server/test/control-answers.json`.
+
 ## Signing in (`control-passkeys.ts`, `passkey.ts`)
 
 A set-up code (the Worker secret `CONTROL_SETUP_CODE`, `CONTROL.setupCodeMin` characters or more) sets up the first device. It works once and
