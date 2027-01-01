@@ -22,5 +22,7 @@ The scripts have this machine's paths in them (`/home/user/chessroyale`).
 | `f181a54d0` (the branch) | 4,146 | 5,648, 4 skipped | 886 |
 | `7bb1323c7` (patches 1 and 2) | 4,146 | 5,648, 4 skipped | 891 |
 | `86b7659f3` (all three) | 4,146 | 5,648, 4 skipped | 892 |
+| `add33f1ee` (the join, #2015) | 4,249 | 5,704, 4 skipped | 918 |
+| tree `77819d303` (the follow-up, all five) | 4,252 | 5,704, 4 skipped | 924 |
 
 e2e hasn't run on any of them.

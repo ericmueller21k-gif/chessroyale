@@ -25,7 +25,7 @@ Follows #2015.
 
 New: `fitted-readers.test.ts`; the pool match read after the release, and the one read before it (`fairplay-duel-detection.test.ts`); "back to none" (`room-watch.test.ts`). None guards a rule in `docs/rules/eric.md`.
 
-**Tests:** TESTS_LINE
+**Tests:** typecheck and every unit test of `packages/server` (4,252), `packages/app` (5,704, 4 skipped), `packages/core` and `packages/anticheat` (924 together) and `packages/sim` (23) pass on tree 77819d303. Each new check of the live rules fails without its fix. `packages/chess`'s own tests and the e2e suite haven't run on it: the PR runs both.
 
 **Lane:** full (`full-e2e`): fair play, live rules. Needs its own review. Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`.
 
