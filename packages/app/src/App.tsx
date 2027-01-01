@@ -1038,7 +1038,8 @@ export function App() {
       if (st) heardNow();
       const away = awayLobby?.kind === "squads" && awayLobby.code === squadsRejoin && st?.open && st.phase === "waiting" ? awayLobby.since : undefined;
       if (away === undefined) saveAwayLobby(null);
-      if (st?.open !== false && st?.phase !== "results") joinSquads(squadsRejoin, undefined, away);
+      // (Its results, reloaded there: its end page again, Dec 31. From home, that match is done.)
+      if (st?.open !== false && (st?.phase !== "results" || squadsLinkCode)) joinSquads(squadsRejoin, undefined, away);
       else {
         forgetSquads(squadsRejoin);
         if (squadsLinkCode) setSquadsNote(t("notices.matchEnded"));
