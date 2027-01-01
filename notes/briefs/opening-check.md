@@ -41,3 +41,11 @@ So the order of weight is: your own moves from this same game first (that is "ju
 - **The honest player's promise:** only ask openings they've shown they know in their own games. So say how many games it takes before somebody has enough of them, and what we ask until then.
 - Lines to draw later, one sentence a box, numbers filled in only from O1's final count, never a made-up one: "We looked at [games] games by strong players." / "In openings they'd played before, they found a known move [share] of the time." / "We only ask you about openings from your own games." / "You play the next moves for both sides, then your game goes on."
 - Built by the climbing tutorial's helper, on the same look, once the numbers are in and Eric likes the check itself.
+
+## First real numbers (O1, 01:46Z; Lichess, Nov 1 to 8, 2026, 548,877 games, 33,433 players rated 2200+; branch claude/opening-check-honest 5a005f6f3)
+- In a line played right 3 or more times (from move 4 on), they play one of their own earlier moves or a known one 98.4% of the time (119,634 moves). At 2000 to 2199: 96.9 to 98.7%.
+- Three own lines, one move each (3,214 tries): none missed 93.0%, one 6.6%, two 0.34%, all three 0.06%. One miss means nothing; two of three is the mark. Not a promise: in these games they walked into the position; cold will be harder.
+- **Only the color they played counts.** For the other side the same people drop to 89%.
+- A popular opening they never played: 81.1% known moves (1800s 66%, 1400s 57%). A fallback with a very soft mark, never weighed like an own line.
+- Enough lines for three questions: 42% of 2200s after 50 games, 80% after 75, 94% after 100. At least one line: 89% after 50.
+- Time: half within 1 s, 95 in 100 within 3 s in blitz and 6 s in rapid.
