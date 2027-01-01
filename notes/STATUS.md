@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 15:41Z.** The way out: page and read script at claude/way-out 02e8d625f (the changed line fails by luck about 1 in 10,000, under 1 in 50 in a hard case); the live rule drafted at cd7421674, off (`FAIRPLAY.anticheat.release.odds.on`), same as the measured b4 in all 288 made-up stays. Its independent review starts now (`notes/briefs/review-way-out.md`), so a pass goes straight to the PR (full-e2e).
+
 - **Jan 1, 15:36Z.** Batches 53159101328 and 53159080413 died at their own version check: GitHub's `ubuntu-latest` is now Ubuntu 26.04, whose `stockfish` package is 17, not 16. People's helper now fetches 24.04's `16-1build1` by checksum, tries one runner against known answers, then starts both again. Nothing of the 246 was used. **Any older script that installs Stockfish 16 with apt on a runner has the same problem: pin it the same way.**
 
 - **Jan 1, 15:33Z.** The 246's file is sealed to the 1 v 1 helper's key (claude/case-people-plans c6b93c4ac); prices and engine choices run as 53159101328 (16 runners) and 53159080413 (4, for the rehearsal), ready about 16:15 to 16:45Z. **After this read nobody in "choose" is unseen for 1 v 1:** the next rule (about 3 moves in 10) needs fresh people, with improvers and prepared players in it: ask People for one of its waiting batches (k1, c2, l2, l3, l4) when that job starts.
