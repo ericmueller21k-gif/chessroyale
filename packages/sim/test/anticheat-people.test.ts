@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
 import { keeper, usedTag, type Row } from "../scripts/anticheat-people/find.ts";
-import { climb, sides } from "../scripts/anticheat-people/plan.ts";
-import { sampled } from "../scripts/anticheat-real/common.ts";
+import { KEPT, climb, keepBack, sides } from "../scripts/anticheat-people/plan.ts";
+import { clocksOf, sampled, type GameRec } from "../scripts/anticheat-real/common.ts";
 import { Reader } from "../scripts/anticheat-real/scan.ts";
 import { Sealed, makeKeys, unseal } from "../scripts/anticheat-real/seal.ts";
 
@@ -45,6 +45,22 @@ describe("the case reader's people", () => {
     for (const s of out) expect(s.lv).toContain(s.level);
     // (An improver's games are counted from the climb, and still read against the games before it.)
     expect(sides({ p: 7, rows, from: 51, isNew: false }, 0, 30)[0]!.s).toMatchObject({ n: 0, day: 0, then: 1500 });
+  });
+
+  it("keeps the same unmarked choose players back from every other part", () => {
+    const all = Array.from({ length: 2000 }, (_, i) => ({ p: (i * 7919) % 100_003, set: i % 2 ? "choose" : "learn", mark: { mark: i % 41 === 1 ? "marked" : "clean" } }));
+    const [kept, rest] = [keepBack(all, ["kept"]), keepBack(all, ["learn", "choose"])];
+    expect(kept.length).toBe(KEPT);
+    expect(kept.every((x) => x.set === "choose" && x.mark.mark === "clean")).toBe(true);
+    expect(kept.filter((x) => rest.includes(x))).toEqual([]);
+    expect(rest.length).toBe(all.length - KEPT);
+  });
+
+  it("gives no increment to a side that gave it up for half the clock", () => {
+    const rec = (clk: number[]) => ["", 0, "180+2", "", "", 1500, 1500, "", "", 1, "", "", clk, null] as GameRec;
+    // (White plays on 90 s with no increment: a move that takes no time leaves the clock as it was. Black has the whole clock.)
+    expect(clocksOf(rec([90, 180, 90, 181, 85, 180]))).toEqual({ clock: [90, 180, 90, 180, 90, 181], think: [0, 0, 0, 1000, 5000, 3000] });
+    expect(clocksOf(rec([180, 180, 182, 181]))).toEqual({ clock: [180, 180, 180, 180], think: [0, 0, 0, 1000] });
   });
 
   it("a sealed line opens for its own key alone", () => {

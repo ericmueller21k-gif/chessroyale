@@ -27,10 +27,13 @@ export interface SquadsActions {
  */
 export function squadsExit(client: SquadsClient, actions: SquadsActions): MatchExit | null {
   const lobby = client.lobby;
-  if (!lobby || client.left || client.resigning || client.resigned || lobby.phase === "results" || lobby.phase === "waiting") return null;
+  if (!lobby || client.left || client.resigning || client.resigned || lobby.phase === "waiting") return null;
+  // (The results, but for the final's last move, still shown before them.)
+  const ended = lobby.phase === "results";
+  if (ended && !client.landing((m) => m.round === 2)) return null;
   const sq = client.mySquad;
-  if (lobby.phase !== "bracket") return { kind: "leave", get note() { return t("squads.exitHomeBot"); }, go: actions.onHome };
-  if (!sq || client.placed) return { kind: "leave", get note() { return t("squads.exitStands"); }, go: actions.onHome };
+  if (lobby.phase !== "bracket" && !ended) return { kind: "leave", get note() { return t("squads.exitHomeBot"); }, go: actions.onHome };
+  if (!sq || client.placed || ended) return { kind: "leave", get note() { return t("squads.exitStands"); }, go: actions.onHome };
   // (A Squads lobby that counts for the rank (the server says so: another squad with a person in it): what leaving costs it, in 1 v 1's
   // form, when your leaves count (Dec 5; #1263's review, B1).)
   // (The notes are read as they're drawn, once the match's words are here: the app asks for this exit before then.)

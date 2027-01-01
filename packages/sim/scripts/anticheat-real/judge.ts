@@ -53,6 +53,7 @@ import {
 import { maiaProcess } from "../../src/maia-process.ts";
 import { priceSide } from "../../../../scripts/residents/human-price.ts";
 import {
+  clocksOf,
   CACHE,
   MONTH,
   ROOT,
@@ -312,21 +313,7 @@ async function extract(mode: string): Promise<void> {
       .forEach(({ rec, side }, n) => {
         const uci = toUci(rec[11].split(" "));
         if (!uci) return;
-        const inc = Number(rec[2].split("+")[1]);
-        const base = Number(rec[2].split("+")[0]);
-        const clk = rec[12];
-        const think: number[] = [];
-        const clock: number[] = [];
-        for (let i = 0; i < clk.length; i++) {
-          const before = i >= 2 ? clk[i - 2]! : base;
-          clock.push(before);
-          think.push(
-            Math.max(
-              0,
-              Math.round((before - clk[i]! + (i >= 2 ? inc : 0)) * 1000),
-            ),
-          );
-        }
+        const { think, clock } = clocksOf(rec);
         const rating = side === "w" ? rec[5] : rec[6];
         const thenRec =
           n >= FAIRPLAY.duel.human.anchor.games

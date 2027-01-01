@@ -45,7 +45,7 @@ import {
 import { HumanUciEngine, type UciEngine } from "@chessroyale/chess";
 import { createNodeEngine } from "@chessroyale/chess/node";
 import { maiaProcess } from "../../src/maia-process.ts";
-import { CACHE, MONTH, ROOT, fnv1a, groupOf, sampled, speedOf, splitOf, type GameRec, type Group, type Speed } from "./common.ts";
+import { clocksOf, CACHE, MONTH, ROOT, fnv1a, groupOf, sampled, speedOf, splitOf, type GameRec, type Group, type Speed } from "./common.ts";
 import { BANDS, bandOf, judgeSide, toUci, type Judged, type Side } from "./judge.ts";
 import type { Label } from "./labels.ts";
 import { BULLET_11, CHUNK, chunkGames, fileSize } from "./scan.ts";
@@ -552,16 +552,7 @@ async function judge(run: string): Promise<void> {
                 out.line(JSON.stringify({ i: x[0], error: "moves" }));
                 continue;
               }
-              // (Think time and the clock before each ply, as judge.ts extract reads them.)
-              const [base, inc] = rec[2].split("+").map(Number) as [number, number];
-              const clk = rec[12];
-              const think: number[] = [];
-              const clock: number[] = [];
-              for (let i = 0; i < clk.length; i++) {
-                const before = i >= 2 ? clk[i - 2]! : base;
-                clock.push(before);
-                think.push(Math.max(0, Math.round((before - clk[i]! + (i >= 2 ? inc : 0)) * 1000)));
-              }
+              const { think, clock } = clocksOf(rec);
               found.push({ s: x, moves: uci, think, clock, term: rec[10] });
             }
           },

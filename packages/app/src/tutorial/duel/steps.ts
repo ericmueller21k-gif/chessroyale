@@ -43,6 +43,8 @@ const STEPS: readonly DuelStep[] = [
   { id: "anticheat", say: say("anticheat"), light: "duel-board", before: at("qf3") },
   { id: "engine", say: say("engine"), light: "duel-board", before: (d) => d.helped() },
   { id: "third", say: say("third", "away"), light: "duel-board", before: (d) => d.third() },
+  { id: "scored", say: say("scored"), skipAhead: true, clear: ["check", "check-board"], under: "check-board", before: (d) => d.file("agree") },
+  { id: "wrong", say: say("wrong", "judged"), clear: ["check", "check-board"], under: "check-board", before: (d) => d.file("differ") },
   { id: "case", say: say("example"), skipAhead: true, clear: ["case-games", "case-one"], before: (d) => d.file("case") },
   { id: "lit", say: say("lit"), light: "case-games", before: (d) => d.file("case") },
   { id: "one", say: say("one"), light: ["case-game", "case-one"], before: (d) => d.file("case") },
