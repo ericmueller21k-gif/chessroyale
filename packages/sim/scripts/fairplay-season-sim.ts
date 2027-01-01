@@ -91,6 +91,8 @@ const D = FAIRPLAY.duel;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const SLOTS = 12; // rounds a day, one every 2 hours
+/** The crowd's deep check's runs in a slot (the 15-minute cron). */
+const RUNS = 8;
 const ENGINE = 2900;
 const NORMAL_GAP = 200;
 const POOL_GAP = 300;
@@ -164,6 +166,8 @@ export interface Rules {
   watchTop?: number;
   /** Real people in one 50 v 50 match at most (100: everyone in the slot together, the most a saving from `reuse` can be). */
   lobby?: number;
+  /** Players one of the server's runs reads at most (none: FAIRPLAY.deep.perRunPlayers, grown with the searches a day). */
+  runPlayers?: number;
   /** Times as many crowd matches a player a day (1: about 1.3 on average). */
   busy?: number;
 }
@@ -212,6 +216,12 @@ const RULES: Rules[] = [
         { ...o, name: at("both-min2-fair-best2"), reuse: true, oneSearch: true, watchMin: 2, fairReview: true, crowdOrder: "best2" },
       ];
     }),
+  ),
+  // (Everything but the order, with the cheaper watch or not, by players a run.)
+  ...[100, 20, 4].flatMap((lobby) =>
+    [8, 40, Infinity].flatMap((runPlayers) =>
+      [0, 2].map((watchMin): Rules => ({ ...CROWD, lobby, runPlayers, watchMin, reuse: true, oneSearch: true, fairReview: true, crowdOrder: "best2", name: `run${runPlayers === Infinity ? "any" : runPlayers}-watch${watchMin}-${lobby}` })),
+    ),
   ),
   // (The fixes in the order they'd land: answers kept and one search, the fairer review, the two highest matches first; by how busy the modes are.)
   ...[Infinity, 500].flatMap((n) =>
@@ -1010,7 +1020,8 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
       // (In the server's small runs, each player's level worked out after each: a case the first one opens has its match read on in the
       // next, before everyone else's. The parity run's find. A bigger allowance makes bigger runs, as the server's would have to be.)
       const size = Math.max(1, o.crowdSearches / FAIRPLAY.deep.dailySearches);
-      while (crowdPass(now, FAIRPLAY.deep.perRun * size, FAIRPLAY.deep.perRunPlayers * size)) if (left <= 0) break;
+      // (One run every 15 minutes, as the server's schedule: 8 a slot.)
+      for (let i = 0; (size === Infinity || i < RUNS) && left > 0; i++) if (!crowdPass(now, FAIRPLAY.deep.perRun * size, o.runPlayers ?? FAIRPLAY.deep.perRunPlayers * size)) break;
       lib.trace?.({ t: "crowdRun", at: now, searches: hadLeft - left });
     }
     /** One run: whether it read anything. */
@@ -1093,6 +1104,8 @@ export async function runSeason(lib: SeasonLib): Promise<void> {
           m.sum = matchSignals(m.moves!, m.ref);
           read.add(p);
         }
+        // (A match that doesn't fit ends the run, as the server's does.)
+        if (!whole) break;
       }
       for (const p of read) actCrowd(p, levelOf(inputs(p), now), now);
       return any;
