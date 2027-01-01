@@ -514,6 +514,8 @@ const RESIDENT_SCAN = 100;
 
 /** SQL: one of the game's players is noticed (fairplay_duel_noticed): our program reads it first, as soon as it ends, so closing the app gains nothing. */
 const NOTICED_SQL = (g: string) => `EXISTS (SELECT 1 FROM fairplay_duel_noticed WHERE user_id IN (${g}.white_id, ${g}.black_id))`;
+/** SQL: one of the game's players is in the silent pool: what's left of its draw comes before the others', as their release waits for it (poolAct). */
+const POOLED_SQL = "EXISTS (SELECT 1 FROM fairplay_cases WHERE status = 'pool' AND user_id IN (white_id, black_id))";
 
 /**
  * Until when a noticed player's new search meets nobody (the two-game rule): up to `odds.notice.holdMs`, while their last game still waits
@@ -587,17 +589,18 @@ export async function residentsJudgeList(sql: Sql, limit = 5, now = Date.now(), 
     // (Last, so they hold nothing up: the plies drawn in settled games, spotNumbers. The rest of a game that differed comes after every
     // draw; the program reads the list again after each, judge.ts: a whole game takes about half a minute.)
     const rest: typeof games = [];
-    const spot = await sql.all<GameRow & { judged: string }>(
-      `SELECT ${GAME_COLS}, judged FROM ranked_1v1_games INDEXED BY ranked_1v1_games_spot WHERE fair_at IS NOT NULL AND judged IS NOT NULL ORDER BY ended_at LIMIT ?`,
-      RESIDENT_SCAN,
-    );
-    for (const r of spot) {
+    const waiting = (and: string) =>
+      sql.all<GameRow & { judged: string }>(`SELECT ${GAME_COLS}, judged FROM ranked_1v1_games INDEXED BY ranked_1v1_games_spot WHERE fair_at IS NOT NULL AND judged IS NOT NULL ${and} ORDER BY ended_at LIMIT ?`, RESIDENT_SCAN);
+    // (A pooled player's first, the whole of a game that differed too: a release waits for it.)
+    const pooled = await waiting(`AND ${POOLED_SQL}`);
+    const first = new Set(pooled.map((r) => r.id));
+    for (const r of [...pooled, ...(await waiting("")).filter((x) => !first.has(x.id))]) {
       if (games.length >= want) break;
       if (!mine(r.id)) continue;
       const moves = splitMoves(r);
       const j = parseJson<Judged>(r.judged);
       const plies = j ? spotWanted(j, duelJudgePlies(moves)) : [];
-      if (plies.some((p) => !j!.s!.includes(p))) rest.push({ game: r.id, moves, plies });
+      if (!first.has(r.id) && plies.some((p) => !j!.s!.includes(p))) rest.push({ game: r.id, moves, plies });
       else if (plies.length) games.push({ game: r.id, moves, plies });
       // (Everything scored, not yet taken in; or a game with nothing drawn, whose numbers nobody needs.)
       else if (j?.s) await spotNumbers(sql, r, {}, null, now);
@@ -685,7 +688,7 @@ async function spotNumbers(sql: Sql, row: GameRow & { judged: string | null }, r
   if (!fresh || !j?.s || !checks) return false;
   const plies = duelJudgePlies(splitMoves(row));
   if (spotWanted(j, plies).length) return true;
-  const changed: [Color, number][] = [];
+  const changed = new Map<Color, number>();
   for (const c of ["w", "b"] as const) {
     const s = checks[c];
     if (s?.src !== "devices") continue;
@@ -695,7 +698,7 @@ async function spotNumbers(sql: Sql, row: GameRow & { judged: string | null }, r
     const drawn = j.s.filter((p) => sideOf(p) === c);
     const next: Stored = { ...s, m, n: { ...n, spot: [drawn.length, drawn.length] }, ...(x ? { x } : {}) };
     if (moved.length) {
-      changed.push([c, moved.length]);
+      changed.set(c, moved.length);
       // (Maia's chances were for the moves near the best by the old numbers: asked again for these plies.)
       for (const k of ["h", "ht", "q"] as const) if (next[k]) next[k] = { ...next[k]!, v: Object.fromEntries(Object.entries(next[k]!.v).filter(([p]) => !moved.includes(p))) } as never;
       delete next.hf;
@@ -704,7 +707,7 @@ async function spotNumbers(sql: Sql, row: GameRow & { judged: string | null }, r
     checks[c] = next;
   }
   // (A side being priced right now is read by nobody yet: taken in once it is, at the list's next read.)
-  if (changed.length && (fresh.human_wait === 1 || fresh.human_wait === 2)) return false;
+  if (changed.size && (fresh.human_wait === 1 || fresh.human_wait === 2)) return false;
   // (Only onto the row as read: a price, a deep read or a clearing that came between, and the list's next read takes it in.)
   const done = await sql.first(
     "UPDATE ranked_1v1_games SET checked = ?, judged = NULL, human_wait = ? WHERE id = ? AND checked = ? AND judged = ? RETURNING id",
@@ -714,10 +717,13 @@ async function spotNumbers(sql: Sql, row: GameRow & { judged: string | null }, r
     fresh.checked,
     fresh.judged,
   );
-  // (A moved player stays moved (the release is their pool games'), so whoever looks at them is told what they were read on has changed.)
-  for (const [c, n] of done ? changed : []) {
-    const uid = c === "w" ? row.white_id : row.black_id;
-    if ((await caseOf(sql, uid))?.status === "pool") await logCase(sql, uid, "note", "detection", `1 v 1: our own program's scores changed ${n} of their moves in game ${row.id.slice(0, 5)}; their games are read on those now`, now);
+  // (A moved player stays moved (the release is their pool games'), so whoever looks at them is told what they were read on has changed. And
+  // their release waited for these numbers (poolAct): read again now; moves that changed still wait for their prices.)
+  for (const [c, uid] of done ? ([["w", row.white_id], ["b", row.black_id]] as const) : []) {
+    if ((await caseOf(sql, uid))?.status !== "pool") continue;
+    const n = changed.get(c);
+    if (n) await logCase(sql, uid, "note", "detection", `1 v 1: our own program's scores changed ${n} of their moves in game ${row.id.slice(0, 5)}; their games are read on those now`, now);
+    await duelRelevel(sql, uid, now);
   }
   return false;
 }
@@ -1563,7 +1569,8 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
  * undoes the pool's rating changes). Neither after `release.personAfterGames` games read: a person looks (notePooled). A second pooling is never released on its own, and a locked player's games aren't read.
  * Read at the rating they had when pooled. The newest `release.read` pool games since the pooling are read, however old, so short games
  * can be passed over and a player who plays rarely still gets out (the delta review's D1). Never released while a pool game that has ended
- * isn't settled: it would be older than the decision, and never read. Each settling reads them again (settleGame).
+ * isn't settled, or its draw isn't scored yet (spotNumbers): it would be older than the decision, and never read. Each settling and each
+ * draw scored reads them again (settleGame, spotNumbers).
  */
 async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
   const pool = await adoptPool(sql, userId, c.updated_at, now);
@@ -1581,7 +1588,7 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
   }
   if (read.action === "release") {
     const unsettled = await sql.first(
-      "SELECT 1 AS n FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND ended_at <= ?3 AND fair_at IS NULL AND pre IS NOT NULL LIMIT 1",
+      "SELECT 1 AS n FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND ended_at <= ?3 AND pre IS NOT NULL AND (fair_at IS NULL OR json_extract(judged, '$.s') IS NOT NULL) LIMIT 1",
       userId,
       Math.max(pool.since, now - FAIRPLAY.anticheat.release.settleHours * 3_600_000),
       now,

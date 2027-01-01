@@ -152,6 +152,15 @@ async function deep(sql: Sql, score: (ply: number) => (m: string, p: boolean) =>
   }
 }
 /** Both devices agree on a game on one build: Ann (White) the engine's moves, Bob a person's. */
+/** Our program's numbers for what it's still asked for of one settled game's draw (the rest too, if they differ), as `who` says. */
+async function scoreDraw(sql: Sql, id: string, who: Who, at: number) {
+  for (let i = 0; i < 3; i++) {
+    const g = (await residentsJudgeList(sql, 20, at)).games.find((x) => x.game === id);
+    if (!g) return;
+    const all = reports(g.moves, who);
+    await residentJudging(sql, { game: id, reports: Object.fromEntries(g.plies.map((p) => [String(p), all[String(p)]!])), version: BUILD }, at);
+  }
+}
 async function agreed(s: Awaited<ReturnType<typeof setup>>, moves: string[], at: number, who: Who = { w: () => engine, b: human }) {
   const id = await s.play(moves, at);
   const r = reports(moves, who);
@@ -2257,13 +2266,14 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
   const ev = (sql: Sql, user: string) => sql.all<{ kind: string; game: string | null; opp: string | null; points: number | null; detail: string | null }>("SELECT kind, game, opp, points, detail FROM anticheat_events WHERE user_id = ? ORDER BY id", user);
   const rec = (sql: Sql, user: string) => sql.first<{ rating: number; rd: number; ladder: number | null; peak: number | null; streak: number; games: number }>("SELECT rating, rd, ladder, peak, streak, games FROM ranked_1v1 WHERE user_id = ?", user);
   const poolRow = (sql: Sql, user: string) => sql.first<{ since: number; again: number; locked_at: number | null; mode: string | null; snap: string | null; snap_at: number | null; level: number | null }>("SELECT since, again, locked_at, mode, snap, snap_at, level FROM anticheat_pool WHERE user_id = ?", user);
-  /** One game both devices agree on, priced and read by the deep check, as Ann plays it (`ann`: her numbers). */
+  /** One game both devices agree on, priced, read by the deep check and its draw scored by our program, as Ann plays it (`ann`: her numbers). */
   async function poolGame(s: Awaited<ReturnType<typeof setup>>, k: number, at: number, ann: "engine" | "human", plies = 60) {
     const moves = line(2000 + k, plies);
     const id = await agreed(s, moves, at, { w: ann === "engine" ? () => engine : human, b: human });
     await price(s.sql, { w: ann === "engine" ? RARE : PLAIN, b: PLAIN }, at + 2 * MIN);
     // (Ann's side only: Bob's, a new account's, may wait at tier 2, and he plays as a person.)
     await deep(s.sql, ann === "engine" ? () => engine : human, ann === "engine" ? RARE : PLAIN, at + 3 * MIN, "w");
+    await scoreDraw(s.sql, id, { w: ann === "engine" ? () => engine : human, b: human }, at + 3 * MIN);
     return id;
   }
   /** Ann with a ranked record (one game played), then pooled at `at` by `mode`'s detection (null: as a person's pooling, no automatic release). */
@@ -2482,6 +2492,7 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     for (let k = 0; k < 8; k++) await poolGame(s, 40 + k, T0 + (k + 1) * 10 * MIN, "human");
     const id = await agreed(s, line(2060), at, { w: human, b: human });
     await price(s.sql, { w: PLAIN, b: PLAIN }, at + 2 * MIN);
+    await scoreDraw(s.sql, id, { w: human, b: human }, at + 2 * MIN);
     expect((await side(s.sql, id, "w")).want).toBeDefined();
     await s.sql.run("UPDATE anticheat_pool SET mode = '1v1'");
     expect(await duelRelevel(s.sql, s.ann.id, at + 3 * MIN)).toMatchObject({ acted: "none" });
@@ -2511,9 +2522,63 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
       await post(s.sql, s.bob, id, r, at + 2 * MIN);
       await price(s.sql, { w: ann === "engine" ? RARE : PLAIN, b: PLAIN }, at + 3 * MIN);
       await deep(s.sql, ann === "engine" ? () => engine : human, ann === "engine" ? RARE : PLAIN, at + 4 * MIN, "w");
+      await scoreDraw(s.sql, id, { w: ann === "engine" ? () => engine : human, b: human }, at + 4 * MIN);
       expect((await caseOf(s.sql, s.ann.id))?.status).toBe(ann === "engine" ? "pool" : "watch");
     }
   });
+  /** Ann with enough clean pool games to be released, and one more at `at` that both devices say a person played: only its draw still waits. */
+  async function heldByDraw(at: number) {
+    const s = await pooled(T0, null);
+    for (let k = 0; k < 8; k++) await poolGame(s, 40 + k, T0 + (k + 1) * 10 * MIN, "human");
+    const id = await agreed(s, line(2080), at, { w: human, b: human });
+    await price(s.sql, { w: PLAIN, b: PLAIN }, at + 2 * MIN);
+    await deep(s.sql, human, PLAIN, at + 3 * MIN, "w");
+    await s.sql.run("UPDATE anticheat_pool SET mode = '1v1'");
+    expect(await duelRelevel(s.sql, s.ann.id, at + 4 * MIN)).toMatchObject({ acted: "none" });
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("pool");
+    return { s, id };
+  }
+
+  it("a pool game whose drawn moves our program hasn't scored holds the release: the same numbers let them out at once, an engine's keep them in", async () => {
+    const at = T0 + 100 * MIN;
+    const { s, id } = await heldByDraw(at);
+    await scoreDraw(s.sql, id, { w: human, b: human }, at + 5 * MIN);
+    expect(await caseOf(s.sql, s.ann.id)).toMatchObject({ status: "watch", decided_by: "anticheat" });
+    // (Both devices sent a person's numbers for an engine's moves.)
+    const { s: t, id: lied } = await heldByDraw(at);
+    await scoreDraw(t.sql, lied, { w: () => engine, b: human }, at + 5 * MIN);
+    expect((await row(t.sql, lied))!.judged).toBeNull();
+    expect((await caseOf(t.sql, t.ann.id))?.status).toBe("pool");
+    await price(t.sql, { w: RARE, b: PLAIN }, at + 6 * MIN);
+    await deep(t.sql, () => engine, RARE, at + 7 * MIN, "w");
+    expect((await side(t.sql, lied, "w")).n.agreed).toBe(0);
+    expect((await caseOf(t.sql, t.ann.id))?.status).toBe("pool");
+  });
+
+  it("a draw our program never scores holds the release for settleHours and no longer", async () => {
+    const at = T0 + 100 * MIN;
+    const { s } = await heldByDraw(at);
+    expect(await duelRelevel(s.sql, s.ann.id, at + settleHours * 60 * MIN - MIN)).toMatchObject({ acted: "none" });
+    expect(await duelRelevel(s.sql, s.ann.id, at + settleHours * 60 * MIN + MIN)).toMatchObject({ acted: "release" });
+  });
+
+  it("a pooled player's draw comes before older games' draws, and so does the whole of their game if it differs", async () => {
+    const s = await setup();
+    const [cat, dan] = [(await createGuest(s.sql, T0, "Cat")).user, (await createGuest(s.sql, T0, "Dan")).user];
+    const older = await s.play(line(2081), T0, { w: cat.id, b: dan.id });
+    const r = reports(line(2081), { w: human, b: human });
+    for (const u of [cat, dan]) await post(s.sql, u, older, r, T0 + MIN);
+    const id = await agreed(s, line(2082), T0 + 10 * MIN, { w: human, b: human });
+    const list = async () => (await residentsJudgeList(s.sql, 20, T0 + 12 * MIN)).games.map((g) => [g.game, g.plies.length > 2 * FAIRPLAY.duel.spotPlies]);
+    expect(await list()).toEqual([[older, false], [id, false]]);
+    await setCase(s.sql, s.bob.id, "pool", "detection", "1 v 1: a test", T0 + 11 * MIN, null, "1v1");
+    expect(await list()).toEqual([[id, false], [older, false]]);
+    const g = (await residentsJudgeList(s.sql, 1, T0 + 12 * MIN)).games[0]!;
+    const ours = reports(g.moves, { w: () => engine, b: () => engine });
+    await residentJudging(s.sql, { game: id, reports: Object.fromEntries(g.plies.map((p) => [String(p), ours[String(p)]!])), version: BUILD }, T0 + 13 * MIN);
+    expect(await list()).toEqual([[id, true], [older, false]]);
+  });
+
   it("that wait ends: both devices gone, the schedule settles the game after programWaitHours and reads them again; one that never settles is passed over after settleHours", async () => {
     expect(settleHours).toBeGreaterThan(FAIRPLAY.duel.programWaitHours);
     const at = T0 + 100 * MIN;
@@ -2563,6 +2628,7 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect(w.m.length).toBe(judgeRequest(id, moves)!.plies.filter((p) => p % 2 === 0).length);
     expect(w).toMatchObject({ want: "the player is in the pool", t: 0 });
     await price(s.sql, { w: PLAIN, b: PLAIN }, at + 2 * MIN);
+    await scoreDraw(s.sql, id, { w: () => (_m, played) => (played ? 0.995 : 0.99), b: human }, at + 2 * MIN);
     expect((await caseOf(s.sql, s.ann.id))?.status).toBe("pool");
     // (The program's own look, one side at a time, as the host asks.)
     const list = (await residentsDeepList(s.sql, 1, at + 3 * MIN)).sides;

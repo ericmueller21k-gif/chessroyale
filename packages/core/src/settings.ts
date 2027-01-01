@@ -8036,8 +8036,9 @@ export const FAIRPLAY = {
      * (duel.odds: won positions too, the very move played, both fits, the worse one counting): over `games` or more games it reads with
      * `counted` or more counted moves in all, a person is `evidence` likelier than each of those engine users but the 2nd or 3rd choice's
      * (the second fit is theirs), no game is past `most` or has a number missing, and the games are below watch together. `settleHours`: a
-     * pool game that has ended but isn't settled holds every release for this long, counted for each game. It settles by `duel.programWaitHours` with what
-     * came, and the player is read again then; only one that fails to settle every time is passed over here.
+     * pool game that has ended but isn't settled, or whose drawn moves (`duel.spotPlies`) our program hasn't scored, holds every release for this
+     * long, counted for each game. It settles by `duel.programWaitHours` with what came, and the player is read again then and once the drawn
+     * moves are in; only one that fails to settle every time, or a draw our program never scores, is passed over here.
      */
     release: { games: 4, moves: 30, evidence: 2, after: 4, later: 3.5, engine: { share: 0.3, some: 1 / 3 }, personAfterGames: 20, read: 60, settleHours: 48, long: { games: 10, minCounted: 12 }, odds: { on: true as boolean, games: 4, counted: 15, evidence: 2, most: -1 } },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
