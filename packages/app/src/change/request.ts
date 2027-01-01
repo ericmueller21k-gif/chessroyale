@@ -1,7 +1,7 @@
 import { nameOf, type ElementNote } from "./find-element.ts";
 
 /**
- * What a request to change a page holds (the Control Room, Dec 31; docs/areas/control-room.md): the screen, and everything drawn on it or
+ * What a request to change a page holds (the Control Room, Dec 31; docs/areas/ops.md): the screen, and everything drawn on it or
  * tried on it, as facts. Everything is in the shown screen's own pixels (a phone's 390 × 844), never the pixels of the page that shows it.
  */
 

@@ -1,10 +1,10 @@
 /**
  * An element of the game written down so it can be found again in another build (the Control Room's "Change a page", Dec 31;
- * docs/areas/control-room.md). Our class names, test ids and words are written by hand and don't change from build to build, so what's
+ * docs/areas/ops.md). Our class names, test ids and words are written by hand and don't change from build to build, so what's
  * kept is those: its own, and those of everything it sits in. Finding it scores every element of the same kind against them, so one that
  * lost a class, moved a step or had its words changed is still found, and the answer says how sure it is.
  *
- * Everything here is plain data and DOM calls: the page uses it on the game's frame, and scripts/request.mjs in a page of its own.
+ * Everything here is plain data and DOM calls: the page uses it on the game's frame.
  */
 export interface ElementNote {
   tag: string;
@@ -163,7 +163,7 @@ export function textAt(doc: Document, x: number, y: number): Text | null {
   for (let i = 0; up && i < 3 && !best; i++, up = up.parentElement) {
     const walk = doc.createTreeWalker(up, NodeFilter.SHOW_TEXT);
     for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null) {
-      if (!node.data.trim() || !node.parentElement?.checkVisibility?.({ visibilityProperty: true, opacityProperty: true })) continue;
+      if (!node.data.trim() || !node.parentElement || node.parentElement.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) continue;
       const range = doc.createRange();
       range.selectNodeContents(node);
       for (const r of Array.from(range.getClientRects())) {

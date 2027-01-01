@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { asAdmin, test } from "./helpers.ts";
 
 /**
- * "Change a page" (the Control Room, Eric, Dec 31: "I could pull up a page and actually draw on it or type on it"; docs/areas/control-room.md):
+ * "Change a page" (the Control Room, Eric, Dec 31: "I could pull up a page and actually draw on it or type on it"; docs/areas/ops.md):
  * /sizes?change. Draw, box, pin a note, type new words and move a thing on a live screen, on a phone and a computer, and what a helper
  * would get says each of them, with the elements they were made on.
  */
@@ -52,6 +52,8 @@ test("draw on a screen, pin a note, type new words, move a thing: all of it is i
   await page.getByRole("button", { name: "Bigger", exact: true }).click();
   await expect.poll(async () => (await home.boundingBox())!.y).toBeLessThan(was.y - 20);
 
+  // (Kept on the device a moment after the tap.)
+  await expect.poll(async () => (await draft(page)).changes?.edits?.[1]?.scale).toBe(1.1);
   const { changes } = await draft(page);
   expect(changes.marks.map((m: { kind: string }) => m.kind)).toEqual(["box", "note"]);
   expect(changes.marks[1].on.el.text).toBe("Play again");

@@ -12,7 +12,7 @@ import "./change.css";
 
 /**
  * "Change a page" (Eric, Dec 31: "I could pull up a page and actually draw on it or type on it, and then that page gets submitted
- * somewhere"; docs/areas/control-room.md). Admins only, at /sizes?change, in the sizes page's own chunk, so no player ever loads it.
+ * somewhere"; docs/areas/ops.md). Admins only, at /sizes?change, in the sizes page's own chunk, so no player ever loads it.
  *
  * One live frame of the game at a real size (the sizes page's: frame-size.ts), a sheet of glass over it, and the tools. Everything he
  * draws or tries is on this page and in his own frame; the game's data is never touched.
@@ -22,7 +22,7 @@ import "./change.css";
 type Tool = "hand" | "pen" | "arrow" | "box" | "note" | "words" | "move";
 type Step = "pick" | "change" | "send" | "sent";
 type Theme = "light" | "dark";
-const SMALL = "(max-width: 899px)";
+const SMALL = "(max-width: 1199px)";
 const DRAFT = "hunchess.change.draft";
 const PHOTOS = 3;
 const PHOTO_SIDE = 1600;

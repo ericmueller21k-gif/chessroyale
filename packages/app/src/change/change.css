@@ -360,8 +360,8 @@
   user-select: text;
 }
 
-/* A phone: one step at a time. */
-@media (max-width: 899px) {
+/* A phone, a tablet or a small window: one step at a time. */
+@media (max-width: 1199px) {
   .ch-page:not([data-step="pick"]) .ch-screens,
   .ch-page:not([data-step="change"]) .ch-work,
   .ch-page:not([data-step="send"], [data-step="sent"]) .ch-send {
@@ -373,7 +373,7 @@
   }
 }
 /* A computer: all three. */
-@media (min-width: 900px) {
+@media (min-width: 1200px) {
   .ch-page {
     grid-template: "head head head" auto "screens body send" minmax(0, 1fr) / 240px minmax(0, 1fr) 300px;
   }
