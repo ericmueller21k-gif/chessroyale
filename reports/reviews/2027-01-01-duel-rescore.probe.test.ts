@@ -4,7 +4,7 @@ import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, ensureSchema } from "../../packages/server/src/accounts.ts";
 import { caseOf } from "../../packages/server/src/fairplay.ts";
-import { acceptJudging, duelDigestLine, duelRelevel, residentHuman, residentJudging, residentsHumanList, residentsJudgeList } from "../../packages/server/src/fairplay-duel.ts";
+import { acceptJudging, duelDigestLine, duelRelevel, duelRun, eventDeepCheck, residentHuman, residentJudging, residentsHumanList, residentsJudgeList } from "../../packages/server/src/fairplay-duel.ts";
 import { counted } from "../../packages/server/src/query-count.ts";
 import { recordDuel } from "../../packages/server/src/ranked.ts";
 import { inOrder } from "../../packages/server/test/at-once-lib.ts";
@@ -12,7 +12,8 @@ import { memoryDb } from "../../packages/server/test/memory-db.ts";
 import { humanPass } from "../../scripts/residents/human.ts";
 import { judgeLoop } from "../../scripts/residents/judge.ts";
 
-// Each probe states what should hold: F* fail on 31d4bef1 (the findings), OK* pass (what was checked and holds).
+// Each probe states what should hold: F* fail on 31d4bef1 (the findings), OK* pass (what was checked and holds). D*: the delta look at 43066757
+// (F5 and F7 still fail there, left open on purpose).
 vi.setConfig({ testTimeout: 120_000 });
 const T0 = 1_800_000_000_000;
 const MIN = 60_000;
@@ -86,6 +87,13 @@ async function ours(sql: Sql, who: Who, now: number, build = duelJudgeVersion())
     for (const g of games) await residentJudging(sql, { game: g.game, reports: reports(g.moves, who, g.plies), version: { engine: build } }, now);
   }
 }
+/** Waits until none of `ids` waits for our numbers, at most `ms`. */
+async function taken(sql: Sql, ids: string[], ms: number) {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 250))) {
+    const rows = await Promise.all(ids.map((id) => row(sql, id)));
+    if (rows.every((r) => r!.judged === null)) return;
+  }
+}
 const world = { stopping: () => false, error: () => {}, log: () => {}, paused: () => {} };
 /** The server's residents' routes on this database, as the host's loops call them. */
 const apiOf = (sql: Sql, now: number, seen: string[] = []) =>
@@ -145,7 +153,7 @@ it("F3: corrected games waiting for their new prices don't hold up a newer game'
   while (await humanPass(api, world, work, tried));
   // (Every number of ours differs from the devices': both sides of both games are priced again.)
   await ours(s.sql, { w: shifted, b: shifted }, due);
-  for (const id of old) expect((await row(s.sql, id))!.human_wait).toBe(1);
+  for (const id of old) expect((await row(s.sql, id))!.human_wait).toBeGreaterThan(0);
   const fresh = await s.settle(line(22), T0 + 5 * MIN, PERSON, e, f);
   for (let i = 0; i < 5; i++) await humanPass(api, world, work, tried);
   console.log("F3 the newer game's human_wait after 5 passes:", (await row(s.sql, fresh))!.human_wait);
@@ -161,12 +169,12 @@ it("F4: the judge loop goes on to the rest of a game whose drawn ply differs, an
   let stop = false;
   const seen: string[] = [];
   const loop = judgeLoop(apiOf(s.sql, due, seen), { ...world, stopping: () => stop }, 0, 1, 50);
-  await new Promise((r) => setTimeout(r, 30_000));
+  await taken(s.sql, ids, 30_000);
   stop = true;
   await loop;
   const left = [];
   for (const id of ids) left.push({ posts: seen.filter((x) => x === id).length, waiting: (await row(s.sql, id))!.judged !== null });
-  console.log("F4 after 30 s:", JSON.stringify(left));
+  console.log("F4 at the end:", JSON.stringify(left));
   expect(left.every((x) => !x.waiting)).toBe(true);
 });
 
@@ -280,4 +288,98 @@ it("OK: the index on a filled table (20,000 games), and made again", async () =>
   await s.sql.run(make);
   console.log(`OK 20,000 games: made in ${Math.round(first)} ms, again in ${Math.round(performance.now() - t - first)} ms`);
   expect((await residentsJudgeList(s.sql, 3, due)).games).toEqual([]);
+});
+
+it("D1: a game that differed is corrected once, whole, and priced again once (never in two rounds)", async () => {
+  const s = await setup();
+  const id = await s.settle(line(70), T0);
+  await price(s.sql, due);
+  let rounds = 0;
+  let last = (await row(s.sql, id))!.checked;
+  for (let i = 0; i < 8; i++) {
+    const { games } = await residentsJudgeList(s.sql, 3, due);
+    for (const g of games) await residentJudging(s.sql, { game: g.game, reports: reports(g.moves, { w: shifted, b: shifted }, g.plies), version: { engine: duelJudgeVersion() } }, due);
+    const r = (await row(s.sql, id))!;
+    if (r.checked !== last) rounds++;
+    if (r.human_wait) expect(r.judged).toBeNull();
+    await price(s.sql, due);
+    last = (await row(s.sql, id))!.checked;
+  }
+  console.log("D1 corrections written:", rounds);
+  expect(rounds).toBe(1);
+  expect(await row(s.sql, id)).toMatchObject({ judged: null, human_wait: 0 });
+});
+
+it("D2: two sides' prices, the list's own repair, a deep check's request and our numbers, in any order: once the lists are read again nothing is lost or stuck", async () => {
+  const bad: string[] = [];
+  const seen = { failed: 0, later: 0 };
+  for (let seed = 0; seed < 60; seed++) {
+    const s = await setup();
+    const id = await s.settle(line(71), T0);
+    const first = (await residentsHumanList(s.sql, 20)).sides;
+    // (A third of the orders each: nothing priced yet, one side priced, one side failed once.)
+    if (seed % 3) await residentHuman(s.sql, { game: id, side: first[0]!.side, level: first[0]!.level, ...(seed % 3 === 1 ? { prices: Object.fromEntries(first[0]!.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]])) } : { failed: true }) }, due);
+    const g = (await residentsJudgeList(s.sql, 20, due)).games[0]!;
+    const say = (q: Sql, plies: number[]) => residentJudging(q, { game: id, reports: reports(g.moves, ENGINE, plies), version: { engine: duelJudgeVersion() } }, due);
+    await say(s.sql, g.plies);
+    const rest = (await residentsJudgeList(s.sql, 20, due)).games[0]!;
+    const asks = (await residentsHumanList(s.sql, 20)).sides;
+    const outs = await inOrder(s.sql, mulberry32(seed), [
+      (q: Sql) => say(q, rest.plies),
+      ...asks.map((a) => (q: Sql) => residentHuman(q, { game: id, side: a.side, level: a.level, prices: Object.fromEntries(a.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]])) }, due)),
+      (q: Sql) => residentsHumanList(q, 20),
+      (q: Sql) => eventDeepCheck(q, [id], s.people[0]!.id),
+      (q: Sql) => residentsJudgeList(q, 20, due),
+    ]);
+    if (outs.some((o) => typeof o === "string" && o.startsWith("threw"))) bad.push(`${seed}: ${outs.join()}`);
+    if ((await row(s.sql, id))!.judged) seen.later++;
+    for (let i = 0; i < 4; i++) {
+      await price(s.sql, due);
+      await residentsJudgeList(s.sql, 20, due);
+    }
+    await price(s.sql, due);
+    const r = (await row(s.sql, id))!;
+    const c = JSON.parse(r.checked);
+    const open = ["w", "b"].flatMap((k) => c[k].m.filter((p: unknown[]) => !c[k].h?.v[String(p[0])]));
+    if (r.judged !== null || r.human_wait !== 0 || open.length || c.w.n.agreed !== 0 || c.w.cup !== 1 || !c.w.want) bad.push(`${seed}: ${JSON.stringify({ judged: !!r.judged, wait: r.human_wait, open: open.length, n: c.w.n, cup: c.w.cup, want: c.w.want })}`);
+  }
+  console.log("D2 taken in later:", seen.later, "of 60; wrong:", bad.length, bad.slice(0, 3));
+  expect(bad).toEqual([]);
+});
+
+it("D3: one failed post for a game's rest doesn't hold up every other game's rest for 10 minutes (real engine)", async () => {
+  const s = await setup();
+  const ids = [];
+  for (let i = 0; i < 3; i++) ids.push(await s.settle(line(30 + i, 14), T0 + i * MIN, PERSON, s.people[2 * i], s.people[2 * i + 1]));
+  await price(s.sql, due);
+  let stop = false;
+  let posts = 0;
+  const inner = apiOf(s.sql, due) as { request: (m: string, p: string, o?: { body?: { game?: string } }) => Promise<unknown> };
+  // (The oldest game's second post, its rest, gets a 500 once: a deploy, or the database busy.)
+  const api = { request: async (m: string, p: string, o: { body?: { game?: string } } = {}) => (m === "POST" && o.body?.game === ids[0] && ++posts === 2 ? { status: 500, body: null } : inner.request(m, p, o)) } as never;
+  const loop = judgeLoop(api, { ...world, stopping: () => stop }, 0, 1, 50);
+  await taken(s.sql, ids.slice(1), 25_000);
+  stop = true;
+  await loop;
+  const waiting = [];
+  for (const id of ids) waiting.push((await row(s.sql, id))!.judged !== null);
+  console.log("D3 still waiting at the end:", JSON.stringify(waiting));
+  expect(waiting.slice(1)).toEqual([false, false]);
+});
+
+it("D4: late numbers for plies nobody scored keep their place among the first prices", async () => {
+  const s = await setup();
+  const [ann, bob] = s.people;
+  const moves = line(72);
+  const id = await s.play(moves, T0);
+  const { "8": _gone, ...short } = reports(moves, PERSON);
+  for (const u of [ann!, bob!]) await acceptJudging(s.sql, u, { game: id, reports: short, version: { app: "t", engine: duelJudgeVersion() } }, T0 + MIN);
+  const day = T0 + 25 * 60 * MIN;
+  await duelRun(s.sql, day);
+  await price(s.sql, day);
+  await residentJudging(s.sql, { game: id, reports: reports(moves, PERSON, [8]), version: { engine: duelJudgeVersion() } }, day);
+  const wrote = (await row(s.sql, id))!.human_wait;
+  await residentsHumanList(s.sql, 20);
+  console.log("D4 place as written, then as the list puts it:", wrote, (await row(s.sql, id))!.human_wait);
+  expect((await row(s.sql, id))!.human_wait).toBe(1);
 });

@@ -1,13 +1,51 @@
 # Review: our program's say in every ranked 1 v 1 game (the re-score)
 
+## Second look: 43066757 (`git diff 31d4bef10..43066757f`): SHIP, once its CI is green
+
+F1, F2, F3, F4, F6 and F8 are fixed: their probes pass on this head. F5 and F7 still fail, left open on purpose and written in fairplay.md. The
+author's two changed test files pass here (129 and 20). Two small things are new, and neither needs to hold the merge.
+
+- **D3. One failed post holds up every other game's rest for 10 minutes (small).** `residentsJudgeList` (`rest`) names only the oldest game that
+  differed. If the host's post for it fails once (a 500), `judge.ts` skips that game for 10 minutes, and the list keeps naming it alone. In the probe,
+  three games still wait after 25 s. Nothing a player sees and no draw waits, only corrections; but if the server always refused a ply, they'd wait
+  until that game is cleared (I found no way to cause that). **Smallest fix:** list as many rests as there are places left, and in `judgeLoop` stop the pass
+  after a game of more than `CHUNK` plies, so the list is still read again after a long one. Tried in a scratch copy: D3 and F4 pass, and only the
+  author's "comes after every game's draw, one game at a time" test changes (the list names both rests).
+- **D4. Late numbers now take place 2 (a nit).** A side whose missing plies came late is written at place 1, then the list's repair moves it to 2, since
+  its other plies were priced before. So it waits behind first prices, and "corrected since" in the comments isn't the only case. Say so in the
+  comment, or leave it.
+
+**The three parts the author asked about**
+1. **Places 1, 2, 3: hold.** I ran both sides' prices, the list's repair, a Cup request and our numbers at once in 60 random orders, from three starting points: nothing
+   was lost or left on no list. The author's message says a corrected game takes its rest after a first round of prices and is then priced twice.
+   The code is simpler: nothing is written until the rest is in, so there's one correction and one new pricing (D1).
+2. **The rest after every draw: holds,** apart from D3. With 100 or more differing games waiting, newer draws fall outside the 100 rows read and wait
+   for those; that takes a flood.
+3. **The case line: holds.** It's written once, only when the correction landed and only for a player in the pool. I read the other rules that
+   read that log (the room record's watch, the old cases let go, the prize holds, the release, the digest): none changes its answer because of it.
+
+An undone deploy: the old server reads place 2 in order and puts it back to 1.
+
+**Checks changed since the first look, old → new**
+- "another build of ours proves no difference…": the rest isn't asked for → the rest is ours, and still nobody is charged.
+- "a price or a deep read at the same instant": one more read of the pricing list.
+- "a player already moved stays moved": our numbers now change Bob's moves too, and the case lines are checked.
+- `e2e/fairplay.spec.ts`: a side's counts gain `spot: [2, 0]`, and the case card's text gains "(0 of 2 drawn at random)".
+
+Not done: real D1, the real host, e2e here (CI runs it; it was still running when I wrote this).
+
+---
+
+## First look: 31d4bef1
+
 Reviewed: `claude/anticheat-judges` at 31d4bef1 against main 0b4a53f2. **SHIP AFTER FIXES: F1, F3 and F4 before the merge; F2 and F8 are small
 and belong in the same PR; F5, F6 and F7 can follow.**
 
 Nothing here touches a result, points, a rating or a prize, and no honest player is moved by it. The problems: two devices that lie together can
 dodge most of the re-score (F1), and a corrected game can hold up everyone else's pricing for 10 minutes (F3).
 
-Probes: `2027-01-01-duel-rescore.probe.test.ts` beside this file. F1 to F8 fail on 31d4bef1; the two named "OK" pass.
-`npx vitest run --config reports/reviews/duel-rescore.vitest.config.ts` (about 2 minutes; F4 runs the real engine for 30 s).
+Probes: `2027-01-01-duel-rescore.probe.test.ts` beside this file. F1 to F8 fail on 31d4bef1; the two named "OK" pass. (D1 to D4 are the second look's.)
+`npx vitest run --config reports/reviews/duel-rescore.vitest.config.ts` (about 2 minutes; F4 and D3 run the real engine; `-t F1` runs one).
 I tried the fixes for F1, F2, F3, F4 and F8 in a scratch copy: each makes its probe pass. None is on the author's branch.
 The author's `fairplay-duel-detection.test.ts` passes on 31d4bef1 (125 of 125).
 
