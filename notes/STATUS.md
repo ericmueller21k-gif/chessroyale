@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 09:59Z.** People's scored results are on claude/case-people-plans (30af8f0fe, packages/sim/data/anticheat-real-batch/results/; checked with my key: 19,380 sides). They're locked with keys that live only in sessions, so I asked for a plain zipped copy beside them. **Never delete that branch.**
+  - The proof so far (7 accounts): best move every time caught after game 2, 7 of 7; top 3 at random mixed; only 2nd and 3rd choices never moved; an honest player not out of the pool after 13 games against an engine user. Both are version 1 work.
+
 - **Jan 1, 09:54Z.** People's choose batch done (runs 53090161755 + 53098661825: 16,380 sides, 546 people, 296 unreadable). They're putting the scored results on their branch, off the 14-day artifacts. Further batches (k1, c2, l2, l3, l4) wait until after version 1's stamp, as do reader A and the exam.
 
 - **Jan 1, 09:50Z. #2018 MERGED: THE TWO-GAME RULE IS LIVE** (main a71dc203c; 2,627 passed, 0 failed, 1 known retry: ranked-1v1:480 tablet). Live look fine, no errors, table there. Our program on the host had started 09:11Z, before this deploy: check `residents:beat` startedAt is after 09:44Z (select only json_extract(value,'$.beat.startedAt'), never the roster). Version 1 has one left: the proof on the real server.
