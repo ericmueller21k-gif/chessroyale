@@ -1332,6 +1332,10 @@
       "paths": ["packages/chess/src/theory.ts", "packages/chess/src/theory-data.ts"],
       "specs": ["e2e/fairplay.spec.ts", "e2e/ranked-1v1.spec.ts"]
     },
+    "the anti-cheat, whole (Jan 2027): made-up players on the real server, and our program's own code that scores their games": {
+      "paths": ["e2e/anticheat-v1.spec.ts", "e2e/anticheat-players.ts", "scripts/residents/judge.ts", "scripts/residents/human.ts", "scripts/residents/human-price.ts", "scripts/residents/deep-check.ts", "scripts/residents/client.ts", "packages/server/src/queue.ts", "packages/server/src/matchmaker.ts", "packages/server/src/ladder.ts"],
+      "specs": ["e2e/anticheat-v1.spec.ts"]
+    },
     "Rank Protection (Dec 2): points back on a person's ban, the notice, new accounts in the queue": {
       "paths": ["packages/server/src/rank-protection.ts", "packages/app/src/components/ChatNotice.tsx"],
       "specs": ["e2e/fairplay.spec.ts", "e2e/ranked-1v1.spec.ts"]

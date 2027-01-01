@@ -65,7 +65,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   place with no coins is no prize. **The floor:** a prize needs at least one finished game played over the board (not a bye, a forfeit or
   a result a person set) and more than 0 points; a paid place whose player doesn't meet it isn't paid, and nobody moves up into it.
 - **Look, then pay** (the audit's first change). When the event ends it moves to `checking` and each prize row is `held`. The cron
-  asks fair play's deep check (tier 0) on each winner's games (`eventDeepCheck`, `advancePayouts`); once they're read, or 72 hours after
+  asks fair play's deep check (tier 0) on each winner's games (`eventDeepCheck`, `advancePayouts`; a locked player's are never scored, so they
+  count as unread at once and hold up nobody else's prize); once they're read, or 72 hours after
   the prize was first asked for (`holdHours`), the prize is `checked`, and `unread` with a note when some games couldn't be read or the
   checks didn't finish. **The cron pays nothing.** A person signs the event off on `/admin/events` (`signOff`): every ready prize paid at
   once, each its own guarded ledger op (`event:<event>:<ledger id>`), and the event is `done` (`signed_off_at`) once none is left. Sign-off

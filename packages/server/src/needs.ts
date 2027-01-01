@@ -11,6 +11,7 @@ import { longPooled } from "./admin.ts";
 import { chatReportedPlayers } from "./chat-reports.ts";
 import { contactDue, topicOf, type ContactMessage } from "./contact.ts";
 import { awaitingSignOff } from "./events.ts";
+import { STILL_POOLED } from "./fairplay-pool.ts";
 
 const DAY = 86_400_000;
 const MAX = NEEDS.perKind;
@@ -83,11 +84,17 @@ export const NEED_SOURCES: Record<string, NeedSource> = {
       const at = c.opened_at + NEEDS.reviewAfterDays * DAY;
       return { kind: "reviews", title: `Fair play review still open after ${NEEDS.reviewAfterDays} days`, who: c.name, at, due: at + NEEDS.dueDays.review * DAY, href: casePage(c.user_id) };
     }),
-  "pooled players": async (sql, now) =>
-    (await longPooled(sql, now)).slice(0, MAX).map((p) => {
-      const at = now - (p.days - FAIRPLAY.anticheat.personAfterDays) * DAY;
-      return { kind: "pooled players", title: `In the engine pool ${p.days} days: decide`, who: p.name, at, due: at + NEEDS.dueDays.pooled * DAY, href: casePage(p.userId) };
-    }),
+  "pooled players": async (sql, now) => {
+    const list = (await longPooled(sql, now)).slice(0, MAX);
+    // (One here for their games waits since the line that said so, never since a day 14 still to come: the version 1 proof, Jan 1, 2027.)
+    const since = new Map(
+      (await sql.all<{ user_id: string; at: number }>("SELECT user_id, MAX(at) AS at FROM fairplay_log WHERE user_id IN (SELECT value FROM json_each(?)) AND reason LIKE ? GROUP BY user_id", JSON.stringify(list.filter((p) => p.games).map((p) => p.userId)), `${STILL_POOLED}%`)).map((r) => [r.user_id, r.at]),
+    );
+    return list.map((p) => {
+      const at = since.get(p.userId) ?? now - (p.days - FAIRPLAY.anticheat.personAfterDays) * DAY;
+      return { kind: "pooled players", title: `In the engine pool ${p.games ? `${p.games} games` : `${p.days} days`}: decide`, who: p.name, at, due: at + NEEDS.dueDays.pooled * DAY, href: casePage(p.userId) };
+    });
+  },
   "held prizes": async (sql) =>
     (
       await sql.all<{ user_id: string; held_at: number; prize: string; name: string }>(

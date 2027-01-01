@@ -1925,6 +1925,52 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect((await side(s.sql, (await s.sql.first<{ id: string }>("SELECT id FROM ranked_1v1_games ORDER BY ended_at DESC LIMIT 1"))!.id, "b")).R).toBeUndefined();
   });
 
+  it("the Weekly Cup's prize hold: a locked winner's games, which nobody scores, count as unread at once: waiting for them held the honest winners' prizes for 72 hours (Jan 1, 2027, the version 1 proof)", async () => {
+    const s = await pooled(T0);
+    await s.sql.run("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ?", T0 + MIN, s.ann.id);
+    const moves = line(2100);
+    const id = await s.play(moves, T0 + 10 * MIN);
+    // (Not settled yet: Bob's side is still to be scored.)
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    await s.sql.run("UPDATE ranked_1v1_games SET fair_at = ? WHERE id = ?", T0 + 12 * MIN, id);
+    expect(await side(s.sql, id, "w")).toEqual({});
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+    // (Freed or banned before the prize is checked, which takes the pool's row away: still nobody's to score.)
+    await setCase(s.sql, s.ann.id, "cleared", "admin:test", "freed", T0 + 20 * MIN);
+    expect(await poolRow(s.sql, s.ann.id)).toBeNull();
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+    await setCase(s.sql, s.ann.id, "banned", "admin:test", "banned", T0 + 21 * MIN);
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+  });
+
+  it("the Weekly Cup's prize hold: a locked winner's game from before the lock, scored but never deep-checked, is unread and never counts as read (the review of Jan 1, 2027)", async () => {
+    const s = await pooled(T0);
+    const id = await agreed(s, line(2101), T0 + 10 * MIN);
+    expect(await side(s.sql, id, "w")).toMatchObject({ done: true });
+    expect((await side(s.sql, id, "w")).dm).toBeUndefined();
+    await s.sql.run("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ?", T0 + 20 * MIN, s.ann.id);
+    for (let k = 0; k < 2; k++) {
+      expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+      // (The deep check's list lets a locked player's side go unread.)
+      expect((await residentsDeepList(s.sql, 20, T0 + (30 + k) * MIN)).sides.filter((x) => x.game === id && x.side === "w")).toEqual([]);
+    }
+  });
+
+  it("the Weekly Cup's prize hold: a winner locked after their games were asked for, then freed, has them asked for again (the review's second look)", async () => {
+    const s = await setup();
+    await s.sql.run("UPDATE ranked_1v1 SET games = 200, rd = 50");
+    const id = await agreed(s, line(2102), T0 + 10 * MIN, { w: human, b: human });
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    await setCase(s.sql, s.ann.id, "pool", "detection", "1 v 1: a test", T0 + 15 * MIN, null, "1v1");
+    await s.sql.run("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ?", T0 + 20 * MIN, s.ann.id);
+    expect((await residentsDeepList(s.sql, 20, T0 + 30 * MIN)).sides.filter((x) => x.game === id && x.side === "w")).toEqual([]);
+    expect(await side(s.sql, id, "w")).toMatchObject({ cup: 1 });
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toEqual({ unread: 1 });
+    await setCase(s.sql, s.ann.id, "cleared", "admin:test", "freed", T0 + 40 * MIN);
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    expect(await side(s.sql, id, "w")).toMatchObject({ want: "a Weekly Cup prize", cup: 1 });
+  });
+
   it("pooled while anchored by a climb: her pool games' review level is the top of the pooled record, priced there, and the lock reads them (the #1157 review's S2)", async () => {
     const s = await setup();
     const a = FAIRPLAY.duel.human.anchor;
