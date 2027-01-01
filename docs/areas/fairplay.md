@@ -523,6 +523,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       2400, past Maia's range). Both readings together: about 4 per 1,000 wrongly over 100 games, 9 to 10 for the hard kinds.
       It keeps mixers in the pool: of those on any of the top 3, 1.6% are let out within 40 games (9.2% with the first reading alone); only the 2nd
       or 3rd, 12% (64%). People on their own moves get out as before (`two-games-mix-pool.ts`).
+      **How soon a wrongly moved player gets out:** expect about 1 in 4 within 10 pool games and 4 in 10 within 20 (the pool simulation, 22 of 97 and
+      35 of 86, wrongly pooled players only); the 77% and 95% in `two-games-mix-pool.txt` are everybody, most of whom would never be pooled.
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.
     - **Past Maia's range** (`above`): every run of their games there in a row (a short game between two others passed over), their

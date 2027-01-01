@@ -9,7 +9,7 @@ the time, and somebody who never played the best move 12 to 17%.
 reading's bar is the silent pool. It never locks anyone.
 
 **Calls made.**
-- Bars for 2, 4 and 6 games in a row only: 3 and 5 added risk to honest people and caught almost nobody more.
+- Bars for 2, 4 and 6 games in a row only: 3 and 5 added risk and caught almost nobody more.
 - Set for both readings together: about 4 honest people in 1,000 moved by mistake over 100 games.
 - **Frozen first:** these numbers and the pass mark (`two-games-mix-unseen.ts`) were committed before its 300 people were opened.
 

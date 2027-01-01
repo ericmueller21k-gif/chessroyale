@@ -21,6 +21,7 @@ Run each with `ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-re
 | `two-games-mixed-ask.ts`, `two-games-mixed.ts` | Cheaters who mix in the engine's 2nd and 3rd choices: both engines' real choices, and who the rule pools (`.txt` both readings, `-alone.txt` the first alone) |
 | `two-games-second.ts`, `two-games-joint.ts` | The second reading's fit and bars, and what honest people pay for both together (`.txt`) |
 | `two-games-mix-pool.ts` | The same cheaters once in the silent pool: how many a release lets out, with and without the second reading (`.txt`) |
+| `two-games-way-out.ts` | Why everybody leaves the pool faster than the wrongly pooled do in the pool simulation (`.txt`) |
 | `two-games-mix-unseen.ts` | The second reading on 300 unseen people, its pass mark written first |
 | `two-games-unseen.ts` | J4's unseen half, once, on the frozen numbers; what counts is written at its top |
 | `first-deep-read.ts` | The evidence after one and two games, by which moves are read |
