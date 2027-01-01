@@ -20,7 +20,7 @@
  * (core duelLevel) is worked out again after each check, kept for the review page (`fairplay_duel`), and acted on as far as
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
-import { FAIRPLAY, RANKED_1V1, duelControl, ratingForLoss } from "@chessroyale/core";
+import { FAIRPLAY, RANKED_1V1, WEEKLY_CUP, duelControl, ratingForLoss } from "@chessroyale/core";
 import { ODDS_REASON, duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelKeep, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, isQuick, poolRead, quickKnown, quickLow, type DuelGameInput, type DuelKept, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
@@ -120,6 +120,8 @@ interface Stored {
   dat?: number;
   f?: number;
   fl?: number;
+  /** 1: the Weekly Cup asked the deep check for this side (eventDeepCheck): its request gone with no read then means nothing to read. */
+  cup?: 1;
   /** Before Dec 1, simplified: the plies one device sent alone (no longer read: left out). */
   u?: number[];
 }
@@ -921,10 +923,11 @@ async function waitFor(sql: Sql, row: GameRow, c: Color, why: string | null, ver
  * Marks a side as waiting for the deep check, why and at which tier; a side already waiting at that tier or a more urgent one keeps its
  * reason and tier. The row's `server_wait` keeps the most urgent of its sides'.
  */
-async function want(sql: Sql, id: string, c: Color, why: string, tier: number): Promise<void> {
+async function want(sql: Sql, id: string, c: Color, why: string, tier: number, cup = false): Promise<void> {
+  const asked = `CASE WHEN json_extract(checked, '$.${c}.want') IS NOT NULL AND json_extract(checked, '$.${c}.t') <= ?2 THEN checked ELSE json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2) END`;
   await sql.run(
     `UPDATE ranked_1v1_games SET
-       checked = CASE WHEN json_extract(checked, '$.${c}.want') IS NOT NULL AND json_extract(checked, '$.${c}.t') <= ?2 THEN checked ELSE json_set(checked, '$.${c}.want', ?1, '$.${c}.t', ?2) END,
+       checked = ${cup ? `json_set(${asked}, '$.${c}.cup', 1)` : asked},
        server_wait = CASE WHEN server_wait > 0 AND server_wait <= ?2 + 1 THEN server_wait ELSE ?2 + 1 END
      WHERE id = ?3`,
     why,
@@ -1582,13 +1585,15 @@ export async function duelEvidence(sql: Sql, userId: string, now: number): Promi
 /**
  * A prize winner's event games, for the payout (events.ts advancePayouts): each of their sides asked of the deep check at tier 0 once
  * it has settled ("a Weekly Cup prize"), and read once the deep check has read it, or dropped it with nothing to read (a short game: its
- * request gone after `asked`). "waiting" while any side isn't settled or read yet; `unread` (how many) when the deep check gave up on some
- * (`deep.failTries`): read so far as it could, and the prize goes to a person.
+ * request gone after it was asked for this, `cup`, so a game that settled after an earlier run is still asked for). "waiting" while any
+ * side isn't recorded, settled or read yet; `unread` (how many) when the deep check gave up on some (`deep.failTries`): read so far as it
+ * could, and the prize goes to a person.
  */
-export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string, asked: boolean): Promise<"waiting" | "read" | { unread: number }> {
+export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string): Promise<"waiting" | "read" | { unread: number }> {
   if (!gameIds.length) return "read";
   const rows = await sql.all<GameRow & { fair_at: number | null }>(`SELECT ${GAME_COLS}, fair_at FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(gameIds));
-  let waiting = 0;
+  // (A game whose record isn't written yet is waited for like one that hasn't settled.)
+  let waiting = new Set(gameIds).size - rows.length;
   let unread = 0;
   for (const row of rows) {
     const c: Color = row.white_id === userId ? "w" : "b";
@@ -1605,14 +1610,58 @@ export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userI
       continue;
     }
     if (s.want) {
-      if ((s.t ?? Infinity) > 0) await want(sql, row.id, c, "a Weekly Cup prize", 0);
+      if ((s.t ?? Infinity) > 0) await want(sql, row.id, c, "a Weekly Cup prize", 0, true);
       waiting++;
       continue;
     }
     // (Asked before and its request gone with no read: nothing there to read.)
-    if (asked) continue;
-    await want(sql, row.id, c, "a Weekly Cup prize", 0);
+    if (s.cup) continue;
+    await want(sql, row.id, c, "a Weekly Cup prize", 0, true);
     waiting++;
   }
   return waiting ? "waiting" : unread ? { unread } : "read";
+}
+
+/** One of the 1 v 1 check's reads of a winner's Cup games: its evidence, the bar a review starts at, and what honest players stay under. */
+export interface CupRead {
+  what: "one game" | "two games in a row" | "all their games" | "2nd and 3rd choices" | "above the range";
+  evidence: number;
+  bar: number;
+  honest: number;
+}
+/** A winner's Cup games read on their own: how many of those they played are read, the moves weighed (0: none priced yet), each read, and how near a bar they are. */
+export interface CupReading {
+  read: number;
+  played: number;
+  moves: number;
+  reads: CupRead[];
+  mark: "over" | "near" | null;
+}
+
+/**
+ * A prize winner's Cup games alone, read as the 1 v 1 check reads any games (duelLevel), for the person signing the event off. The check
+ * itself weighs all their games together, and a few engine games can hide among many honest ones. `over`: these games alone reach a review.
+ * `near`: they reach a watch, or read past what 999 in 1,000 honest players do (WEEKLY_CUP.honest). It changes nothing: no case, no hold.
+ */
+export async function cupReading(sql: Sql, gameIds: readonly string[], userId: string): Promise<CupReading> {
+  const rows = await sql.all<GameRow & { kept: string | null }>(`SELECT ${GAME_COLS}, kept FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?1)) AND (white_id = ?2 OR black_id = ?2)`, JSON.stringify(gameIds), userId);
+  const inputs = rows
+    .map((row) => {
+      const c: Color = row.white_id === userId ? "w" : "b";
+      return row.checked === null ? keptInput(row, c) : levelInput(row, c, parseJson<Checks>(row.checked) ?? {});
+    })
+    .filter((g): g is DuelGameInput => g !== null);
+  const D = FAIRPLAY.duel;
+  const honest = WEEKLY_CUP.honest;
+  // (Read as of the last game, so a card opened weeks later reads the same.)
+  const v = duelLevel(inputs, null, Math.max(0, ...inputs.map((g) => g.at)), D);
+  const s = v.signals;
+  const reads: CupRead[] = [
+    ...(s.fast ? [{ what: s.fast.games === 1 ? ("one game" as const) : ("two games in a row" as const), evidence: s.fast.evidence, bar: s.fast.bar, honest: s.fast.games === 1 ? honest.one : honest.two }] : []),
+    { what: "all their games", evidence: Math.max(s.evidence, s.reviewEvidence), bar: D.levels.review, honest: honest.run },
+    { what: "2nd and 3rd choices", evidence: Math.max(s.second.evidence, s.second.reviewEvidence), bar: D.second.review, honest: honest.second },
+    ...(s.aboveRun ? [{ what: "above the range" as const, evidence: s.aboveRun.evidence, bar: s.aboveRun.bar, honest: Math.round(10 * (s.aboveRun.bar - honest.aboveUnder)) / 10 }] : []),
+  ];
+  const mark = v.level === "review" ? "over" : v.level === "watch" || reads.some((r) => r.evidence > r.honest) ? "near" : null;
+  return { read: inputs.length, played: gameIds.length, moves: s.priced, reads, mark };
 }
