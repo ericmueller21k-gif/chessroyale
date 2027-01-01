@@ -1371,6 +1371,8 @@ export type ServerMessage = { now: number } & (
       slots?: BoardSlot[];
       /** Boss battle: who won it. */
       bossResult?: "crowd" | "boss" | "draw";
+      /** Boss battle: the boss as it ended, for a page that comes back at the end (his name and figure). Missing: an older server. */
+      boss?: NetBoss;
       /** Boss battle: the boss won on time (the Hidden Boss's bullet clock ran out). Missing: not on time, or an older server. */
       timeout?: boolean;
       /** Boss battle: the boss won by his last carrot (Chub & Chirp's Carrot Patch). Missing: not so, or an older server. */

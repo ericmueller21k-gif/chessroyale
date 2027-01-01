@@ -50,7 +50,7 @@ opened it since Oct 24 (the row in Settings → TESTING went on Dec 30). Why it 
   always stand on four squares (a shop the limits leave nothing to offer is shorter). **On the board each offer is a glowing green silhouette** of its piece on its square, filling it.
   **Tap an offer, in the shop or its silhouette, to buy it:** it lands on its square and a new offer rolls into the slot. **A silhouette on the board is only ever tapped** (Eric, Oct 21): it is
   never picked up, dragged or dropped, so a drag that starts on one does nothing (a tap is the pointer staying within 10 px, `TAP_SLOP_PX`); the shop's cards still drag (to the bench). An offer that can no longer use its square (a held piece placed on it,
-  the third pawn of a file bought) rolls again, and the small spot says the square it was on ("h4 rolled again"). **Reroll** is free the first time in a round, then 1, then 2, capped at 2 (0, 1, 2, 2, ...: `shop.reroll { first, step, max }`, Eric Nov 10; the button shows the price of the next one, and it is free again at each round's start) and rolls all four; a round starts with a fresh shop, free. An offer you can't
+  the third pawn of a file bought) rolls again, and the small spot says the square it was on ("h4 rolled again"). A tap in a round's first 0.4 s (`newRoundTapMs`) buys nothing: Next round lies over Buy XP and Reroll (Dec 31). **Reroll** is free the first time in a round, then 1, then 2, capped at 2 (0, 1, 2, 2, ...: `shop.reroll { first, step, max }`, Eric Nov 10; the button shows the price of the next one, and it is free again at each round's start) and rolls all four; a round starts with a fresh shop, free. An offer you can't
   buy is dimmed with its reason in a few words when it is tapped ("Need 2 more", "One queen max", "8 pawns max", "Too many pieces"); when only your level has no room it
   isn't dimmed (its square shows in gold) and a tap says "Board full. Drag to bench". Every roll is seeded by the round, the reroll count and the refill count, so a test repeats.
   There is no free placing or dragging pieces about.
@@ -113,7 +113,7 @@ opened it since Oct 24 (the row in Settings → TESTING went on Dec 30). Why it 
   pay ("+ 1 from cash-ins" in the result's gold line). The engine knows every one of these rules inside its search (the counters are part
   of its position, and it judges a stall as the fight does) but the early end, which only stops a fight it is winning anyway; the fight
   plays by the engine's own rules code, so the two never disagree. Stockfish isn't loaded on this screen.
-  If the engine doesn't answer within 4 s a stand-in move is played (a capture if there is one); after three misses in a row the rest of
+  If the engine doesn't answer within 4 s a stand-in move is played (a capture if there is one) and a new worker takes over; after three misses in a row the rest of
   the visit plays stand-ins, so a fight always ends. **Result:** the loser loses
   the round's number plus 1 for every 3 of their pieces left (not the king), rounded down (v7.1: round 1 costs 1 to 3, round 5 costs 5 to 7; a draw costs nothing); 24 HP each, so a game lasts about 8 rounds
   (`damagePerRound`, `piecesPerDamage`, `hp`; the Monte Carlo behind it is a unit test). **Nothing carries over but gold, HP, the win streak, the bench and each side's level and XP:**

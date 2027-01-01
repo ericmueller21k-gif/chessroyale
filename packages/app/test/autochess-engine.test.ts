@@ -10,14 +10,26 @@ import type { HunReply, HunRequest } from "../src/autochess/hunchess-worker.ts";
  */
 
 let answering = true;
+let started = 0;
+/** The worker now, and whether the one that comes next answers. */
+let now: FakeWorker;
 const asked: HunRequest[] = [];
 class FakeWorker {
   onmessage: ((e: MessageEvent<HunReply>) => void) | null = null;
   onerror: (() => void) | null = null;
   private engine = new HunchessEngine({ nodes: 2000 });
+  silent = false;
+  ended = false;
+  constructor() {
+    started++;
+    now = this;
+  }
+  terminate() {
+    this.ended = true;
+  }
   postMessage(req: HunRequest) {
     asked.push(req);
-    if (req.type === "new" || !answering) return;
+    if (req.type === "new" || !answering || this.silent) return;
     const r = this.engine.best({ startFen: req.startFen, moves: req.moves, rules: req.rules }, req.nodes);
     setTimeout(() => this.onmessage?.({ data: { id: req.id, move: r.move, score: r.score, expected: r.expected, depth: r.depth, nodes: r.nodes, ms: 0 } } as MessageEvent<HunReply>), 1);
   }
@@ -53,6 +65,25 @@ describe("auto chess: the engine in its worker", () => {
     const strong = { color: "b" as const, king: "e8", board: { d8: "q" as const, a8: "r" as const }, bench: [] };
     const score = await botEvaluator(you, "b", cfg)(strong);
     expect(score).toBeGreaterThan(0.9);
+  });
+
+  it("a worker that goes silent, or dies, costs one look: the next one is answered by a new worker (Dec 31: random moves for the rest of the visit)", async () => {
+    const look = (ms: number) => enginePick({ startFen: START, moves: [] }, fightMoves(START), cfg, ms);
+    expect(await look(2000)).not.toBeNull();
+    const [first, n] = [now, started];
+    first.silent = true;
+    expect(await look(50)).toBeNull();
+    expect(first.ended).toBe(true);
+    expect(await look(2000)).not.toBeNull();
+    expect(started).toBe(n + 1);
+    // One that dies in the middle of a search is told at once, not after the look's whole time.
+    now.silent = true;
+    const [t0, asking] = [performance.now(), look(5000)];
+    now.onerror!();
+    expect(await asking).toBeNull();
+    expect(performance.now() - t0).toBeLessThan(1000);
+    expect(await look(2000)).not.toBeNull();
+    expect(started).toBe(n + 2);
   });
 
   it("a fight always ends: with the engine silent, each look times out to a stand-in move, and after three misses it is given up on", async () => {
