@@ -195,3 +195,5 @@ Limits: needs both devices' scores before the third game (else up to 30 minutes,
 **Calls:** runs of 3 to 6 stay in. The 1 v 1 re-score never holds a game: drawn moves are scored afterwards. Follow-up: a game whose device left goes to our server after about 3 minutes (cost first).
 Left: J4's unseen half (once), the review (session_01JuCWRt2i9vxZRmZbMVF65u), the PR, the table to Eric before it goes live.
 
+**J4's unseen half, run once at 07:51Z on df48284f0: PASSES.** 0 of 145 honest people pooled by two games or by 3 to 6 (3,956 pairs; highest -0.4, bar 9.6; 0.4% of games noticed). It fits a true rate up to about 2 in 100 of these hard people over about 30 games each; it can't show 1 in 1,000. The odd half is used: a changed rule needs new people. claude/anticheat-honest-edge fd3ce61b62cf, results/two-games-unseen-odd.txt.
+
