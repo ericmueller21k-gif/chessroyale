@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 16:53Z. The way out's full rehearsal is clean** (28 of 28 lines, no gaps, used people; claude/anticheat-duel 8a0e6408c); the 246's data is complete (claude/case-people-plans d213435ec); the one read comes next. Afterward the 1 v 1 helper seals those files to my public key.
+- #2028's run on 31d4bef10: two failures, fairplay.spec:308 and :344, both old values without the new drawn-moves count; the author updates them exactly and pushes them with the review's fixes.
+
 - **Jan 1, 16:12Z. #2028's review: SHIP AFTER FIXES** (review/duel-rescore a98fbc16). The author fixes F1 (two lying devices naming a made-up build avoid the full re-score), F3 and F4 (a corrected game could hold up pricing for 10 minutes), F2, F8, and F6 if small; one push after the run on 31d4bef10 ends; then a delta look by session_01JuCWRsQQMKJo4kN1dLbQYc and a new full run.
 
 - **Jan 1, 16:10Z.** Main 0b4a53f2f: whole run 53157287146 green, 0 retries; live, host on it, 0 errors. The way out's delta look: **SHIP with the setting off** (def494916; review/way-out a6d9cb91; the 48-hour wait is per game, so only an outage of ours for days can carry it on). Reviewer session_01JuCWRsh7BvgY77eTYxR9Nc done.
