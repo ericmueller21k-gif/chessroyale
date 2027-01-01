@@ -78,3 +78,42 @@ for (const [name, is] of BANDS) {
 }
 console.log(`\nThe second reading's highest run of 2, 4 and 6 games: ${risk(read, 1).flatMap((x) => (x ? [x.top.toFixed(1)] : [])).join(", ")} (bars ${o.mix.bars.filter((x) => x !== null).join(", ")})`);
 for (const x of read) for (const r of [0, 1]) if (x.by[r]!.none) console.log(`pooled by the ${r ? "second" : "first"}: rated ${Math.round(x.rating / 100) * 100}, ${x.tags.join(", ") || "no tag"}; after game ${x.by[r]!.none!.n}, ${JSON.stringify(x.by[r]!.none!.run)}; with the lift: ${x.by[r]!.lift ? "too" : "no"}`);
+
+/**
+ * After the read (nothing set on it): each length by itself, as the bars were set (a run counts only when its later moves agree), with the
+ * range from the people drawn again, the top three runs, and the same without the one person nearest the bar.
+ */
+console.log("\n| Reading | Games in a row | Runs | Top three runs (a person once) | Bar | Per 1,000 over 100 games | 90% range | Without the nearest person |\n|---|---|---|---|---|---|---|---|");
+let seed = 3;
+const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+for (const r of [0, 1]) for (const n of [2, 3, 4, 5, 6]) {
+  const bar = bars(r)[n - 2];
+  if (bar === null || bar === undefined) continue;
+  const each = read.map((x) => x.by[r]!.odds.slice(n - 1).map((_, k) => { const v = x.by[r]!.odds.slice(k, k + n); return Math.min(v.reduce((t, y) => t + y.evidence, 0), v.reduce((t, y) => t + y.late, 0) - o.late.least + bar); })).filter((v) => v.length);
+  const per = (v: number[][]) => 1000 * (1 - (1 - tail(v.flat()).past(bar)) ** 99);
+  const again = Array.from({ length: 400 }, () => per(each.map(() => each[Math.floor(rnd() * each.length)]!))).sort((a, b) => a - b);
+  const top = each.map((v) => Math.max(...v)).sort((a, b) => b - a);
+  const rest = each.filter((v) => Math.max(...v) !== top[0]);
+  console.log(`| ${r ? "second" : "first"} | ${n} | ${each.flat().length} | ${top.slice(0, 3).map((x) => x.toFixed(1)).join(", ")} | ${bar} | ${per(each).toFixed(1)} | ${again[20]!.toFixed(1)} to ${again[379]!.toFixed(1)} | ${per(rest).toFixed(1)} |`);
+}
+
+// Everybody: the people the bars were set on (DATA, EDGE, ANTICHEAT_MONTH), these, and both, by the same sums.
+if (process.env.EDGE) {
+  const { hardAt, input, july, users } = await import("./two-games-raw.ts");
+  const old = new Map<string, DuelGameInput[]>();
+  for (const g of [...hardAt(false), ...july(), ...users.get("as they played")!].sort((a, b) => a.n - b.n)) (old.get(g.who) ?? old.set(g.who, []).get(g.who)!).push(input(g));
+  const sets: [string, DuelGameInput[][]][] = [["the people it was set on", [...old.values()]], ["the 300", read.map((x) => x.games.map(plain))]];
+  sets.push(["both", sets.flatMap((x) => x[1])]);
+  console.log("\n| People | Count | First: two games, 3 to 6, together (90% range) | Second (90% range) |\n|---|---|---|---|");
+  for (const [name, all] of sets) {
+    const cells = [ALONE, MIX].map((d, r) => {
+      const each = all.map((games) => { const e = games.flatMap((g) => duelGameOdds(g, d) ?? []); return [2, 3, 4, 5, 6].map((n) => { const bar = bars(r)[n - 2]; return bar === null || bar === undefined ? [] : e.slice(n - 1).map((_, k) => { const v = e.slice(k, k + n); return Math.min(v.reduce((t, y) => t + y.evidence, 0), v.reduce((t, y) => t + y.late, 0) - o.late.least + bar); }); }); });
+      const per = (v: number[][][]) => [0, 1, 2, 3, 4].map((i) => { const bar = bars(r)[i]; return bar === null || bar === undefined ? 0 : 1000 * (1 - (1 - tail(v.flatMap((x) => x[i]!)).past(bar)) ** 99); });
+      const sum = (v: number[]) => v.reduce((t, x) => t + x, 0);
+      const again = Array.from({ length: 300 }, () => sum(per(each.map(() => each[Math.floor(rnd() * each.length)]!)))).sort((a, b) => a - b);
+      const now = per(each);
+      return `${now[0]!.toFixed(1)} + ${sum(now.slice(1)).toFixed(1)} = ${sum(now).toFixed(1)} (${again[15]!.toFixed(1)} to ${again[284]!.toFixed(1)})`;
+    });
+    console.log(`| ${name} | ${all.length} | ${cells.join(" | ")} |`);
+  }
+}

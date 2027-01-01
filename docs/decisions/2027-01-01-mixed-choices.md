@@ -14,4 +14,4 @@ reading's bar is the silent pool. It never locks anyone. The first reading didn'
 - **Frozen before the test:** these numbers and the pass mark (`two-games-mix-unseen.ts`) were committed before its 300 people were opened.
   Nobody had tuned or set a 1 v 1 number on them.
 
-**Result on the unseen people.** Not read yet.
+**Result on the unseen people.** Passed: none of 300 pooled in 12 games each, and 1.6 per 1,000 carried to 100 games (the mark: 2).
