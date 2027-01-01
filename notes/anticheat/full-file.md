@@ -1,16 +1,16 @@
 # The full file (J1)
 
-**Handoff (Jan 1, 02:10Z).** Branch `claude/anticheat-full-file` at `f181a54d0`, on top of `claude/fair-reviews`. PR body: `notes/pr-body-anticheat-full-file.md`.
-1. Built, tested and pushed: the Readers, the file, its table, the schedule, the case page's card and button.
-2. Logged only. A test compares every other table before and after a file is built.
-3. The review found six things; all are fixed in `f181a54d0` and the reviewer says to ship it. Nothing more goes there before the PR merges.
-4. It waits for `claude/fair-reviews` to merge. If that branch changes again, merge it in again.
-5. The follow-up is a patch on `f181a54d0`, sent to the director at 02:07Z: sha256 99f22401…, tree 25174b9f… once applied. It goes on this branch after the merge. It adds the ideas helper's two Readers (`hardMoves`, `everyMove`) on trial, with their fitted numbers in `FAIRPLAY.file.fits`; starts the 1 v 1 checks at each game's 5th judged move; and averages the odds of readings of the same games, not their logs.
-6. The full unit suites haven't run on the follow-up's tree: run them before its PR opens.
-7. Not measured: whether the sum finds more than the best single reading. On public games J2 couldn't show that it does, and the page says so.
-8. Three checks are then on trial: plain answers, hard moves, all games together. Taking `trial: true` away switches one on. Before that, hard moves and all games together need a sentence about prepared openings: with 6 prepared moves a game, 32 and 45 of 62 honest people read 20 to 1.
-9. Helper B's quick moves (`claude/anticheat-beyond-moves`, 001444453), once in main: `{ read: ({ duel }) => duelQuick(duel), of: { mode: "1 v 1" }, trial: true }`.
-10. Then the crowd's room record; the crowd lane writes the Reader.
+**Handoff (Jan 1, 02:35Z).** Branch `claude/anticheat-full-file` at `f181a54d0`. PR body: `notes/pr-body-anticheat-full-file.md`.
+1. **First, once #2007 is in main:** merge main into the branch, run every suite, push, and tell the director, who opens the PR. One clash, rehearsed against #2007 at 4280f055b: in `fairplay-duel-detection.test.ts`, take main's import of `fairplay-duel.ts` (it adds `DEEP_SCAN` and `endStaleWaits`) and keep our line `import { fileNow } from "../src/fairplay-file.ts";` under it. 180 tests of the files touched pass on that merge, and the patches below still apply.
+2. Built, tested and pushed: the Readers, the file, its table, the schedule, the case page's card and button. Logged only: a test compares every other table before and after a file is built. Every unit suite and the typecheck are green on `f181a54d0`; e2e hasn't run.
+3. The review found six things; all are fixed there, and the reviewer says to ship it.
+4. **The follow-up**, for after that merge: three patches on `f181a54d0`, in order, each with `git apply --index --unidiff-zero`: `notes/patches/full-file-readers.patch` (sha256 99f22401…), `full-file-from-move-15.patch` (fa6fae2d…; tree 7bb1323c…), and the newest-25-games one sent at 02:33Z (298acec0…; tree 86b7659f…), which the director asked for. PR body: `notes/pr-body-full-file-readers.md`.
+5. What it does: adds the ideas helper's two Readers (`hardMoves`, `everyMove`) on trial, with their fitted numbers in `FAIRPLAY.file.fits`, reading the newest 25 games from move 15 on (`fromMove`); starts the other 1 v 1 checks at each game's 5th judged move (`skipMoves`); and averages the odds of readings of the same games, not their logs.
+6. Not measured: whether the sum finds more than the best single reading. On public games J2 couldn't show that it does, and the follow-up's page says so.
+7. Three checks are then on trial: plain answers, hard moves, newest games together. Taking `trial: true` away switches one on. Before that, the last two need a sentence about prepared openings: with 8 moves a game known past theory, 8 and 9 of 30 honest people still read 20 to 1.
+8. Helper B's quick moves (`claude/anticheat-beyond-moves`, 001444453), once in main: `{ read: ({ duel }) => duelQuick(duel), of: { mode: "1 v 1" }, trial: true }`. Then the crowd's room record; the crowd lane writes the Reader.
+9. J4's rule for a later sum, to log and not act on: a review by J2's readings or hard moves stands only while `everyMove`, over all the player's games, is above 0. It cleared 5 of 5 honest people past half the bar and lost none of 34 simulated engine users. Small numbers. `everyMove` reads only the newest 25 games for now, so the rule needs its own measure first.
+10. Nothing else is running or unpushed.
 
 ## For a lane with a new Reader
 Write `(games: PlayerGames) => Reading | null` in `packages/anticheat/src/` (pure: no database, no clock) and add one line to `READERS` in `full-file.ts`:
