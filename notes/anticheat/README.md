@@ -93,12 +93,12 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | Not engines: win trading and second accounts, `not-engines.md` | claude/anticheat-not-engines | session_01JuCWRs42FjvAVhBM1dZM31 |
 | The whole thing at once, a season with cheaters in it, `season.md` | claude/anticheat-season | session_01JuCWRsFwNFMciyJD3tqYvu |
 | The modes without a check of their own, `modes.md` | claude/anticheat-modes | session_01JuCWRvVwKi8PHCK3Q5ZajN |
-| A careful cheater acting like a strong person, `actor.md` (to come) | claude/anticheat-actor | session_01JuCWRtvUtPAo7R7XRwxhrQ |
+| A careful cheater acting like a strong person, `actor.md` | claude/anticheat-actor | session_01JuCWRtvUtPAo7R7XRwxhrQ |
 | The opening check (Eric, Jan 1): openings known by heart, `opening-check.md` (honest players) and `opening-check-weaker.md` (weaker ones); brief `../briefs/opening-check.md` | claude/opening-check-honest, -cheater, -play | O1, O2, O3: see STATUS |
 | What moves can't tell: the examiner bot, other speeds, a look at the top, `beyond-moves.md` | claude/anticheat-beyond-moves | session_01JuCWRskuu3ciAzxikPrFUv |
 | How fast people take back a piece (from real games), `decoy.md` | claude/anticheat-decoy | session_01JuCWRrwwPNnJ21BazENsFt |
 | A 1 v 1 with extra checks by choice: playback and fast moves, `opt-in.md` | claude/opt-in-checks | session_01JuCWRsiHdbev4QCanXKR6n |
-| **The surge's eight lanes (Jan 1)**: full file, adding up, hard finds, honest edge, many engines, bench, Squads, checker | see `../briefs/anticheat-surge.md` | J1 session_01JuCWRs3axvKCT5PbJUkcMH, J2 session_01JuCWRsfGp4bcEAHKCLCw5s, J3 session_01JuCWRtJyDEdDYKvyKjH71c, J4 session_01JuCWRv5wgirpdAav8PKbJo, J5 session_01JuCWRtrSYhBVZgYpChUd9Z, J6 session_01JuCWRrKe63kQKLC1KL7T1G, J7 session_01JuCWRvtTuRd7fBUxBhuFAt, J8 session_01JuCWRrKSvs6jwVUJQZR6SA |
+| **The surge's eight lanes (Jan 1)**: full file, adding up, hard finds, honest edge, many engines, bench, Squads, checker | pages `full-file.md`, `sum.md`, `hard-finds.md`, `honest-edge.md`, `many-engines.md`, `bench.md`, `squads.md`, `checked.md`; brief `../briefs/anticheat-surge.md` | J1 session_01JuCWRs3axvKCT5PbJUkcMH, J2 session_01JuCWRsfGp4bcEAHKCLCw5s, J3 session_01JuCWRtJyDEdDYKvyKjH71c, J4 session_01JuCWRv5wgirpdAav8PKbJo, J5 session_01JuCWRtrSYhBVZgYpChUd9Z, J6 session_01JuCWRrKe63kQKLC1KL7T1G, J7 session_01JuCWRvtTuRd7fBUxBhuFAt, J8 session_01JuCWRrKSvs6jwVUJQZR6SA |
 
 The two case-reader builders don't read each other's page until both have had one run of the exam.
 

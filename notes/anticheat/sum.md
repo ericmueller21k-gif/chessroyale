@@ -91,9 +91,12 @@ Rank correlations at 10 games, 334 people. All read judged moves from the 5th on
 - The first 4, 6 and 8 judged moves are all near the best in 6.6%, 2.0% and 0.5% of games, about what chance gives (6.6, 1.9, 0.6). For players who know a lot of theory: 12.9%, 3.9% and 0.8%.
 - Nobody does the first 6 in more than a quarter of their games. So 2 or 4 prepared moves in EVERY game is a worst case not seen there; with 6 theory players, a rare one can't be ruled out.
 - 38 people of special kinds, read against August's bars: at 10 games 1 over on hard moves and nobody on anything else; at 20 games `added`, the fitted weights and the refit from the 5th have nobody over, averaged odds 1, "level and share" 3.
+- J4's second count (reported by J4, not rerun here): 100 honest people of 12 kinds, 10 games, August's bars (set for 1 in 100). Nobody is over on the refit from the 5th or the 2nd or 3rd choice; levels, refit, hard, level and share, runs and averaged have 1 each, added 2, weighted 3, seconds 5 (3 of them slow with the mouse). 2 or 3 against 0 of 100 can still be chance.
+- With 2, 4 and 6 prepared moves, `refit+move late` has 57, 92 and 98 of those 100 over; the refit from the 5th has 0, 0 and 80.
+- Tactics specialists do the first 4 and first 6 near the best more often than expected (9.2% against 4.3, 3.6% against 0.8). Players of one opening hardly do (4.9% against 4.4, 1.1% against 0.7). None of the 100 does the first 6 in over a quarter of their games. J4 is judging 210 more.
 
 ## Limits
 - Engine users are simulated, with one second engine. The ideas helper found that about half of refit's gain on 40% users goes when the engine's habits aren't known beforehand; refit, hard, level-and-share and runs all carry that number.
 - 1 in 100 honest people over is far looser than any live bar. 340 people can't show 1 in 1,000.
 - October is 70 people, of whom 12 were improving, and 20-game rows have engine users on only 17 people (July) and 17 (October).
-- The deep check, the crowd's readings and helper B's quick moves aren't in the table: the deep check has too few sides, the crowd's are other people, and quick moves need a weaker person's real times. The actor lane has no finished reading yet.
+- The deep check, the crowd's readings and helper B's quick moves aren't in the table: the deep check has too few sides, the crowd's are other people, and quick moves need a weaker person's real times. The actor lane's reading (actor.md) isn't a column either: it's on other people, leaves out 8 judged moves a game, and its 1 in 100 bar let 6 of about 110 new people over at 10 games, so its catches can't be set beside these at an equal honest rate. By its own account they're too high.

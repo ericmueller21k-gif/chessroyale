@@ -93,3 +93,23 @@ So 3 to 4 games is enough for most every-move users, but only a lock that also n
 - Setting a bar on fewer than 30 players: the numbers were nonsense, and the script now refuses.
 
 **Not measured yet:** adding games up in new ways against today at the same honest rate, reading runs of moves together (for spikes), Eric's graph by rating, a 2500 playing like a 2800, and how much real strong players prepare.
+
+## Before the pause (Jan 1, 02:38Z, 1de83c596)
+**Both ways out,** six draws, 600 simulated players each, 21 days:
+
+| | Old | New alone | Either (kept) |
+|---|---|---|---|
+| Honest, out within 10 games | 0 of 86 | 23 of 86 | 22 of 97 |
+| Within 20 | 3 of 68 | 35 of 76 | 35 of 86 |
+| Within 40 | 45 of 53 | 41 of 64 | 65 of 72 |
+| Honest still in after 40 | 0 | 15 | 1 |
+| Prepared openings, out within 40 | 11 of 35 | 0 of 30 | 10 of 26 |
+| Prepared, still in after 40 | 12 | 23 | 4 |
+| Still using an engine, freed | 0 of 38 | 1 of 38 | 1 of 39 |
+| Engine off once pooled, freed | 9 of 13 | 13 of 14 | 12 of 14 |
+
+**The ideas lane's simpler version on July: the gain holds, smaller than the 50-person run said.** 213 people, the full net at 300,000 nodes, an engine the fit knew, bar 9. Reviewed per 1,000 within 20 games, today then with it: 40% of moves 214 to 460; 30% 47 to 167; 20% 5 to 12; every move 977 both; hard moments 859 to 920; spikes in 4 games of 5 19 to 75. Honest 0 of 215, improvers 0 of 23, strong 0 of 85, both ways. The same half as before, so not a fresh test of 9.
+
+**The tutorial's runs** (191 players, every planted move from another engine): every move, pooled at game 4; about half the moves, watch at game 12 and pooled at game 17.
+
+**The guard:** at 4 prepared moves a game 1 / 16 / 40% reviewed within 5 / 10 / 20 games become 0 / 1 / 3. At 12 it barely helps (42 / 86 / 94 to 42 / 84 / 93). Fresh June people agree: 289 per 1,000 to 0 of 45, honest 0 of 45.

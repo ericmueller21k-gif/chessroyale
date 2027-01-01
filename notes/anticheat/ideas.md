@@ -76,3 +76,8 @@ Seen only as search results: Regan's slides ([FIDE congress](https://cse.buffalo
 **Changed (01:40Z):** about half the gain came from knowing the planted engine's habits. A simpler version that uses only stored fields (40% users 174 → 441 per 1,000, 30% 46 → 143, honest as today) gets one run each on July's and June's unseen people, rule fixed beforehand. If it fails either, nothing is built.
 
 **Decided (director, Jan 1, 01:09Z):** only the pair goes ahead (`refit+move after` with the guard at 4), with a one-game bar of 9, logged first, full lane (the price row gains one number a move). `refit+move late` alone failed its own written rule on July and is dropped.
+
+## Last lines before the pause (Jan 1, 02:36Z)
+- **The joint count, in place of the 143:** 181 honest people with about 25 games (62 of the ideas lane's, 81 of the people helper's, 38 of J4's), nobody over 20 to 1 on either Reader as first written. That still allows about 1 in 60. J4's 62 more people at 12 games are under too, counted apart. From move 15 it's the ideas lane's 62 alone.
+- The one honest person who went over (hard moves, 3.1) was read on purpose at the rating of their weaker speed, 400 or more too low. A rating from the wrong speed is a real risk for the hard-moves Reader, and our 1 v 1 has one rating for every clock.
+- Next, after step 3: J4's rule on unseen people: the new readings count only while the every-move Reader is above 0. On 34 simulated careers it lost nobody. Not chosen, not built.

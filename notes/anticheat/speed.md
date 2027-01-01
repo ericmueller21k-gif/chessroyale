@@ -30,3 +30,11 @@ On 48 sides, a quarter of the search told engines from people about as well, in 
 - One processor is full at about 3,000 players a day.
 - If 1% of players are past the range, that's about 40 sides a day at 1,000 daily players (12 cents) and 400 at 10,000 ($1.20).
 - These come from a timing model and simulated players, not live traffic.
+
+## One search isn't the same as five (Jan 1, 02:37Z, 853fa3d9a)
+Simulated, all 12 banked games, each kind of player both ways, 5 matches each. At review or more, five searches then one:
+- Honest players of 2400 to 2700: 211 then 262 of 12,000. Below 2400: 13 then 15 of 12,000. Refitting the honest model to one search isn't enough (211 to 252).
+- Engine users, of 1,000 a kind: full engine 795 to 860; another engine's top move 977 to 980; hard positions only 240 to 318; in place of their own mistakes 176 to 206; the first three choices mixed 99 to 111; on 20 to 40% of moves 21 to 24 (1900) and 7 to 9 (1500).
+- Real people so far: 25 people, evidence moved by -0.1 a match (-1.3 to +1.1), but only 7 of them rated 2200 or higher.
+
+**So:** the shared answers go in first, alone, with five searches a position. One search waits for a test on 103 real people of 2250 to 2720.

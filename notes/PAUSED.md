@@ -80,6 +80,16 @@ Pushed at claude/case-reader 03e0816c4; 18 tests pass. First comparison is in no
 ## Season: session_01JuCWRsFwNFMciyJD3tqYvu
 Done for tonight (claude/anticheat-season 0fca55237, 13,505 tests pass; body notes/pr-body-anticheat-season.md; merge main first). **Still to run: 96 seasons on 8 runners (1 to 1.5 h) for Eric's way-out question (3, 4, 6 or 8 games):** the dispatch line is in notes/anticheat/season-handoff.md. So far, simulated and one seed: everything together puts out 23 of 24 every-move users (today 16) and 18 of 36 part-time ones (today 9) with honest people ever in review at 0.1% (today 14%); runs of 2 to 8 moves are still missed. The 1 v 1 deep check's host is short too: about 2,600 sides a day wait and one processor reads 588, at 2,000 players. "Two highest matches first" is dropped.
 
+## J4 honest edge: session_01JuCWRv5wgirpdAav8PKbJo
+Paused at claude/anticheat-honest-edge bb17869772c4; page notes/anticheat/honest-edge.md (handoff at its top). Batch runs 53066477983 (210 people) and 53067521141 (42) may finish during the pause; its key is backed up sealed to the director. Keep its two plan files on the branch until both are read. 103 honest people of 12 hard kinds: today's check and both refits flag none. Nearest: people strong at one clock speed, read at another's rating.
+
+## 1 v 1 (duel): session_01JuCWRroZbnvRLFgebHi6PR
+**Ready for its independent reviewer: claude/anticheat-duel 1de83c5966c56ee261855ac0c8f5ddadc71ad0da** (main merged in, suites green, no e2e). Then the PR, full-e2e. Both ways out stay ("either"): of honest players in the pool, 65 of 72 are out within 40 games, 1 is still in after 40 (the new one alone: 41 of 64 and 15); engine users freed 1 of 39. J2's July read may be finishing. Later: the lock's own PR (needs the deep check on real players), past games on first reaching watch, graph bands, spikes.
+The climb tutorial's real runs: every move, pooled at game 4; about half, watch at 12 and pooled at 17 (the climb helper has them in full).
+
+## Cost and speed: session_01JuCWRuLityjszPahDDxDSW
+claude/anticheat-speed 853fa3d9a. **Decided: two PRs.** First the shared answers alone, still five searches a position (no verdict can change; by the season's sim 1,000 players need 2,800 to 9,800 searches a day in place of 43,000 to 52,000). One search a position only if real strong players show no rise: in the sim, honest 2400 to 2700 players at review go from 17.6 to 21.8 per 1,000. That test (103 real people of 2250 to 2720) may still be running on its machine; if lost: `deep-real-games.ts`, `deep-one-search.ts`, `deep-one-search-real.ts`.
+
 ## Ideas: session_01JuCWRsQqeitAY9iJ8E9GAB
 1. Read July (duel helper, `STORED=1 SEAT=flat`, once) and June at 12 games against the rule in the handoff above. If either fails, drop it. If both pass, build it logged only after the duel helper's PR, by the design already sent.
 2. Before it ever counts for anything: price the 340 as if their rating deviation were 200. The checker found that reading somebody 400 too high raises the "which move" part (highest honest game 2.8 → 7.0 against a bar of 9; 38 people). New accounts are read that way, and nobody has tested them. Needs Maia only, no judging; about 52,000 positions at roughly 80 ms, so a good hour on one core.
