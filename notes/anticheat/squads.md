@@ -1,12 +1,38 @@
 # Squads' own evidence (J7)
 
-**Handoff (Jan 1, 02:20Z).** Branch `claude/anticheat-squads`. Nothing is live, and no live rule is changed.
-1. **Fix first, in today's live score:** in Squads it counts flat positions (all 8 scored moves within 2 points) as good finds. On unseen real people 11 of 207 honest matches reached watch; 1 of 161 without those positions. An engine on every move: 95% at watch before, 93% after. It belongs in `skipReason`, a file of `claude/fair-reviews`, so I haven't made it.
-2. **A Squads reading is built and tested:** `packages/anticheat/src/squads-read.ts`, in the surge's shape. It needs 18 small counts in each match's summary (`squads-tally.ts`).
-3. **What it gains on real people:** with prepared openings it flags 15% of honest players where the match scores flag 71%. It finds about as many engine users as they do over 3 matches. The large gains in my simulation did not show at that length.
-4. **Maia's prices find clearly more** (the engine on 30% of picks: 42% against 27%), but our host must price Squads picks first.
-5. **Next:** the fix in 1, then the 18 counts once `claude/fair-reviews` and `claude/anticheat-full-file` are in, then Maia's prices.
-6. The wiring was tried in a throwaway copy on top of `claude/anticheat-full-file`: 6 lines in two files and the exports; the 233 tests I ran there pass. The patch: `notes/tools/squads-wiring.patch`.
+**Handoff (Jan 1, 05:20Z).** Branch `claude/anticheat-squads` at e60571269, with `main` (#2007, #2009) merged in. Not merged, nothing live.
+1. **The flat-position change is built** (match scores and the deep check only; `signals.flatMoves`, 0 turns it off). 1 v 1, the room record and `skipReason` are untouched.
+2. **Correction: it isn't the better detector I said it was.** At the same honest rate it finds about as many engine users as a higher watch bar. My first figures (11 of 207 honest matches to 1 of 161) refilled each match to 20 picks and never compared against a higher bar.
+3. **My advice: don't merge it as a detection gain.** It is worth having only if fewer honest people on watch is worth fewer engine users on watch. A watch costs the player nothing.
+4. **The Squads reading** is as it was (below). It keeps its own flat-position rule, whatever `flatMoves` says.
+
+## Flat positions, before and after (Jan 1)
+Real people (Lichess, March 2016), the same picks scored both ways at today's bars; the engine's moves are planted; no deep check. 20 picks a match in Squads, 12 in 50 v 50, where 49 others are played by Maia. % of matches on watch, in brackets % of people at review within those 3 to 5 matches.
+
+| | Squads, 96 people, 288 matches | 50 v 50, 134 people, 614 matches |
+|---|---|---|
+| Honest | 6.6 to 2.4 (1.0 to 0) | 5.4 to 1.7 (0.7 to 0) |
+| **Honest, first 4 moves of every game prepared** | 44 to 33 (15 to 6) | 38 to 33 (21 to 15) |
+| Engine on every pick | 93 to 88 (95 to 88) | 75 to 64 (87 to 70) |
+| 50% | 35 to 24 (11 to 3) | 24 to 18 (4 to 1) |
+| 30% | 19 to 10 (3 to 0) | 13 to 8 (1 to 0) |
+| A run of 6 a match | 18 to 8 (3 to 0) | 14 to 8 (1 to 0) |
+
+**At the same honest rate** (a bar for each way that flags 5% of the same honest matches), counted against left out, with the range over people drawn again:
+- Squads, 96 people: half the picks 30 against 37 (-4 to +16 points), 30% 17 against 19 (-4 to +8). At 2%: 20 against 23 and 10 against 10. Nothing clear.
+- Squads, only the 52 people the rule wasn't chosen on: half the picks 30 against 47 (-2 to +26). It leans its way, and still isn't clear.
+- 50 v 50, 134 people: half the picks 24 against 31 (+3 to +12), 30% 13 against 18 (+2 to +8), and prepared people 38 against 45, which is worse. At 2% nothing clear.
+- Many honest 50 v 50 matches sit at exactly 3.0: the "jump over their rating" part stops at 3, which is the watch bar. A bar a hair over 3 takes honest matches from 4.4% to 2% or less on 72 unseen people and keeps the engine on every pick at 72% (left out: 63%). Not proposed yet, only seen.
+
+**Simulated, 5 matches** (`FAIRPLAY_FLAT=1 fairplay-sim.ts`, deep check included), pooled:
+- 50 v 50: an engine on every move 98% to 95% (500 players); drawn Maia people 0 to 0 (8,000); people who always play Maia's likeliest move 0.4% to 0.7% (8,000, and the 30 games they share make that number jumpy).
+- No crowd, as in Squads: 96% to 90% (1,000); drawn Maia people 0 to 1 of 4,000; likeliest move 0.5% to 1.0% (4,000).
+
+**Why it happens:** with no crowd the score expects an honest person to find the best 41% of the time whatever the position. On 8,681 real moves they did 30% of the time where one move was near the best, 40% with 2 or 3, 52% with 4 or 5, 58% with 6 or 7, and 77% in flat positions.
+**Tried, dead:** correcting that chance by the number of moves near the best, fitted on 75 players and read on the other 52: no better at the same honest rate (half the picks 31 against 30).
+
+**What else moves:** about 13% of picks stop counting, so a Santa or Snowman win has fewer judged moves toward the 8 it needs, and a few more honest wins could wait for a person. Not measured.
+**Limits:** the judged moves leave out only-moves and recaptures, which a real room sometimes misses; Lichess games, not ours; no deep check on real people.
 
 ## What a Squads match stores today
 | Stored per pick | Note |
@@ -23,7 +49,7 @@
 ## Which Readers fit
 | Reader | On Squads today | What it lacks |
 |---|---|---|
-| Crowd, match scores | runs | the flat-position fix; a guard for prepared openings |
+| Crowd, match scores | runs | a guard for prepared openings |
 | Squads, every pick (new) | only the last 3 days' picks | the 18 counts in the summary |
 | 1 v 1, every move; 2nd or 3rd choice | no | two small counts a pick (moves within 1 and within 5 points), a rating, and our host's Maia prices |
 | The room record | no | a room: teammates see each other's picks |
@@ -72,4 +98,4 @@ The flat-position rule was chosen on the first 75 players. **The table is the 52
 4. In the full file the Squads reading and the match scores read the same matches and are averaged, so the weaker pulls the stronger down. J2's sum should decide.
 
 ## Files
-`packages/sim/scripts/anticheat-squads/`: `sim.ts` (simulated), `real.ts` (choose and judge), `real-read.ts` (the table). The real moves stay out of the repo: the same month and script make them again.
+`packages/sim/scripts/anticheat-squads/`: `sim.ts` (simulated), `real.ts` (choose and judge), `real-read.ts` (the table), `real-flat.ts` (flat positions). The real moves stay out of the repo: the same month and script make them again.
