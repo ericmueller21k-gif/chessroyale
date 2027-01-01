@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { cpSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { duelGameOdds, type DuelGameInput } from "@chessroyale/anticheat";
 import { RANKED_1V1, RESIDENTS } from "@chessroyale/core";
@@ -12,6 +14,7 @@ import { localSql } from "./helpers.ts";
  * test writes nothing in the database but clocks: it reads the cases to see what the server did, which no player's answer may show.
  * The short one runs in CI; the long ones (ANTICHEAT_LONG=1, each 15 to 60 minutes on four cores) add the other cheaters, the way
  * out, our residents in the pool and a Weekly Cup's prizes: `ANTICHEAT_LONG=1 npx playwright test e2e/anticheat-v1.spec.ts --project desktop --trace off`.
+ * A long run keeps its database in its test's results folder (`d1`), passed or failed.
  */
 
 const LONG = process.env.ANTICHEAT_LONG === "1";
@@ -53,6 +56,16 @@ class World {
   async stop() {
     await this.helper?.stop();
     this.engines.close();
+    // (A long run's database, kept beside its results: the server's own is deleted as it stops, and a red run's games with it. Jan 1.)
+    const from = process.env.E2E_STATE_DIR;
+    if (!LONG || !from) return;
+    const to = test.info().outputPath("d1");
+    try {
+      cpSync(join(from, "v3/d1/miniflare-D1DatabaseObject"), to, { recursive: true });
+      this.say(`the database: ${to}`);
+    } catch (e) {
+      this.say(`the database wasn't kept: ${String(e)}`);
+    }
   }
 
   get errors() {
