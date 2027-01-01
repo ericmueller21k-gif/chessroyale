@@ -20,7 +20,7 @@ Players see no new text. Rounds in a small lobby with a slow phone score sooner.
 
 - On `2b5688717`: every app, server, core, chess and anticheat unit test (13,462 passed, 6 skipped) and the whole typecheck. `e2e/judges.spec.ts` passes locally; the rest of e2e hasn't run.
 - Rules broken on purpose, one at a time: 17 on the first changes, 24 on the first review's fixes and the own run, 14 on the second's. Each fails a test but one: an owed audit keeping the agreed numbers in place of the sent ones, which were equal in every test.
-- Lane: full, as this is fair play and stored data (label `full-e2e`). Two independent reviews; the second's fixes wait for a look.
+- Lane: full, as this is fair play and stored data (label `full-e2e`). Two independent reviews and a look at the fixes: ship. Known and kept: when the day's checks are spent and every open tab is older than a judge-build change, a match can pay as a solo game's; such a change goes out just after UTC midnight.
 
 **Checks changed (old → new), none guarding a rule in `docs/rules/eric.md`:**
 
