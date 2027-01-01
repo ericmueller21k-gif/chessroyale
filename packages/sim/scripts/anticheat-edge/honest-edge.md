@@ -3,7 +3,7 @@
 **Handoff**
 1. Done: the bank (12 kinds, 292 people), every finished 1 v 1 reading on 40 of them at 25 to 30 games and on 63 more at 12, the seconds readings on 12,315 and 480 people.
 2. None of the 103 was flagged by today's check, `refit+move late` or `refit+move after`. That fits anything up to about 3 in 100. The one honest person over 20 to 1 on a Reader was rated by the wrong speed.
-3. Two batch runs hold the rest (53066477983: 210 people; 53067521141: 42). They were still waiting for runners at the last look. Their output is sealed.
+3. Two batch runs hold the rest (53066477983: 210 people; 53067521141: 42). At 02:35Z the first had started and the second was still waiting. Their output is sealed.
 4. The key that opens it is on this session's machine. The director has a sealed copy (by message, 02:25Z), and `backup.ts open` turns it into all the reading needs. Names exist only on this session's machine, and nothing needs them.
 5. When they finish: download each `report`, unzip, then `FITS=<frozen.json> MIN=25 USERS=1 npx tsx packages/sim/scripts/anticheat-edge/read-edge.ts <work dir> <dirs>`.
 6. `frozen.json` is the ideas lane's fit. It goes by message only, never on a branch.
