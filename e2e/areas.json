@@ -867,7 +867,7 @@
         "packages/app/src/first-games.ts",
         "packages/app/src/cut-reward.ts",
         "packages/app/src/components/BotLevelBox.tsx",
-        "packages/app/src/components/Walkthrough.tsx",
+        "packages/app/src/components/Walkthrough.tsx", "packages/app/src/components/WalkPictures.tsx",
         "packages/app/src/components/SpotLight.tsx",
         "packages/app/src/tutorial.ts",
         "packages/app/src/components/FrontDoor.tsx",

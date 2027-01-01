@@ -1468,7 +1468,7 @@ export function HomeScreen({
        * friends and Settings in its side menu, your pawn top right, and friends in its live panel.)
        */}
       {/* (Never over a pop-up already up, one you tapped open, nor over an invite: it shows once that closes.) */}
-      <Walkthrough onShop={onShop} onOpenChange={setTourUp} held={quests.open || eventsOpen || inHand} />
+      <Walkthrough onOpenChange={setTourUp} held={quests.open || eventsOpen || inHand} />
       <header class="fd-top">
         {/* (A phone's "Chess first ⓘ" under the wordmark, Eric, Dec 1: in the bar's left column, so the bar keeps its height. A computer's is
             under the side menu's logo.) */}

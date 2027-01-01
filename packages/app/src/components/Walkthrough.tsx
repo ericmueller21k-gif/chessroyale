@@ -1,22 +1,19 @@
 import { Fit } from "./Fit.tsx";
 import { t } from "../i18n/index.ts";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { HunchessCrateArt } from "./Items.tsx";
+import { AnywherePicture, HandbookPicture } from "./WalkPictures.tsx";
 import { Dim, boxOf, holeOf, type SpotBox } from "./SpotLight.tsx";
-import { levelOf } from "@chessroyale/core";
 import {
-  TUTORIAL_ANYWHERE_SLIDE,
-  tutorialCrateRows,
-  TUTORIAL_HANDBOOK_SLIDE,
+  anywhereWords,
+  handbookWords,
   TUTORIAL_SEEN_KEY,
   shouldSaveSeen,
   shouldShowTutorial,
-  slideSpotId,
+  slideSpotIds,
   tourRequested,
   tutorialSlides,
   type TutorialSlide,
 } from "../tutorial.ts";
-import { account } from "../account.ts";
 
 /**
  * The first-time walkthrough over the home screen. A slide's spots (every visible `data-tour` element for it: a computer has
@@ -24,7 +21,7 @@ import { account } from "../account.ts";
  * radius (a mask over the dim, so no page colour shows round it and the dim never covers a spot). A soft gold glow starts at each
  * element's edge and pulses; each element is lifted slightly (scaled from its centre). The highlights glide to the next slide's
  * spots; the bubble is docked at the bottom of the screen while the spots' centre is in the top half, and at the top once it is
- * past halfway, fading when it moves. A slide with no spot (the Handbook, Play anywhere) dims the whole screen. Tap anywhere to go on,
+ * past halfway, fading when it moves. The Handbook and Play anywhere are cards in the middle of the screen, each with its picture. Tap anywhere to go on,
  * except on the last slide: there only the OK button finishes it, with "Don't show me this again" under it, ticked from the start
  * (OK saves the flag; unticked, it closes for now). Skip (on the other slides) saves it too, and Escape follows the box (Dec 3, the
  * first-hour review: OK and Skip close it for good; Settings' "Show the walkthrough again" brings it back). `?tour=1` opens it from
@@ -37,6 +34,9 @@ export const WALKTHROUGH_REPLAY_EVENT = "hunchess:walkthrough";
 
 const DOCK_MOVE_MS = 180;
 const GLIDE_MS = 250;
+
+/** Where the box is: at the screen's foot or head, clear of what's lit, or a card in the middle. */
+type Dock = "top" | "bottom" | "middle";
 
 function readSeen(): string | null {
   try {
@@ -104,12 +104,14 @@ function reducedMotion(): boolean {
 
 /** The elements a slide lights up: every one on screen with its `data-tour` id (a computer has some twice). */
 function spotElements(slide: TutorialSlide): HTMLElement[] {
-  const id = slideSpotId(slide);
-  if (!id) return [];
-  return [...document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)].filter((el) => {
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  });
+  for (const id of slideSpotIds(slide)) {
+    const els = [...document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    if (els.length) return els;
+  }
+  return [];
 }
 
 /** How much a lit spot grows: a little more for the small top-bar icons. */
@@ -117,16 +119,11 @@ function litScale(el: HTMLElement): number {
   return el.classList.contains("fd-icon-btn") || el.closest(".fd-top") ? 1.12 : 1.05;
 }
 
-/** Opens the shop on its Crates tab (its page's own step in the history: App.tsx, front-steps.ts). */
-function goToCrates(onShop: (tab?: "crates") => void): void {
-  onShop("crates");
-}
-
 /**
  * `onOpenChange`: told whenever it opens or closes (home holds its pop-ups while it's open). `held`: one of home's pop-ups is already up
  * (one you tapped open); it stays open but unseen, and shows once that closes, so it's never over one (Dec 9).
  */
-export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (tab?: "crates") => void; onOpenChange?: (open: boolean) => void; held?: boolean }) {
+export function Walkthrough({ onOpenChange, held = false }: { onOpenChange?: (open: boolean) => void; held?: boolean }) {
   const [due, setDue] = useState<boolean>(() => {
     const on = walkthroughDue();
     takeReplay();
@@ -137,7 +134,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
   const [dontShow, setDontShow] = useState(true);
   const [spots, setSpots] = useState<SpotBox[]>([]);
   const [gliding, setGliding] = useState(false);
-  const [dock, setDock] = useState<"top" | "bottom">("bottom");
+  const [dock, setDock] = useState<Dock>("bottom");
   const [moving, setMoving] = useState(false);
   const targets = useRef<HTMLElement[]>([]);
   const root = useRef<HTMLDivElement>(null);
@@ -204,7 +201,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
   // only when it has to move.
   const top = spots.length ? Math.min(...spots.map((s) => s.top)) : 0;
   const bottom = spots.length ? Math.max(...spots.map((s) => s.top + s.height)) : 0;
-  const wantDock: "top" | "bottom" = spots.length && (top + bottom) / 2 >= (root.current?.offsetHeight ?? innerHeight) / 2 ? "top" : "bottom";
+  const wantDock: Dock = slide && slide.kind !== "spot" ? "middle" : spots.length && (top + bottom) / 2 >= (root.current?.offsetHeight ?? innerHeight) / 2 ? "top" : "bottom";
   useEffect(() => {
     if (wantDock === dock) {
       setMoving(false);
@@ -218,7 +215,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
     return () => clearTimeout(t);
   }, [wantDock, dock]);
 
-  /** Closes it. It's saved as seen when the box is ticked, as it starts (the last slide's OK, Escape, Go to your inventory), and by Skip. */
+  /** Closes it. It's saved as seen when the box is ticked, as it starts (the last slide's OK, Escape), and by Skip. */
   const close = (dontShowAgain: boolean) => {
     if (shouldSaveSeen(dontShowAgain)) saveSeen();
     setDue(false);
@@ -241,18 +238,11 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
 
   if (!open || !slide) return null;
 
-  const title =
-    slide.kind === "spot" ? slide.spot.title
-    : slide.kind === "handbook" ? TUTORIAL_HANDBOOK_SLIDE.title
-    : slide.kind === "anywhere" ? TUTORIAL_ANYWHERE_SLIDE.title
-    : t("tutorials.tour.crates");
-  const body =
-    slide.kind === "spot" ? slide.spot.body
-    : slide.kind === "handbook" ? TUTORIAL_HANDBOOK_SLIDE.body
-    : slide.kind === "anywhere" ? TUTORIAL_ANYWHERE_SLIDE.body
-    : null;
-  const isCrates = slide.kind === "crates";
-  const bars = isCrates ? tutorialCrateRows(levelOf(account().profile?.xp ?? 0), account().profile?.locker?.welcome?.games ?? 0, !!account().profile?.user.signedIn) : null;
+  const { title, body } =
+    slide.kind === "spot" ? slide.spot
+    : slide.kind === "handbook" ? handbookWords(spotElements(slide)[0]?.dataset.tour === "handbook" ? "menu" : "settings")
+    : anywhereWords();
+  const card = slide.kind !== "spot";
   const holes = spots.map(holeOf);
   const spotClass = (s: SpotBox) => ["wt-spot", s.scale !== 1 ? "wt-spot-lit" : "", gliding ? "wt-glide" : ""].join(" ").trim();
 
@@ -277,40 +267,24 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
         />
       ))}
       <div class={`wt-dock wt-dock-${dock}${moving ? " wt-moving" : ""}`}>
-        {!isLast && <p class="wt-tap">{t("tutorials.tour.tap")}</p>}
+        {!isLast && !card && <p class="wt-tap">{t("tutorials.tour.tap")}</p>}
         {/* (A tap on the box goes on like a tap anywhere else, except on its own controls.) */}
-        <div class={`wt-bubble${isLast ? "" : " wt-goes"}`} onClick={(e) => (e.target as Element).closest("button, a, label, input") && e.stopPropagation()}>
+        <div class={`wt-bubble${isLast ? "" : " wt-goes"}${card ? " wt-card" : ""}`} onClick={(e) => (e.target as Element).closest("button, a, label, input") && e.stopPropagation()}>
           <div class="wt-text" key={step}>
-            <div class={`wt-row${slide.kind === "handbook" || slide.kind === "anywhere" ? " wt-prose" : ""}`}>
+            {card && (slide.kind === "handbook" ? <HandbookPicture /> : <AnywherePicture />)}
+            <div class="wt-row">
               <div class="wt-lead">
                 <h2 class="wt-title">{title}</h2>
                 <p class="wt-count">{t("tutorials.tour.of", { n: step + 1, max: slides.length })}</p>
               </div>
-              {body && <p class="wt-body">{body}</p>}
-              {isCrates && (
-                <button type="button" class="wt-inventory" onClick={(e) => { e.stopPropagation(); close(dontShow); goToCrates(onShop); }}>
-                  <Fit k="tutorials.tour.inventory" />
-                </button>
-              )}
+              <p class="wt-body">{body}</p>
               {!isLast && (
                 <button type="button" class="wt-skip" onClick={(e) => { e.stopPropagation(); close(true); }}><Fit k="tutorials.tour.skip" /></button>
               )}
             </div>
-            {bars && (
-              <ul class="wt-crates">
-                {bars.map((b) => (
-                  <li key={b.goal} class="wt-crate">
-                    <span class="wt-art"><HunchessCrateArt /></span>
-                    <span class="wt-crate-text">
-                      <strong>{b.label}</strong>
-                      <span class="wt-bar"><span style={{ width: `${b.fraction * 100}%` }} /></span>
-                      <span class="wt-progress">{b.progress}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
+          {/* (A card covers the page's middle, where the line would lie over home's words: it's in the card.) */}
+          {!isLast && card && <p class="wt-tap">{t("tutorials.tour.tap")}</p>}
           {isLast && (
             <div class="wt-finish">
               <label class="wt-check" onClick={(e) => e.stopPropagation()}>

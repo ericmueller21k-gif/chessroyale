@@ -32565,13 +32565,55 @@ body.mo-on .mm-scrim {
 /* A disabled control the walkthrough highlights (PLAY waits for a mode pick) shows at its normal brightness, not the disabled dim. */
 .wt-lit:disabled,
 .wt-lit[aria-disabled="true"] { opacity: 1; }
-/* The box: one row (title and "1 of 13" on the left, the explanation beside it, Skip at the far right). It's as wide as its content
+/* The box: one row (title and "1 of 12" on the left, the explanation beside it, Skip at the far right). It's as wide as its content
    allows (520 px at most, the phone's width less 12 px a side) and no taller than the row. The "Tap anywhere" line sits outside
    the box, centered over it, in plain PLAY gold with a soft fade (no glow); under the box when that's at the top, so it's never over the
    logo and the icons (Dec 22). */
 .wt-dock { position: absolute; left: 0; right: 0; margin: 0 auto; width: min(520px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 4px; cursor: default; transition: opacity 220ms ease; }
 .wt-dock-bottom { bottom: max(16px, env(safe-area-inset-bottom)); }
 .wt-dock-top { top: max(16px, env(safe-area-inset-top)); flex-direction: column-reverse; }
+/* A card in the middle of the screen (the Handbook, Play anywhere), its picture over its words. */
+.wt-dock-middle { top: 50%; transform: translateY(-50%); width: min(340px, calc(100% - 24px)); }
+.wt-card .wt-row { margin-top: 12px; flex-wrap: wrap; gap: 6px 12px; }
+.wt-card .wt-body { flex: 1 0 100%; order: 2; }
+.wt-card .wt-tap { margin: 10px 0 0; text-align: center; color: #8a5a00; }
+.wt-card .wt-title { font-size: 18px; }
+.wt-pic { position: relative; display: block; width: 100%; height: 150px; border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, #2a3350, #141826); }
+.wt-devices { height: 132px; }
+.wt-device { position: absolute; animation: wt-float 4.8s ease-in-out infinite; }
+.wt-screen { position: absolute; inset: 0; box-sizing: border-box; border: 4px solid #0b0d13; border-radius: 8px; overflow: hidden; background: #fbf4e2; box-shadow: 0 0 0 1px #6b7596, 0 6px 14px rgba(0, 0, 0, 0.5); }
+.wt-screen::after { content: ""; position: absolute; inset: auto 0 0; height: calc(var(--sq) * 2); background: conic-gradient(#b58863 25%, #f0d9b5 0 50%, #b58863 0 75%, #f0d9b5 0) 0 0 / calc(var(--sq) * 2) calc(var(--sq) * 2); }
+.wt-screen b { position: absolute; inset: 20% 0 auto; text-align: center; font: 400 10px/1 "Archivo Black", Archivo, sans-serif; letter-spacing: -0.03em; color: #1d2230; }
+.wt-screen i { font-style: normal; color: #b07a1c; }
+.wt-screen piece { z-index: 1; width: 30px; height: 30px; left: calc(50% - 15px); top: auto; bottom: calc(var(--sq) * 0.85); transform-origin: 50% 100%; animation: wt-hop 2.4s infinite; }
+.wt-computer { --sq: 15px; left: calc(50% - 150px); top: 13px; width: 150px; height: 92px; }
+.wt-computer::before { content: ""; position: absolute; inset: 100% 38% auto; height: 11px; background: #8b93ab; }
+.wt-computer::after { content: ""; position: absolute; inset: calc(100% + 11px) 27% auto; height: 4px; border-radius: 3px; background: #aab1c6; }
+.wt-computer b { font-size: 22px; }
+.wt-tablet { --sq: 14.5px; left: calc(50% + 9px); top: 27px; width: 66px; height: 88px; }
+.wt-phone { --sq: 9px; left: calc(50% + 83px); top: 31px; width: 42px; height: 84px; }
+.wt-phone .wt-screen { border-width: 3px; border-radius: 10px; }
+.wt-phone .wt-screen::after { height: 27px; }
+.wt-phone .wt-screen::before { content: ""; position: absolute; inset: 3px 33% auto; height: 4px; border-radius: 9px; background: #0b0d13; }
+.wt-phone b { font-size: 6.2px; }
+.wt-phone piece { width: 25px; height: 25px; left: calc(50% - 12.5px); bottom: 11px; }
+.wt-tablet, .wt-tablet piece { animation-delay: 0.3s; }
+.wt-phone, .wt-phone piece { animation-delay: 0.6s; }
+@keyframes wt-float { 50% { transform: translateY(-3px); } }
+@keyframes wt-hop { 0%, 45%, 100% { transform: none; } 8% { transform: scale(1.08, 0.88); } 22% { transform: translateY(-24%); } 36% { transform: scale(1.06, 0.92); } }
+.wt-cover { position: absolute; top: 10px; bottom: 10px; left: calc(50% - 115px); width: 230px; display: flex; padding: 6px; box-sizing: border-box; border-radius: 8px; background: #8a5a24; box-shadow: inset 0 0 0 2px #c9962e, 0 8px 20px rgba(0, 0, 0, 0.5); }
+.wt-page { position: relative; flex: 1 1 0; display: grid; place-items: center; background: linear-gradient(90deg, #fbf4e2 80%, #dccfae); }
+.wt-page + .wt-page { background: linear-gradient(270deg, #fbf4e2 80%, #dccfae); }
+.wt-diagram { width: 76%; aspect-ratio: 1; display: grid; grid-template-columns: repeat(5, 1fr); box-shadow: 0 0 0 2px #5a4a30; }
+.wt-diagram i { position: relative; aspect-ratio: 1; background: #f0d9b5; }
+.wt-diagram i:nth-child(even) { background: #b9a888; }
+.wt-diagram .to::after { content: ""; position: absolute; inset: 32%; border-radius: 50%; background: #2f9e44; }
+.wt-diagram piece { width: 20%; height: 20%; left: 40%; top: 40%; }
+.wt-lines { width: 74%; display: grid; gap: 7px; }
+.wt-lines i { display: block; height: 4px; border-radius: 2px; background: #b9ab8b; }
+.wt-lines b { display: block; width: 58%; height: 8px; border-radius: 3px; background: #b07a1c; }
+.wt-lines b:not(:first-child) { margin-top: 6px; width: 44%; }
+.wt-ribbon { position: absolute; right: 4.5%; top: 0; width: 4%; height: 34%; background: #c0392b; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
 /* (A small phone: closer, so the line is clear of your level under it.) */
 @media (max-width: 374px) {
   .wt-dock-top { gap: 1px; }
@@ -32587,32 +32629,18 @@ body.mo-on .mm-scrim {
 .wt-body { flex: 1 1 0; min-width: 0; margin: 0; font-size: 14px; line-height: 1.3; }
 .wt-skip { flex: 0 0 auto; margin-left: auto; background: none; border: 0; color: inherit; opacity: 0.7; font: inherit; font-size: 13px; padding: 4px 2px; cursor: pointer; text-decoration: underline; }
 .wt-tap { align-self: center; padding: 0 2px; font-size: 14px; font-weight: 700; line-height: 1.2; color: var(--fd-gold); animation: wt-tap-pulse 2s ease-in-out infinite; }
-.wt-crates { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.wt-crate { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.wt-art { width: 40px; height: 40px; flex: 0 0 auto; display: block; }
-.wt-art svg { width: 100%; height: 100%; display: block; }
-.wt-crate-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; font-size: 13px; line-height: 1.2; }
-.wt-bar { display: block; height: 6px; border-radius: 3px; background: #e2e2e8; overflow: hidden; }
-.wt-bar > span { display: block; height: 100%; background: #f5c542; transition: width 260ms ease; }
-.wt-progress { font-size: 12px; opacity: 0.8; }
-.wt-inventory { flex: 0 0 auto; max-width: 96px; background: none; border: 0; color: inherit; opacity: 0.8; font: inherit; font-size: 12px; line-height: 1.2; text-align: right; padding: 4px 2px; cursor: pointer; text-decoration: underline; }
 .wt-finish { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 .wt-check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
 .wt-ok { flex: 0 0 auto; padding: 7px 18px; border: 0; border-radius: 10px; background: #1d2230; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
 @keyframes wt-tap-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
-/* On a phone, the centered slides' long explanation takes the full width under the title (the title row keeps Skip). */
-@media (max-width: 600px) {
-  .wt-row.wt-prose { flex-wrap: wrap; row-gap: 2px; }
-  .wt-row.wt-prose .wt-body { flex: 1 0 100%; order: 2; }
-}
 @keyframes wt-glow { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
 @keyframes wt-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .wt-spot { animation: wt-fade-in 250ms ease; }
   .wt-spot::after { animation: none; opacity: 1; }
   .wt-lit { transform: none; }
-  .wt-tap { animation: none; opacity: 1; }
-  .wt-spot.wt-glide, .wt-hole.wt-glide, .wt-track, .wt-bar > span { transition: none; }
+  .wt-tap, .wt-device, .wt-screen piece { animation: none; opacity: 1; }
+  .wt-spot.wt-glide, .wt-hole.wt-glide, .wt-track { transition: none; }
 }
 
 /* -- Typing in a match's or a lobby's chat (QuickChat.tsx TypeBar; Nov 7, CHAT_TYPED): in the quick lines' place, or in a phone tab's

@@ -106,6 +106,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
         {/* (The HunChess Handbook, near the top: Eric, Dec 1.) */}
         <Item
           tip={tip}
+          tour="handbook"
           k="menu.handbook"
           on={page === "handbook"}
           onClick={() => nav.handbook()}
