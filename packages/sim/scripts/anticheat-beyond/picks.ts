@@ -7,7 +7,7 @@
  *
  * `people <level> <people>`: 24 moves each (over 20 s left, at least three games) of some people of one rating: how much honest people of
  * one rating differ from each other in this reading, beyond luck. With `quick <slot> <slots>`, only moves made within PACE seconds with over
- * 60 s left; `read-people quick` reads them.
+ * 60 s left; `read-people quick` reads them. TAG keeps another LOW and HIGH's reading of the same people apart.
  *
  *   ANTICHEAT_MONTH=2026-08 npx tsx packages/sim/scripts/anticheat-beyond/picks.ts run <slow|fast|quick> <positions a group> | people <level> <people> | read | read-people
  */
@@ -94,7 +94,7 @@ async function run(): Promise<void> {
 const EACH = 24;
 async function people(level: number, want: number): Promise<void> {
   const by = new Map<string, [string, string, number[]][]>();
-  const tmp = tmpdir() + `/beyond-people-${level}-${slot}.zst`;
+  const tmp = tmpdir() + `/beyond-people-${level}-${slot}${process.env.TAG ?? ""}.zst`;
   for (let c = 140; c < 140 + Number(process.env.RANGES ?? 2); c++) await chunkGames(c, fileSize(), tmp, (g) => {
     const [base, inc] = g[2].split("+").map(Number) as [number, number];
     if (base < 180) return;
@@ -133,7 +133,7 @@ async function people(level: number, want: number): Promise<void> {
     }
     if (v.length === EACH) out.push({ who: fnv1a(k), v });
   }
-  writeFileSync(DIR + (only === "quick" ? `quick-${level}-${slot}.json` : `people-${level}.json`), JSON.stringify(out));
+  writeFileSync(DIR + (only === "quick" ? `quick${process.env.TAG ?? ""}-${level}-${slot}.json` : `people-${level}.json`), JSON.stringify(out));
   console.log(`${level}: ${out.length} people of ${by.size}`);
   process.exit(0);
 }
@@ -141,7 +141,7 @@ async function people(level: number, want: number): Promise<void> {
 function readPeople(): void {
   const load = (l: number) =>
     readdirSync(DIR)
-      .filter((x) => (pace === "quick" ? x.startsWith(`quick-${l}-`) : x === `people-${l}.json`))
+      .filter((x) => (pace === "quick" ? x.startsWith(`quick${process.env.TAG ?? ""}-${l}-`) : x === `people-${l}.json`))
       .flatMap((x) => JSON.parse(readFileSync(DIR + x, "utf8")) as { who: number; v: number[] }[]);
   const [lo, hi] = [load(LOW), load(HIGH)];
   const each = (g: typeof lo) => {
