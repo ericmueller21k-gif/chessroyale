@@ -7,8 +7,8 @@ The deep re-check searched every legal move in groups of at most 8: about five s
   the moves it was grouped with; in one search they are compared with each other. Measured both ways on real people's moves and the
   fair-play bank: `packages/sim/scripts/deep-one-search.ts`, `deep-real-games.ts`, `deep-one-search-real.ts`, `FAIRPLAY_DEEP_BOTH`.
 - **Kept for the room.** A position's answers are kept `deep.keepDays` (3) days in D1 (`fairplay_positions`), so the rest of its room is
-  read from them at no cost to the run's or the day's searches. Only our engine writes them. The key is the engine's build, the nodes
-  and the position with its clocks. A boss's rules aren't in it: the search plays chess over `legalMoves`, and a boss power's move isn't
+  read from them at no cost to the run's or the day's searches. Only our engine writes them. The key is the engine's build, nodes
+  and position with its clocks. A boss's rules aren't in it: the search plays chess over `legalMoves`, and a boss power's move isn't
   counted. The table names no player or match.
 - **While a deploy rolls out,** a container from before `top` answers neither the position nor the known one asked the same way, so the run
   ends and no match is blamed.
