@@ -18,6 +18,15 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+### Jan 1, 22:40Z: the tutorials are live; the town and walkthrough PR is open
+
+- **Main** 177c31790 (#2031, tutorials for everyone): live, its PR's whole run 0 failed, 0 flaky. Read main's own whole run.
+- **#2032** (head bfb7dc5e9): your pawn in the town's bar, Visit, the walkthrough's two picture cards, all in one. Merge on green, then tell Eric. Say the crates
+  step came out and the crates stay.
+- **Stranger playthrough, on a test copy as a new account:** sign-up, walkthrough, tutorials list, gift card, every menu (phone and computer), then a boss, 50 v 50 (queue and bots) and Squads
+  on a phone: all start, no errors. Ranked 1 v 1 asks for a confirmed email first (a Google sign-in has one). Not played: a tutorial, a tower floor, a game to its end,
+  games on a computer.
+
 ### Jan 1, 22:10Z: the tutorials for everyone, the town's pawn button, Visit, the walkthrough's new cards
 
 - **Main** e589a9334 (#2030: Rush as admins' 4th home card, sign-out ends at Sign in): live, whole run green.
