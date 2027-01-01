@@ -102,7 +102,7 @@ export const SCENES: readonly Scene[] = [
   { id: "crowd-play", name: "50 v 50: your pick, 13 moves in (&team=b: the other team's; &all: every piece taken; &none: none yet)", view: "crowdPlay" },
   { id: "crowd-cut", name: "50 v 50: a cut, you and three of your party's four friends through", view: "crowdCut" },
   { id: "crowd-ranked", name: "50 v 50: end page, ranked", view: "crowdRanked" },
-  { id: "crowd-limited", name: "50 v 50: end page, the daily limit for small matches reached", view: "crowdLimited" },
+  { id: "crowd-limited", name: "50 v 50: end page, the daily limit for small matches reached (&rp=0: nothing left of it)", view: "crowdLimited" },
   { id: "crowd-unranked", name: "50 v 50: end page, unranked", view: "crowdUnranked" },
   { id: "crowd-unscored", name: "50 v 50: end page, some moves couldn't be checked (pays as a solo game)", view: "crowdUnscored" },
   { id: "crowd-resigned", name: "50 v 50: end page, you resigned", view: "crowdResigned" },

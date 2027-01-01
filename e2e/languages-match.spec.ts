@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import { modeRankSettings, rankView } from "@chessroyale/core";
+import { expect, type Page } from "@playwright/test";
 import type { Area } from "../packages/app/src/i18n/areas.ts";
 import { soloFromHome } from "./helpers.ts";
 import { measureScreens, type Screen } from "./languages-guard.ts";
@@ -12,6 +13,18 @@ const scene = (id: string, name: string, ready: string, areas: readonly Area[]):
 
 /** The time left, held still: its bar shrinks by the frame, so no two pages would measure the same. */
 const heldTimer = (page: Page) => page.evaluate(() => document.getAnimations().forEach((a) => (a.effect as KeyframeEffect).target?.matches(".timer-fill") && (a.pause(), (a.currentTime = 0))));
+
+/** The page opened again by a player with a 50 v 50 rank (a guest has none, and no RP number), its points and the line under them shown. */
+const withCrowdRank = async (page: Page) => {
+  const rank = rankView({ games: 40, ladder: 1005 }, modeRankSettings("crowd"));
+  await page.route(/\/api\/me(\?|$)/, async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...((await res.json()) as object), crowdRank: { rank, games: 40, wins: 1, peak: rank } } });
+  });
+  await page.reload();
+  await expect(page.locator('.es-spot[data-show="rp"] .es-parts').first()).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator(".es-rewards")).toHaveAttribute("data-es", "done", { timeout: 20_000 });
+};
 
 /** The languages guard (languages-guard.ts) on the match's screens (Dec 23). */
 measureScreens([
@@ -30,7 +43,7 @@ measureScreens([
   scene("squads", "Squads: the end page", counted(".es-head"), ["results", "squads"]),
   scene("squads-out", "Squads: knocked out", counted(".sq-out"), ["squads"]),
   { ...scene("crowd-vote", "50 v 50: the opening vote", ".vote-screen", ["vote", "crowd"]), open: heldTimer },
-  scene("crowd-limited", "50 v 50: the end page, the small matches' daily limit reached", counted(".es-earned-rp .es-parts"), ["results", "match"]),
+  { ...scene("crowd-limited", "50 v 50: the end page, the small matches' daily limit reached", counted(".es-head"), ["results", "match"]), open: withCrowdRank },
   scene("crowd-unscored", "50 v 50: the end page, some moves not checked", counted(".es-head"), ["results", "match"]),
   scene("crowd-cut-left", "50 v 50: the end page after a cut", counted(".es-head"), ["results", "match"]),
   scene("autochess-refused", "Auto chess: people resting", ".dv-wait-row", ["autochess"]),

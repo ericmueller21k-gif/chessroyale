@@ -631,7 +631,7 @@ floor, rank points, placements, coins, games kept, the bot); `LEAVES` (leaving e
 decay, the last-20 window, the delayed queue's waits, the 8-mark lock, the quick resign, home's note, how long marks are kept);
 `CAPACITY.queue` (the queue's asks); `QUICK_CHAT`, `CHAT_MOD`; the kill switches `PAUSE_RANKED1V1`, `PAUSE_LEAVE_PENALTIES`.
 Rank Protection: `RANKED_1V1.newAccounts` (new accounts' pairing and losses), `RANK_PROTECTION` and `PAUSE_POINTS_BACK` (points back).
-The mode ranks: `MODE_RANKS` (each mode's numbers), `MODE_RANKS_LIVE` (recorded for players; on for both since Dec 5), the
+The mode ranks: `MODE_RANKS` (each mode's numbers), `SMALL_CROWD` (small 50 v 50s' daily limit), `MODE_RANKS_LIVE` (recorded for players; on for both since Dec 5), the
 kill switch `PAUSE_MODE_RANKS`; their leave lockouts are `LEAVES`' numbers.
 
 ## Tests and tools
