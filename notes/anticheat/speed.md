@@ -37,4 +37,6 @@ Simulated, all 12 banked games, each kind of player both ways, 5 matches each. A
 - Engine users, of 1,000 a kind: full engine 795 to 860; another engine's top move 977 to 980; hard positions only 240 to 318; in place of their own mistakes 176 to 206; the first three choices mixed 99 to 111; on 20 to 40% of moves 21 to 24 (1900) and 7 to 9 (1500).
 - Real people so far: 25 people, evidence moved by -0.1 a match (-1.3 to +1.1), but only 7 of them rated 2200 or higher.
 
-**So:** the shared answers go in first, alone, with five searches a position. One search waits for a test on 103 real people of 2250 to 2720.
+One search waits for a test on 103 real people of 2250 to 2720.
+
+**Sharing answers between players isn't free either (corrected 02:38Z).** A position's five searches are split by the move the player chose, so two players with different moves are read by different searches. On 218 picks, another split changed "the best" on 18.3%, "in the first 3" on 7.3%, "near the best" on 12.8%. Two ways on: share only where the split is the same (no verdict changes, smaller saving, not measured), or one fixed split for each position (full saving; taken only if it flags no more honest players than today).
