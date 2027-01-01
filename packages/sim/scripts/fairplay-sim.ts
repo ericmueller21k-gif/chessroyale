@@ -570,7 +570,7 @@ function irls(data: { x: number[]; y: number }[]): number[] {
   return w.map((x) => Math.round(x * 100) / 100);
 }
 /** The honest-chance models (core/fairplay.ts, honestChance), fitted on honest players' counted moves. */
-function fitModels() {
+function fitModels(how: "groups" | "one" | null = null) {
   type D = { x: number[]; y: number }[];
   const withCrowd = { judge: [] as D, deep: [] as D, deep3: [] as D };
   const hardest = { judge: [] as D, deep: [] as D, deep3: [] as D };
@@ -581,13 +581,16 @@ function fitModels() {
         if (skipReason(m) !== null) continue;
         const d = (sub.kind.elo - 1500) / 400;
         const pos = byFen.get(m.fen)!;
-        const top3 = [...new Set([pos.cheat[0]!, ...pos.cheat.slice(1), ...(pos as Pos).top])].slice(0, 3);
+        // (By a real reading of the position, FAIRPLAY_DEEP_BOTH: its own best and first 3, as moveEvidence asks for the crowd's share of them.)
+        const got = how && read(m, how);
+        if (how && !got) continue;
+        const top3 = got ? got.top! : [...new Set([pos.cheat[0]!, ...pos.cheat.slice(1), ...(pos as Pos).top])].slice(0, 3);
         for (const which of ["judge", "deep", "deep3"] as const) {
-          const y = which === "deep" ? (m.move === pos.cheat[0] ? 1 : 0) : which === "deep3" ? (top3.includes(m.move) ? 1 : 0) : m.loss <= FAIRPLAY.signals.foundLoss ? 1 : 0;
+          const y = which === "deep" ? (m.move === top3[0] ? 1 : 0) : which === "deep3" ? (top3.includes(m.move) ? 1 : 0) : m.loss <= FAIRPLAY.signals.foundLoss ? 1 : 0;
           solo[which].push({ x: [1, d], y });
           if (m.crowd < FAIRPLAY.signals.minCrowd) continue;
           const found =
-            which === "deep" ? (m.picks?.[pos.cheat[0]!] ?? 0) : which === "deep3" ? top3.reduce((t, x) => t + (m.picks?.[x] ?? 0), 0) : m.crowdFound;
+            which === "deep" ? (m.picks?.[top3[0]!] ?? 0) : which === "deep3" ? top3.reduce((t, x) => t + (m.picks?.[x] ?? 0), 0) : m.crowdFound;
           const c = (found + 0.5) / (m.crowd + 1);
           const lc = Math.log(c / (1 - c));
           withCrowd[which].push({ x: [lc, d * lc, 1, d], y });
@@ -629,13 +632,22 @@ for (const extra of (process.env.FAIRPLAY_SETS ?? "").split(";").filter(Boolean)
 
 if (both.size) {
   const all = [...honest, ...maiaHonest, ...honestFew, ...cheaters, ...cheatersSame, ...cheatersFew];
-  const read2 = (w: "groups" | "one") => {
+  const read2 = (w: "groups" | "one", st: Settings = base) => {
     way = w;
-    evaluate(all, base);
+    evaluate(all, st);
     return all.map((x) => ({ levels: [...x.levels], sums: x.summaries.map((m) => ({ score: m.score, evidence: m.evidence, checked: m.deepChecked, match: m.deepMatch })) }));
   };
   const a = read2("groups");
-  const b = read2("one");
+  // FAIRPLAY_DEEP_REFIT=1: the one search with the honest models moved by what a fit on it differs from a fit on the groups.
+  let st = base;
+  if (process.env.FAIRPLAY_DEEP_REFIT) {
+    const [f, g] = [fitModels("groups"), fitModels("one")];
+    const moved = (k: "findDeep" | "findDeep3" | "soloDeep" | "soloDeep3") => FAIRPLAY.signals[k].map((v, i) => Math.round((v + g[k][i]! - f[k][i]!) * 100) / 100);
+    const used = { findDeep: moved("findDeep"), findDeep3: moved("findDeep3"), soloDeep: moved("soloDeep"), soloDeep3: moved("soloDeep3") };
+    st = { ...base, signals: { ...base.signals, ...used } };
+    console.log(`refit: ${JSON.stringify(used)}; on the groups ${JSON.stringify(f)}; on the one ${JSON.stringify(g)}`);
+  }
+  const b = read2("one", st);
   const unread = all.reduce((t, x) => t + x.movesByMatch.flat().filter((m) => skipReason(m) === null && !both.has(m.fen)).length, 0);
   console.log(`${both.size} positions; ${all.length} players of ${MATCHES} matches; ${unread} counted moves with no search`);
   console.log("kind | players | at review or more, in the pool's place: groups, one (only groups / only one) | matches read deep: moves near the best, groups, one | score moved: middle, 99th, most | evidence moved: mean, 99th");
@@ -650,6 +662,23 @@ if (both.size) {
     const near = (k: 0 | 1) => (100 * pairs.reduce((t, x) => t + x[k].match, 0)) / Math.max(1, pairs.reduce((t, x) => t + x[k].checked, 0));
     console.log(`${kind.name} | ${ix.length} | ${A.length}, ${B.length} (${A.filter((i) => !B.includes(i)).length} / ${B.filter((i) => !A.includes(i)).length}) | ${pairs.length}: ${near(0).toFixed(1)}%, ${near(1).toFixed(1)}% | ${quant(ds, 0.5).toFixed(2)}, ${quant(ds, 0.99).toFixed(2)}, ${Math.max(0, ...ds).toFixed(2)} | ${(de.reduce((t, x) => t + x, 0) / Math.max(1, de.length)).toFixed(2)}, ${quant(de.map(Math.abs), 0.99).toFixed(2)}`);
   }
+  // (A game's positions are shared by every player who met it, so the games are what's independent: the shift in each.)
+  console.log("honest players of 2400 or more, by game: matches | evidence moved, mean | matches scoring a review by itself: groups, one");
+  const gameOf = new Map(games.flatMap((g, n) => g.map((p) => [p.fen, n] as const)));
+  const shift = new Map<number, { e: number[]; a: number; b: number }>();
+  all.forEach((x, i) => {
+    if (!x.kind.name.startsWith("Honest") || x.kind.elo < 2400) return;
+    a[i]!.sums.forEach((y, m) => {
+      const z = b[i]!.sums[m]!;
+      if (!y.checked || !z.checked) return;
+      const n = gameOf.get(x.movesByMatch[m]!.filter((v) => both.has(v.fen)).at(-1)!.fen) ?? -1;
+      const g = shift.get(n) ?? shift.set(n, { e: [], a: 0, b: 0 }).get(n)!;
+      g.e.push(z.evidence - y.evidence);
+      g.a += Number(y.score >= FAIRPLAY.levels.reviewOne);
+      g.b += Number(z.score >= FAIRPLAY.levels.reviewOne);
+    });
+  });
+  for (const [n, g] of [...shift].sort((x, y) => x[0] - y[0])) console.log(`game ${n} | ${g.e.length} | ${(g.e.reduce((t, x) => t + x, 0) / g.e.length).toFixed(2)} | ${g.a}, ${g.b}`);
   const picks = all.flatMap((x) => x.movesByMatch.flat()).filter((m) => skipReason(m) === null && both.has(m.fen)).map((m) => [read(m, "groups")!, read(m, "one")!] as const);
   const differ = (f: (d: NonNullable<FairMove["deep"]>) => boolean) => `${((100 * picks.filter(([x, y]) => f(x) !== f(y)).length) / picks.length).toFixed(2)}%`;
   console.log(`picks read differently: the best ${differ((d) => d.rank === 1)}, among the first 3 ${differ((d) => d.rank <= 3)}, near the best ${differ((d) => nearBest(d))}; of ${picks.length}`);

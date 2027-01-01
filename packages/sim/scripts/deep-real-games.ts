@@ -32,7 +32,9 @@ export interface RealPick {
   other: string[];
   otherLoss: number[];
 }
-const BANDS = [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2350];
+/** The ratings each band starts at. DEEP_REAL_BANDS='2250,2400' takes others, and people the usual run never takes. */
+const OTHER = process.env.DEEP_REAL_BANDS;
+const BANDS = OTHER ? OTHER.split(",").map(Number) : [1000, 1200, 1400, 1600, 1800, 2000, 2200, 2350];
 const PER_GAME = 14;
 interface Game {
   p: number;
@@ -62,7 +64,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     for (const [who, elo, white] of [[w, we, true], [b, be, false]] as const) {
       const band = BANDS.filter((x) => elo >= x).at(-1);
       const key = createHash("sha256").update(who).digest("hex").slice(0, 12);
-      if (band === undefined || got.get(band)!.length >= each || seen.has(key) || parseInt(key.slice(0, 4), 16) % 8) continue;
+      if (band === undefined || got.get(band)!.length >= each || seen.has(key) || (parseInt(key.slice(0, 4), 16) % 8 === 0) === !!OTHER) continue;
       const sans = line.replace(/\{[^}]*\}/g, "").split(/\s+/).filter((x) => x && !/^\d+\./.test(x) && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(x)).map((x) => x.replace(/[?!]+$/, ""));
       if (sans.length < 50) continue;
       seen.add(key);

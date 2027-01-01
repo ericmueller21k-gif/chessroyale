@@ -8,7 +8,7 @@
  *
  * With a file of picks (deep-real-games.ts), those positions instead of the bank's: the picks made there are the ones searched again. Every
  * third position is also read twice more, to weigh the two ways by: the groups split around another pick (`again`: how far today's own
- * answer moves with the pick it's asked for), and one search at 5M nodes (`referee`).
+ * answer moves with the pick it's asked for), and one search at 5M nodes (`referee`); DEEP_BOTH_ONLY=1 leaves those out.
  *
  * About 20 s a position. A pick outside the 8 is searched again only where the groups put it within `NEAR` points of the best (and one move
  * further off a position, to check that): beyond that its loss is the groups'.
@@ -73,7 +73,7 @@ for (let i = worker; i < counted.length; i += workers) {
   const again = p.picks ? left.filter((x) => p.picks!.includes(x.move)) : [...near, ...left.slice(near.length, near.length + 1)];
   for (const x of again) more.push({ move: x.move, two: await search(p.fen, { moves: [x.move, ...first] }) });
   const row: BothWays = { fen: p.fen, groups, searches: split.length, top, more };
-  if (p.picks && i % 3 === 0) {
+  if (p.picks && i % 3 === 0 && !process.env.DEEP_BOTH_ONLY) {
     row.again = [];
     for (const g of moveGroups(legal, [...legal].reverse().find((m) => !split[0]!.includes(m)) ?? p.played)) row.again.push(...(await search(p.fen, { moves: g })));
     row.referee = await search(p.fen, { top: 8, nodes: 5_000_000 });
