@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 10:57Z. The exam is ready** (claude/case-exam 72518a525, body notes/pr-body-case-exam.md; its helper stopped): after claude/case-people's PR, full lane with an independent review. Use 72518a52 or later. Results on choose: `exam-only/results-jan1.zip` (not for the readers' builders). After the stamp.
+
 - **Jan 1, 10:53Z. The proof's second report** (claude/anticheat-v1-proof): the way out works in even games (wrongly moved 1500s out after 7 and 10 pool games by the server alone); against a cheater who wins fast too few moves count, so he stays until a person looks after 20. Asked for a run with residents as opponents. Coins give nothing away. **Bug found and fixed on its branch:** a locked Cup winner held up every honest winner's prize for 72 hours (`eventDeepCheck`). Its PR goes in after the second reading's.
 
 - **Jan 1, 10:50Z. #2021 merged** (a22896dcc; 202 passed, 0/0): the tutorial without the fake rook move. Main's whole run on a71dc203c (the two-game rule): 5,209 passed, 0 failed, 1 retry, bench.spec:26 phone. Its cause: the bench kept the game 1.2 s after the last move even when that move's line delay wasn't in. Fixed and proved with a slow answer (`notes/patches/bench-last-delay.patch`, 6 of 6): goes on my branch once #2020 is merged. The climb (4 clashes with main now) waits for the second reading, whose numbers it shows.
