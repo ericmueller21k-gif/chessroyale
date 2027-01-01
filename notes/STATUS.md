@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 08:13Z.** **Two-game rule: review said NOT YET** (reports/reviews/2027-01-01-two-game-rule.md on review/duel-pool-rules). Calls: the rule never counts toward the LOCK; device scores compared whole (ties too); a waiting game breaks the row; results before a release count for the lift only; small ones. Author fixes, then joins 775a08e5f and cedb44c9b; same reviewer checks.
+  - **Squads (J7, claude/anticheat-squads 94f8bcb70):** "14 of 92" left out the deep check: with a stand-in, 9 reviews open, 4 still over, 7 of the 9 rated 2200+. Call: a Squads review opens only while the reading is above 0, built ON in the same PR (1 of the 9 would open). Then a fresh reviewer.
+  - **To ask Eric when Squads is ready (his Nov 11 rule):** five Squads matches averaging 3,000 go straight to the pool; it would catch 1 of 92 unmarked people (2391, averaged 3,021). Ask: only if the new reading doesn't lean honest?
+
 - **Jan 1, 08:05Z.** **#2017** not engines (6b7df7acf, full-e2e) open. J4's unseen half PASSED the two-game rule (0 of 145); J4 archived. J1's six follow-ups (775a08e5f) go in WITH the two-game rule: its helper merges them and #2016 into claude/anticheat-duel, then one whole run. Clashes: duel x #2017 in account-data.ts, fairplay-schema.ts (keep both). Final table sent to Eric.
 
 - **Jan 1, 07:54Z.** THE TWO-GAME RULE IS BUILT (claude/anticheat-duel df48284f0; numbers at the end of notes/anticheat/duel.md). Under review, and J4's unseen half is being run on it. **#2016** Weekly Cup open (cedb44c9b, full-e2e). Main's whole run on de5ce48e4: green.
