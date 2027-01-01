@@ -1,0 +1,452 @@
+diff --git a/packages/app/src/components/FrontMenu.tsx b/packages/app/src/components/FrontMenu.tsx
+index 1f2985f6c..59cff4f43 100644
+--- a/packages/app/src/components/FrontMenu.tsx
++++ b/packages/app/src/components/FrontMenu.tsx
+@@ -106,6 +106,7 @@ export function SideMenu({ page, nav, game = false }: { page?: FrontPage; nav: F
+         {/* (The HunChess Handbook, near the top: Eric, Dec 1.) */}
+         <Item
+           tip={tip}
++          tour="handbook"
+           k="menu.handbook"
+           on={page === "handbook"}
+           onClick={() => nav.handbook()}
+diff --git a/packages/app/src/components/Walkthrough.tsx b/packages/app/src/components/Walkthrough.tsx
+index 60193609f..ec300d3d1 100644
+--- a/packages/app/src/components/Walkthrough.tsx
++++ b/packages/app/src/components/Walkthrough.tsx
+@@ -1,22 +1,19 @@
+ import { Fit } from "./Fit.tsx";
+ import { t } from "../i18n/index.ts";
+ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+-import { HunchessCrateArt } from "./Items.tsx";
++import { AnywherePicture, HandbookPicture, loadWalkPictures } from "./WalkPictures.tsx";
+ import { Dim, boxOf, holeOf, type SpotBox } from "./SpotLight.tsx";
+-import { levelOf } from "@chessroyale/core";
+ import {
+-  TUTORIAL_ANYWHERE_SLIDE,
+-  tutorialCrateRows,
+-  TUTORIAL_HANDBOOK_SLIDE,
++  anywhereWords,
++  handbookWords,
+   TUTORIAL_SEEN_KEY,
+   shouldSaveSeen,
+   shouldShowTutorial,
+-  slideSpotId,
++  slideSpotIds,
+   tourRequested,
+   tutorialSlides,
+   type TutorialSlide,
+ } from "../tutorial.ts";
+-import { account } from "../account.ts";
+ 
+ /**
+  * The first-time walkthrough over the home screen. A slide's spots (every visible `data-tour` element for it: a computer has
+@@ -24,7 +21,7 @@ import { account } from "../account.ts";
+  * radius (a mask over the dim, so no page colour shows round it and the dim never covers a spot). A soft gold glow starts at each
+  * element's edge and pulses; each element is lifted slightly (scaled from its centre). The highlights glide to the next slide's
+  * spots; the bubble is docked at the bottom of the screen while the spots' centre is in the top half, and at the top once it is
+- * past halfway, fading when it moves. A slide with no spot (the Handbook, Play anywhere) dims the whole screen. Tap anywhere to go on,
++ * past halfway, fading when it moves. The Handbook and Play anywhere are cards in the middle of the screen, each with its picture. Tap anywhere to go on,
+  * except on the last slide: there only the OK button finishes it, with "Don't show me this again" under it, ticked from the start
+  * (OK saves the flag; unticked, it closes for now). Skip (on the other slides) saves it too, and Escape follows the box (Dec 3, the
+  * first-hour review: OK and Skip close it for good; Settings' "Show the walkthrough again" brings it back). `?tour=1` opens it from
+@@ -38,6 +35,9 @@ export const WALKTHROUGH_REPLAY_EVENT = "hunchess:walkthrough";
+ const DOCK_MOVE_MS = 180;
+ const GLIDE_MS = 250;
+ 
++/** Where the box is: at the screen's foot or head, clear of what's lit, or a card in the middle. */
++type Dock = "top" | "bottom" | "middle";
++
+ function readSeen(): string | null {
+   try {
+     return localStorage.getItem(TUTORIAL_SEEN_KEY);
+@@ -104,12 +104,14 @@ function reducedMotion(): boolean {
+ 
+ /** The elements a slide lights up: every one on screen with its `data-tour` id (a computer has some twice). */
+ function spotElements(slide: TutorialSlide): HTMLElement[] {
+-  const id = slideSpotId(slide);
+-  if (!id) return [];
+-  return [...document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)].filter((el) => {
+-    const r = el.getBoundingClientRect();
+-    return r.width > 0 && r.height > 0;
+-  });
++  for (const id of slideSpotIds(slide)) {
++    const els = [...document.querySelectorAll<HTMLElement>(`[data-tour="${id}"]`)].filter((el) => {
++      const r = el.getBoundingClientRect();
++      return r.width > 0 && r.height > 0;
++    });
++    if (els.length) return els;
++  }
++  return [];
+ }
+ 
+ /** How much a lit spot grows: a little more for the small top-bar icons. */
+@@ -117,16 +119,11 @@ function litScale(el: HTMLElement): number {
+   return el.classList.contains("fd-icon-btn") || el.closest(".fd-top") ? 1.12 : 1.05;
+ }
+ 
+-/** Opens the shop on its Crates tab (its page's own step in the history: App.tsx, front-steps.ts). */
+-function goToCrates(onShop: (tab?: "crates") => void): void {
+-  onShop("crates");
+-}
+-
+ /**
+  * `onOpenChange`: told whenever it opens or closes (home holds its pop-ups while it's open). `held`: one of home's pop-ups is already up
+  * (one you tapped open); it stays open but unseen, and shows once that closes, so it's never over one (Dec 9).
+  */
+-export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (tab?: "crates") => void; onOpenChange?: (open: boolean) => void; held?: boolean }) {
++export function Walkthrough({ onOpenChange, held = false }: { onOpenChange?: (open: boolean) => void; held?: boolean }) {
+   const [due, setDue] = useState<boolean>(() => {
+     const on = walkthroughDue();
+     takeReplay();
+@@ -137,7 +134,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+   const [dontShow, setDontShow] = useState(true);
+   const [spots, setSpots] = useState<SpotBox[]>([]);
+   const [gliding, setGliding] = useState(false);
+-  const [dock, setDock] = useState<"top" | "bottom">("bottom");
++  const [dock, setDock] = useState<Dock>("bottom");
+   const [moving, setMoving] = useState(false);
+   const targets = useRef<HTMLElement[]>([]);
+   const root = useRef<HTMLDivElement>(null);
+@@ -147,6 +144,8 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+   const reduce = reducedMotion();
+ 
+   useLayoutEffect(() => onOpenChange?.(due), [due]);
++  // (The last cards' pictures, fetched while the first slides are read.)
++  useEffect(() => void (due && loadWalkPictures()), [due]);
+ 
+   useEffect(() => {
+     const again = () => {
+@@ -204,7 +203,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+   // only when it has to move.
+   const top = spots.length ? Math.min(...spots.map((s) => s.top)) : 0;
+   const bottom = spots.length ? Math.max(...spots.map((s) => s.top + s.height)) : 0;
+-  const wantDock: "top" | "bottom" = spots.length && (top + bottom) / 2 >= (root.current?.offsetHeight ?? innerHeight) / 2 ? "top" : "bottom";
++  const wantDock: Dock = slide && slide.kind !== "spot" ? "middle" : spots.length && (top + bottom) / 2 >= (root.current?.offsetHeight ?? innerHeight) / 2 ? "top" : "bottom";
+   useEffect(() => {
+     if (wantDock === dock) {
+       setMoving(false);
+@@ -218,7 +217,7 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+     return () => clearTimeout(t);
+   }, [wantDock, dock]);
+ 
+-  /** Closes it. It's saved as seen when the box is ticked, as it starts (the last slide's OK, Escape, Go to your inventory), and by Skip. */
++  /** Closes it. It's saved as seen when the box is ticked, as it starts (the last slide's OK, Escape), and by Skip. */
+   const close = (dontShowAgain: boolean) => {
+     if (shouldSaveSeen(dontShowAgain)) saveSeen();
+     setDue(false);
+@@ -241,18 +240,11 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+ 
+   if (!open || !slide) return null;
+ 
+-  const title =
+-    slide.kind === "spot" ? slide.spot.title
+-    : slide.kind === "handbook" ? TUTORIAL_HANDBOOK_SLIDE.title
+-    : slide.kind === "anywhere" ? TUTORIAL_ANYWHERE_SLIDE.title
+-    : t("tutorials.tour.crates");
+-  const body =
+-    slide.kind === "spot" ? slide.spot.body
+-    : slide.kind === "handbook" ? TUTORIAL_HANDBOOK_SLIDE.body
+-    : slide.kind === "anywhere" ? TUTORIAL_ANYWHERE_SLIDE.body
+-    : null;
+-  const isCrates = slide.kind === "crates";
+-  const bars = isCrates ? tutorialCrateRows(levelOf(account().profile?.xp ?? 0), account().profile?.locker?.welcome?.games ?? 0, !!account().profile?.user.signedIn) : null;
++  const { title, body } =
++    slide.kind === "spot" ? slide.spot
++    : slide.kind === "handbook" ? handbookWords(spotElements(slide)[0]?.dataset.tour === "handbook" ? "menu" : "settings")
++    : anywhereWords();
++  const card = slide.kind !== "spot";
+   const holes = spots.map(holeOf);
+   const spotClass = (s: SpotBox) => ["wt-spot", s.scale !== 1 ? "wt-spot-lit" : "", gliding ? "wt-glide" : ""].join(" ").trim();
+ 
+@@ -279,37 +271,19 @@ export function Walkthrough({ onShop, onOpenChange, held = false }: { onShop: (t
+       <div class={`wt-dock wt-dock-${dock}${moving ? " wt-moving" : ""}`}>
+         {!isLast && <p class="wt-tap">{t("tutorials.tour.tap")}</p>}
+         {/* (A tap on the box goes on like a tap anywhere else, except on its own controls.) */}
+-        <div class={`wt-bubble${isLast ? "" : " wt-goes"}`} onClick={(e) => (e.target as Element).closest("button, a, label, input") && e.stopPropagation()}>
++        <div class={`wt-bubble${isLast ? "" : " wt-goes"}${card ? " wt-card" : ""}`} onClick={(e) => (e.target as Element).closest("button, a, label, input") && e.stopPropagation()}>
+           <div class="wt-text" key={step}>
+-            <div class={`wt-row${slide.kind === "handbook" || slide.kind === "anywhere" ? " wt-prose" : ""}`}>
++            {card && (slide.kind === "handbook" ? <HandbookPicture /> : <AnywherePicture />)}
++            <div class="wt-row">
+               <div class="wt-lead">
+                 <h2 class="wt-title">{title}</h2>
+                 <p class="wt-count">{t("tutorials.tour.of", { n: step + 1, max: slides.length })}</p>
+               </div>
+-              {body && <p class="wt-body">{body}</p>}
+-              {isCrates && (
+-                <button type="button" class="wt-inventory" onClick={(e) => { e.stopPropagation(); close(dontShow); goToCrates(onShop); }}>
+-                  <Fit k="tutorials.tour.inventory" />
+-                </button>
+-              )}
++              <p class="wt-body">{body}</p>
+               {!isLast && (
+                 <button type="button" class="wt-skip" onClick={(e) => { e.stopPropagation(); close(true); }}><Fit k="tutorials.tour.skip" /></button>
+               )}
+             </div>
+-            {bars && (
+-              <ul class="wt-crates">
+-                {bars.map((b) => (
+-                  <li key={b.goal} class="wt-crate">
+-                    <span class="wt-art"><HunchessCrateArt /></span>
+-                    <span class="wt-crate-text">
+-                      <strong>{b.label}</strong>
+-                      <span class="wt-bar"><span style={{ width: `${b.fraction * 100}%` }} /></span>
+-                      <span class="wt-progress">{b.progress}</span>
+-                    </span>
+-                  </li>
+-                ))}
+-              </ul>
+-            )}
+           </div>
+           {isLast && (
+             <div class="wt-finish">
+diff --git a/packages/app/src/i18n/tutorials/de.json b/packages/app/src/i18n/tutorials/de.json
+index b32f7d57b..b3bed34eb 100644
+--- a/packages/app/src/i18n/tutorials/de.json
++++ b/packages/app/src/i18n/tutorials/de.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Optionen",
+   "tutorials.tour.settingsAbout": "Hier findest du Ton, Anmeldung und Hilfe.",
+   "tutorials.tour.handbook": "HunChess-Handbuch",
+-  "tutorials.tour.handbookAbout": "Alle Regeln an einem Ort. Du findest es jederzeit in den Optionen.",
++  "tutorials.tour.handbookAbout": "Schlag jede Regel nach, wann du willst, in den Optionen.",
++  "tutorials.tour.handbookMenu": "Schlag jede Regel nach, wann du willst, im Menü.",
+   "tutorials.tour.anywhere": "Spiel überall",
+-  "tutorials.tour.anywhereAbout": "HunChess läuft direkt auf der Website, am Computer und am Handy, ganz ohne Download. Du kannst es auch zu deinem Startbildschirm hinzufügen.",
+-  "tutorials.tour.games": "{n} {n|Partie|Partien}",
++  "tutorials.tour.anywhereAbout": "HunChess läuft direkt im Browser, am Handy und am Computer.",
+   "tutorials.tour.of": "{n} von {max}",
+-  "tutorials.tour.crates": "Deine Welcome Crates",
+   "tutorials.tour.label": "Einführung für Neue",
+   "tutorials.tour.tap": "Zum Fortfahren tippen",
+-  "tutorials.tour.inventory": "Zu deinem Inventar",
+   "tutorials.tour.skip": "Überspringen",
+   "tutorials.tour.dontShow": "Nicht mehr anzeigen",
+   "tutorials.goBack": "Zurück"
+diff --git a/packages/app/src/i18n/tutorials/en.json b/packages/app/src/i18n/tutorials/en.json
+index 60b359a00..848e13ed4 100644
+--- a/packages/app/src/i18n/tutorials/en.json
++++ b/packages/app/src/i18n/tutorials/en.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Settings",
+   "tutorials.tour.settingsAbout": "Sound, sign-in and help live here.",
+   "tutorials.tour.handbook": "HunChess Handbook",
+-  "tutorials.tour.handbookAbout": "The rules, in one place. Open it any time from Settings.",
++  "tutorials.tour.handbookAbout": "Look up any rule, any time, from Settings.",
++  "tutorials.tour.handbookMenu": "Look up any rule, any time, from the menu.",
+   "tutorials.tour.anywhere": "Play anywhere",
+-  "tutorials.tour.anywhereAbout": "HunChess runs right from the website, on both computer and phone. No download needed. You can also add it to your home screen.",
+-  "tutorials.tour.games": "{n} {n|game|games}",
++  "tutorials.tour.anywhereAbout": "HunChess plays right in your browser, on your phone or your computer.",
+   "tutorials.tour.of": "{n} of {max}",
+-  "tutorials.tour.crates": "Your welcome crates",
+   "tutorials.tour.label": "Welcome walkthrough",
+   "tutorials.tour.tap": "Tap anywhere to continue",
+-  "tutorials.tour.inventory": "Go to your inventory",
+   "tutorials.tour.skip": "Skip",
+   "tutorials.tour.dontShow": "Don't show me this again",
+   "tutorials.goBack": "Go back"
+diff --git a/packages/app/src/i18n/tutorials/es.json b/packages/app/src/i18n/tutorials/es.json
+index 50ce77d78..f4cbc2d40 100644
+--- a/packages/app/src/i18n/tutorials/es.json
++++ b/packages/app/src/i18n/tutorials/es.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Ajustes",
+   "tutorials.tour.settingsAbout": "Audio, tu cuenta y ayuda.",
+   "tutorials.tour.handbook": "Manual HunChess",
+-  "tutorials.tour.handbookAbout": "Las reglas en un solo lugar. Ábrelo cuando quieras desde Ajustes.",
++  "tutorials.tour.handbookAbout": "Consulta cualquier regla cuando quieras desde Ajustes.",
++  "tutorials.tour.handbookMenu": "Consulta cualquier regla cuando quieras desde el menú.",
+   "tutorials.tour.anywhere": "Juega donde quieras",
+-  "tutorials.tour.anywhereAbout": "HunChess funciona en la web, en PC y en teléfono, sin descargar nada. También puedes añadirlo a tu pantalla de inicio.",
+-  "tutorials.tour.games": "{n} {n|partida|partidas}",
++  "tutorials.tour.anywhereAbout": "HunChess se juega en el navegador, en tu teléfono o en tu PC.",
+   "tutorials.tour.of": "{n} de {max}",
+-  "tutorials.tour.crates": "Tus cajas de bienvenida",
+   "tutorials.tour.label": "Visita de bienvenida",
+   "tutorials.tour.tap": "Toca para continuar",
+-  "tutorials.tour.inventory": "Ir a tu inventario",
+   "tutorials.tour.skip": "Saltar",
+   "tutorials.tour.dontShow": "No volver a mostrar",
+   "tutorials.goBack": "Volver"
+diff --git a/packages/app/src/i18n/tutorials/fr.json b/packages/app/src/i18n/tutorials/fr.json
+index becf92b3b..2cb206d95 100644
+--- a/packages/app/src/i18n/tutorials/fr.json
++++ b/packages/app/src/i18n/tutorials/fr.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Options",
+   "tutorials.tour.settingsAbout": "Le son, la connexion et l'aide.",
+   "tutorials.tour.handbook": "Manuel HunChess",
+-  "tutorials.tour.handbookAbout": "Les règles, réunies. Ouvrez-le quand vous voulez depuis les Options.",
++  "tutorials.tour.handbookAbout": "Consultez chaque règle quand vous voulez depuis les Options.",
++  "tutorials.tour.handbookMenu": "Consultez chaque règle quand vous voulez depuis le menu.",
+   "tutorials.tour.anywhere": "Jouez partout",
+-  "tutorials.tour.anywhereAbout": "HunChess marche directement sur le site, sur ordinateur et téléphone, sans téléchargement. Vous pouvez aussi l'ajouter à votre écran d'accueil.",
+-  "tutorials.tour.games": "{n} {n|partie|parties}",
++  "tutorials.tour.anywhereAbout": "HunChess se joue dans votre navigateur, sur téléphone ou sur ordinateur.",
+   "tutorials.tour.of": "{n} sur {max}",
+-  "tutorials.tour.crates": "Vos caisses d'accueil",
+   "tutorials.tour.label": "Visite d'accueil",
+   "tutorials.tour.tap": "Touchez pour continuer",
+-  "tutorials.tour.inventory": "Voir votre inventaire",
+   "tutorials.tour.skip": "Passer",
+   "tutorials.tour.dontShow": "Ne plus afficher",
+   "tutorials.goBack": "Retour"
+diff --git a/packages/app/src/i18n/tutorials/pt-BR.json b/packages/app/src/i18n/tutorials/pt-BR.json
+index eb5f48cc2..cce49b0b1 100644
+--- a/packages/app/src/i18n/tutorials/pt-BR.json
++++ b/packages/app/src/i18n/tutorials/pt-BR.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Ajustes",
+   "tutorials.tour.settingsAbout": "Som, conta e ajuda ficam aqui.",
+   "tutorials.tour.handbook": "Manual HunChess",
+-  "tutorials.tour.handbookAbout": "As regras em um só lugar. Abra quando quiser nos Ajustes.",
++  "tutorials.tour.handbookAbout": "Consulte qualquer regra quando quiser nos Ajustes.",
++  "tutorials.tour.handbookMenu": "Consulte qualquer regra quando quiser no menu.",
+   "tutorials.tour.anywhere": "Jogue onde quiser",
+-  "tutorials.tour.anywhereAbout": "O HunChess roda direto no site, no computador e no celular. Não precisa baixar nada. Você também pode colocá-lo na sua tela de início.",
+-  "tutorials.tour.games": "{n} {n|partida|partidas}",
++  "tutorials.tour.anywhereAbout": "O HunChess roda no navegador, no seu celular ou no seu computador.",
+   "tutorials.tour.of": "{n} de {max}",
+-  "tutorials.tour.crates": "Suas caixas de boas-vindas",
+   "tutorials.tour.label": "Apresentação do jogo",
+   "tutorials.tour.tap": "Toque em qualquer lugar para seguir",
+-  "tutorials.tour.inventory": "Ir ao seu inventário",
+   "tutorials.tour.skip": "Pular",
+   "tutorials.tour.dontShow": "Não mostrar isto de novo",
+   "tutorials.goBack": "Voltar"
+diff --git a/packages/app/src/i18n/tutorials/ru.json b/packages/app/src/i18n/tutorials/ru.json
+index 77747e824..9913ac958 100644
+--- a/packages/app/src/i18n/tutorials/ru.json
++++ b/packages/app/src/i18n/tutorials/ru.json
+@@ -52,15 +52,13 @@
+   "tutorials.tour.settings": "Настройки",
+   "tutorials.tour.settingsAbout": "Здесь звук, вход и помощь.",
+   "tutorials.tour.handbook": "Справка HunChess",
+-  "tutorials.tour.handbookAbout": "Правила в одном месте. Открыть можно в любой момент из Настроек.",
++  "tutorials.tour.handbookAbout": "Любое правило можно посмотреть в любой момент в Настройках.",
++  "tutorials.tour.handbookMenu": "Любое правило можно посмотреть в любой момент в меню.",
+   "tutorials.tour.anywhere": "Играй где угодно",
+-  "tutorials.tour.anywhereAbout": "HunChess работает прямо на сайте, на компьютере и телефоне. Скачивать ничего не нужно. Ещё игру можно добавить на главный экран.",
+-  "tutorials.tour.games": "{n} {n|партия|партии|партий}",
++  "tutorials.tour.anywhereAbout": "HunChess работает прямо в браузере, на телефоне и на компьютере.",
+   "tutorials.tour.of": "{n} из {max}",
+-  "tutorials.tour.crates": "Твои первые кейсы",
+   "tutorials.tour.label": "Знакомство с игрой",
+   "tutorials.tour.tap": "Нажми где угодно, чтобы продолжить",
+-  "tutorials.tour.inventory": "В инвентарь",
+   "tutorials.tour.skip": "Пропустить",
+   "tutorials.tour.dontShow": "Больше не показывать",
+   "tutorials.goBack": "Назад"
+diff --git a/packages/app/src/tutorial.ts b/packages/app/src/tutorial.ts
+index 4ea9d580e..5c05f39c2 100644
+--- a/packages/app/src/tutorial.ts
++++ b/packages/app/src/tutorial.ts
+@@ -1,12 +1,10 @@
+ import { t, type Key } from "./i18n/index.ts";
+-import { WELCOME_GIFT } from "@chessroyale/core";
+ 
+ /**
+  * The first-time walkthrough's words and order, as pure data (no UI, no storage in here).
+  *
+- * Slides run in this order: PLAY, the three RANKED modes, the rest of the home spots, the Handbook, "Play anywhere" (no spot),
+- * then the crates slide with the welcome progress (the 5-game and 25-game Welcome Crates), which is the last slide: only it has
+- * the OK button and the "Don't show me this again" box.
++ * Slides run in this order: PLAY, the three RANKED modes, the rest of the home spots, then two cards in the middle of the screen, each with
++ * its picture (Eric, Jan 1): the Handbook and "Play anywhere", the last: only it has the OK button and the "Don't show me this again" box.
+  */
+ 
+ export interface TutorialSpot {
+@@ -43,46 +41,20 @@ export const TUTORIAL_SPOTS: readonly TutorialSpot[] = [
+   spot("settings", "tutorials.tour.settings", "tutorials.tour.settingsAbout"),
+ ];
+ 
+-export const TUTORIAL_HANDBOOK_SLIDE = spot("handbook", "tutorials.tour.handbook", "tutorials.tour.handbookAbout");
+-
+-/** The no-spot slide: the game runs in a browser, and the app can also go on the home screen (the install card). */
+-export const TUTORIAL_ANYWHERE_SLIDE = spot("anywhere", "tutorials.tour.anywhere", "tutorials.tour.anywhereAbout");
+-
+-/** The Welcome Crates' stored keys (the first given on your first visit, the second at 25 games): the crates slide shows both, as the Crates tab does. */
+-export const TUTORIAL_CRATE_GOALS: readonly number[] = WELCOME_GIFT.milestones;
+-
+-export interface TutorialCrateBar {
+-  goal: number;
+-  /** Games played so far, capped at the goal. */
+-  done: number;
+-  /** 0 to 1, for the bar's width. */
+-  fraction: number;
+-  reached: boolean;
+-}
++/** The Handbook's card. It lights what opens the Handbook: a computer's menu item, a phone's Settings button (`where`). */
++export const handbookWords = (where: "menu" | "settings") => ({
++  title: t("tutorials.tour.handbook"),
++  body: t(where === "menu" ? "tutorials.tour.handbookMenu" : "tutorials.tour.handbookAbout"),
++});
+ 
+-/** The welcome crate bars for a games count (never negative, never above the goal). */
+-export function crateBars(games: number, goals: readonly number[] = TUTORIAL_CRATE_GOALS): TutorialCrateBar[] {
+-  const played = Number.isFinite(games) ? Math.max(0, Math.floor(games)) : 0;
+-  return goals.map((goal) => {
+-    const done = Math.min(played, goal);
+-    return { goal, done, fraction: goal > 0 ? done / goal : 0, reached: played >= goal };
+-  });
+-}
++/** The last card: the game runs in a browser, on a phone and a computer. */
++export const anywhereWords = () => ({ title: t("tutorials.tour.anywhere"), body: t("tutorials.tour.anywhereAbout") });
+ 
+-/** Every slide in order, with the crates slide last. */
+-export type TutorialSlide =
+-  | { kind: "spot"; spot: TutorialSpot }
+-  | { kind: "handbook" }
+-  | { kind: "anywhere" }
+-  | { kind: "crates" };
++/** Every slide in order, with Play anywhere last. */
++export type TutorialSlide = { kind: "spot"; spot: TutorialSpot } | { kind: "handbook" } | { kind: "anywhere" };
+ 
+ export function tutorialSlides(): TutorialSlide[] {
+-  return [
+-    ...TUTORIAL_SPOTS.map((spot) => ({ kind: "spot" as const, spot })),
+-    { kind: "handbook" as const },
+-    { kind: "anywhere" as const },
+-    { kind: "crates" as const },
+-  ];
++  return [...TUTORIAL_SPOTS.map((spot) => ({ kind: "spot" as const, spot })), { kind: "handbook" as const }, { kind: "anywhere" as const }];
+ }
+ 
+ /** The storage key for "Don't show this tutorial again". Read and written in try/catch by the caller. */
+@@ -98,11 +70,10 @@ export function tourRequested(search: string): boolean {
+   return new URLSearchParams(search).get("tour") === "1";
+ }
+ 
+-/** The `data-tour` spot a slide lights up: its own spot, the shop on the crates slide, none on the Handbook or Play anywhere. */
+-export function slideSpotId(slide: TutorialSlide): TutorialSpot["id"] | null {
+-  if (slide.kind === "spot") return slide.spot.id;
+-  if (slide.kind === "crates") return "shop";
+-  return null;
++/** The `data-tour` spots a slide can light, the first one on screen winning: its own; the Handbook's menu item or, on a phone, Settings. */
++export function slideSpotIds(slide: TutorialSlide): string[] {
++  if (slide.kind === "spot") return [slide.spot.id];
++  return slide.kind === "handbook" ? ["handbook", "settings"] : [];
+ }
+ 
+ /**
+@@ -112,18 +83,3 @@ export function slideSpotId(slide: TutorialSlide): TutorialSpot["id"] | null {
+ export function shouldSaveSeen(dontShowAgain: boolean): boolean {
+   return dontShowAgain;
+ }
+-
+-/** The crate rows on the last slide: each Welcome Crate's goal, with its label. */
+-export const TUTORIAL_CRATE_LABEL = (goal: number) => t("tutorials.tour.games", { n: goal });
+-
+-/**
+- * The last slide's two Welcome Crates (Nov 27): the first is given on the first visit and opens at level 5, so its bar is your level
+- * ("Level 5", "2 of 5"); the second's is your games toward 25 ("25 games"). A guest has neither (they come with an account): empty bars
+- * and "Sign in" (review of #1012, N5).
+- */
+-export function tutorialCrateRows(level: number, games: number, signedIn = true): (TutorialCrateBar & { label: string; progress: string })[] {
+-  const open = WELCOME_GIFT.openLevel;
+-  const second = WELCOME_GIFT.milestones[1];
+-  const row = (bar: TutorialCrateBar, label: string) => (signedIn ? { ...bar, label, progress: t("tutorials.tour.of", { n: bar.done, max: bar.goal }) } : { ...bar, done: 0, fraction: 0, label, progress: t("common.signIn") });
+-  return [row(crateBars(level, [open])[0]!, t("common.level", { n: open })), row(crateBars(games, [second])[0]!, TUTORIAL_CRATE_LABEL(second))];
+-}
