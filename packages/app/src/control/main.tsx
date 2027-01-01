@@ -4,6 +4,7 @@ import "../board/pieces.css";
 import "../styles.css";
 import "./control.css";
 import { watchTheme } from "../theme.ts";
+import { PAGES } from "./pages.tsx";
 import { pathOf, routeOf, type Route } from "./routes.ts";
 
 /**
@@ -43,13 +44,12 @@ function useRoute(): Route {
   return route;
 }
 
-/** (The pages come with Eric's yes to the pictures; until then each address shows only its name.) */
 function ControlRoom() {
   const route = useRoute();
+  const Page = PAGES[route.page];
   return (
     <div class="cr" data-page={route.page}>
-      <h1>{route.page === "missing" ? "This page isn't here." : "HunChess Control Room"}</h1>
-      {route.page !== "home" && <a href="/">Home</a>}
+      <Page route={route} />
     </div>
   );
 }
