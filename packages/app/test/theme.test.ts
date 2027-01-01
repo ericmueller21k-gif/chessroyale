@@ -23,6 +23,7 @@ function device({ stored, light = false, noStorage = false }: { stored?: string 
     querySelector: (sel: string) => (sel === 'meta[name="theme-color"]' ? meta : null),
   });
   const media = { light, listeners: new Set<() => void>() };
+  vi.stubGlobal("location", { hostname: "hunchess.com" });
   vi.stubGlobal("matchMedia", (q: string) => ({
     get matches() {
       return q === "(prefers-color-scheme: light)" ? media.light : false;

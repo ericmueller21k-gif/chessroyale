@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CROWD_CUTS, DEFAULT_SETTINGS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, crowdPairScore, modeSettings, mulberry32, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
+import { CROWD_CUTS, DEFAULT_SETTINGS, LEAVES, MODE_RANKS, MODE_RANKS_LIVE, RANKED_1V1, SMALL_CROWD, crowdPairScore, modeSettings, mulberry32, crowdRankOf, modeRankSettings, newModeRecord, placeLadder, type CrowdEntrant, type ModeRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, profile, publicProfile, recordResult, schemaParts, type MatchResult, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { setCase } from "../src/fairplay.ts";
@@ -313,6 +313,105 @@ describe("one write: the rank in the result's own batch", () => {
     expect(await recordCrowdResult(sql, "gone", result("AAAAA"), T0, T0 - MIN, work(field(1)))).toBeNull();
     expect(await sql.first("SELECT 1 FROM ranked_modes")).toBeNull();
     expect(await sql.first("SELECT 1 FROM results")).toBeNull();
+  });
+});
+
+describe("small 50 v 50s' daily limit (SMALL_CROWD)", () => {
+  const HOUR = 60 * MIN;
+  const { opponents, pointsPerDay, windowHours } = SMALL_CROWD;
+  const SMALL = opponents - 1;
+  const codes = ["AAAAA", "BBBBB", "CCCCC", "DDDDD", "EEEEE", "FFFFF"];
+  /** "me" wins a match against `n` others that ended at `at`; `place` otherwise. */
+  const play = (sql: Sql, me: string, k: number, at: number, n = SMALL, place = 1) => recordCrowdResult(sql, me, result(codes[k]!, place), at, at - MIN, work(field(place, n)));
+  const start = async () => {
+    const { sql, user } = await setup();
+    const me = await user("Me");
+    await store(sql, me, settled(1500));
+    return { sql, me };
+  };
+  const given = async (sql: Sql, me: string) => (await results(sql, me)).reduce((t, x) => t + (x.rp ?? 0), 0);
+
+  it("9 opponents: at most +40 together, on the result, the ladder and the screen's answer; the match still counts and the hidden rating moves", async () => {
+    const { sql, me } = await start();
+    for (let k = 0; k < 4; k++) await play(sql, me, k, T0 + k * MIN);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+    const r = (await row(sql, me))!;
+    expect(r.ladder).toBe(settled(1500).ladder! + pointsPerDay);
+    expect(r.games).toBe(24);
+    const rating = r.rating;
+    expect(await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR)).toMatchObject({ counted: true, rp: 0, limited: true });
+    await play(sql, me, 4, T0 + 5 * MIN);
+    expect((await row(sql, me))!.rating).toBeGreaterThan(rating);
+  });
+
+  it("10 opponents: no limit, before or after the small matches reached theirs, and they use none of it", async () => {
+    const { sql, me } = await start();
+    for (let k = 0; k < 4; k++) await play(sql, me, k, T0 + k * MIN, opponents);
+    expect(await given(sql, me)).toBeGreaterThan(pointsPerDay);
+    const big = await given(sql, me);
+    expect((await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
+    const small = (await play(sql, me, 4, T0 + 5 * MIN))!;
+    expect(small.change.points).toBeGreaterThan(0);
+    expect((await gameRankOf(sql, me, codes[4], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
+    expect(await given(sql, me)).toBe(big + small.change.points!);
+  });
+
+  it("a loss counts in full at the limit, and makes room for what it took", async () => {
+    const { sql, me } = await start();
+    for (let k = 0; k < 3; k++) await play(sql, me, k, T0 + k * MIN);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+    const lost = (await play(sql, me, 3, T0 + 4 * MIN, SMALL, 10))!.change.points!;
+    expect(lost).toBeLessThan(0);
+    expect(await given(sql, me)).toBe(pointsPerDay + lost);
+    expect((await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
+    await play(sql, me, 4, T0 + 5 * MIN);
+    await play(sql, me, 5, T0 + 6 * MIN);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+  });
+
+  it("two matches ending at the same moment: whichever is written first, never more than the limit together", async () => {
+    const { sql, me } = await start();
+    await play(sql, me, 0, T0);
+    await play(sql, me, 1, T0 + MIN, SMALL, 4);
+    const before = await given(sql, me);
+    expect(before).toBeLessThan(pointsPerDay);
+    const at = T0 + 2 * MIN;
+    // (The other lands whole at each point of this one's try: after its own row is read, and after the day's points are.)
+    for (const [i, cut] of [(q: string) => q.includes("FROM users u LEFT JOIN ranked_1v1"), (q: string) => q.includes("rp_opponents <")].entries()) {
+      const w = await start();
+      await play(w.sql, w.me, 0, T0);
+      await play(w.sql, w.me, 1, T0 + MIN, SMALL, 4);
+      let left = 1;
+      const raced: Sql = {
+        ...w.sql,
+        first: async (q, ...p) => {
+          const got = await w.sql.first(q, ...p);
+          if (left > 0 && cut(q)) {
+            left--;
+            await play(w.sql, w.me, 2, at);
+          }
+          return got as never;
+        },
+      };
+      await play(raced, w.me, 3, at);
+      expect(left, `case ${i}`).toBe(0);
+      expect(await given(w.sql, w.me), `case ${i}`).toBe(pointsPerDay);
+      expect((await row(w.sql, w.me))!.games, `case ${i}`).toBe(24);
+    }
+    // (One that ended earlier but is written later is held to the same limit.)
+    await play(sql, me, 2, at);
+    await play(sql, me, 3, at - 30_000);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+  });
+
+  it("a match after the 24 hours earns again; one just inside them doesn't", async () => {
+    const { sql, me } = await start();
+    for (let k = 0; k < 3; k++) await play(sql, me, k, T0);
+    const end = T0 + windowHours * HOUR;
+    expect((await play(sql, me, 3, end - 1))!.change.points).toBe(0);
+    const next = (await play(sql, me, 4, end))!;
+    expect(next.change.points).toBeGreaterThan(0);
+    expect((await gameRankOf(sql, me, codes[4], T0, end))!.limited).toBeUndefined();
   });
 });
 

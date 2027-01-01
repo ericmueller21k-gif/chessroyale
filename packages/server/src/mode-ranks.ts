@@ -15,7 +15,7 @@
  *     nor while held) and a mark (ranked_conduct, mode "crowd"), unless PAUSE_LEAVE_PENALTIES; the bot that takes their seat plays at
  *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill). Too many marks lock the mode's queue (`modeLockOf`), as 1 v 1's.
  */
-import { LEAVES, MODE_API_NAMES, MODE_RANKS_LIVE, crowdRankOf, ladderAfterFee, lockedLine, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type LeaveMode, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
+import { LEAVES, MODE_API_NAMES, MODE_RANKS, MODE_RANKS_LIVE, SMALL_CROWD, crowdRankOf, isSmallCrowd, ladderAfterFee, lockedLine, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type LeaveMode, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
 import { d1Sql, recordResult, stmt, type MatchResult, type ResultEtch, type Sql, type Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
 import type { ModeSeat } from "./lobby.ts";
@@ -101,7 +101,7 @@ export interface CrowdRankWork {
 /** What `recordModeResult` needs for one person's rank in any mode: their change from their own row read fresh, and how they left. */
 export interface ModeRankWork {
   /** Their change from `fresh`, their own row as read at write time (core crowdRankOf / squadsRankOf; null: nobody to compare with). */
-  rankOf: (fresh: ModeRecord) => ModeDone | null;
+  rankOf: (fresh: ModeRecord) => ModeDone | null | Promise<ModeDone | null>;
   /** Left mid-match: LEAVES.leaveRp more and a mark (unless `penalties` is off: PAUSE_LEAVE_PENALTIES). */
   leave: boolean;
   penalties: boolean;
@@ -184,7 +184,29 @@ function withLeaveFee(mode: RankMode, fresh: ModeRecord, done: ModeDone, leaving
   return { next, change, fee };
 }
 
-/** One person's 50 v 50 result with its rank (recordModeResult, mode "crowd"; core crowdRankOf from the entrants). */
+/**
+ * The rank points this player's small 50 v 50s (core isSmallCrowd) moved in the window before a match that ended `at`, losses and leaves'
+ * fees taken off: what the daily limit (SMALL_CROWD) has already given. Never the match itself (its lobby and time); one of theirs that ended after
+ * it but was written first counts, so the order they're written in never lets more through.
+ */
+export async function smallCrowdNet(sql: Sql, userId: string, lobby: string, at: number): Promise<number> {
+  const row = await sql.first<{ net: number }>(
+    `SELECT COALESCE(SUM(rp), 0) AS net FROM results
+     WHERE user_id = ? AND played_at > ? AND mode = 'crowd' AND online = 1 AND rp IS NOT NULL AND rp_opponents < ? AND NOT (lobby = ? AND played_at = ?)`,
+    userId,
+    at - SMALL_CROWD.windowHours * 3_600_000,
+    SMALL_CROWD.opponents,
+    lobby,
+    at,
+  );
+  return row?.net ?? 0;
+}
+
+/**
+ * One person's 50 v 50 result with its rank (recordModeResult, mode "crowd"; core crowdRankOf from the entrants). A gain in a small match
+ * is worked out again within the daily limit, from what was given by then: read after their own row, so a match of theirs written in
+ * between fails this try's write and is counted on the next.
+ */
 export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { lobby: string }, at: number, since: number, work: CrowdRankWork, tries = 4): Promise<ModeDone | null> =>
   recordModeResult(
     sql,
@@ -194,7 +216,11 @@ export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { l
     at,
     since,
     {
-      rankOf: (fresh) => crowdRankOf(work.playerId, fresh, work.entrants, at),
+      rankOf: async (fresh) => {
+        const done = crowdRankOf(work.playerId, fresh, work.entrants, at);
+        if (!done || !((done.change.points ?? 0) > 0) || !isSmallCrowd(done.change.opponents)) return done;
+        return crowdRankOf(work.playerId, fresh, work.entrants, at, MODE_RANKS.crowd, await smallCrowdNet(sql, userId, r.lobby, at));
+      },
       leave: work.leave,
       penalties: work.penalties,
       held: work.held,
@@ -231,7 +257,7 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
     // (No account: recordResult writes nothing for it either.)
     // (`counted`: the match had someone to compare with, held or not. Only such a match marks a leave, since only counted matches clear
     // the window: a leave among friends in otherwise-bot lobbies would mark and never clear. #1252's review, F2.)
-    const counted = fresh ? work.rankOf(fresh.record) : null;
+    const counted = fresh ? await work.rankOf(fresh.record) : null;
     const done = work.held ? null : counted;
     const leaving = work.leave && work.penalties;
     if (!done || !fresh) {
@@ -283,7 +309,7 @@ export async function recordModeRank(sql: Sql, userId: string, mode: RankMode, l
     const fresh = await modeRecordOf(sql, userId, mode);
     // (`counted`: the match had someone to compare with, held or not. Only such a match marks a leave, since only counted matches clear
     // the window: a leave among friends in otherwise-bot lobbies would mark and never clear. #1252's review, F2.)
-    const counted = fresh ? work.rankOf(fresh.record) : null;
+    const counted = fresh ? await work.rankOf(fresh.record) : null;
     const done = work.held ? null : counted;
     const leaving = work.leave && work.penalties;
     if (!done || !fresh) {
@@ -314,11 +340,12 @@ export const endRankWait = (sql: Sql, userId: string, lobby: string, since: numb
  * null unless that result is a mode rank's (`on`: whose ranks are recorded now) and written. `counted`: the match is the one your rank
  * in that mode last counted (its last_match), so it reads true from the write until your next counted match; `rp` the result's own.
  * `waiting`: the result is in and its rank still to come (results.rank_wait: Squads, until its place can be compared).
+ * `limited`: a small 50 v 50 that brought them to the daily limit, or came after it (smallCrowdNet); never on a loss.
  */
 export async function gameRankOf(sql: Sql, userId: string, code: unknown, since: number, now = Date.now(), on: (mode: RankMode) => boolean = () => true): Promise<ModeRankResult | null> {
   if (typeof code !== "string" || !LOBBY_CODE.test(code)) return null;
-  const res = await sql.first<{ mode: string; played_at: number; rp: number | null; rank_wait: number | null }>(
-    "SELECT mode, played_at, rp, rank_wait FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1",
+  const res = await sql.first<{ mode: string; played_at: number; rp: number | null; rp_opponents: number | null; rank_wait: number | null }>(
+    "SELECT mode, played_at, rp, rp_opponents, rank_wait FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1",
     userId,
     code,
     since,
@@ -327,7 +354,9 @@ export async function gameRankOf(sql: Sql, userId: string, code: unknown, since:
   if (!res || !mode || !on(mode)) return null;
   const row = await sql.first<{ games: number; ladder: number | null; last_match: string | null }>("SELECT games, ladder, last_match FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode);
   const counted = row?.last_match === matchKey(code, res.played_at);
-  return { mode: MODE_API_NAMES[mode], counted, rp: counted ? res.rp : null, rank: await modeRankOf(sql, mode, row, now), ...(res.rank_wait === 1 ? { waiting: true as const } : {}) };
+  const small = counted && mode === "crowd" && res.rp !== null && res.rp >= 0 && res.rp_opponents !== null && isSmallCrowd(res.rp_opponents);
+  const limited = small && (await smallCrowdNet(sql, userId, code, res.played_at)) + res.rp! >= SMALL_CROWD.pointsPerDay;
+  return { mode: MODE_API_NAMES[mode], counted, rp: counted ? res.rp : null, rank: await modeRankOf(sql, mode, row, now), ...(limited ? { limited: true as const } : {}), ...(res.rank_wait === 1 ? { waiting: true as const } : {}) };
 }
 
 // ---------------- Squads (PR 4) ----------------

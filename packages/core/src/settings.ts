@@ -5485,6 +5485,14 @@ export const MODE_RANKS = {
 };
 
 /**
+ * Small 50 v 50s' daily limit on rank points (Eric, Dec 31: "that's fine"; docs/decisions/2026-12-31-small-50v50-limit.md; core
+ * smallCrowdCapped, server mode-ranks.ts smallCrowdNet): every match stays ranked, but a player nets at most `pointsPerDay` rank points in
+ * `windowHours` from all their 50 v 50s with fewer than `opponents` real opponents together. Losses count in full, and the hidden rating
+ * moves as ever. 1 v 1's twin: RANKED_1V1.newAccounts.pointsPerDay.
+ */
+export const SMALL_CROWD = { opponents: 10, pointsPerDay: 40, windowHours: 24 };
+
+/**
  * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
  * non-ranked modes available right now. Everything's just ranked by default"; docs/decisions/2026-12-05-mode-ranks-live.md, which says
  * what 50 v 50's rank rests on in the judges' scores). Off, a test server (TEST_SWITCHES "1": the e2e suite, local runs) still records
@@ -6630,6 +6638,23 @@ export const ADMIN = {
    * (server admin.ts playsAsAdmin).
    */
   viewCookie: "hc_tools",
+} as const;
+
+/**
+ * The Control Room (Eric, Dec 31: "it would have to be very well protected"; server control.ts, docs/areas/control-room.md). `askSeconds`: how
+ * long the server's one question for a passkey lasts; `addSeconds`: the one for a new device, which its approval by another device must fit in
+ * too; `setupCodeMin`: the shortest set-up code it takes; `bodyMax`: a request's most bytes,
+ * unless its route names its own; `keysMax`: devices at once; `wrongCodes`: wrong set-up codes an hour, then none is taken, right or wrong;
+ * `doorShown`: how many of the last sign-ins and device changes Devices lists.
+ */
+export const CONTROL = {
+  askSeconds: 120,
+  addSeconds: 600,
+  setupCodeMin: 20,
+  bodyMax: 65_536,
+  keysMax: 6,
+  wrongCodes: 5,
+  doorShown: 20,
 } as const;
 
 /**
@@ -8373,8 +8398,9 @@ export const FAIRPLAY = {
      * `inRange`: within Maia's range the deep read replaces the devices' for the games it read ("replace", as main's server check did:
      * the #1127 review's S2, since keeping the higher of the two raised honest improvers' reviews by a third or more), or the higher of the
      * two reads stands ("higher", what #1127 first did; the sim compares them). Past the range the higher read always stands (#1126's S4).
+     * `priceEvery`: during a side's read our program looks for new games to price this many seconds after it last did (Dec 31).
      */
-    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, inRange: "replace" as "replace" | "higher" },
+    deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, priceEvery: 10, inRange: "replace" as "replace" | "higher" },
     /**
      * An engine's 2nd or 3rd choice (Dec 2, real games; anticheat duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
      * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` over its games

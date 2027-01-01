@@ -383,6 +383,10 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     window answers every pointer and hover query as a touch screen, `packages/app/src/sizes/device.ts`) and `screen=WxH` (the device's
     screen, for the sideways tablet). **The sizes page** is `/sizes`, admins only (Settings → Testing, "Screen sizes"): a scene or any
     address, light or dark, at every key size side by side in live frames.
+  - **Change a page** (Dec 31, a try-out; [2026-12-31-change-a-page.md](../decisions/2026-12-31-change-a-page.md)): `/sizes?change`, admins
+    only, linked from the sizes page (`packages/app/src/change/`, loaded from the sizes page's chunk, so never by a player). Draw on a live
+    screen, pin a note, type new words, move or resize a thing. Nothing is sent: it's kept on the device, and Send shows what a helper would
+    get. An element is written down by its class names, test id, words and what it sits in, and found again by score (`find-element.ts`).
   - **A new test switch:** read it through `testParams()` (app) or behind `testSwitchesOn` (server), and list it here.
 - **The admin pages** (Dec 3, the accounts audit; [note](../decisions/2026-12-03-admin-hardening.md)): each page has a
   Content-Security-Policy (`admin.ts` `adminPage`: its own style and script by a nonce, nothing loaded, never framed); an admin's session
@@ -475,6 +479,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     sides a day. At 500 daily players the report estimates a few hundred sides a day (`reports/fairplay-duel.md`, "The deep check's
     queue"): about one vCPU beside the residents and the judging, so the host needs `standard-3` (2 vCPU) by then. The digest's 1 v 1
     line gives its queue by tier.
+    Pricing and judging the 1 v 1 games alone fill one vCPU at about 3,000 daily players, and the wait then grows to hours, so the host
+    needs its second before that (a timing model, Dec 31: `packages/sim/scripts/anticheat-speed.ts`).
   - **The judges' replays** (Dec 4, verify after; `replay.ts`; [the decision](../decisions/2026-12-04-judge-verify-after.md)): once the
     day's checks on the engine server are spent, the judges' audits and lone answers wait in D1 for this loop (`GET`/`POST
     /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's

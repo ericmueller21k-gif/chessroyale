@@ -745,6 +745,8 @@ export interface EndRp {
   now: RankView | null;
   /** An unranked game (Dec 17): why it didn't count for rank ("Only 3 games a day with the same person are ranked."). */
   unranked?: string | null;
+  /** A small 50 v 50 that reached the daily limit on rank points (core SMALL_CROWD): a line under the points it gave says so. */
+  limited?: boolean;
 }
 
 /**
@@ -816,8 +818,9 @@ export function EndRewards({ xp, game, none = t("results.noXp"), left, rp, middl
   const xpP = xpPlan(xp, waited);
   const rpP = rp ? rpPlan(rp.change ?? null, rp.now, rp.unranked) : null;
   const rpStep: Step[] = rpP ? [{ plan: rpP, slot: rpSlotRef, refs: rpRefs }] : [];
-  // (RP first, then XP in its place; an unranked game's line last, so the spot ends on why it didn't count.)
-  const steps: Step[] = rpP?.note ? [{ plan: xpP, slot: xpSlot, refs: xpRefs }, ...rpStep] : [...rpStep, { plan: xpP, slot: xpSlot, refs: xpRefs }];
+  // (RP first, then XP in its place; an unranked game's line, or a daily limit's, last, so the spot ends on why.)
+  const limit = rp?.limited && rp.change ? t("results.smallLimit") : "";
+  const steps: Step[] = rpP?.note || limit ? [{ plan: xpP, slot: xpSlot, refs: xpRefs }, ...rpStep] : [...rpStep, { plan: xpP, slot: xpSlot, refs: xpRefs }];
   const [ended, setEnded] = useState(false);
   useEndSequence({
     ready,
@@ -861,7 +864,7 @@ export function EndRewards({ xp, game, none = t("results.noXp"), left, rp, middl
     <div class="es-rewards" ref={root} data-es="wait" data-testid="es-rewards">
       {/* (One spot: RP's number, then XP's in its place, the two drawn in one cell so it keeps one size: the sequence sets which shows.) */}
       <div class="es-spot" ref={spot} data-show={rpP && rpSlot ? "rp" : "xp"} data-testid="es-spot" data-tut="end-earned">
-        {rpP && rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? t("results.updatingRank") : (rpP.note ?? "")} games={!!rpP.games} unranked={!!rpP.note} />}
+        {rpP && rpSlot && <EarnedSlot kind="rp" slot={rpSlotRef} down={rpP.earned < 0} why={rpWhy} parts={rp!.change === undefined ? t("results.updatingRank") : (rpP.note ?? limit)} games={!!rpP.games} unranked={!!rpP.note} />}
         <EarnedSlot kind="xp" slot={xpSlot} down={false} why={why} parts={parts} over={xpOver} />
       </div>
       {middle?.(hopAt)}
