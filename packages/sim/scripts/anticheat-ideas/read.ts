@@ -420,7 +420,7 @@ const readable = players.filter((p) => p.games.flat().length >= 30);
 if (!CHOICE && !existsSync(DIR + "seen.json")) writeFileSync(DIR + "seen.json", JSON.stringify(readable.map((p) => p.key)));
 // (FRESH=seen-first.json: another list of players already looked at.)
 const seen = new Set(CHOICE ? [] : (JSON.parse(readFileSync(DIR + (process.env.FRESH?.endsWith(".json") ? process.env.FRESH : "seen.json"), "utf8")) as string[]));
-const people = (process.env.FRESH ? readable.filter((p) => !seen.has(p.key)) : readable).filter((p) => !process.env.FROZEN || p.half === 1);
+const people = (process.env.FRESH ? readable.filter((p) => !seen.has(p.key)) : readable).filter((p) => !process.env.FROZEN || p.half === 1 || process.env.ROWS_ALL);
 {
   const plies = people.flatMap((p) => p.games.flatMap((g) => g.slice(0, 4).map((x) => x.real.ply)));
   console.log(`a game's first four counted moves: ply ${quantile(plies, 0.1)} to ${quantile(plies, 0.9)}, median ${median(plies)}`);
@@ -453,6 +453,7 @@ if (process.env.ROWS_OUT) {
       }),
     })) });
   });
+  // (ROWS_ALL with FROZEN: both halves of a month the models never saw.)
   // (SUM_PUB: sealed under this public key, so only its owner reads it.)
   if (process.env.SUM_PUB) {
     const { Sealed } = await import("../anticheat-real/seal.ts");

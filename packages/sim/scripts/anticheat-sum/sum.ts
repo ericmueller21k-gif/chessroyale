@@ -31,6 +31,8 @@
  *    if, with the same number of honest people over, it finds more of the faint kinds on average than the best single reading that August
  *    chose, with the range of the gain above 0, at 10 games or at 20; if no more than twice the unprepared share of honest people with 2 or
  *    4 prepared moves are over; and if August's bar leaves at most 3 in 100 of the new honest people over.
+ *  - August chose (01:03 UTC): `added`, 56% of the faint kinds at 10 games (averaged 54, weighted 51, the best single, refit 5+, 52). Its weights:
+ *    august.json. 6 and 8 prepared moves were added to the table after that (the ideas lane: 2 and 4 can't fail); they have no pass mark.
  *
  *   npx tsx packages/sim/scripts/anticheat-sum/sum.ts <rows file> [more files]     (N=5,10,20 DRAWS=2 OVER=0.01 FREEZE=<file> FROZEN=<file,file>)
  */
@@ -45,6 +47,8 @@ const NS = (process.env.N ?? "5,10,20").split(",").map(Number);
 const DRAWS = Number(process.env.DRAWS ?? 2);
 const OVER = Number(process.env.OVER ?? 0.01);
 const LATE = 24;
+/** Moves prepared in every game: 2 and 4 can't reach a 5+ reading at all, 6 and 8 can. */
+const PREPARED = [2, 4, 6, 8];
 type Seat = [0 | 1 | 2, number, number, number | null];
 interface M { ply: number; t: number; x: number; a: number; b: number; e0: number; g: number; c: 0 | 1; own: Seat; eng: (Seat | null)[]; pre: Seat | null }
 interface P { id: number; half: 0 | 1; set: string; level: number; seen: 0 | 1; tc: string; games: { plain: Plain[]; m: M[] }[] }
@@ -253,7 +257,7 @@ for (const n of NS) {
   const read = (p: P, c: Career) => READS.map((r) => r.f(p, c));
   const seed = (i: number, k: number, d: number) => (7919 * (i + 1) + 104729 * d + 1299709 * k + n) >>> 0;
   const honest = who.map((p) => read(p, play(p, n, null, false, 1)));
-  const prep = [2, 4].map((q) => who.map((p) => read(p, play(p, n, null, false, 1, q))));
+  const prep = PREPARED.map((q) => who.map((p) => read(p, play(p, n, null, false, 1, q))));
   const users = KINDS.flatMap((k, ki) => [false, true].filter((hand) => !(hand && k.when)).map((hand) => ({ kind: k, hand, v: who.map((p, i) => Array.from({ length: full.get(p)!.games.length >= n ? DRAWS : 0 }, (_, d) => read(p, play(full.get(p)!, n, k, hand, seed(i, 2 * ki + (hand ? 1 : 0), d))))) })));
   const faint = users.flatMap((u, i) => (u.kind.faint && !u.hand ? [i] : []));
   console.log(`\n${n} GAMES: ${who.length} honest people, engine users put on ${who.filter((p) => full.get(p)!.games.length >= n).length} of them`);
@@ -288,7 +292,7 @@ for (const n of NS) {
   const [I, S] = [group((p) => p.set === "I"), group((p) => p.level >= 2000)];
   row(`  improving, of ${I.length}`, (s) => String(over(I, s, bars[s]!)));
   row(`  2000 and up, of ${S.length}`, (s) => String(over(S, s, bars[s]!)));
-  [2, 4].forEach((q, i) => row(`  ${q} moves prepared in every game`, (s) => String(over(PR[i]!, s, bars[s]!))));
+  PREPARED.forEach((q, i) => row(`  ${q} moves prepared in every game`, (s) => String(over(PR[i]!, s, bars[s]!))));
   console.log("Found, %");
   users.forEach((u, i) => row(`  ${u.kind.name}${u.hand ? ", by hand" : ""}`, (s) => pc(found(i, s, bars[s]!, all))));
   const avg = (s: number, bar: number, of: number[]) => mean(faint.map((u) => found(u, s, bar, of)));
@@ -303,7 +307,7 @@ for (const n of NS) {
   }
   if (was) {
     row(`August's own bars: honest over, of ${who.length}`, (s) => String(over(H, s, was.bars[s]!)));
-    [2, 4].forEach((q, i) => row(`  ${q} moves prepared`, (s) => String(over(PR[i]!, s, was.bars[s]!))));
+    PREPARED.forEach((q, i) => row(`  ${q} moves prepared`, (s) => String(over(PR[i]!, s, was.bars[s]!))));
     row("  faint kinds found, %", (s) => pc(avg(s, was.bars[s]!, all)));
   }
   if (process.env.FREEZE) {
