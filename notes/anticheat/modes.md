@@ -39,9 +39,18 @@ Branch `claude/anticheat-modes`. Read from the code and area pages (main 9404c07
 
 **Director's picks (Dec 31):** 1 a Cup prize waits while its winner's case is open; 2 each winner's reading on the sign-off card; 3 the Squads read on real people's games. Not now: pooled players barred from the Cup. Signing off by itself is Eric's to decide.
 
-**Status:** 1 and 2 are built and reviewed (SHIP at 0ef11a7e3, once CI is green) on `claude/anticheat-modes`, now at cedb44c9b. PR body: `notes/pr-body-anticheat-modes.md`. 3 waits for `claude/fair-reviews`.
+**Status:** 1 and 2 are live (#2016, merged Jan 1). 3 isn't started, and J7's Squads rule (`claude/anticheat-squads`) has overtaken it: see below.
 
-**Handoff (Jan 1, 07:35Z)**
-1. Main, with #2014 and #2015, is merged in at cedb44c9b, server tests green. The director opens the PR; then watch its CI.
-2. **`claude/after-caught`** adds one line at the top of `advancePayouts`' loop; whoever merges second keeps it.
-3. **Pick 3's data:** the learn part (run 53063231357, 2,952 good sides of 100 players) is downloaded and opens. Skip the 48 with `error`. Two players' clocks need the people lane's small fix for a side that gave up its increment (their message, Jan 1, 02:14Z). Choose's main part starts at 02:35Z. The private key is on this session's box, and the director has a sealed copy. GitHub drops the learn files on Jan 4 from 01:35Z.
+**Handoff (Jan 1, 10:00Z)**
+1. **`claude/after-caught`** adds one line at the top of `advancePayouts`' loop (events.ts) and has to keep it when it merges main.
+2. **Pick 3: proposed as a check, not a build.** J7 measured Squads on 92 real people and wrote a rule from them. What's left is a run of that finished rule on people it has never seen, after version 1's stamp. Nothing is run yet, and the rule and the pass mark are written down before anyone looks.
+3. **The data, downloaded and opened on this session's box** (files ending `-to4.sealed`; join by `p` and `n`; skip lines with `error`; 1 v 1 games with no crowd; Maia's prices included):
+
+| Part | Runs | People | Good sides | On GitHub until |
+|---|---|---|---|---|
+| learn | 53063231357 | 100 | 2,952 | Jan 15 (its `report` artifact) |
+| choose | 53090161755 and 53098661825, both needed | 546 | 16,084 | Jan 15 (each run's `report`) |
+
+   - Two of learn's players need the people lane's clock fix (their message, Jan 1, 02:14Z); choose needs none.
+   - The player tables are `people-table-learn-to4.sealed` and `people-table-choose-to4.sealed` on `claude/case-people-plans`.
+   - The private key is on this session's box, and the director has a sealed copy that opens.
