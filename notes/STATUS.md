@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 16:02Z.** The review's fixes are at claude/way-out def494916 (off; delta look by the same reviewer). One PR after the read, pass or fail: the unsettled-game fix is for today's release too. Own job later: a pool game that settles with no numbers at all (our program down 24 h and neither device sent any) is never read, even after the deep check.
+
 - **Jan 1, 16:00Z. The way out's review: SHIP AFTER FIXES** (review/way-out 2ce94d9a). Being fixed on claude/way-out: (1) b4 waits while a pool game has a move with a missing number; (2) **also in the live version 1: an ended pool game that isn't settled yet doesn't hold a release and is never read afterward**, so now it will, with an end to the wait; (4) two tests. Known limit kept: five short thrown games release a player under b4 (they can't know they're in the pool; a second pooling goes to a person). The read stays on 8dd90d5c9: the 300's honest half printed identically, and the draft equals the tested rule in 2,436 honest and 5,016 cheater stays.
 
 - **Jan 1, 15:56Z. PR #2028: the 1 v 1 re-score** (claude/anticheat-judges 31d4bef10, full-e2e), reviewer session_01JuCWRsQQMKJo4kN1dLbQYc (review/duel-rescore), author session_01JuCWRtWVkafY8ikhuYHd1q. Merge needs its SHIP and its own green run.
