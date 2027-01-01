@@ -40,6 +40,7 @@ type Count = [n: number, ...hits: number[]];
 const none = (): Count => [0, ...HOW.map(() => 0)] as Count;
 const add = (a: Count, b: Count): Count => a.map((x, i) => x + b[i]!) as Count;
 
+let unscored = 0;
 /** A game's moves as played (`who` null) or an engine's, one at a time: first choice, points lost, centipawns lost (won positions). */
 function game(id: string, who: string | null, skipEasy: boolean): Count {
   const w = new Map((won.get(id)?.plies ?? []).map((x) => [x.ply, x]));
@@ -69,7 +70,13 @@ function game(id: string, who: string | null, skipEasy: boolean): Count {
     const top = scores[0]!;
     const move = who === null ? s.moves[j.ply]! : who === WHO[0] ? top[0] : who === FULL ? j.other?.[0] : a.at[j.ply]?.[who]?.[0];
     const it = move && [...scores, ...(a.more[j.ply] ?? [])].find((y) => y[0] === move);
-    if (!it) throw new Error(`no score for a move at ply ${j.ply}`);
+    if (!it) {
+      // (The full network's move outside our judge's top 8 was never scored: a miss in every column.)
+      if (who !== FULL) throw new Error(`no score for a move at ply ${j.ply}`);
+      c[0]++;
+      unscored++;
+      continue;
+    }
     put(top[0], move, Math.max(0, (top[1] - it[1]) * 100), null);
   }
   return c;
@@ -116,3 +123,4 @@ for (const easy of [false, true]) {
     for (const x of top) console.log(`| ${x.p}${x.improver ? " (improving)" : ""} | ${x.level} | ${x.n} and ${x.n + 1} | ${x.c[h + 1]} of ${x.c[0]} | ${pc(x.c[h + 1]! / x.c[0])} | ${x.each.map((y) => `${y[h + 1]} of ${y[0]}`).join(", ")} |`);
   }
 }
+console.log(`\nthe full network's moves never scored: ${unscored}`);
