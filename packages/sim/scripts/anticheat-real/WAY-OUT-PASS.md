@@ -1,7 +1,7 @@
 # The release on people nobody has tuned on: the option and its pass mark
 
-**Proposed Jan 1, 2027, before anyone ran it.** It waits for the director's yes: nobody opens the 246 unread people until then. After that
-yes, no number on this page changes.
+**Written Jan 1, 2027, before anyone ran it. The director agreed to it as it stood at 98aa44d51: no number on this page changes.** The run is
+`way-out-unseen.ts`, and it reads the 246 people once.
 
 ## The option, frozen
 "b4" in `release-options.ts`, `three(2, 4, 15, "third", -1)`, beside today's release, which still lets out everybody it lets out now.

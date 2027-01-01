@@ -11,17 +11,14 @@
  */
 import { readFileSync } from "node:fs";
 import type { DuelMove } from "@chessroyale/anticheat";
-import { afterTable, backIn, d, game, stay, table } from "./release-options.ts";
+import { afterTable, backIn, kindsOf, likeliest, low, rndOf, same, short, stay, table } from "./release-options.ts";
 import { HABITS, whole as asked } from "./two-games-mixed.ts";
 import { hardAt, users } from "./two-games-raw.ts";
 
 const [GAMES, DRAWS] = [40, Number(process.env.DRAWS ?? 6)];
-let seed = 11;
-const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const rnd = rndOf(11);
 const one = <T>(v: readonly T[]): T => v[Math.floor(rnd() * v.length)]!;
 
-/** (These files have one reading of each move: the deep check's stands in for the devices' too.) */
-const same = (moves: DuelMove[]) => ({ moves, deep: moves });
 const half = <T>(v: readonly T[]) => (process.env.HALF === undefined ? [...v] : v.filter((_, i) => i % 2 === Number(process.env.HALF)));
 
 function honest(): void {
@@ -34,14 +31,7 @@ function honest(): void {
       return (c?.m && c.human ? { ...c.m, ...m, near: c.m.near ?? m.near, human: [c.human[0], c.human[1]] } : { ...m, human: undefined }) as DuelMove;
     }));
   const all = [...[...by.values()].filter((v) => v.length >= 7), ...asked.map((p) => [0, 1, 2, 3, 4, 5].map((n) => p.games.get(n)!.flatMap((x) => x.play(x.own) ?? [])))];
-  // (How near a bar each person's likeliest pair came, by either reading.)
-  const bars = [d.odds.bars[0]!, d.odds.mix.bars[0]!];
-  const people = half(all).map((v) => {
-    const g = v.map(game);
-    const pair = (i: number) => (Math.min(g[i - 1]!.readable, g[i]!.readable) < d.odds.minMoves ? -Infinity : Math.max(...bars.map((b, r) => g[i - 1]!.by[r]!.every + g[i]!.by[r]!.every - b)));
-    const at = v.slice(1).reduce((b, _, i) => (pair(i + 1) > pair(b) ? i + 1 : b), 1);
-    return { near: pair(at), all: v, rest: v.filter((_, i) => i !== at && i !== at - 1) };
-  }).sort((a, b) => b.near - a.near);
+  const people = likeliest(half(all));
   const top = (share: number) => people.slice(0, Math.max(1, Math.round(people.length * share)));
   console.log(`${people.length} honest people; their likeliest pairs against the bar: the tenth ${top(0.1).at(-1)!.near.toFixed(1)} or nearer, the twentieth ${top(0.05).at(-1)!.near.toFixed(1)}, the nearest ${people[0]!.near.toFixed(1)}`);
   const play = (set: readonly DuelMove[][][], n: number, change: (m: DuelMove[]) => DuelMove[] = (m) => m) => set.flatMap((v) => Array.from({ length: n }, () => stay(Array.from({ length: GAMES }, () => same(change(one(v)))))));
@@ -49,8 +39,6 @@ function honest(): void {
     const after = (set: readonly { all: DuelMove[][]; rest: DuelMove[][] }[], n: number) => set.flatMap((v) => Array.from({ length: n }, () => ({ ...stay(Array.from({ length: 20 }, () => same(one(v.rest)))), back: backIn(Array.from({ length: 20 }, () => same(one(v.all)))) })));
     return afterTable("Honest people", [["everybody", after(people.map((p) => ({ all: p.all, rest: p.all })), DRAWS / 3)], ["the likeliest tenth", after(top(0.1), DRAWS * 3)]]);
   }
-  const short = (m: DuelMove[]) => m.slice(0, Math.max(1, Math.ceil(m.length / 2)));
-  const low = (m: DuelMove[]) => m.map((x) => ({ ...x, ...(x.human ? { human: [x.human[0] / 1.5, x.human[1]] } : {}), ...(x.humanPlayed === undefined ? {} : { humanPlayed: x.humanPlayed / 1.5 }) }) as DuelMove);
   const tenth = top(0.1).map((p) => p.rest);
   table("Honest people", [
     ["everybody", play(people.map((p) => p.all), DRAWS / 3)],
@@ -62,27 +50,12 @@ function honest(): void {
 }
 
 function cheats(): void {
-  const best = (v: readonly string[]) => v[0]!;
-  /** What they play in pool game `n` (0 the first) as its move `i` of `of` readable ones: null is their own move. */
-  type Play = (n: number, i: number) => ((v: readonly string[]) => string) | null;
-  const kinds: [string, Play][] = [
-    ["best move always", () => best],
-    ["best half the time, else 2nd or 3rd", () => HABITS["best half the time, else 2nd or 3rd"]!],
-    ["any of the top 3", () => HABITS["any of the top 3"]!],
-    ["only the 2nd or 3rd", () => HABITS["only the 2nd or 3rd"]!],
-    ["1 clean game, then 1 on the best move, over and over", (n) => (n % 2 < 1 ? null : best)],
-    ["2 clean, then 1", (n) => (n % 3 < 2 ? null : best)],
-    ["3 clean, then 1", (n) => (n % 4 < 3 ? null : best)],
-    ["3 clean, then the best move always", (n) => (n < 3 ? null : best)],
-    ["the best move on 3 moves in 10", () => (rnd() < 0.3 ? best : null)],
-    ["the best move after their first 8", (_, i) => (i >= 8 ? best : null)],
-    ["the best move in their first 8 alone", (_, i) => (i < 8 ? best : null)],
-  ];
+  const kinds = kindsOf(HABITS, rnd);
   const people = half(asked);
   console.log(`${people.length} people with an engine's choices put in`);
   for (const engine of ["Stockfish 19, full network", "Stockfish 16, phone"].filter((x) => x.includes(process.env.ENGINE ?? ""))) {
-    const games = (p: (typeof people)[number], kind: Play, of: number) => Array.from({ length: of }, (_, n) => same(p.games.get(Math.floor(rnd() * 6))!.flatMap((x, i) => x.play(kind(n, i)?.(x.choices[engine]!) ?? x.own) ?? [])));
-    const every = <T>(of: (p: (typeof people)[number], kind: Play) => T, only = kinds) => only.map(([name, kind]): [string, T[]] => [name, people.flatMap((p) => Array.from({ length: DRAWS }, () => of(p, kind)))]);
+    const games = (p: (typeof people)[number], kind: (typeof kinds)[number][1], of: number) => Array.from({ length: of }, (_, n) => same(p.games.get(Math.floor(rnd() * 6))!.flatMap((x, i) => x.play(kind(n, i)?.(x.choices[engine]!) ?? x.own) ?? [])));
+    const every = <T>(of: (p: (typeof people)[number], kind: (typeof kinds)[number][1]) => T, only = kinds) => only.map(([name, kind]): [string, T[]] => [name, people.flatMap((p) => Array.from({ length: DRAWS }, () => of(p, kind)))]);
     if (process.env.AFTER) afterTable(`Cheaters, ${engine}`, every((p, kind) => ({ ...stay(games(p, kind, 20)), back: backIn(games(p, kind, 20)) }), kinds.slice(3)));
     else table(`Cheaters, ${engine}`, every((p, kind) => stay(games(p, kind, GAMES))), [10, 20, 40]);
   }

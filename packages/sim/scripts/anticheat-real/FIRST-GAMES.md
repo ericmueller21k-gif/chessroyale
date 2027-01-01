@@ -26,7 +26,8 @@ Run each with `ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-re
 | `way-out-gaps.ts` | The way out by the rating gap, in the pool simulation with real games' lengths |
 | `way-out-level.ts` | The way out by the level their pool games are read at, in the pool simulation (`.txt`) |
 | `release-options.ts` | The release options the three scripts above share, and what comes of a release |
-| `WAY-OUT-PASS.md` | The release option and its pass mark for unread people, proposed before the run |
+| `WAY-OUT-PASS.md` | The release option and its pass mark for unread people, agreed before the run |
+| `way-out-unseen.ts` | That run: the engines' choices, a check for gaps, the one read, and each line of the page, pass or fail |
 | `two-games-mix-unseen.ts` | The second reading on 300 unseen people, its pass mark written first |
 | `two-games-unseen.ts` | J4's unseen half, once, on the frozen numbers; what counts is written at its top |
 | `first-deep-read.ts` | The evidence after one and two games, by which moves are read |

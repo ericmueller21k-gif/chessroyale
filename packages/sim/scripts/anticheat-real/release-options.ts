@@ -74,8 +74,8 @@ export const OPTIONS = ALL.filter(([name], i) => i === 0 || !process.env.RULES |
 /** A pool game as it's read: the devices' (or our program's) numbers, and the deep check's. */
 export type PoolGame = { moves: DuelMove[]; deep: DuelMove[] };
 /** When each option lets a stay out (a game number, Infinity never), and whether the lock came first. Once locked, nobody gets out. */
-export function stay(drawn: readonly PoolGame[], rating = 1500, level: number | readonly number[] = 1620): { out: number[]; locked: boolean } {
-  const out = OPTIONS.map(() => Infinity);
+export function stay(drawn: readonly PoolGame[], rating = 1500, level: number | readonly number[] = 1620, options: readonly [string, Option][] = OPTIONS): { out: number[]; locked: boolean } {
+  const out = options.map(() => Infinity);
   const inputs: DuelGameInput[] = [];
   const games: Game[] = [];
   for (let n = 1; n <= drawn.length; n++) {
@@ -100,7 +100,7 @@ export function stay(drawn: readonly PoolGame[], rating = 1500, level: number | 
       views.set(window, made);
       return made;
     };
-    OPTIONS.forEach(([, o], i) => {
+    options.forEach(([, o], i) => {
       if (out[i]! < Infinity) return;
       const { view, clean } = seen(Math.min(n, o.window ?? n));
       if (today.action === "release" || (o.rule(view) && clean())) out[i] = n;
@@ -132,4 +132,41 @@ export function table(title: string, groups: [string, ReturnType<typeof stay>[]]
   console.log(`\n${title}: let out within ${within.join(" / ")} pool games\n| Rule | ${groups.map((g) => g[0]).join(" | ")} |\n|---|${groups.map(() => "---|").join("")}`);
   OPTIONS.forEach(([name], i) => console.log(`| ${name} | ${groups.map(([, v]) => within.map((n) => pc(v.filter((x) => x.out[i]! <= n).length, v.length)).join(" / ")).join(" | ")} |`));
   console.log(`| (locked, by any rule) | ${groups.map(([, v]) => pc(v.filter((x) => x.locked).length, v.length)).join(" | ")} |`);
+}
+
+/** (mulberry32: the moves are drawn one after another, which a plain linear generator links.) */
+export const rndOf = (seed: number) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+/** (The real files have one reading of each move: the deep check's stands in for the devices' too.) */
+export const same = (moves: DuelMove[]): PoolGame => ({ moves, deep: moves });
+/** Honest people, the likeliest to be moved by mistake first: how near a bar each one's likeliest pair of games came by either reading, and their games without that pair. */
+export function likeliest(all: readonly DuelMove[][][]): { near: number; all: DuelMove[][]; rest: DuelMove[][] }[] {
+  const bars = [d.odds.bars[0]!, d.odds.mix.bars[0]!];
+  return all.map((v) => {
+    const g = v.map(game);
+    const pair = (i: number) => (Math.min(g[i - 1]!.readable, g[i]!.readable) < d.odds.minMoves ? -Infinity : Math.max(...bars.map((b, r) => g[i - 1]!.by[r]!.every + g[i]!.by[r]!.every - b)));
+    const at = v.slice(1).reduce((b, _, i) => (pair(i + 1) > pair(b) ? i + 1 : b), 1);
+    return { near: pair(at), all: v, rest: v.filter((_, i) => i !== at && i !== at - 1) };
+  }).sort((a, b) => b.near - a.near);
+}
+/** The first half of a game's moves, and a game whose player is read 1.5 times too low. */
+export const short = (m: DuelMove[]) => m.slice(0, Math.max(1, Math.ceil(m.length / 2)));
+export const low = (m: DuelMove[]) => m.map((x) => ({ ...x, ...(x.human ? { human: [x.human[0] / 1.5, x.human[1]] } : {}), ...(x.humanPlayed === undefined ? {} : { humanPlayed: x.humanPlayed / 1.5 }) }) as DuelMove);
+/** What a cheater plays in pool game `n` (0 the first) as its readable move `i`: null is their own move. */
+export type Play = (n: number, i: number) => ((v: readonly string[]) => string) | null;
+/** Every kind of cheater read here (`habits`: two-games-mixed.ts's HABITS). */
+export function kindsOf(habits: Record<string, (v: readonly string[]) => string>, rnd: () => number): [string, Play][] {
+  const best = (v: readonly string[]) => v[0]!;
+  return [
+    ["best move always", () => best],
+    ["best half the time, else 2nd or 3rd", () => habits["best half the time, else 2nd or 3rd"]!],
+    ["any of the top 3", () => habits["any of the top 3"]!],
+    ["only the 2nd or 3rd", () => habits["only the 2nd or 3rd"]!],
+    ["1 clean game, then 1 on the best move, over and over", (n) => (n % 2 < 1 ? null : best)],
+    ["2 clean, then 1", (n) => (n % 3 < 2 ? null : best)],
+    ["3 clean, then 1", (n) => (n % 4 < 3 ? null : best)],
+    ["3 clean, then the best move always", (n) => (n < 3 ? null : best)],
+    ["the best move on 3 moves in 10", () => (rnd() < 0.3 ? best : null)],
+    ["the best move after their first 8", (_, i) => (i >= 8 ? best : null)],
+    ["the best move in their first 8 alone", (_, i) => (i < 8 ? best : null)],
+  ];
 }

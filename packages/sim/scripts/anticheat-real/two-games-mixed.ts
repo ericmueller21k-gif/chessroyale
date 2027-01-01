@@ -30,9 +30,9 @@ export const HABITS: Record<string, (v: readonly string[]) => string> = {
   "only the 2nd or 3rd": (v) => (v.length < 2 ? v[0]! : one(v.slice(1))),
 };
 /** The choices a cheater takes: the first, and those within 100 centipawns of it on the engine's own screen. */
-const good = (v: readonly Choice[]) => v.filter((x, i) => i === 0 || (Math.abs(v[0]![1]) > 100_000 || Math.abs(x[1]) > 100_000 ? Math.sign(x[1]) === Math.sign(v[0]![1]) && Math.abs(x[1]) > 100_000 && Math.abs(v[0]![1]) > 100_000 : v[0]![1] - x[1] <= 100)).map((x) => x[0]);
+export const good = (v: readonly Choice[]) => v.filter((x, i) => i === 0 || (Math.abs(v[0]![1]) > 100_000 || Math.abs(x[1]) > 100_000 ? Math.sign(x[1]) === Math.sign(v[0]![1]) && Math.abs(x[1]) > 100_000 && Math.abs(v[0]![1]) > 100_000 : v[0]![1] - x[1] <= 100)).map((x) => x[0]);
 
-type Place = { ply: number; own: string; play: (move: string) => DuelMove | null; choices: Record<string, string[]> };
+export type Place = { ply: number; own: string; play: (move: string) => DuelMove | null; choices: Record<string, string[]> };
 const asked = new Map(askedGames(process.env.ASKED!).map((g) => [`${g.p}|${g.n}`, g]));
 export type Person = { level: number; games: Map<number, Place[]> };
 const people = new Map<number, Person>();
