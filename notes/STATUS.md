@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 05:06Z. J5: an engine on every move, today's 1 v 1 rule, 116 real players' games (planted):** caught after game 1 / 2 / 5: our judge's own best 30/66/88% (flattering), Stockfish 19 17/37/73, Stockfish 16 at phone speed 16/34/72, Stockfish 10 3/10/35, Ethereal 12 3/8/27, weak Stockfish 16 3/6/22, Toga II 1/3/6, Glaurung 1/3/5. Honest 0 of 109. Full page: notes/anticheat/many-engines-report.md. Won and lost positions being scored for the new reading (~35 min).
+- **The 1 v 1 helper's new reading isn't on a branch yet:** J4 and J5 both wait for it. Asked at 05:06Z.
+- **Win trading, second accounts, opponents who stayed:** claude/anticheat-not-engines 80e43f42c, reviewer session_01JuCWRu92CfutZebws6CKz6 (brief review-not-engines.md). Then PR full-e2e with notes/pr-body-not-engines.md.
+
 - **Jan 1, 05:05Z. J4's bigger group is read:** 292 honest people of 12 hard kinds, 24 to 30 games each: today's 1 v 1 rule flags 0 (fits a true rate up to about 1 in 100). `late` and `after` flag the same one (747212, new and strong, 1500 to 2350 in ten games; one game past Maia's range does it; rule to prove on new people: leave out each game past the range). The every-move Reader finds most (30% engine: 143 of 178, today 17) and breaks when the rating is from another clock. Page updated. J4 now reads the passed-over moves of those 292 again for the 1 v 1 helper's new reading (even numbers set the bar, odd ones stay unseen), on 8 runners.
 - #2012 merged (41da6aa8d). Check-in 05:54Z (trig_01DLmUma9vKq9ua4AAGw6wQz).
 
