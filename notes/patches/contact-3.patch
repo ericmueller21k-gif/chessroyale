@@ -1,0 +1,180 @@
+diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
+--- a/docs/areas/fairplay.md
++++ b/docs/areas/fairplay.md
+@@ -294 +294 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+-  many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
++  many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait (`chat-reports.ts`), and "Needs you" has a line for each reported player ([ops.md](ops.md)). Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
+diff --git a/docs/decisions/2026-12-31-contact-form.md b/docs/decisions/2026-12-31-contact-form.md
+--- a/docs/decisions/2026-12-31-contact-form.md
++++ b/docs/decisions/2026-12-31-contact-form.md
+@@ -5 +5 @@ Eric said yes to one list of what waits for a person ("Needs you"). It will open
+-- **The form** at /contact takes a topic and a message. Signed in, the answer goes to the account's own email; signed out, we ask for an address. support@ stays, for anyone who can't reach the form.
++- **The form** at /contact takes a topic and a message. Signed in, the answer goes to the account's own email; signed out, we ask for an address. support@ stays.
+@@ -9 +9 @@ Eric said yes to one list of what waits for a person ("Needs you"). It will open
+-- **A player's words** are shown as text only, never as an instruction to any helper.
++- **A player's words** are only ever shown as text.
+@@ -12 +12,2 @@ Eric said yes to one list of what waits for a person ("Needs you"). It will open
+-- **My calls:** a parent's message comes first, then the oldest due. Locked accounts aren't listed, as they would stay forever; the morning digest counts them.
++- **Chat reports** are one line a player, due in 2 days, and the digest's own line for them is gone.
++- **My calls:** a parent's message comes first, then the oldest due. Locked accounts aren't listed, as they'd stay forever.
+diff --git a/e2e/areas.json b/e2e/areas.json
+--- a/e2e/areas.json
++++ b/e2e/areas.json
+@@ -1206,0 +1207 @@
++        "packages/server/src/chat-reports.ts",
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -6975 +6975 @@ export const NEEDS = {
+-  dueDays: { appeal: 7, pooled: 7, review: 7, prize: 7, cup: 3 },
++  dueDays: { chat: 2, appeal: 7, pooled: 7, review: 7, prize: 7, cup: 3 },
+diff --git a/packages/server/src/accounts.ts b/packages/server/src/accounts.ts
+--- a/packages/server/src/accounts.ts
++++ b/packages/server/src/accounts.ts
+@@ -261 +261 @@ const SCHEMA = [
+-  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes, alerts.ts chatReportsWaiting.)
++  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes and "Needs you", chat-reports.ts.)
+diff --git a/packages/server/src/alerts.ts b/packages/server/src/alerts.ts
+--- a/packages/server/src/alerts.ts
++++ b/packages/server/src/alerts.ts
+@@ -23 +23 @@
+-import { ALERTS, CHAT_MOD, FAIRPLAY, JUDGE_REPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
++import { ALERTS, FAIRPLAY, JUDGE_REPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
+@@ -24,0 +25 @@ import type { Sql } from "./accounts.ts";
++import { chatReportsWaiting, newestChatReport } from "./chat-reports.ts";
+@@ -381,29 +381,0 @@ export async function checkAlerts(env: AlertEnvFull, sql: Sql, now: number, opts
+-// ---------------- Chat reports ----------------
+-
+-const CHAT_REASONS = [FAIRPLAY.reports.typedReason, FAIRPLAY.reports.chatReason] as const;
+-
+-/** When the newest chat report (a chat report, or a town line's) was made, or null for none (the index on reason and time). */
+-async function newestChatReport(sql: Sql): Promise<number | null> {
+-  return (await sql.first<{ at: number | null }>("SELECT MAX(at) AS at FROM reports WHERE reason IN (?, ?)", ...CHAT_REASONS))?.at ?? null;
+-}
+-
+-/**
+- * Chat reports waiting for a moderator: no person's decision on the reported player's case or chat since the report. Only those from
+- * the last CHAT_MOD.keepDecisionsDays: pruneChatMod deletes a decision and the report's words that long after, so an older report
+- * would read as waiting again with nothing left to act on (the delta review of #1220, Should 1). The bound also keeps the count to
+- * that range of the reasons' index.
+- */
+-export async function chatReportsWaiting(sql: Sql, now: number): Promise<number> {
+-  return (
+-    (
+-      await sql.first<{ n: number }>(
+-        `SELECT COUNT(*) AS n FROM reports r WHERE r.reason IN (?, ?) AND r.at > ?
+-         AND NOT EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = r.target AND l.at >= r.at AND l.by LIKE 'admin:%')
+-         AND NOT EXISTS (SELECT 1 FROM chat_mod_log m WHERE m.user_id = r.target AND m.at >= r.at AND m.by LIKE 'admin:%')`,
+-        ...CHAT_REASONS,
+-        now - CHAT_MOD.keepDecisionsDays * DAY,
+-      )
+-    )?.n ?? 0
+-  );
+-}
+-
+@@ -421 +393 @@ export const replaysLine = (q: { waiting: number; oldestMs: number | null } | nu
+-export const chatReportsLine = (n: number) => `**${n} chat report${n === 1 ? "" : "s"} waiting** for a moderator.`;
++const chatReportsLine = (n: number) => `**${n} chat report${n === 1 ? "" : "s"} waiting** for a moderator.`;
+@@ -431 +403 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
+-  const [before, newKinds, fair, stuck, cupWaiting, chatWaiting, replays, dropped, needs] = await Promise.all([
++  const [before, newKinds, fair, stuck, cupWaiting, replays, dropped, needs] = await Promise.all([
+@@ -454 +425,0 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
+-    safe(chatReportsWaiting(sql, now), 0),
+@@ -476 +446,0 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
+-    ...(chatWaiting ? [`💬 ${chatReportsLine(chatWaiting)} <${new URL(ALERTS.opsPage).origin}/admin/fairplay>`] : []),
+diff --git a/packages/server/src/chat-reports.ts b/packages/server/src/chat-reports.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/server/src/chat-reports.ts
+@@ -0,0 +1,36 @@
++/**
++ * Chat reports waiting for a moderator (docs/decisions/2026-12-03-chat-report.md), for the alerts' quiet line (alerts.ts) and "Needs you"
++ * (needs.ts). Counts and names only, never the words.
++ *
++ * Waiting: no person's decision on the reported player's case or chat since the report. Only those from the last
++ * CHAT_MOD.keepDecisionsDays: pruneChatMod deletes a decision and the report's words that long after, so an older report would read as
++ * waiting again with nothing left to act on (the delta review of #1220, Should 1). The bound also keeps the count to that range of the
++ * reasons' index.
++ */
++import { CHAT_MOD, FAIRPLAY } from "@chessroyale/core";
++import type { Sql } from "./accounts.ts";
++
++const CHAT_REASONS = [FAIRPLAY.reports.typedReason, FAIRPLAY.reports.chatReason] as const;
++const WAITING = `r.reason IN (?, ?) AND r.at > ?
++  AND NOT EXISTS (SELECT 1 FROM fairplay_log l WHERE l.user_id = r.target AND l.at >= r.at AND l.by LIKE 'admin:%')
++  AND NOT EXISTS (SELECT 1 FROM chat_mod_log m WHERE m.user_id = r.target AND m.at >= r.at AND m.by LIKE 'admin:%')`;
++const since = (now: number) => now - CHAT_MOD.keepDecisionsDays * 86_400_000;
++
++/** When the newest chat report (a chat report, or a town line's) was made, or null for none (the index on reason and time). */
++export async function newestChatReport(sql: Sql): Promise<number | null> {
++  return (await sql.first<{ at: number | null }>("SELECT MAX(at) AS at FROM reports WHERE reason IN (?, ?)", ...CHAT_REASONS))?.at ?? null;
++}
++
++/** How many wait. */
++export async function chatReportsWaiting(sql: Sql, now: number): Promise<number> {
++  return (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM reports r WHERE ${WAITING}`, ...CHAT_REASONS, since(now)))?.n ?? 0;
++}
++
++/** The players they're about, whoever has waited longest first: how many each, and when the oldest was made. */
++export const chatReportedPlayers = (sql: Sql, now: number, max: number) =>
++  sql.all<{ user_id: string; name: string; n: number; at: number }>(
++    `SELECT r.target AS user_id, u.name, COUNT(*) AS n, MIN(r.at) AS at FROM reports r JOIN users u ON u.id = r.target WHERE ${WAITING} GROUP BY r.target ORDER BY at LIMIT ?`,
++    ...CHAT_REASONS,
++    since(now),
++    max,
++  );
+diff --git a/packages/server/src/needs.ts b/packages/server/src/needs.ts
+--- a/packages/server/src/needs.ts
++++ b/packages/server/src/needs.ts
+@@ -10,0 +11 @@ import { longPooled } from "./admin.ts";
++import { chatReportedPlayers } from "./chat-reports.ts";
+@@ -59,0 +61,10 @@ export const NEED_SOURCES: Record<string, NeedSource> = {
++  // (One a player, however many reports. A decision on their case or chat takes them off.)
++  "chat reports": async (sql, now) =>
++    (await chatReportedPlayers(sql, now, MAX)).map((r) => ({
++      kind: "chat reports",
++      title: r.n === 1 ? "1 chat report" : `${r.n} chat reports`,
++      who: r.name,
++      at: r.at,
++      due: r.at + NEEDS.dueDays.chat * DAY,
++      href: casePage(r.user_id),
++    })),
+diff --git a/packages/server/test/chat-report-claim.test.ts b/packages/server/test/chat-report-claim.test.ts
+--- a/packages/server/test/chat-report-claim.test.ts
++++ b/packages/server/test/chat-report-claim.test.ts
+@@ -7 +7 @@ import { createGuest, ensureSchema, signInWithIdentity, type Sql, type User } fr
+-import { chatReportsWaiting } from "../src/alerts.ts";
++import { chatReportsWaiting } from "../src/chat-reports.ts";
+diff --git a/packages/server/test/chat-report.test.ts b/packages/server/test/chat-report.test.ts
+--- a/packages/server/test/chat-report.test.ts
++++ b/packages/server/test/chat-report.test.ts
+@@ -12 +12 @@ import { heldLines, matchLinesFrom, parseHeld, type ChatReportEnv } from "../src
+-import { chatReportsWaiting } from "../src/alerts.ts";
++import { chatReportsWaiting } from "../src/chat-reports.ts";
+diff --git a/packages/server/test/contact.test.ts b/packages/server/test/contact.test.ts
+--- a/packages/server/test/contact.test.ts
++++ b/packages/server/test/contact.test.ts
+@@ -2 +2 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+-import { CONTACT_FORM, FAIRPLAY, NEEDS, SERVER_LINES, SUPPORT_EMAIL } from "@chessroyale/core";
++import { CHAT_MOD, CONTACT_FORM, FAIRPLAY, NEEDS, SERVER_LINES, SUPPORT_EMAIL } from "@chessroyale/core";
+@@ -248,0 +249,20 @@ describe("Needs you", () => {
++  it("chat reports: one line a player with how many wait, due in 2 days, never the words; a person's decision takes it off", async () => {
++    const w = await world();
++    const report = (target: string, d: number, reason: string = FAIRPLAY.reports.typedReason) =>
++      w.sql.run("INSERT INTO reports (reporter, target, reason, at, lines) VALUES ('r', ?, ?, ?, ?)", target, reason, w.now - d * DAY, JSON.stringify({ lines: [{ text: "secret words" }] }));
++    const bea = await w.player("bea");
++    await report(w.ann.id, 3);
++    await report(w.ann.id, 1, FAIRPLAY.reports.chatReason);
++    await report(bea.id, 1);
++    await report(w.boss.id, 1, "Cheating");
++    await report(w.boss.id, CHAT_MOD.keepDecisionsDays + 1);
++    const { items } = await needsYou(w.sql, w.now);
++    expect(items.map((i) => [i.kind, i.title, i.href, i.at, i.due])).toEqual([
++      ["chat reports", "2 chat reports", `/admin/fairplay/case/${w.ann.id}`, w.now - 3 * DAY, w.now - DAY],
++      ["chat reports", "1 chat report", `/admin/fairplay/case/${bea.id}`, w.now - DAY, w.now + DAY],
++    ]);
++    expect((await w.admin("/admin/needs")).html).not.toContain("secret words");
++    await w.sql.run("INSERT INTO chat_mod_log (user_id, at, action, by) VALUES (?, ?, 'warn', 'admin:a')", w.ann.id, w.now);
++    expect((await needsYou(w.sql, w.now)).items.map((i) => i.title)).toEqual(["1 chat report"]);
++  });
++
