@@ -2121,6 +2121,28 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     expect(await caseOf(s.sql, s.ann.id)).toMatchObject({ status: "watch", decided_by: "anticheat" });
   });
 
+  it("a pool game with every move scored and none countable (won from the opening on, then lost): asked for as it settles, its wait ends at the program's next look, and it never holds up a release", async () => {
+    // (A long local run, Jan 1: a game of 108 plies never had a deep read. This is that game's shape, and the whole way through it.)
+    const s = await pooled(T0, null);
+    for (let k = 0; k < 8; k++) await poolGame(s, 40 + k, T0 + (k + 1) * 10 * MIN, "human");
+    const at = T0 + 100 * MIN;
+    await s.sql.run("UPDATE anticheat_pool SET mode = '1v1'");
+    const moves = line(2061, 108);
+    expect(moves.length).toBe(108);
+    const id = await agreed(s, moves, at, { w: () => (_m, played) => (played ? 0.995 : 0.99), b: human });
+    const w = await side(s.sql, id, "w");
+    expect(w.m.length).toBe(judgeRequest(id, moves)!.plies.filter((p) => p % 2 === 0).length);
+    expect(w).toMatchObject({ want: "the player is in the pool", t: 0 });
+    await price(s.sql, { w: PLAIN, b: PLAIN }, at + 2 * MIN);
+    expect((await caseOf(s.sql, s.ann.id))?.status).toBe("pool");
+    // (The program's own look, one side at a time, as the host asks.)
+    const list = (await residentsDeepList(s.sql, 1, at + 3 * MIN)).sides;
+    expect(list.some((x) => x.game === id && x.side === "w")).toBe(false);
+    const after = await side(s.sql, id, "w");
+    expect([after.want, after.t, after.dm]).toEqual([undefined, undefined, undefined]);
+    expect(await caseOf(s.sql, s.ann.id)).toMatchObject({ status: "watch", decided_by: "anticheat" });
+  });
+
   it("a freed player is off the 1 v 1 tab and the digest at once, not after their next game", async () => {
     const s = await setup();
     await s.play(line(1998), T0 - 20 * MIN);
