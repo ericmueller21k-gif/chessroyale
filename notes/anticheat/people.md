@@ -2,6 +2,12 @@
 
 Newest first. Counts only: never a name, a game link or which random number belongs to whom. Code: `packages/sim/scripts/anticheat-people/` (`find.ts` finds, `plan.ts` chooses, `score.ts` judges).
 
+## Jan 1, 02:20Z: part 1 is in, and the clock error is fixed
+- **Part 1:** 100 learn players x 30 games. 3,000 sides, 2,952 good, 48 (1.6%) with moves that couldn't be read. 72 players have all 30 games.
+- **Cost, all 32 processes:** 16.9 s a side on average (the first runner alone was 21.3). What's left is about 150 runner-hours with the last exam cut to 1,000 people (the director's yes, 01:41Z): choose 24, learn 33, the 50 v 50 test 9, first exam 42, last exam 35, and about 7 to start runners and download. This replaces the 250 below.
+- **A clock error, fixed (found by J4):** in a tournament a player can give up the whole increment for half the clock. Our think times still added it, so a move made at once looked like a wait. Seen as a first clock at half the base; no other first clock is near that. `clocksOf` in `anticheat-real/common.ts` now does this for judge, scale, slow, timing, anchored and the people's `score.ts`. `choice.ts`, on other lanes' branches, still has it.
+- **Known limit of part 1:** 5 of its 2,952 good sides, from 2 players, have the increment added. Every later part is right.
+
 ## Jan 1, 01:42Z: the real cost, and the 50 v 50 test's people
 - **Cost on GitHub, from part 1's first runner (368 sides, 39 minutes):** 21.3 s a side per process, about 5.3 runner-seconds a side, plus about 5 minutes a runner to start and download.
 - **Runner-hours left at that speed:** choose about 32, the rest of learn about 43, the 50 v 50 test's people about 12 (an estimate: other settings), first exam about 54, last exam (about 2,450 people) about 112. About 250 in all, or 32 hours on 8 runners without the waiting. The 60 and 90 game parts are extra.
