@@ -184,3 +184,7 @@ Learned openings: 8 moves past the book in both games 0.3%, 12 moves 17%.
 Noticed after game 1 at 1 honest game in 200: 88% of Stockfish 19 users, 36 to 75% of weaker engines'. The plain count and the trigger are dropped: at honest bars they catch less than today.
 Next: 3 to 6 games in a row for the weak engines; J4's unseen half once. Tables: two-games-rule-order.txt on claude/anticheat-duel 729eb99ea.
 
+### More games in a row (J5 final, Jan 1, 06:56Z; claude/anticheat-many-engines b68283ffe)
+Pooled by game 2 / 4 / 6, each length at 1 honest run in 50,000: our judge's own 96/99/99; Stockfish 19 72/94/98; Stockfish 16 phone 76/97/99; Stockfish 10 41/79/89; Ethereal 25/62/81; weak Stockfish 16 18/49/69; Toga 18/44/63; Glaurung 10/30/46. With one 1 in 50,000 for all five lengths: Stockfish 19 62% by game 2, 9 in 10 by game 4; half by game 4 (Stockfish 10), 5 (Ethereal), 6 (weak Stockfish 16, Toga); Glaurung 36% by game 6. Honest: 0 of 2,057 to 2,625 runs of each length (142 people). About 9 points either way.
+**Director's call:** two games keeps its own 1 in 50,000; lengths 3 to 6 share one more. Lengths 3 to 6 go live only after a test on people read below their strength (one speed, new, back after a break); the two-game rule doesn't wait for it.
+

@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 06:58Z.** J5 DONE (archived; numbers at the end of notes/anticheat/duel.md; key sealed). 1 v 1 helper told: two games at bar B, lengths 3 to 6 share one more 1 in 50,000 and wait for the low-read test. Not engines: N1/N2 fixes F3 and F4, then one PR after #2015.
+
 - **Jan 1, 06:48Z.** #2006 contact form MERGED (main de5ce48e4), live, /contact looked at on a phone and a computer. Main's whole run 53101795331 is on it (older main runs canceled: it covers them).
   - **#2015 clashes with main in ONE line** (UPDATED in Legal.tsx, keep January 1, 2027). J1 makes the merge locally and waits for my "push": #2015's run on 7d6b959e0 finishes first. **Call:** if that run is green, the join (a date line only) merges on green units and `check`, without another whole run; main's run covers it.
   - Weekly Cup's author is joining main (alerts.ts, account-data.test.ts), then PR full-e2e.
