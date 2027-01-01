@@ -52,8 +52,9 @@ const GUARD_BAR = Math.log(20);
 type Seat = [0 | 1 | 2, number, number, number | null];
 interface M { ply: number; t: number; x: number; a: number; b: number; e0: number; g: number; c: 0 | 1; own: Seat; eng: (Seat | null)[]; pre: Seat | null }
 interface P { id: number; half: 0 | 1; set: string; level: number; seen: 0 | 1; tc: string; games: { plain: Plain[]; m: M[] }[] }
-const people: P[] = process.argv.slice(2).flatMap((f) => readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as P))
-  .filter((p) => p.games.every((g) => g.m.every((m) => m.eng[0])));
+const people: P[] = process.argv.slice(2).flatMap((f) => readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as P));
+/** The games an engine user can be put on: every counted move has the second engine's. (Honest people are read on all their games.) */
+const full = new Map(people.map((p) => [p, { ...p, games: p.games.filter((g) => g.m.every((m) => m.eng[0])) }]));
 
 // ---------------- A career as played ----------------
 
@@ -253,11 +254,11 @@ for (const n of NS) {
   const seed = (p: P, k: number, d: number) => (7919 * (idx.get(p)! + 1) + 104729 * d + 1299709 * k + n) >>> 0;
   const honest = who.map((p) => read(p, play(p, n, null, false, 1)));
   const prep = [2, 4].map((q) => who.map((p) => read(p, play(p, n, null, false, 1, q))));
-  const users = KINDS.flatMap((k, ki) => [false, true].filter((hand) => !(hand && k.when)).map((hand) => ({ kind: k.name, hand, v: who.map((p) => Array.from({ length: DRAWS }, (_, d) => read(p, play(p, n, k, hand, seed(p, 2 * ki + (hand ? 1 : 0), d))))) })));
+  const users = KINDS.flatMap((k, ki) => [false, true].filter((hand) => !(hand && k.when)).map((hand) => ({ kind: k.name, hand, v: who.map((p) => Array.from({ length: full.get(p)!.games.length >= n ? DRAWS : 0 }, (_, d) => read(p, play(full.get(p)!, n, k, hand, seed(p, 2 * ki + (hand ? 1 : 0), d))))) })));
   const half = (h: 0 | 1 | null) => who.flatMap((p, i) => (h === null || p.half === h ? [i] : []));
 
   // How far the readings move together among honest people (ranks, so no outlier sets it).
-  console.log(`\n## ${n} games, ${who.length} honest people\n\nTogether among honest people (rank correlation)\n| | ${READS.map((r) => r.name).join(" | ")} |\n|${" --- |".repeat(READS.length + 1)}`);
+  console.log(`\n## ${n} games, ${who.length} honest people, engine users put on ${who.filter((p) => full.get(p)!.games.length >= n).length} of them\n\nTogether among honest people (rank correlation)\n| | ${READS.map((r) => r.name).join(" | ")} |\n|${" --- |".repeat(READS.length + 1)}`);
   READS.forEach((a, i) => console.log(`| ${a.name} | ${READS.map((_, j) => (j < i ? "" : j === i ? "1" : r2(spearman(honest.map((x) => x[i]!), honest.map((x) => x[j]!))))).join(" | ")} |`));
 
   // Everything fitted on one half, read on the other.
@@ -288,7 +289,7 @@ for (const n of NS) {
   /** The bar that leaves `k` of these honest people over it. */
   const k = Math.max(1, Math.round(OVER * who.length));
   const barOf = (v: number[]) => [...v].sort((a, b) => b - a)[k]!;
-  const found = (v: number[][], bar: number, of: number[]) => mean(of.map((i) => mean(v[i]!.map((x) => (x > bar ? 1 : 0)))));
+  const found = (v: number[][], bar: number, of: number[]) => mean(of.filter((i) => v[i]!.length).map((i) => mean(v[i]!.map((x) => (x > bar ? 1 : 0)))));
   const everybody = who.map((_, i) => i);
   // (The same people drawn again 300 times, the bars set anew each time: the range of a gain.)
   const rnd = mulberry32(n);
