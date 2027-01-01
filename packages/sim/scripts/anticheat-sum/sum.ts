@@ -5,36 +5,34 @@
  * Input: rows written by ../anticheat-ideas/read.ts (ROWS_OUT: numbers only). Each player's models were fitted on the other half of the
  * players; so is everything here (each reading's turn into evidence, the sum's weights, the honest answer times).
  *
- * The readings, each over a player's first N games together:
- *   levels   today's rule: the strongest it ever reads, in shares of its bars
- *   later    the 1 v 1 lane's guard: today's ratios past each game's first 4 counted moves
- *   second   an engine's 2nd or 3rd choice, today's ratio
- *   refit    `refit+move late`
- *   hard, mix   the ideas lane's two readings of a small steady share (share.ts)
- *   runs     one run of 2 to 8 counted moves in some games, on `refit`'s ratios (this lane's own, for spikes)
- *   seconds  plain recaptures' and only moves' times against a relay by hand (the decoy lane's)
- * The sums:
- *   naive    every reading's own evidence added, as if they were independent
- *   largest  the strongest move reading's evidence, plus the seconds' when it's above 0
- *   weighted one weight a reading, never below 0, fitted on all of them together: readings that say the same thing share one weight
- *   weighted, guard   the same, counted only where the moves past each game's first 4 say so by themselves (20 to 1)
- *   kind unseen the same, fitted without the kind of engine user it's read on
- * Evidence is a log of how much likelier; a single reading's comes from the same kind of fit on that reading alone.
+ * The readings, each over a player's first N games together. Those marked 5+ read only the moves past each game's first 4 counted ones,
+ * so an opening prepared with an engine can't speak for them:
+ *   levels     today's rule: the strongest it ever reads, in shares of its bars
+ *   refit      `refit+move late`
+ *   seconds    plain recaptures' and only moves' times against a relay by hand (the decoy lane's)
+ *   refit 5+   the refit's ratios with which good move was played, critical moments and the rest each at their own share
+ *   hard 5+, mix 5+   the ideas lane's two readings of a small steady share (share.ts)
+ *   runs 5+    one run of 2 to 8 counted moves in some games (this lane's own, for spikes)
+ *   second 5+  an engine's 2nd or 3rd choice, today's ratio
+ * The sums, all of the five 5+ readings:
+ *   added      each reading's own evidence (a fit on that reading alone), added up
+ *   averaged   the average of their odds: five stories about the same moves, each as likely beforehand (nothing fitted)
+ *   weighted   one weight a reading, never below 0, fitted on all five together on the faint kinds (`faint`), so what they share counts once
  *
  * Engine users: the second engine's moves in place of the player's own. `by hand`: the moves asked about take about 4 s (ASSUMED, spread
  * 0.3 in logs), plain ones in the same share; otherwise times are the player's own, as with a helper that plays by itself.
  *
- * WRITTEN BEFORE ANY RESULT WAS SEEN (Jan 1, 01:00 UTC):
- *  - The sum put forward is `weighted`. `naive`, `largest` and `weighted, moves only` say where its gain comes from.
- *  - It's worth having if, with 1 in 100 honest people over, it finds more than the best single reading on 20, 30 and 40% of moves and on
- *    spikes at 10 or 20 games with the range of the gain above 0 on at least half of those eight, none of the other kinds clearly worse,
- *    and no more improving or 2-prepared honest people over than that best single reading has. Fitted without the kind it's read on, it
- *    must keep at least half of the gain.
- *  - `by hand` rows rest on an assumed 4 s and stand apart: a gain seen only there is a gain of the seconds', not of adding up.
- *  - FREEZE=<file> writes the weights fitted on everybody here (numbers only); FROZEN=<file> reads other people with them, nothing
- *    fitted, which is the result that counts.
+ * FIRST RUN (Jan 1, 00:58 UTC, commit 26ee9140b, August's 340): the sum put forward then, weights fitted on every kind and every reading, failed its
+ * rule written beforehand: no row's gain over the best single reading was clear of 0. It also flagged 47 of 340 honest people with 2 prepared
+ * moves a game, and plain adding looked better than the fitted weights (blatant users had set them). Hence this second version:
+ * WRITTEN BEFORE ITS RESULT WAS SEEN (Jan 1, 01:02 UTC):
+ *  - August's players, seen by now, only choose ONE of the three sums: the highest average catch over the faint kinds at 10 games.
+ *  - That one is then read FROZEN on people none of this has seen (July's held-out half, and this lane's own of October). It's worth having
+ *    if, with the same number of honest people over, it finds more of the faint kinds on average than the best single reading that August
+ *    chose, with the range of the gain above 0, at 10 games or at 20; if no more than twice the unprepared share of honest people with 2 or
+ *    4 prepared moves are over; and if August's bar leaves at most 3 in 100 of the new honest people over.
  *
- *   npx tsx packages/sim/scripts/anticheat-sum/sum.ts <rows file> [more files]     (N=5,10,20 DRAWS=2 OVER=0.01 OUT=<json>)
+ *   npx tsx packages/sim/scripts/anticheat-sum/sum.ts <rows file> [more files]     (N=5,10,20 DRAWS=2 OVER=0.01 FREEZE=<file> FROZEN=<file,file>)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
@@ -47,8 +45,6 @@ const NS = (process.env.N ?? "5,10,20").split(",").map(Number);
 const DRAWS = Number(process.env.DRAWS ?? 2);
 const OVER = Number(process.env.OVER ?? 0.01);
 const LATE = 24;
-/** The guard: the later moves say so on their own, 20 to 1. */
-const GUARD_BAR = Math.log(20);
 type Seat = [0 | 1 | 2, number, number, number | null];
 interface M { ply: number; t: number; x: number; a: number; b: number; e0: number; g: number; c: 0 | 1; own: Seat; eng: (Seat | null)[]; pre: Seat | null }
 interface P { id: number; half: 0 | 1; set: string; level: number; seen: 0 | 1; tc: string; games: { plain: Plain[]; m: M[] }[] }
@@ -75,16 +71,16 @@ const refitAt = (m: M, o: 0 | 1 | 2, w: number, d: number) => {
 };
 const at = (m: M, i: number, [o, w, today, second]: Seat): X => ({ m, i, o, w, today, second, near: person(m)[0], refit: m.ply < LATE ? today : refitAt(m, o, w, 0) });
 
-interface Kind { name: string; share?: number; game?: (k: number, r: number) => boolean; run?: [number, number]; when?: (m: M) => boolean; pick?: (m: M, r: number) => Seat }
+interface Kind { name: string; faint?: true; share?: number; game?: (k: number, r: number) => boolean; run?: [number, number]; when?: (m: M) => boolean; pick?: (m: M, r: number) => Seat }
 const natural = (m: M): Seat => (m.eng.filter((x) => x && x[0] < 2) as Seat[]).sort((a, b) => a[1] - b[1])[0] ?? m.eng[0]!;
 const KINDS: Kind[] = [
   { name: "every move" },
-  { name: "40% of moves", share: 0.4 },
-  { name: "30% of moves", share: 0.3 },
-  { name: "20% of moves", share: 0.2 },
+  { name: "40% of moves", faint: true, share: 0.4 },
+  { name: "30% of moves", faint: true, share: 0.3 },
+  { name: "20% of moves", faint: true, share: 0.2 },
   { name: "every move, 1 game in 3", game: (k) => k % 3 === 1 },
-  { name: "spikes of 2 to 8, 4 games in 5", game: (_k, r) => r < 0.8, run: [2, 8] },
-  { name: "spikes of 2 to 8, half the games", game: (_k, r) => r < 0.5, run: [2, 8] },
+  { name: "spikes of 2 to 8, 4 games in 5", faint: true, game: (_k, r) => r < 0.8, run: [2, 8] },
+  { name: "spikes of 2 to 8, half the games", faint: true, game: (_k, r) => r < 0.5, run: [2, 8] },
   { name: "hard moments", when: (m) => m.c === 1 },
   { name: "2nd or 3rd choice", pick: (m, r) => m.eng[1 + Math.floor(r * 2)] ?? m.eng[1] ?? m.eng[0]! },
   // (This lane's stand-in for the actor: never the engine's first thought for its own sake, always the one that looks most like a person's.)
@@ -165,9 +161,9 @@ function mix(v: X[]): number {
 }
 /** One run of 2 to 8 counted moves somewhere in a game, every place and length alike; in 3, 6 or 9 games of 10. */
 function runs(games: X[][]): number {
-  const l = games.filter((g) => g.length >= 2).map((g) => {
+  const l = games.map((g) => g.filter((x) => x.i >= 4)).filter((g) => g.length >= 2).map((g) => {
     const s = [0];
-    for (const x of g) s.push(s[s.length - 1]! + Math.log(x.refit));
+    for (const x of g) s.push(s[s.length - 1]! + Math.log(refitAt(x.m, x.o, x.w, 0)));
     const all: number[] = [];
     for (let n = 2; n <= Math.min(8, g.length); n++) for (let i = 0; i + n <= g.length; i++) all.push(s[i + n]! - s[i]!);
     return logMean(all);
@@ -181,8 +177,8 @@ const phi = (x: number) => { const a = 1 / (1 + 0.2316419 * Math.abs(x)); const 
 const cdf = (t: number) => phi(Math.log(t / 5) / 0.5);
 const RELAY = Array.from({ length: EDGE.length + 1 }, (_, i) => Math.max(0.002, (i < EDGE.length ? cdf(EDGE[i]!) : 1) - (i ? cdf(EDGE[i - 1]!) : 0)));
 const clockOf = (p: P) => (p.tc === "rapid" ? 2 : p.tc === "blitz" ? 1 : 0);
-interface Frozen { times: number[][][]; fits: Record<string, { single: Fit[]; joint: Fit; moves: Fit }> }
-const frozen = process.env.FROZEN ? (JSON.parse(readFileSync(process.env.FROZEN, "utf8")) as Frozen) : null;
+interface Frozen { times: number[][][]; fits: Record<string, { single: Fit[]; joint: Fit; best: number; bars: number[] }> }
+const frozen = process.env.FROZEN ? process.env.FROZEN.split(",").map((f) => JSON.parse(readFileSync(f, "utf8")) as Frozen).reduce((a, b) => ({ times: a.times, fits: { ...a.fits, ...b.fits } })) : null;
 const timesOf = (from: (p: P) => boolean) => [0, 1, 2].map((tc) => [0, 1].map((w) => {
   const n = RELAY.map(() => 0.5);
   for (const p of people) {
@@ -197,17 +193,19 @@ const honestTimes = ([0, 1] as const).map((half) => frozen?.times ?? timesOf((p)
 const keep: Frozen = { times: timesOf(() => true), fits: {} };
 const seconds = (p: P, c: Career) => c.plain.flat().reduce((t, [w, , s]) => t + honestTimes[p.half]![clockOf(p)]![w]![bin(s)]!, 0);
 
+const late = (c: Career) => c.games.flat().filter((x) => x.i >= 4);
 const READS: { name: string; f: (p: P, c: Career) => number }[] = [
   { name: "levels", f: (_p, c) => levels(c.games) },
-  { name: "later", f: (_p, c) => share(c.games.flat().filter((x) => x.i >= 4).map((x) => x.today)) },
-  { name: "second", f: (_p, c) => share(c.games.flat().map((x) => x.second).filter((x): x is number => x !== null)) },
   { name: "refit", f: (_p, c) => { const v = c.games.flat(); return share(v.filter((x) => x.m.c).map((x) => x.refit)) + share(v.filter((x) => !x.m.c).map((x) => x.refit)); } },
-  { name: "hard", f: (_p, c) => hard(c.games.flat()) },
-  { name: "mix", f: (_p, c) => mix(c.games.flat()) },
-  { name: "runs", f: (_p, c) => runs(c.games) },
   { name: "seconds", f: seconds },
+  { name: "refit 5+", f: (_p, c) => { const v = late(c).map((x) => ({ c: x.m.c, r: refitAt(x.m, x.o, x.w, 0) })); return share(v.filter((x) => x.c).map((x) => x.r)) + share(v.filter((x) => !x.c).map((x) => x.r)); } },
+  { name: "hard 5+", f: (_p, c) => hard(c.games.flat()) },
+  { name: "mix 5+", f: (_p, c) => mix(c.games.flat()) },
+  { name: "runs 5+", f: (_p, c) => runs(c.games) },
+  { name: "second 5+", f: (_p, c) => share(late(c).map((x) => x.second).filter((x): x is number => x !== null)) },
 ];
-const MOVES = READS.length - 1;
+/** The readings the sums add: the 5+ ones. */
+const FIVE = [3, 4, 5, 6, 7];
 
 // ---------------- Fits ----------------
 
@@ -242,74 +240,77 @@ const score = (f: Fit, x: number[]) => f.c + x.reduce((t, v, j) => t + f.w[j]! *
 // ---------------- The table ----------------
 
 const r2 = (x: number) => x.toFixed(2);
-const pct = (x: number) => `${Math.round(100 * x)}%`;
-const out: Record<string, unknown>[] = [];
-console.log(`${people.length} honest people (${people.filter((p) => p.set === "I").length} improving), ${people.reduce((t, p) => t + p.games.length, 0)} games, ${(people.reduce((t, p) => t + p.games.reduce((a, g) => a + g.m.length, 0), 0) / people.reduce((t, p) => t + p.games.length, 0)).toFixed(1)} counted moves and ${(people.reduce((t, p) => t + p.games.reduce((a, g) => a + g.plain.length, 0), 0) / people.reduce((t, p) => t + p.games.length, 0)).toFixed(1)} plain moments a game; ${NS.map((n) => `${n}+ games: ${people.filter((p) => p.games.length >= n).length}`).join(", ")}`);
+const pc = (x: number) => String(Math.round(100 * x));
+const SUMS = [...READS.map((r) => r.name), "added", "averaged", "weighted"];
+const games = people.reduce((t, p) => t + p.games.length, 0);
+const perGame = (f: (g: P["games"][number]) => number) => (people.reduce((t, p) => t + p.games.reduce((a, g) => a + f(g), 0), 0) / games).toFixed(1);
+console.log(`${people.length} honest people (${people.filter((p) => p.set === "I").length} improving), ${games} games, ${perGame((g) => g.m.length)} counted and ${perGame((g) => g.plain.length)} plain moments a game; ${NS.map((n) => `${n}+ games ${people.filter((p) => p.games.length >= n).length}`).join(", ")}${frozen ? "; read FROZEN, nothing fitted here" : ""}`);
+console.log(`Columns: ${SUMS.join("; ")}`);
 for (const n of NS) {
   const who = people.filter((p) => p.games.length >= n);
-  const idx = new Map(who.map((p, i) => [p, i]));
-  if (Math.min(...[0, 1].map((h) => who.filter((p) => p.half === h).length)) < 15) { console.log(`\n${n} games: too few people (${who.length})`); continue; }
-  // (Last, beside the readings: the guard's own evidence, today's ratios past each game's first 4 counted moves.)
-  const read = (p: P, c: Career) => [...READS.map((r) => r.f(p, c)), mixtureFit(c.games.flat().filter((x) => x.i >= 4).map((x) => x.today)).evidence];
-  const seed = (p: P, k: number, d: number) => (7919 * (idx.get(p)! + 1) + 104729 * d + 1299709 * k + n) >>> 0;
+  const halves = ([0, 1] as const).map((h) => who.filter((p) => p.half === h).length);
+  if (frozen ? who.length < 30 : Math.min(...halves) < 15) { console.log(`\n${n} GAMES: too few people (${who.length})`); continue; }
+  const read = (p: P, c: Career) => READS.map((r) => r.f(p, c));
+  const seed = (i: number, k: number, d: number) => (7919 * (i + 1) + 104729 * d + 1299709 * k + n) >>> 0;
   const honest = who.map((p) => read(p, play(p, n, null, false, 1)));
   const prep = [2, 4].map((q) => who.map((p) => read(p, play(p, n, null, false, 1, q))));
-  const users = KINDS.flatMap((k, ki) => [false, true].filter((hand) => !(hand && k.when)).map((hand) => ({ kind: k.name, hand, v: who.map((p) => Array.from({ length: full.get(p)!.games.length >= n ? DRAWS : 0 }, (_, d) => read(p, play(full.get(p)!, n, k, hand, seed(p, 2 * ki + (hand ? 1 : 0), d))))) })));
+  const users = KINDS.flatMap((k, ki) => [false, true].filter((hand) => !(hand && k.when)).map((hand) => ({ kind: k, hand, v: who.map((p, i) => Array.from({ length: full.get(p)!.games.length >= n ? DRAWS : 0 }, (_, d) => read(p, play(full.get(p)!, n, k, hand, seed(i, 2 * ki + (hand ? 1 : 0), d))))) })));
+  const faint = users.flatMap((u, i) => (u.kind.faint && !u.hand ? [i] : []));
+  console.log(`\n${n} GAMES: ${who.length} honest people, engine users put on ${who.filter((p) => full.get(p)!.games.length >= n).length} of them`);
+  console.log(`Ranks together among honest people: ${FIVE.concat(0, 2).flatMap((a, i, v) => v.slice(i + 1).map((b) => `${READS[a]!.name}~${READS[b]!.name} ${r2(spearman(honest.map((x) => x[a]!), honest.map((x) => x[b]!)))}`)).join(", ")}`);
+
   const half = (h: 0 | 1 | null) => who.flatMap((p, i) => (h === null || p.half === h ? [i] : []));
-
-  // How far the readings move together among honest people (ranks, so no outlier sets it).
-  console.log(`\n## ${n} games, ${who.length} honest people, engine users put on ${who.filter((p) => full.get(p)!.games.length >= n).length} of them\n\nTogether among honest people (rank correlation)\n| | ${READS.map((r) => r.name).join(" | ")} |\n|${" --- |".repeat(READS.length + 1)}`);
-  READS.forEach((a, i) => console.log(`| ${a.name} | ${READS.map((_, j) => (j < i ? "" : j === i ? "1" : r2(spearman(honest.map((x) => x[i]!), honest.map((x) => x[j]!))))).join(" | ")} |`));
-
-  // Everything fitted on one half, read on the other.
-  const train = (h: 0 | 1 | null, cols: number[], skip?: string) => fitW(half(h).map((i) => cols.map((j) => honest[i]![j]!)), users.filter((u) => u.kind !== skip).flatMap((u) => half(h).flatMap((i) => u.v[i]!.map((x) => cols.map((j) => x[j]!)))));
-  const every = READS.map((_, j) => j);
+  const train = (h: 0 | 1 | null, cols: number[], from: number[]) => fitW(half(h).map((i) => cols.map((j) => honest[i]![j]!)), from.flatMap((u) => half(h).flatMap((i) => users[u]!.v[i]!.map((x) => cols.map((j) => x[j]!)))));
+  const every = users.map((_, i) => i);
+  const fitOn = (h: 0 | 1 | null) => ({ single: READS.map((_, j) => train(h, [j], every)), joint: train(h, FIVE, faint) });
   const was = frozen?.fits[n];
-  if (frozen && !was) { console.log(`${n} games: no frozen weights`); continue; }
-  const single = ([0, 1] as const).map((h) => was?.single ?? every.map((j) => train((1 - h) as 0 | 1, [j])));
-  const joint = ([0, 1] as const).map((h) => was?.joint ?? train((1 - h) as 0 | 1, every));
-  const movesOnly = ([0, 1] as const).map((h) => was?.moves ?? train((1 - h) as 0 | 1, every.slice(0, MOVES)));
-  if (process.env.FREEZE) keep.fits[n] = { single: every.map((j) => train(null, [j])), joint: train(null, every), moves: train(null, every.slice(0, MOVES)) };
-  const without = new Map(KINDS.map((k) => [k.name, ([0, 1] as const).map((h) => train((1 - h) as 0 | 1, every, k.name))]));
-  console.log(`\nWeights of the weighted sum, per honest spread (each half's): ${READS.map((r, j) => `${r.name} ${joint.map((f) => r2(f.w[j]!)).join("/")}`).join(", ")}`);
-  const ev = (p: P, x: number[]) => x.slice(0, READS.length).map((v, j) => score(single[p.half]![j]!, [v]));
-  const SUMS: { name: string; f: (p: P, x: number[], kind?: string) => number }[] = [
-    ...READS.map((r, j) => ({ name: r.name, f: (p: P, x: number[]) => ev(p, x)[j]! })),
-    { name: "naive", f: (p, x) => ev(p, x).reduce((a, b) => a + b, 0) },
-    { name: "largest", f: (p, x) => { const e = ev(p, x); return Math.max(...e.slice(0, MOVES)) + Math.max(0, e[MOVES]!); } },
-    { name: "weighted, moves only", f: (p, x) => score(movesOnly[p.half]!, x.slice(0, MOVES)) },
-    { name: "weighted", f: (p, x) => score(joint[p.half]!, x.slice(0, READS.length)) },
-    { name: "weighted, guard", f: (p, x) => (x[READS.length]! >= GUARD_BAR ? 0 : -1000) + score(joint[p.half]!, x.slice(0, READS.length)) },
-  ];
-  const H = SUMS.map((s) => who.map((p, i) => s.f(p, honest[i]!)));
-  const PR = SUMS.map((s) => prep.map((v) => who.map((p, i) => s.f(p, v[i]!))));
-  const U = SUMS.map((s) => users.map((u) => who.map((p, i) => u.v[i]!.map((x) => s.f(p, x)))));
-  const Uw = users.map((u) => who.map((p, i) => u.v[i]!.map((x) => score(without.get(u.kind)![p.half]!, x.slice(0, READS.length)))));
-  const Hw = users.map((u) => who.map((p, i) => score(without.get(u.kind)![p.half]!, honest[i]!.slice(0, READS.length))));
-  /** The bar that leaves `k` of these honest people over it. */
+  if (frozen && !was) { console.log("no frozen weights"); continue; }
+  const fits = was ? [was, was] : [fitOn(1), fitOn(0)];
+  if (!was) console.log(`Weights, per honest spread (each half's): ${FIVE.map((j, k) => `${READS[j]!.name} ${fits.map((f) => r2(f.joint.w[k]!)).join("/")}`).join(", ")}`);
+  const scores = (f: { single: Fit[]; joint: Fit }, x: number[]): number[] => {
+    const e = x.map((v, j) => score(f.single[j]!, [v]));
+    const five = FIVE.map((j) => x[j]!);
+    return [...e, FIVE.reduce((t, j) => t + e[j]!, 0), logMean(five), score(f.joint, five)];
+  };
+  const H = who.map((p, i) => scores(fits[p.half]!, honest[i]!));
+  const PR = prep.map((v) => who.map((p, i) => scores(fits[p.half]!, v[i]!)));
+  const U = users.map((u) => who.map((p, i) => u.v[i]!.map((x) => scores(fits[p.half]!, x))));
+  const all = who.map((_, i) => i);
   const k = Math.max(1, Math.round(OVER * who.length));
-  const barOf = (v: number[]) => [...v].sort((a, b) => b - a)[k]!;
-  const found = (v: number[][], bar: number, of: number[]) => mean(of.filter((i) => v[i]!.length).map((i) => mean(v[i]!.map((x) => (x > bar ? 1 : 0)))));
-  const everybody = who.map((_, i) => i);
-  // (The same people drawn again 300 times, the bars set anew each time: the range of a gain.)
+  /** The bar that leaves `k` of these honest people over it. */
+  const barOf = (s: number, of: number[]) => of.map((i) => H[i]![s]!).sort((a, b) => b - a)[k]!;
+  const found = (u: number, s: number, bar: number, of: number[]) => mean(of.filter((i) => U[u]![i]!.length).map((i) => mean(U[u]![i]!.map((x) => (x[s]! > bar ? 1 : 0)))));
+  const bars = SUMS.map((_, s) => barOf(s, all));
+  const row = (name: string, f: (s: number) => string) => console.log(`${name}: ${SUMS.map((_, s) => f(s)).join(";")}`);
+  const over = (v: number[][], s: number, bar: number) => v.filter((x) => x[s]! > bar).length;
+  console.log(`Honest over, ${k} of ${who.length} set by each column's own bar`);
+  const group = (f: (p: P) => boolean) => H.filter((_, i) => f(who[i]!));
+  const [I, S] = [group((p) => p.set === "I"), group((p) => p.level >= 2000)];
+  row(`  improving, of ${I.length}`, (s) => String(over(I, s, bars[s]!)));
+  row(`  2000 and up, of ${S.length}`, (s) => String(over(S, s, bars[s]!)));
+  [2, 4].forEach((q, i) => row(`  ${q} moves prepared in every game`, (s) => String(over(PR[i]!, s, bars[s]!))));
+  console.log("Found, %");
+  users.forEach((u, i) => row(`  ${u.kind.name}${u.hand ? ", by hand" : ""}`, (s) => pc(found(i, s, bars[s]!, all))));
+  const avg = (s: number, bar: number, of: number[]) => mean(faint.map((u) => found(u, s, bar, of)));
+  row("  FAINT KINDS, average (40, 30, 20%, both spikes)", (s) => pc(avg(s, bars[s]!, all)));
+  // (The single reading to beat: August's choice, among those an opening can't speak for; the same one when frozen.)
+  const best = was ? was.best : FIVE.reduce((a, b) => (avg(b, bars[b]!, all) > avg(a, bars[a]!, all) ? b : a));
   const rnd = mulberry32(n);
-  const draws = Array.from({ length: 300 }, () => everybody.map(() => Math.floor(rnd() * who.length)));
-  const bars = H.map(barOf);
-  const w = SUMS.findIndex((s) => s.name === "weighted");
-  console.log(`\nFound when ${k} of the ${who.length} honest people are over (${pct(k / who.length)}), each reading's bar its own\n| Who | ${SUMS.map((s) => s.name).join(" | ")} | weighted, kind unseen | weighted − best single (95% range) |\n|${" --- |".repeat(SUMS.length + 3)}`);
-  const over = (name: string, v: (s: number) => number[]) => console.log(`| ${name} | ${SUMS.map((_, s) => `${v(s).filter((x) => x > bars[s]!).length} of ${v(s).length}`).join(" | ")} | | |`);
-  for (const set of ["I"]) if (who.some((p) => p.set === set)) over("improving (honest)", (s) => H[s]!.filter((_, i) => who[i]!.set === set));
-  over("rated 2000 and up (honest)", (s) => H[s]!.filter((_, i) => who[i]!.level >= 2000));
-  [2, 4].forEach((q, i) => over(`${q} moves prepared in every game (honest)`, (s) => PR[s]![i]!));
-  users.forEach((u, ui) => {
-    const c = SUMS.map((_, s) => found(U[s]![ui]!, bars[s]!, everybody));
-    const best = c.slice(0, READS.length).reduce((b, x, i) => (x > c[b]! ? i : b), 0);
-    const gains = draws.map((d) => { const g = (s: number) => found(U[s]![ui]!, barOf(d.map((i) => H[s]![i]!)), d); return g(w) - g(best); }).sort((a, b) => a - b);
-    console.log(`| ${u.kind}${u.hand ? ", by hand" : ""} | ${c.map(pct).join(" | ")} | ${pct(found(Uw[ui]!, barOf(Hw[ui]!), everybody))} | ${Math.round(100 * (c[w]! - c[best]!))} over ${SUMS[best]!.name} (${Math.round(100 * gains[7]!)} to ${Math.round(100 * gains[292]!)}) |`);
-    out.push({ games: n, people: who.length, over: k, kind: u.kind, hand: u.hand, found: Object.fromEntries(SUMS.map((s, i) => [s.name, +c[i]!.toFixed(3)])) });
-  });
-  // Does the sum's number mean what it says? Honest people over e^x against one in so many.
-  console.log(`\nHonest people the weighted sum puts over 3 (20 to 1): ${H[w]!.filter((x) => x > 3).length} of ${who.length}; naive: ${H[READS.length]!.filter((x) => x > 3).length}; the honest middle ${r2(median(H[w]!))} and ${r2(median(H[READS.length]!))}`);
+  const draws = Array.from({ length: 400 }, () => all.map(() => Math.floor(rnd() * who.length)));
+  for (let s = READS.length; s < SUMS.length; s++) {
+    const g = draws.map((d) => avg(s, barOf(s, d), d) - avg(best, barOf(best, d), d)).sort((a, b) => a - b);
+    console.log(`  ${SUMS[s]} over ${SUMS[best]}, faint kinds: ${pc(avg(s, bars[s]!, all) - avg(best, bars[best]!, all))} points (95% range ${pc(g[10]!)} to ${pc(g[389]!)})`);
+  }
+  if (was) {
+    row(`August's own bars: honest over, of ${who.length}`, (s) => String(over(H, s, was.bars[s]!)));
+    [2, 4].forEach((q, i) => row(`  ${q} moves prepared`, (s) => String(over(PR[i]!, s, was.bars[s]!))));
+    row("  faint kinds found, %", (s) => pc(avg(s, was.bars[s]!, all)));
+  }
+  if (process.env.FREEZE) {
+    const f = fitOn(null);
+    const h = honest.map((x) => scores(f, x));
+    keep.fits[n] = { ...f, best, bars: SUMS.map((_, s) => +h.map((x) => x[s]!).sort((a, b) => b - a)[k]!.toFixed(3)) };
+  }
+  console.log(`The middle honest person: ${SUMS.map((_, s) => r2(median(H.map((x) => x[s]!)))).join(";")}`);
 }
-if (process.env.FREEZE) writeFileSync(process.env.FREEZE, JSON.stringify(keep));
-if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(out));
+if (process.env.FREEZE) writeFileSync(process.env.FREEZE, JSON.stringify(keep, (_k, v: unknown) => (typeof v === "number" ? +v.toPrecision(4) : v)));
