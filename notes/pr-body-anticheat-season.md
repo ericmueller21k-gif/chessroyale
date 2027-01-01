@@ -11,11 +11,11 @@ One simulation of fair play over 90 days: ranked 1 v 1 and 50 v 50, honest peopl
 
 **What it found** (simulated)
 - The crowd's deep check asks for about 40,000 searches a day per 1,000 players and has 500. Most of the gap closes by reading a position once a match, with one search.
-- Everything together spares honest players (0.1% ever in review, against 16.5%) but catches fewer part-time engine users (12 of 36, against 23). One seed.
+- With nobody deciding cases, everything together beats today's rules: every-move users out 23 of 24 against 16, part-time users 18 of 36 against 9, honest players ever in review 0.1% against 14%. One seed.
 
 **Checks changed:** none. `packages/server/scripts/**` is listed in `e2e/areas.json` as needing no browser test, and `packages/server/tsconfig.json` now checks that folder: the same two lines as #1995.
 
-**Run here:** every package's typecheck; TESTS_LINE
+**Run here:** every package's typecheck; the whole unit suite (13,505 passed); after that only the sim script, docs and the report changed. `impact.mjs` and the unmapped check.
 
 **Lane:** light (sim scripts and docs).
 

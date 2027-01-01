@@ -56,8 +56,21 @@ Each cell: human-like honest players / Stockfish-like ones.
 
 "Everything together": the 1 v 1 lane's 4-game way out and new lock, the fairer review, both search fixes, the cheaper watch, the two highest matches first.
 
-- **Everything together catches fewer part-time users, and honest people meet more of them.** Under today's rules 27 of the 47 caught (22 of 43 with Stockfish-like players) were banned straight from review by my simulated person, who is always right. Real reviewers aren't, and they'd read about 13 honest cases for each engine user's. The fairer review sends that person almost nobody.
-- So the fairer review needs something else to find part-time users (the crowd's record, the case readers). Until then it trades their catch for honest people's peace. I'd still take it: 16.5% of honest players under review isn't livable.
+**With nobody deciding cases, everything together is better on every line here, except that the pool is fuller** (human-like, one seed, 24 every-move and 36 part-time users):
+
+| | Today | Everything together |
+|---|---|---|
+| 1 v 1 games against someone using an engine, per 100 | 0.9 | 0.8 |
+| 50 v 50 matches with an engine user in the last 8, per 100 | 43 | 23 |
+| Every-move users out | 16 of 24 | 23 of 24 |
+| Part-time users out | 9 of 36 | 18 of 36 |
+| Honest players ever in review | 14% | 0.1% |
+| Honest players ever pooled | 2 | 0 |
+| Cases nobody has read, last day | 316 | 39 |
+| In the pool on a day | 18 | 26 |
+
+- **With a person, today's rules look better on part-time users** (23 against 12 of 36), but only because my simulated person is always right: 27 of the 47 caught (22 of 43 with Stockfish-like players) were banned straight from review by that person. A real one would read about 13 honest cases for each engine user's.
+- **Runs of 2 to 8 moves are hardly found:** 1 of 8 out with everything together and nobody deciding, 0 of 8 with a person. That's Eric's top priority among part-time users, so it needs the crowd's record or the case readers.
 - **The 9 and 11% pooled** are the Stockfish-like players, the high end. Of 5,125 real people the 1 v 1 check reviewed 3 over 30 games (`reports/anticheat-real.md`).
 - **The same two with nobody deciding cases** are running now; that is the fair comparison for a system that runs by itself.
 - **The 1 v 1 host is short too:** about 4 to 5 times more sides get a place in the queue than one processor reads, at 2,000 players. Many are new accounts and fast risers that lapse after 3 days. Not split by kind yet.
