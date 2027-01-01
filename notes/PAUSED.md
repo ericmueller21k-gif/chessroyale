@@ -22,17 +22,8 @@ Two at a time from here on, what ships soonest first. Bring one back with a mess
 5. **When #2003 merges:** I bring the branch up to main, apply "opponents who stayed", run all the tests again, push once, and send you the sha for its reviewer. The pairs come after that merges, then shared device.
 6. **If this container is lost:** your three patches rebuild everything, apart from the lines in 2 and that test conflict.
 
-## B, quick moves: session_01JuCWRskuu3ciAzxikPrFUv (now doing its review's eight fixes)
-1. Branch and commit as above, pushed, nothing uncommitted. No PR opened.
-2. Nothing of mine is running.
-3. Next for the change: the review, then the PR, then updating the residents' program on the host, or nothing is logged.
-4. J1 has the one line that adds the reading to the full file, with `trial: true`.
-5. J6's bench records the times for copying by hand. Nobody has played it yet, so 3 seconds is still an assumption.
-6. Then read our own honest players in the log before it counts for anything.
-7. The page `beyond-moves.md` you placed is current, except that the pricing is now built and its cost measured: about 1 s a side.
-8. The measurement caches are only in this container. Each script's top comment says how to rebuild them.
-9. Dead: steering, and points lost in a hurry. Not now: the look at the top.
-10. I'm free for the review's findings.
+## B, quick moves: session_01JuCWRskuu3ciAzxikPrFUv
+Done at 5f4e37687, nothing running. Waits for its reviewer (session_01JuCWRvGLkwCWrhHQY4Wwmi), then for the full file to be in main: merge main once, suites, push, PR (notes/pr-body-quick-prices.md, full-e2e). Then the residents' program on the host.
 
 ## Weekly Cup: session_01JuCWRvVwKi8PHCK3Q5ZajN
 Approved at 0ef11a7e3. When #2006 and #2004 are in main: merge main once, suites, push, then the PR (notes/pr-body-anticheat-modes.md, full-e2e).

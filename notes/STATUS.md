@@ -17,6 +17,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 02:38Z.** B's quick moves: all eight findings fixed at 5f4e3768769e5678a44f394b2fbcf775235be749, last look by session_01JuCWRvGLkwCWrhHQY4Wwmi; body notes/pr-body-quick-prices.md; its PR goes after the full file (they clash in code), then the residents' program on the host.
+  - **Keys saved** (sealed to mine, in my scratchpad): people, Cup, exam helper, reader A, J4, J5. All six open.
+  - **Why so few moves count from move 15:** of 21 moves a game, 14.6 are in positions the check calls decided (past 97% for one side). Next question for a fresh helper: are those really decided (200 of them, evaluation in pawns)? If not, a looser rule may win back what move 15 costs. A live setting (`signals.decided`): nothing changes without me.
 - **Jan 1, 02:32Z.** The exam helper (session_01JuCWRsb82UXtJx5iJxaQgE) is back with a new key (7636b895ef66; confirmed to the people helper for part 1, learn and choose, never the exam). Sealed copies here of the people, Cup and exam helpers' keys: all three open. They sit in my scratchpad only.
   - **Squads: flat positions count as good finds** (11 of 207 honest matches at watch, 1 of 161 without them): its own PR by the Squads lane after #2007, crowd modes only, reviewed.
   - Ideas: the joint count is 143 honest people, nobody over 20 to 1 on either Reader.
