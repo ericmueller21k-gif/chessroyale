@@ -82,7 +82,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
 ];
 
 /** While testing: every catalog item above (God King effects, chat packs) costs nothing. Never a crate key (keyPrice). */
-export const SHOP_FREE = true;
+export const SHOP_FREE = false;
 
 /**
  * God King effects: bought in the shop, worn from the locker, with the crate items (Eric, Oct 8, 2026: one place to
