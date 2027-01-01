@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 16:00Z. The way out's review: SHIP AFTER FIXES** (review/way-out 2ce94d9a). Being fixed on claude/way-out: (1) b4 waits while a pool game has a move with a missing number; (2) **also in the live version 1: an ended pool game that isn't settled yet doesn't hold a release and is never read afterward**, so now it will, with an end to the wait; (4) two tests. Known limit kept: five short thrown games release a player under b4 (they can't know they're in the pool; a second pooling goes to a person). The read stays on 8dd90d5c9: the 300's honest half printed identically, and the draft equals the tested rule in 2,436 honest and 5,016 cheater stays.
+
 - **Jan 1, 15:56Z. PR #2028: the 1 v 1 re-score** (claude/anticheat-judges 31d4bef10, full-e2e), reviewer session_01JuCWRsQQMKJo4kN1dLbQYc (review/duel-rescore), author session_01JuCWRtWVkafY8ikhuYHd1q. Merge needs its SHIP and its own green run.
 - The read's script fixed at claude/way-out 8dd90d5c9 (page b334593be: the old line failed by luck a third to half of the time; all cheater lines together 3.4%). The 1 v 1 helper rehearses with it, then reads the 246 without another word from me.
 
