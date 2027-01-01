@@ -1,6 +1,6 @@
 Fair play: the full file, every check on one player's stored games.
 
-Eric, Jan 1: "If someone gets reported twice, maybe they go through a deeper [check]". Needs `claude/fair-reviews` merged first (this branch holds it).
+Eric, Jan 1: "If someone gets reported twice, maybe they go through a deeper [check]".
 
 **What changes**
 - **A full file** on the case page: what each check says of a player's newest 100 games of 1 v 1 and newest 100 crowd matches, in one sentence each, the sum, and what's missing.
@@ -19,9 +19,9 @@ Eric, Jan 1: "If someone gets reported twice, maybe they go through a deeper [ch
 
 New: `anticheat/full-file.test.ts`, `anticheat/plain-answers.test.ts`, `server/fairplay-file.test.ts`, one check in `fairplay-duel-detection.test.ts`. None guards a rule in `docs/rules/eric.md`.
 
-**Tests:** on f181a54d0, the typecheck and every unit test of `packages/server` (4,146), `packages/app` (5,648, 4 skipped), `packages/core` and `packages/anticheat` (886 together) pass. The file's SQL ran on wrangler's local D1. The e2e suite hasn't run: `settings.ts` changes, so the PR runs all of it.
+**Tests:** on 87913cec3, the typecheck and every unit test of `packages/server` (4,218), `packages/app` (5,694, 4 skipped), `packages/core` and `packages/anticheat` (887 together) pass. The file's SQL ran on wrangler's local D1. The e2e suite hasn't run: `settings.ts` changes, so the PR runs all of it.
 
-**Lane:** full (`full-e2e`): a new table and fair play. An independent review found six things, all fixed in f181a54d0, and then said to ship it. Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`, `-plain-answers.md`.
+**Lane:** full (`full-e2e`): a new table and fair play. An independent review found six things, all fixed in f181a54d0, and then said to ship it. Since then only main was merged in, with one clash, in a test's import line. Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`, `-plain-answers.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

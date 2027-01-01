@@ -2,10 +2,7 @@
 
 Saved Jan 1, 2027, 04:35Z. Nothing here is for merging. How the work stands: `notes/anticheat/full-file.md`.
 
-**The follow-up** is the three patches one folder up, on `f181a54d0`, in this order, each with `git apply --index --unidiff-zero`. Checked again at 04:32Z: `git write-tree` then gives `86b7659f32913a2d82097f1b0de3f0d1623b0288`, the same as the tree on the machine. Their commit messages:
-1. `full-file-readers.patch`: Full file: hard moves and all games together on trial; the 1 v 1 checks start at the 5th judged move, and the sum averages odds
-2. `full-file-from-move-15.patch`: Full file: the two checks on trial read each game from move 15 on
-3. `full-file-newest-25.patch`: Full file: the two checks on trial read the newest 25 games and no more
+**The follow-up** is `follow-up/`, three commits on `87913cec3` (the branch with main merged in): `git am notes/patches/full-file/follow-up/*.patch` gives the tree `b05656ef2ce2cc5db05a780fdf860388477dc36b`. The three patches one folder up hold the same changes on the older `f181a54d0`. PR body: `notes/pr-body-full-file-readers.md`. It goes up once the full file's PR has merged, and needs its own review.
 
 **Files here**
 | File | What it does |

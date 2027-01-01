@@ -1,0 +1,140 @@
+From 6d82ff87786b575cfc65965942bec2eb1b403b14 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 02:32:51 +0000
+Subject: [PATCH 3/3] Full file: the two checks on trial read the newest 25
+ games and no more
+
+Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
+---
+ docs/areas/fairplay.md                        |  2 +-
+ packages/anticheat/src/fitted-readers.ts      | 22 ++++++++++---------
+ .../anticheat/test/fitted-readers.test.ts     | 18 +++++++++------
+ 3 files changed, 24 insertions(+), 18 deletions(-)
+
+diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
+index c0ff2601e..6e4b6fd58 100644
+--- a/docs/areas/fairplay.md
++++ b/docs/areas/fairplay.md
+@@ -304,7 +304,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+ - **The full file** (Jan 1, 2027; [decision](../decisions/2027-01-01-full-file.md); anticheat `full-file.ts`, server `fairplay-file.ts`, table `fairplay_files`, settings `FAIRPLAY.file`): one
+   player's stored games (the newest 100 of each kind) read by every check, on the case page for a person to weigh. Two different people's cheating reports (within the limits above; two accounts on one device are one), a review or the
+   pool, a 1 v 1 watch (never a crowd one: a fifth of honest people get it), or the page's button asks for it; the schedule builds it. **Logged only:** nothing reads it, and it asks for no deep reads, which would move the live levels; it's built again as the ones asked for come in. **For launch:** raise `perRun` (3, so 288 a day) at a few thousand players.
+-  To add a check, write a `Reader` and add one line to `READERS`. The 1 v 1 ones start at each game's 5th judged move (`skipMoves`). Checks of the same games are averaged, then different games added (`addUp`). `trial: true` keeps an unproven one stored only: now [plain answers](../decisions/2027-01-01-plain-answers.md) (how fast they take back), and `fitted-readers.ts`'s two (hard moves; all games together), which read from move 15 (`fromMove`).
++  To add a check, write a `Reader` and add one line to `READERS`. The 1 v 1 ones start at each game's 5th judged move (`skipMoves`). Checks of the same games are averaged, then different games added (`addUp`). `trial: true` keeps an unproven one stored only: now [plain answers](../decisions/2027-01-01-plain-answers.md) (how fast they take back), and `fitted-readers.ts`'s two (hard moves; newest games together), which read the newest 25 games from move 15 on (`fromMove`).
+ - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
+   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
+   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd
+diff --git a/packages/anticheat/src/fitted-readers.ts b/packages/anticheat/src/fitted-readers.ts
+index 3f49a6d52..e13fff2bd 100644
+--- a/packages/anticheat/src/fitted-readers.ts
++++ b/packages/anticheat/src/fitted-readers.ts
+@@ -1,10 +1,11 @@
+ /**
+  * Two Readers for the full file that need numbers fitted on real people (the ideas lane, Jan 1, 2027): a person's hard moves against their
+- * own play on the rest, and every move of all their games together. Both need MIN_GAMES games, and read each from its move
++ * own play on the rest, and every move of their games together. Both read their newest FITTED_GAMES games, each from its move
+  * FAIRPLAY.file.fromMove on. The numbers are FAIRPLAY.file.fits. On trial. Pure: no database, no clock.
+  * Measured by packages/sim/scripts/anticheat-ideas on claude/anticheat-ideas, over 25 games of 30 honest people the fit never saw: none reads
+  * 20 to 1. With 6 moves a game known past theory, 1 of the 30 does on each (16 and 22 when only the first 4 judged moves were left out).
+- * With 8, it still breaks: 8 on hard moves and 9 on all games together. Say so beside them wherever they're shown.
++ * With 8, it still breaks: 8 on hard moves and 9 on all moves together. Say so beside them wherever they're shown.
++ * More games aren't read, as that isn't measured: prepared moves add up over a long run, even from move 15 on.
+  */
+ import { FAIRPLAY } from "@chessroyale/core";
+ import { duelGameLevel, duelOutcome, duelSkip, type DuelMove } from "./duel-fairplay.ts";
+@@ -14,7 +15,8 @@ const D = FAIRPLAY.duel;
+ /** A person's chances refitted on real people (settings `fits`). */
+ export type Fits = { readonly [K in "near" | "ok" | "mu" | "sigma"]: readonly number[] };
+ 
+-export const MIN_GAMES = 25;
++/** How many games each reads: with fewer it says nothing. */
++export const FITTED_GAMES = 25;
+ /** The first ply read (plies count from 0: White's move 15 is ply 28). */
+ const FROM = 2 * (FAIRPLAY.file.fromMove - 1);
+ /** A hard position: a person at the level finds a near-best move at most this often. */
+@@ -81,10 +83,10 @@ function hardEvidence(v: readonly Nums[]): number {
+   const d = ownLevel(v.filter((x) => !isHard(x)));
+   return shareEvidence(v.filter(isHard).map((x) => ratioAt(x, d)), SHARES);
+ }
+-/** Every move of every game. */
++/** Every move of those games. */
+ const allEvidence = (v: readonly Nums[]): number => shareEvidence(v.map((x) => ratioAt(x)), SHARES);
+ 
+-/** The games both read: each one's counted and priced moves from FROM on, on the numbers the live check reads. */
++/** The games they can read, newest first: each one's counted and priced moves from FROM on, on the numbers the live check reads. */
+ function gamesRead(f: Fits, { duel }: PlayerGames): { at: number; moves: Nums[] }[] {
+   return duel
+     .filter((g) => !g.kept && inRange(g))
+@@ -96,8 +98,8 @@ function gamesRead(f: Fits, { duel }: PlayerGames): { at: number; moves: Nums[]
+ }
+ const way = (e: number) => (e >= 1 ? "point toward an engine's help" : e <= -1 ? "point to a person" : "say nothing either way");
+ const reader = (f: Fits, name: string, evidence: (v: readonly Nums[]) => number, count: (v: readonly Nums[]) => number, said: (games: number, moves: number, e: number) => string): Reader => (games) => {
+-  const read = gamesRead(f, games);
+-  if (read.length < MIN_GAMES) return null;
++  const read = gamesRead(f, games).slice(0, FITTED_GAMES);
++  if (read.length < FITTED_GAMES) return null;
+   const v = read.flatMap((g) => g.moves);
+   const n = count(v);
+   if (n < D.fast.minCounted) return null;
+@@ -106,7 +108,7 @@ const reader = (f: Fits, name: string, evidence: (v: readonly Nums[]) => number,
+ };
+ /** Hard positions, against their own play on the rest. */
+ export const hardMoves = (f: Fits): Reader =>
+-  reader(f, "1 v 1, hard moves", hardEvidence, (v) => v.filter(isHard).length, (games, n, e) => `Over ${games} games, the ${n} moves from move ${FAIRPLAY.file.fromMove} on that few people at their rating find, measured against their own play on the rest, ${way(e)}.`);
+-/** Every judged move from there on, of all their games. */
++  reader(f, "1 v 1, hard moves", hardEvidence, (v) => v.filter(isHard).length, (games, n, e) => `Over their newest ${games} games, the ${n} moves from move ${FAIRPLAY.file.fromMove} on that few people at their rating find, measured against their own play on the rest, ${way(e)}.`);
++/** Every judged move from there on. */
+ export const everyMove = (f: Fits): Reader =>
+-  reader(f, "1 v 1, all games together", allEvidence, (v) => v.length, (games, n, e) => `Over ${games} games, all ${n} judged moves from move ${FAIRPLAY.file.fromMove} on together ${way(e)}.`);
++  reader(f, "1 v 1, newest games together", allEvidence, (v) => v.length, (games, n, e) => `Over their newest ${games} games, all ${n} judged moves from move ${FAIRPLAY.file.fromMove} on together ${way(e)}.`);
+diff --git a/packages/anticheat/test/fitted-readers.test.ts b/packages/anticheat/test/fitted-readers.test.ts
+index 5d7e0f63a..79361ad26 100644
+--- a/packages/anticheat/test/fitted-readers.test.ts
++++ b/packages/anticheat/test/fitted-readers.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from "vitest";
+ import { FAIRPLAY } from "@chessroyale/core";
+-import { MIN_GAMES, READERS, everyMove, fullFile, hardMoves, type DuelGameInput, type DuelMove, type Fits } from "../src/index.ts";
++import { FITTED_GAMES, READERS, everyMove, fullFile, hardMoves, type DuelGameInput, type DuelMove, type Fits } from "../src/index.ts";
+ 
+ /** The two Readers with fitted numbers (Jan 1, 2027; fitted-readers.ts). Read with the real fit, and with a plain one: the person's chances are Maia's own. */
+ const plain: Fits = { near: [0, 1, 0, 0, 0, 0, 0, 0], ok: [0, 0, 1, 0, 0, 0, 0, 0], mu: Array(7).fill(0) as number[], sigma: Array(7).fill(1) as number[] };
+@@ -25,20 +25,24 @@ const both = fits.flatMap((f) => [hardMoves(f), everyMove(f)]);
+ describe("the two Readers with fitted numbers", () => {
+   it("are on the list on trial: in the stored file, out of the readings and the sum", () => {
+     const f = fullFile(games(30, engine));
+-    expect(f.trial.map((r) => r.name)).toEqual(["1 v 1, hard moves", "1 v 1, all games together"]);
++    expect(f.trial.map((r) => r.name)).toEqual(["1 v 1, hard moves", "1 v 1, newest games together"]);
+     expect(f.readings.map((r) => r.name)).not.toContain("1 v 1, hard moves");
+     expect(f.sum).toBe(fullFile(games(30, engine), READERS.filter((r) => !r.trial)).sum);
+   });
+ 
+   it("say nothing under the smallest number of games, and read no cleared game or one past Maia's range", () => {
+     for (const read of both) {
+-      expect(read(games(MIN_GAMES - 1, person))).toBeNull();
+-      expect(read(games(MIN_GAMES, person))).not.toBeNull();
+-      expect(read(games(MIN_GAMES, engine, { above: true }))).toBeNull();
+-      expect(read(games(MIN_GAMES, engine, { kept: { a: [] } as never }))).toBeNull();
++      expect(read(games(FITTED_GAMES - 1, person))).toBeNull();
++      expect(read(games(FITTED_GAMES, person))).not.toBeNull();
++      expect(read(games(FITTED_GAMES, engine, { above: true }))).toBeNull();
++      expect(read(games(FITTED_GAMES, engine, { kept: { a: [] } as never }))).toBeNull();
+     }
+   });
+ 
++  it("read the newest 25 games and no more: older ones, an engine's or a person's, change nothing", () => {
++    for (const read of both) expect(read(games(100, (g, i, h) => (g < FITTED_GAMES ? person : engine)(g, i, h)))).toEqual(read(games(FITTED_GAMES, person)));
++  });
++
+   it("speak for a person who plays like their level, and against one who finds the hard moves", () => {
+     for (const read of both) {
+       expect(read(games(30, person))!.evidence).toBeLessThan(0);
+@@ -53,7 +57,7 @@ describe("the two Readers with fitted numbers", () => {
+       expect(read(games(30, (g, i, h) => (i < 4 ? 0 : person(g, i, h))))).toEqual(read(games(30, person)));
+       expect(read(games(30, (g, i, h) => (i < 5 ? 0 : person(g, i, h))))!.evidence).not.toBe(read(games(30, person))!.evidence);
+       // A game that ended before it isn't one of theirs to read.
+-      const short = games(MIN_GAMES, person);
++      const short = games(FITTED_GAMES, person);
+       expect(read({ ...short, duel: short.duel.map((g, k) => (k ? g : { ...g, moves: g.moves.slice(0, 4) })) })).toBeNull();
+     }
+   });
