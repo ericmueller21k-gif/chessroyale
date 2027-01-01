@@ -165,7 +165,7 @@
   opacity: 0;
 }
 .tcl.deep .tcl-scan {
-  animation: tcl-scan calc((var(--i) + 1) * 120ms) linear;
+  animation: tcl-scan calc((var(--i) + 1) * 80ms) linear;
 }
 @keyframes tcl-scan {
   from,
@@ -178,7 +178,7 @@
 }
 .tcl.deep .tcl-game .ring {
   opacity: 1;
-  transition-delay: calc((var(--i) + 0.6) * 120ms);
+  transition-delay: calc((var(--i) + 0.6) * 80ms);
 }
 
 /* What's been found so far, filling up to the top. */
