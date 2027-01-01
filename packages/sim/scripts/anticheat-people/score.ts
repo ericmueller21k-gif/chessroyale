@@ -76,6 +76,21 @@ export async function judgeLine(s: Planned, rec: GameRec, e: Awaited<ReturnType<
   return { ...s, term: rec[10], moves, ...clocksOf(rec), plies: plies.map(({ maiaLv, maia: _, ...j }) => ({ ...j, ...(maiaLv ? { maia: maiaLv } : {}) })) };
 }
 
+/** The games a shard's rows name (each range read once), checked by their moves. */
+export async function gamesOf<R extends readonly [shard: number, c: number, o: number, x: number, ...rest: unknown[]]>(mine: readonly R[], k: number): Promise<Map<R, GameRec>> {
+  const size = fileSize();
+  const recs = new Map<R, GameRec>();
+  for (const c of [...new Set(mine.map((r) => r[1]))].sort((a, b) => a - b)) {
+    const want = new Map<number, R[]>();
+    for (const r of mine) if (r[1] === c) want.set(r[2], [...(want.get(r[2]) ?? []), r]);
+    if (c * CHUNK >= size) throw new Error(`no range ${c}`);
+    await chunkGames(c, size, tmpdir() + `/people-${k}.zst`, (rec, _at, seen) => {
+      for (const r of want.get(seen) ?? []) if (checkOf(rec[11]) === r[3]) recs.set(r, rec);
+    }, true, (_n, _t, seen) => want.has(seen));
+  }
+  return recs;
+}
+
 async function main(name: string): Promise<void> {
   const [k, n] = (process.env.SHARD ?? "0/1").split("/").map(Number) as [number, number];
   const pubs = (process.env.PEOPLE_PUB ?? "").split(",").filter(Boolean);
@@ -87,17 +102,7 @@ async function main(name: string): Promise<void> {
   const files = pubs.map((pub, i) => new Sealed(out + `people-${name}-${k}-to${i}.sealed`, pub));
   const put = (o: unknown) => files.forEach((f) => f.line(JSON.stringify(o)));
   const mine = plan.rows.filter((r) => r[0] === k);
-  const size = fileSize();
-  // The shard's games first (each range read once), then the judging, everybody's earliest games first: a stop leaves all read equally far.
-  const recs = new Map<PlanRow, GameRec>();
-  for (const c of [...new Set(mine.map((r) => r[1]))].sort((a, b) => a - b)) {
-    const want = new Map<number, PlanRow[]>();
-    for (const r of mine) if (r[1] === c) want.set(r[2], [...(want.get(r[2]) ?? []), r]);
-    if (c * CHUNK >= size) throw new Error(`no range ${c}`);
-    await chunkGames(c, size, tmpdir() + `/people-${k}.zst`, (rec, _at, seen) => {
-      for (const r of want.get(seen) ?? []) if (checkOf(rec[11]) === r[3]) recs.set(r, rec);
-    }, true, (_n, _t, seen) => want.has(seen));
-  }
+  const recs = await gamesOf(mine, k);
   console.log(`shard ${k}/${n}: ${recs.size} of ${mine.length} sides found`);
   const e = await engines();
   const t0 = Date.now();
