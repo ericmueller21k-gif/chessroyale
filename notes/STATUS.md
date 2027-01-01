@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 11:33Z. MAIN'S CHECK IS RED since #2020** (28d776a41: one new unit test, 5.1 s against a 5 s limit; nothing wrong in the game). **#2022 (now f3483ed71) fixes it**: merge it first. The proof's Cup fix (c2433b732) got NOT YET from the reviewer: still held 72 h if the locked winner is freed or banned before their prize is checked, and games from before the lock count as read; its helper has the change. Until it's live: don't free or ban a locked Cup winner before the prize shows as checked.
+
 - **Jan 1, 11:25Z.** #2020 is live (28d776a41), looked at, 0 errors. **#2022** (223f51502, light lane): the bench's last delay and the tower party's half pixel (a Kick 8 px taller came 0.14 px under the words). Merge when green.
 
 - **Jan 1, 11:08Z. #2020 merged** (28d776a41; 2,626 passed, 0 failed, 2 retries: ranked-1v1 tablet 84 px, known; tower-party:389 desktop at 900 x 700, the ninja's words 1 px over a teammate: #2019's fix leaves about a pixel, in SMALL.md). The bench's fix is on my branch for the next small PR.
