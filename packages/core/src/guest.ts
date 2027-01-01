@@ -21,16 +21,16 @@ export const guestMayMeet = (id: string | null | undefined, roster: readonly Bos
 /**
  * What a guest's device may ask our server, where sign-in is set up (Eric, Dec 14: "I don't want anything wasting our server resources
  * for them"): signing in and up (`/api/auth/…`), its own profile (`/api/me`, answered without the database: an empty guest), the kill
- * switches (`/api/status`), the device's crash reports (`/api/problems`; the server takes only errors from a guest) and an invite link's
- * check (GET `/api/lobby/CODE`). The server refuses every other route to a guest (server/guest-gate.ts), and the app never asks one
- * (app/account.ts `api`), so a guest costs a handful of requests and no stored row.
+ * switches (`/api/status`), the device's crash reports (`/api/problems`; the server takes only errors from a guest), a message to us
+ * (`/api/contact`) and an invite link's check (GET `/api/lobby/CODE`). The server refuses every other route to a guest (server/guest-gate.ts), and the app never asks one
+ * (app/account.ts `api`), so a guest costs a handful of requests and no stored row but a message they choose to send.
  */
 export function guestMayCall(method: string, path: string): boolean {
   const m = method.toUpperCase();
   if (path.startsWith("/api/auth/")) return true;
   if (path === "/api/me") return m === "GET" || m === "POST";
   if (path === "/api/status") return m === "GET";
-  if (path === "/api/problems") return m === "POST";
+  if (path === "/api/problems" || path === "/api/contact") return m === "POST";
   return m === "GET" && /^\/api\/lobby\/[A-Za-z2-9]{5}$/.test(path);
 }
 

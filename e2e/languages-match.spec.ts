@@ -1,7 +1,7 @@
 import { modeRankSettings, rankView } from "@chessroyale/core";
 import { expect, type Page } from "@playwright/test";
 import type { Area } from "../packages/app/src/i18n/areas.ts";
-import { soloFromHome } from "./helpers.ts";
+import { soloFromHome, test } from "./helpers.ts";
 import { measureScreens, type Screen } from "./languages-guard.ts";
 
 /** An end page is measured once its XP, RP and coins are counted (they land together, a moment after the page is drawn, and add no elements, so
@@ -33,6 +33,7 @@ measureScreens([
   scene("duel-win", "1 v 1: a win's end page", counted(".es-head"), ["results", "duel"]),
   scene("duel-loss", "1 v 1: a loss's end page", counted(".es-head"), ["results", "duel"]),
   scene("duel-unranked", "1 v 1: an unranked game's end page", counted(".es-head"), ["results", "duel"]),
+  scene("duel-search-solved", "1 v 1: searching, a puzzle solved", ".dv-pz-solved", ["queue"]),
   scene("duel-search-offer", "1 v 1: the first search, puzzles offered", ".dv-pz-offer", ["duel", "queue"]),
   scene("autochess-search-offer", "Auto chess: the first search, puzzles offered", ".dv-pz-offer", ["autochess", "queue"]),
   scene("autochess-start", "Auto chess: a bot or a player", ".dv-wait-row", ["autochess"]),
@@ -50,3 +51,10 @@ measureScreens([
   { path: "/autochess?intro=1", name: "Auto chess: a game with a bot", ready: ".ac-root", areas: ["autochess"], live: true },
   { path: "/?nolanding", name: "50 v 50: a game with bots", ready: ".fd-home", areas: ["match", "crowd", "vote"], open: soloFromHome, live: true },
 ]);
+
+test("a solved puzzle's word is in the player's language (Dec 31: it was English in all six)", { tag: "@phone-only" }, async ({ page }) => {
+  for (const [lang, word] of [["en", "Nice solve!"], ["es", "¡Muy bien!"], ["ru", "Верно!"]]) {
+    await page.goto(`/?scene=duel-search-solved&lang=${lang}`);
+    await expect(page.locator(".dv-pz-solved")).toHaveText(word!);
+  }
+});

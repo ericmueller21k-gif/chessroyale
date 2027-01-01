@@ -73,5 +73,10 @@
   "queue.hidePuzzles": "Hide puzzles",
   "queue.showPuzzles": "Show puzzles",
   "queue.offerPuzzles": "Want puzzles while you wait? Tap here.",
+  "queue.solvedGreat": "Great!",
+  "queue.solvedNice": "Nice solve!",
+  "queue.solvedWellDone": "Well done!",
+  "queue.solvedDone": "Solved!",
+  "queue.solvedBrilliant": "Brilliant!",
   "queue.squads": "Squads · 8 squads of 4"
 }

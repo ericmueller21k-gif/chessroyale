@@ -669,8 +669,10 @@ function TowerScene({ ids = bossesAsked(["clown"]), won = !new URLSearchParams(l
 /** As long as a chat message gets (GLOBAL_CHAT.maxChars: 80). */
 const LONG_LINE = "Good luck everyone, and please someone keep an eye on the queen on Wrangler's g7";
 
-/** A party of three's floor won, run by the server (Dec 24): its chat (the longest message, then a short one) under the way back. */
+/** A party of three's floor won, run by the server (Dec 24): its chat (the longest message, then a short one) under the way back.
+ *  `&left`: you resigned it instead, the party still on it. */
 function TowerPartyScene() {
+  const left = new URLSearchParams(location.search).has("left");
   const [match] = useState(() => {
     const settings = bossSettings("pig", { towerFloor: 2, lobbySize: 4 });
     const names = [youName(), "Maximilian Wolfe", "Bartholomew King"];
@@ -694,11 +696,13 @@ function TowerPartyScene() {
         ranked: false,
         towerParty: { floor: 2, bosses: ["pig"], beaten: [["gingerbread"]], lives: 2, mine: "party" },
         chat,
-        phase: { kind: "results", placement: 1, winner: youName(), youWon: true, bossResult: "crowd" },
+        phase: left
+          ? { kind: "results", placement: 1, winner: "", youWon: false, left: { how: "resigned", bot: false } }
+          : { kind: "results", placement: 1, winner: youName(), youWon: true, bossResult: "crowd" },
       },
       standings,
     );
-    sceneGame(m, sampleXp(true));
+    sceneGame(m, sampleXp(!left));
     return m;
   });
   return <ResultsScreen match={match} placement={1} winner={youName()} onAgain={noop} onHome={noop} />;

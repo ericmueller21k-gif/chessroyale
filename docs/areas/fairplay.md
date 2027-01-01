@@ -309,7 +309,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   server's room, and the case page shows it under Reports. So does the profile sheet's chat report ("Something they typed in
   chat", Dec 3): the player's recent typed lines the server held (`reports.lines`), with Remove on the player's own global chat
   line (logged in `chat_mod_log`, which answers the report); counted apart from the other reasons, and a quiet Discord line says how
-  many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
+  many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait (`chat-reports.ts`), and "Needs you" has a line for each reported player ([ops.md](ops.md)). Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
   either without the words and refuses to let it clear such a case: a moderator reads the lines first. The schedule lets go of cases open from
   before Dec 31 that rest only on the rules that ended then (`letGoOld`); one a person opened, decided or added to stays.
 - **The full file** (Jan 1, 2027; [decision](../decisions/2027-01-01-full-file.md); anticheat `full-file.ts`, server `fairplay-file.ts`, table `fairplay_files`, settings `FAIRPLAY.file`): every

@@ -1576,8 +1576,9 @@ export function santaMatchSettings(): Partial<Settings> {
  * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
  * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you. `lateScoreMs`: how long after 0:00 the
  * end may still wait for the scores of a move that went in before it (Eric, Dec 22: "a second or two later it should fire off, but not 20").
+ * `owedMs`: when our engine server has owed his move or your move's scores for longer than this at 0:00, nobody wins or loses (Dec 31).
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, owedMs: 5000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of
@@ -7025,6 +7026,49 @@ export const OPS = {
 } as const;
 
 /**
+ * The form at /contact (server/contact.ts; docs/decisions/2026-12-31-contact-form.md). `topics`, in the form's order: `label` is the English the
+ * admins read (the app has its own words, i18n/handbook), `dueDays` how soon we mean to answer, `first`: atop "Needs you" whatever else is due.
+ */
+export const CONTACT_FORM = {
+  topics: [
+    { id: "purchase", label: "a purchase or refund", dueDays: 3 },
+    { id: "account", label: "an account", dueDays: 5 },
+    { id: "fairplay", label: "fair play", dueDays: 7 },
+    { id: "privacy", label: "privacy", dueDays: 7 },
+    { id: "family", label: "a parent or guardian", dueDays: 1, first: true },
+    { id: "other", label: "something else", dueDays: 7 },
+  ],
+  /** Letters in a message, and in our answer, at most. */
+  maxText: 2000,
+  maxAnswer: 5000,
+  /** A request's body, at most. */
+  maxBytes: 20_000,
+  /** Messages an hour, counted in each Worker instance, and a day, counted in the database: from one account or address, and from everyone signed out. */
+  perIp: { limit: 30, windowMs: 3_600_000 },
+  perUser: { limit: 10, windowMs: 3_600_000 },
+  perSenderDay: 5,
+  signedOutDay: 200,
+  /** A message about fair play sends this many of the player's newest matches to the deep check, looked for `among` so many, at most once in `everyDays`. */
+  check: { matches: 5, among: 20, everyDays: 7 },
+  /** Kept this long after our answer, or after it was closed as spam. */
+  keepDays: 365,
+  spamDays: 30,
+  /** A send that never came back holds the message this long; then it can be sent again. */
+  sendingMs: 120_000,
+  /** The mail service knows a try by its key for 24 hours (Resend's docs); past this, sending again could be a second email. */
+  mailKeyMs: 23 * 3_600_000,
+} as const;
+export type ContactTopic = (typeof CONTACT_FORM.topics)[number]["id"];
+
+/** "Needs you" (server/needs.ts): how soon each other kind of thing should be looked at, and the most of one kind it reads. */
+export const NEEDS = {
+  dueDays: { chat: 2, appeal: 7, pooled: 7, review: 7, prize: 7, cup: 3 },
+  /** A review open this long comes to a person. */
+  reviewAfterDays: 7,
+  perKind: 100,
+} as const;
+
+/**
  * Alerts to Discord (Nov 10; docs/ideas/live-ops.md, sections 1 and 5; server/alerts.ts): the 15-minute cron compares the server's
  * stored error counts with normal and posts to the Worker secret ALERT_WEBHOOK. A PAGE (players can't play) pings at once; the rest
  * waits for the morning digest. A PAGE needs a real count, well above that hour's normal, two checks in a row.
@@ -9249,6 +9293,8 @@ export interface AutoChessSettings {
    */
   readonly buySeconds: number;
   readonly lockSeconds: number;
+  /** The shop takes no tap for this long (ms) after a new round shows: it comes up where Next round was, so a double tap on it spent 4 gold. */
+  readonly newRoundTapMs: number;
   readonly circlesDelaySeconds: number;
   /**
    * While you buy, a piece is revealed every this many seconds (Eric, Nov 1-2: 3 s; was 5 s at random), piece for piece by kind:
@@ -9520,6 +9566,7 @@ export const AUTOCHESS: AutoChessSettings = {
   lockInBonus: 3,
   buySeconds: 30,
   lockSeconds: 3,
+  newRoundTapMs: 400,
   circlesDelaySeconds: 0,
   revealSeconds: 3,
   revealGroups: [["p"], ["n", "b"], ["r"], ["q"]],

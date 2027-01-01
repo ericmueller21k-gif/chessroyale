@@ -96,6 +96,7 @@ import { RANKED_COLUMNS, RANKED_SCHEMA, peakTier, rankedLeaves, rankedSummary, t
 import { EVENT_COLUMNS, EVENT_SCHEMA } from "./event-schema.ts";
 import { MODE_RANKS_COLUMNS, MODE_RANKS_SCHEMA, modeSummary, readModeRow } from "./mode-ranks-schema.ts";
 import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
+import { CONTACT_SCHEMA } from "./contact-schema.ts";
 import { XP_COLUMNS, XP_SCHEMA, xpColumns, xpOf } from "./xp.ts";
 import { userStreak } from "./rewards.ts";
 import { ENGINE_CALLS_SCHEMA } from "./engine-calls.ts";
@@ -258,7 +259,7 @@ const SCHEMA = [
     at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS reports_reporter ON reports (reporter, at)`,
-  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes, alerts.ts chatReportsWaiting.)
+  // (Chat reports waiting for a moderator, by reason and time: the alerts' count every 15 minutes and "Needs you", chat-reports.ts.)
   `CREATE INDEX IF NOT EXISTS reports_reason ON reports (reason, at)`,
   // Fair play: cases and their log (fairplay.ts).
   ...FAIRPLAY_SCHEMA,
@@ -293,6 +294,8 @@ const SCHEMA = [
   ...FRIENDS_SCHEMA,
   // Chat moderation: the moderators' decisions about a player's chat (chat-mod.ts).
   ...CHAT_MOD_SCHEMA,
+  // Messages sent from the form at /contact, and our answers (contact.ts).
+  ...CONTACT_SCHEMA,
   // Ranked 1 v 1: each player's rank, and each ranked game kept for a while (ranked.ts).
   ...RANKED_SCHEMA,
   // The mode ranks (Nov 30: 50 v 50; Squads later): each player's rank in each mode (mode-ranks.ts).

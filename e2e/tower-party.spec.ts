@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { expect, type Browser, type Page } from "@playwright/test";
 import { BANNED_LINE, GLOBAL_CHAT, pausedLine } from "@chessroyale/core";
 import { test, named, pickMove, submitMove, tapInTown, localSql, asServerAdmin } from "./helpers.ts";
+import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { partyPawnsClear } from "./party-pawns.ts";
 import { SILLY, sillyFits } from "./silly-fit.ts";
 import { planWaiting, planWords } from "../packages/app/src/tower-plan.ts";
@@ -703,11 +704,14 @@ test("kicked from a party, and invited back after it (Dec 30: neither said a wor
   await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(1);
 });
 
-for (const [moves, asked, told] of [
-  [0, /Leaving is free before your 2nd move/, "You were away too long, so you left the floor."],
-  [2, /it costs a life/, "You were away too long, so you left the floor and lost a life."],
+for (const [moves, how, asked, told, unanswered] of [
+  [0, "away", /Leaving is free before your 2nd move/, "You were away too long, so you left the floor."],
+  [2, "away", /it costs a life/, "You were away too long, so you left the floor and lost a life."],
+  [0, "kicked", /Leaving is free before your 2nd move/, "You were removed from the party."],
+  [2, "kicked", /it costs a life/, "You were kicked and lost a life."],
+  [0, "kicked", /Leaving is free before your 2nd move/, "You were removed from the party.", true],
 ] as const)
-  test(`a party's floor left after ${moves} moves (Dec 30: Resign said a loss at once, and away too long said nothing in the tower): Resign says what it costs, and so does the note back in the tower @phone-only`, async ({ browser }) => {
+  test(`a party's floor left after ${moves} moves, ${how} (Dec 30: Resign said a loss at once, and away too long said nothing in the tower; Dec 31: a kick never said the life it cost): Resign says what it costs, and so does the note back in the tower${unanswered ? ", your climb's read never answered too" : " @phone-only"}`, async ({ browser }) => {
     test.setTimeout(180_000);
     let gone: () => void = () => undefined;
     const { page, start } = await atClerk(browser, "Ann Away", true, (p) =>
@@ -715,7 +719,7 @@ for (const [moves, asked, told] of [
         const server = ws.connectToServer();
         let off = false;
         server.onMessage((m) => void (off || ws.send(m)));
-        gone = () => ((off = true), server.send(JSON.stringify({ t: "resign" })), ws.send(JSON.stringify({ t: "error", message: "", left: { how: "away", result: null }, now: Date.now() })));
+        gone = () => ((off = true), server.send(JSON.stringify({ t: "resign" })), ws.send(JSON.stringify(how === "kicked" ? { t: "resigned", how, result: null, now: Date.now() } : { t: "error", message: "", left: { how, result: null }, now: Date.now() })));
       }),
     );
     await start("Start together");
@@ -732,9 +736,42 @@ for (const [moves, asked, told] of [
     const ask = page.getByRole("alertdialog");
     await expect(ask).toContainText(asked);
     await ask.getByRole("button", { name: "Cancel" }).click();
+    // (Every word the note says, from its first frame: never one line and then another.)
+    await page.evaluate(() => {
+      const said = ((window as any).__said = new Set<string>());
+      new MutationObserver(() => { const e = document.querySelector(".hb-note-text"); if (e) said.add(e.textContent!); }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    if (unanswered) await page.route((u) => u.pathname === "/api/tower", () => undefined);
     gone();
     await expect(page.getByText(told, { exact: true })).toBeVisible({ timeout: 40_000 });
     await expect(page).toHaveURL(/\/town/);
+    expect(await page.evaluate(() => [...(window as any).__said])).toEqual([told]);
+    if (how !== "kicked" || unanswered) return;
+    // (As many rows as without the life, in each language at each key size: every line measured in one call a size. Jan 1: a call a line, 96 in
+    // all, took a slow runner past the test's time.)
+    const lines = ["en", "es", "pt-BR", "fr", "de", "ru"].map((l) => {
+      const w = JSON.parse(readFileSync(new URL(`../packages/app/src/i18n/notices/${l}.json`, import.meta.url), "utf8"));
+      return [w["notices.kickedFloorLife"], w["notices.leftKicked"]] as [string, string];
+    });
+    for (const { width, height } of KEY_SIZES) {
+      await page.setViewportSize({ width, height });
+      const longer = await page.locator(".hb-note-text").evaluate((e, lines) => {
+        const words = e.firstChild!;
+        const was = words.nodeValue;
+        const rows = (text: string) => {
+          words.nodeValue = text;
+          const range = document.createRange();
+          range.selectNodeContents(e);
+          return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size;
+        };
+        const over = lines.map(([life, plain]) => ({ life, rows: rows(life), plain: rows(plain) })).filter((l) => !l.rows || l.rows > l.plain);
+        words.nodeValue = was;
+        return over;
+      }, lines);
+      expect(longer, `${width}: lines on more rows than without the life`).toEqual([]);
+    }
+    await page.getByRole("button", { name: "OK", exact: true }).click();
+    await expect(page.locator(".hb-note")).toHaveCount(0);
   });
 
 /** An admin on the tower clerk's card, with two bots in their party (`party`). */
@@ -899,4 +936,14 @@ test("a party floor's end page: Back to the tower over the chat and inside a com
   await page.goto("/?scene=tower-party&lines=8");
   await expect(feed.locator(".qline")).toHaveCount(8);
   await expect.poll(() => feed.evaluate((el) => el.lastElementChild!.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
+});
+
+test("a party's floor you resigned: no place of anyone's, no Play again or Home (both went to the tower), one way back (Dec 31)", async ({ page }) => {
+  await page.goto("/?scene=tower-party&left");
+  await expect(page.locator(".results h1")).toHaveText("You resigned");
+  await expect(page.locator(".results")).toContainText("You left floor 2");
+  await expect(page.getByText(/\bof 3\b/)).toHaveCount(0);
+  await expect(page.getByText(/saved with the party's result/)).toHaveCount(0);
+  await expect(page.locator(".results .actions").getByRole("button")).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Back to the Battle Tower" })).toBeEnabled();
 });
