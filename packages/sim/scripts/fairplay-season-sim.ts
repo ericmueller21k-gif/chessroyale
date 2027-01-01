@@ -217,7 +217,9 @@ const RULES: Rules[] = [
       ];
     }),
   ),
-  // (Everything but the order, with the cheaper watch or not, by players a run.)
+  // (Every fix but the order, which is today's.)
+  ...[100, 20].map((lobby): Rules => ({ ...CROWD, lobby, runPlayers: 8, watchMin: 2, reuse: true, oneSearch: true, fairReview: true, name: `run8-watch2-oldorder-${lobby}` })),
+  // (Every fix, with the cheaper watch or not, by players a run.)
   ...[100, 20, 4].flatMap((lobby) =>
     [8, 40, Infinity].flatMap((runPlayers) =>
       [0, 2].map((watchMin): Rules => ({ ...CROWD, lobby, runPlayers, watchMin, reuse: true, oneSearch: true, fairReview: true, crowdOrder: "best2", name: `run${runPlayers === Infinity ? "any" : runPlayers}-watch${watchMin}-${lobby}` })),
