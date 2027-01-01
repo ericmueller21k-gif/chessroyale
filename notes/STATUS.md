@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 15:36Z.** Batches 53159101328 and 53159080413 died at their own version check: GitHub's `ubuntu-latest` is now Ubuntu 26.04, whose `stockfish` package is 17, not 16. People's helper now fetches 24.04's `16-1build1` by checksum, tries one runner against known answers, then starts both again. Nothing of the 246 was used. **Any older script that installs Stockfish 16 with apt on a runner has the same problem: pin it the same way.**
+
 - **Jan 1, 15:33Z.** The 246's file is sealed to the 1 v 1 helper's key (claude/case-people-plans c6b93c4ac); prices and engine choices run as 53159101328 (16 runners) and 53159080413 (4, for the rehearsal), ready about 16:15 to 16:45Z. **After this read nobody in "choose" is unseen for 1 v 1:** the next rule (about 3 moves in 10) needs fresh people, with improvers and prepared players in it: ask People for one of its waiting batches (k1, c2, l2, l3, l4) when that job starts.
 
 - **Jan 1, 15:32Z. One line of the way out's pass mark changed by the director, before the 246 were opened:** "3 clean games then the best move always, out and still out 20 ordinary games later": "nobody" -> "at most 0.25 points over today's" (about 4 of 1,600 stays). Used people, 9,120 stays: 4 out under today's rule, 5 under b4, so "nobody" was about a coin flip for either rule. To be checked on resamples (luck fails it under 1 in 20). The read prints the old line's result too. No other line changes. Told Eric. The honest half rehearsed on the 300 used people: all nine honest lines pass (out within 10: everybody 81% today, 97% b4; the likeliest tenth 74%, 96%).
