@@ -17,6 +17,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { duelSkip, type DuelMove } from "@chessroyale/anticheat";
+import { FAIRPLAY } from "@chessroyale/core";
 import { backIn, good, habitsOf, kindsOf, likeliest, low, OPTIONS, rndOf, same, short, stay, type PoolGame } from "./release-options.ts";
 import { unseal } from "./seal.ts";
 import type { AskedGame } from "./two-games-mixed-ask.ts";
@@ -53,7 +54,11 @@ function load() {
       const y = more.get(x.ply);
       if (y?.lost) return [];
       const [m, scores, maia] = [y?.m ?? x.m, y?.scores ?? x.scores, y?.maia ?? x.maia?.[g.lv.indexOf(g.level)]];
-      if (!m || !scores?.length || !maia?.length) { bad.unread++; return []; }
+      if (!m || !scores?.length || !maia?.length) {
+        // (Our judge's best at 0.03 or under is a lost position, which the rule never reads: no gap.)
+        if (!scores?.length || Math.max(...scores.map((s) => s[1])) > FAIRPLAY.signals.decided) bad.unread++;
+        return [];
+      }
       return [{ ply: x.ply, m, scores, maia, ...(x.m && x.human ? { human: [x.human[0], x.human[1]] } : {}) }];
     });
     mine.push({ p: g.p, n: g.n, spots });
@@ -168,13 +173,13 @@ function pass(log: (line: string) => void) {
   most(`${kinds[0]}, out within 20`, out(0, 1), 0);
   for (const [i, over] of [[1, 0.5], [2, 0.5], [3, 1], [4, 2], [5, 7], [6, 10], [8, 14], [9, 3], [10, 10]] as const) most(`${kinds[i]}, out within 20, points over today's`, out(i, 1) - out(i, 0), over);
   most(`${kinds[7]}, out within 20`, out(7, 1), 1);
-  most(`${kinds[7]}, out and still out`, stays(7, 1), 0);
-  for (const [i, over] of [[3, 1], [4, 2], [5, 4], [6, 6], [8, 12], [9, 3], [10, 6]] as const) most(`${kinds[i]}, out and still out, points over today's`, stays(i, 1) - stays(i, 0), over);
+  for (const [i, over] of [[3, 1], [4, 2], [5, 4], [6, 6], [7, 0.25], [8, 12], [9, 3], [10, 6]] as const) most(`${kinds[i]}, out and still out, points over today's`, stays(i, 1) - stays(i, 0), over);
   log(`\n| Line of the page (b4) | Got | Bar | |\n|---|---|---|---|`);
   const ok = (l: (typeof lines)[number]) => (l[2] === "at least" ? l[1] >= l[3] - 1e-9 : l[1] <= l[3] + 1e-9);
   for (const l of lines) log(`| ${l[0]} | ${l[1].toFixed(2)} | ${l[2]} ${l[3]} | ${ok(l) ? "pass" : "FAIL"} |`);
   const failed = lines.filter((l) => !ok(l)).length;
   log(`\n${failed ? `FAIL: ${failed} of ${lines.length} lines` : `PASS: all ${lines.length} lines`}`);
+  log(`Told beside it, deciding nothing: the old line "${kinds[7]}, out and still out: nobody" would have ${[0, 1].map((i) => `${stays(7, i) === 0 ? "passed" : "failed"} for ${["today's rule", "b4"][i]} (${stays(7, i).toFixed(2)}%)`).join(" and ")}`);
   log(`Told beside it, the brief's own line (under 1% within 20), today's rule and b4: ${[1, 2].map((i) => `${kinds[i]} ${[0, 1].map((r) => `${out(i, r).toFixed(2)}%`).join(", ")}`).join("; ")}`);
 }
 
@@ -184,7 +189,9 @@ else if (step === "read") {
   const result = `${OUT}/result.txt`;
   if (existsSync(result)) throw new Error(`${result} is there: these people were read already`);
   mkdirSync(OUT, { recursive: true });
-  if (gaps(load())) throw new Error("there is a gap: nothing was read");
+  const data = load();
+  if (gaps(data)) throw new Error("there is a gap: nothing was read");
+  if (Math.round(data.people.length / 10) < 1 || !data.cheats.length) throw new Error("no honest people or no cheaters to read: nothing was read");
   const left = Array.from({ length: SHARES }, (_, i) => i).filter((i) => !existsSync(file(i)));
   const failed: number[] = [];
   await Promise.all(Array.from({ length: Math.min(availableParallelism(), left.length) }, async () => {

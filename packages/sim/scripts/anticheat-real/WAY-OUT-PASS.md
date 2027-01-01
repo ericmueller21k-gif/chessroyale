@@ -43,13 +43,23 @@ out when all of these hold:
 | The best move always | nobody | 0, 0 | | |
 | Best half the time; any of the top 3 | 0.5 points over today's or less | under 1, the same | | |
 | Only the 2nd or 3rd | 1 point over today's or less | 8, 8 | 1 point over or less | 0.7, 0.7 |
-| 3 clean games, then the best move always | 1% or less | 0.5, 0.7 | nobody | 0, 0 |
+| 3 clean games, then the best move always | 1% or less | 0.5, 0.7 | 0.25 points over or less (changed, see below) | 0, 0 |
 | 1 clean game, then 1 | 2 points over or less | 4.6, 4.8 | 2 points over or less | 0.7, 0.7 |
 | 2 clean, then 1 | 7 points over or less | 15, 19 | 4 points over or less | 6.8, 8.4 |
 | 3 clean, then 1 | 10 points over or less | 30, 36 | 6 points over or less | 12, 15 |
 | The best move on 3 moves in 10 | 14 points over or less | 47, 55 | 12 points over or less | 42, 49 |
 | After their first 8 moves | 3 points over or less | 19, 20 | 3 points over or less | 15, 16 |
 | In their first 8 moves alone | 10 points over or less | 18, 23 | 6 points over or less | 11, 14 |
+
+## The one line changed (Jan 1, 2027, by the director, before anybody had opened the 246)
+- **3 clean games, then the best move always, out and still out 20 ordinary games later.** It was "nobody". It is "at most 0.25 points over
+  today's, on the same draws", which is about 4 stays of 1,600.
+- **Why:** in 9,120 such stays on people already used, today's rule left 4 out and b4 left 5, on two people. The old line would have failed
+  about half the time by luck, for today's rule too. 0.25 is the smallest change that removes the coin flip.
+- **Checked first** on resamples of whole used people: luck alone fails the new line less than 1 time in 5,000 as
+  seen, and 1 in 50 when the rare stays are made four to five times commoner and all put on one person. The read also says whether the old line
+  would have passed, for both rules.
+- No other number moves, and none will: after this, a failed line is a failed line.
 
 ## What the answer means
 - Every line passes, or it doesn't ship and the director hears which line failed and by how much. No number is set again on these people.
