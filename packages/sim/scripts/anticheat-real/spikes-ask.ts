@@ -4,7 +4,7 @@
  *   plan     FILES=… KEY=… PLANS=<the two fill-ask.ts plans, comma-separated> SHARDS=64 … spikes-ask.ts plan     (on the box with the people)
  *   choices  SHARD=i/N PUB=… ANTICHEAT_MONTH=2026-06 … spikes-ask.ts choices     each engine's first choice, and our judge's score of it
  *   deep     the same … spikes-ask.ts deep     the deep check's search as it runs today, and at 6 million for 1 person in 8
- * LIMIT=<positions>: stop early (a try-out). The logs hold counts alone.
+ * LIMIT=<positions>: stop early; OF=64 with it: on one runner (a try-out before the whole batch). The logs hold counts alone.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -136,7 +136,9 @@ async function gamesOf(mine: readonly Row[], k: number): Promise<Map<Row, GameRe
   return recs;
 }
 async function shard(step: "choices" | "deep"): Promise<void> {
-  const [k, n] = process.env.SHARD!.split("/").map(Number) as [number, number];
+  const [k, of] = process.env.SHARD!.split("/").map(Number) as [number, number];
+  // (OF=64 with one runner: a try-out of the first shards of 64.)
+  const n = Number(process.env.OF ?? of);
   const all = JSON.parse(gunzipSync(readFileSync(PLAN)).toString("utf8")) as { shards: number; rows: Row[] };
   if (all.shards !== n) throw new Error(`the plan is for ${all.shards} shards, this run has ${n}`);
   const out = ROOT + "reports/spikes/";
