@@ -154,13 +154,13 @@ const picksOf = (games: number, length: number, n: number) => all.map(() => Arra
 const honestPicks = picksOf(GAMES, CAREER, DRAWS);
 const cheatPicks = picksOf(GAMES * TRIES, MOST, 10);
 /** The game of a career a player is first noticed after (999: never), by what was put in their games. */
-const firstNoticed = (v: readonly boolean[], picks: Uint16Array) => { const n = picks.findIndex((x) => v[x]); return n < 0 ? 999 : n + 1; };
+const firstNoticed = (v: readonly boolean[], picks: Uint16Array) => { const n = picks.findIndex((x) => v[x] === true); return n < 0 ? 999 : n + 1; };
 const honestFirst = all.map((_, i) => honestPicks[i]!.map((x) => firstNoticed(honestNoticed[i]!, x)));
 const cheatFirst = new Map<string, number[][]>();
 function cheatNoticed(target: string): number[][] {
   // (Noticed by version 1's own numbers, the first 8 moves included. There, only the engines on file have a choice: the nearest stands in for a newer one.)
   const near = target.startsWith("Stockfish 16") ? ENGINES[1] : ENGINES[0];
-  return cheatFirst.get(target) ?? cheatFirst.set(target, all.map((_, i) => { const v = plants[i]!.map(({ g, by }) => { const late = new Map(g.places.map((x) => [x.at, x])); return notices(g.g, (at, k) => { const x = g.g.spots[k]!; return !by(at, k) ? x.own : late.get(at)?.move.get(late.get(at)!.choice[target]!)!.m ?? x.best![near]; }); }); return cheatPicks[i]!.map((x) => firstNoticed(v, x)); })).get(target)!;
+  return cheatFirst.get(target) ?? cheatFirst.set(target, all.map((_, i) => { const v = plants[i]!.map(({ g, by }) => { const late = new Map(g.places.map((x) => [x.at, x])); return notices(g.g, (at, k) => { const x = g.g.spots[k]!; return !by(at, k) ? x.own : (late.get(at)?.move.get(late.get(at)!.choice[target]!)?.m ?? x.best![near]); }); }); return cheatPicks[i]!.map((x) => firstNoticed(v, x)); })).get(target)!;
 }
 const games = (x: number) => (x > MOST ? `over ${MOST}` : String(x));
 
