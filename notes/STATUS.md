@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 09:28Z.** Main's whole run on 79847e82f: GREEN. 33a883381 queued. The two small fixes (the pop-in by a teammate, recluse.spec:1092's glint) are on my branch, 8e14e47c9, PR open after #2018. #2018: 20 batches running.
+
 - **Jan 1, 09:08Z.** #2018's fixes and joins: the reviewer says **SHIP**. Merge when its whole run is green. Leftovers are in VERSION-1.md, "Right after the stamp".
 
 - **Jan 1, 09:08Z. #2018, THE TWO-GAME RULE** with J1's follow-ups (df84bcdba, full-e2e) open; the reviewer's quick look at the fixes runs beside it. The frozen table didn't move. After merging: our program on the host restarts itself on the deploy (follow-deploys): look that it did. 3-minute follow-up approved (40 to 80 minutes of one core a day per 1,000 players), after the stamp.
