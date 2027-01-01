@@ -1,0 +1,90 @@
+From 2e51414c4fc30e10d86806efa3ad8c40e2a8af2e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 01:07:00 +0000
+Subject: [PATCH] The Control Room's address may show the game in a frame
+
+Claude-Session: https://claude.ai/code/session_01JuCWRtHTfzhpXsjDhN57St
+---
+ docs/areas/ops.md                             | 2 +-
+ packages/core/src/settings.ts                 | 2 ++
+ packages/server/src/security-headers.ts       | 7 ++++---
+ packages/server/test/security-headers.test.ts | 7 +++++--
+ 4 files changed, 12 insertions(+), 6 deletions(-)
+
+diff --git a/docs/areas/ops.md b/docs/areas/ops.md
+index 59972b83e..72e6e2e03 100644
+--- a/docs/areas/ops.md
++++ b/docs/areas/ops.md
+@@ -570,7 +570,7 @@ header; its tunables are `SECURITY_HEADERS` in settings.ts (HSTS's age, the sock
+   the site and inline (the app adds style elements: prefs.ts's board colors, the flags font); images, fonts and media from the site,
+   `data:` and `blob:`; connections to the site, with `wss://hunchess.com` and `wss://www.hunchess.com` named for Safari; Turnstile's
+   script, frame and connection (`https://challenges.cloudflare.com`); Stripe's hosts for the checkout's form (`STRIPE`, Dec 30: its security guide's list); frames of the site itself (the admins' `/sizes`), and only the
+-  site frames the app (`frame-ancestors 'self'`, `X-Frame-Options: SAMEORIGIN`). The API's (`API_CSP`): `default-src 'none'`, never framed.
++  site and the Control Room's address frame the app (`frame-ancestors 'self' https://control.hunchess.com`, `X-Frame-Options: SAMEORIGIN`). The API's (`API_CSP`): `default-src 'none'`, never framed.
+ - **A new source** (a script from another site, a socket to another host): add it to `appCsp`, with its reason, and its unit check.
+ - **When the policy refuses something:** a player's device reports it as an error of kind `csp` (`packages/app/src/problems.ts`:
+   which rule refused what; an address's origin and path, never its query), in /admin/ops with the rest; every e2e test fails on a
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index 173580a79..f2a22ab75 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -4535,6 +4535,8 @@ export const SECURITY_HEADERS = {
+    * own host as 'self' (WebKit bug 201591). Other hosts (a local server, staging) rely on 'self' alone.
+    */
+   socketHosts: ["hunchess.com", "www.hunchess.com"],
++  /** The Control Room's address, the one other that may show the game in a frame (its Change a page). wrangler.jsonc's CONTROL_HOST, once set. */
++  controlHost: "control.hunchess.com",
+ } as const;
+ 
+ /**
+diff --git a/packages/server/src/security-headers.ts b/packages/server/src/security-headers.ts
+index 2bfa56d18..83833b3f2 100644
+--- a/packages/server/src/security-headers.ts
++++ b/packages/server/src/security-headers.ts
+@@ -48,8 +48,9 @@ const STRIPE = {
+  *   image, font and connect lists below still decide.
+  * - Connections: our own (fetch and the sockets), with the production socket hosts named, as Safari hasn't always counted a wss: socket
+  *   to its own host as 'self' (SECURITY_HEADERS.socketHosts).
+- * - Framing: the page frames only itself (the admins' /sizes page, the fitted window), Turnstile and Stripe's form, and only this site
+- *   may frame it.
++ * - Framing: the page frames only itself (the admins' /sizes page, the fitted window), Turnstile and Stripe's form. Only this
++ *   site and the Control Room's address may frame it: for the whole app, as a scene is the home address with a query, which `_headers` can't
++ *   tell apart. (A browser that reads `frame-ancestors` ignores X-Frame-Options; an older one keeps to this site alone.)
+  * - Stripe's form: its hosts above, for its script, its frames, its calls and its pictures.
+  */
+ export function appCsp(scriptHashes: readonly string[]): string {
+@@ -69,7 +70,7 @@ export function appCsp(scriptHashes: readonly string[]): string {
+     "object-src 'none'",
+     "base-uri 'none'",
+     "form-action 'self'",
+-    "frame-ancestors 'self'",
++    `frame-ancestors 'self' https://${SECURITY_HEADERS.controlHost}`,
+   ].join("; ");
+ }
+ 
+diff --git a/packages/server/test/security-headers.test.ts b/packages/server/test/security-headers.test.ts
+index 8c446ae6e..d3295cfa1 100644
+--- a/packages/server/test/security-headers.test.ts
++++ b/packages/server/test/security-headers.test.ts
+@@ -71,13 +71,16 @@ describe("the security headers", () => {
+     expect(directive(csp, "worker-src")).toEqual(["'self'"]);
+   });
+ 
+-  it("the app's sockets, frames and framing: its own (the production hosts named for Safari), Turnstile's, Stripe's, and only this site frames it", () => {
++  it("the app's sockets, frames and framing: its own (the production hosts named for Safari), Turnstile's, Stripe's, and only this site and the Control Room frame it", () => {
+     const csp = appCsp([]);
+     expect(directive(csp, "connect-src")).toEqual(["'self'", ...SECURITY_HEADERS.socketHosts.map((h) => `wss://${h}`), "https://challenges.cloudflare.com", ...STRIPE.connect]);
+     expect(SECURITY_HEADERS.socketHosts).toEqual(["hunchess.com", "www.hunchess.com"]);
+     expect(directive(csp, "frame-src")).toEqual(["'self'", "https://challenges.cloudflare.com", ...STRIPE.frame]);
+     expect(directive(csp, "img-src")).toEqual(["'self'", "data:", "blob:", "https://*.stripe.com"]);
+-    expect(directive(csp, "frame-ancestors")).toEqual(["'self'"]);
++    expect(directive(csp, "frame-ancestors")).toEqual(["'self'", "https://control.hunchess.com"]);
++    // (The same address the Worker answers the Control Room on, once it's set.)
++    const host = /"CONTROL_HOST": "([^"]*)"/.exec(readFileSync(new URL("../../../wrangler.jsonc", import.meta.url), "utf8"))![1];
++    expect(["", SECURITY_HEADERS.controlHost]).toContain(host);
+     // (No hash with nothing to hash: an empty list stays empty, never a stray quote.)
+     expect(directive(csp, "script-src")).toEqual(["'self'", "'wasm-unsafe-eval'", "https://challenges.cloudflare.com", ...STRIPE.script]);
+   });
+-- 
+2.43.0
+
