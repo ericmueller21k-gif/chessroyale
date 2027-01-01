@@ -1,0 +1,884 @@
+From 95f3eb6d4b75cf47469e1a9b5ee84297e4ed5b4a Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 06:24:25 +0000
+Subject: [PATCH] Fair play: one account that gains from several, and rows
+ already looked at leave the pairs tab
+
+The pairs tab gets a second list: one account that wins far more than the ratings say from three or more others, where no pair alone
+is one-sided enough. "Looked at" takes a row off until the games after it are one-sided by themselves. Shown only: no case, no level.
+
+Claude-Session: https://claude.ai/code/session_01JuCWRs42FjvAVhBM1dZM31
+---
+ docs/areas/fairplay.md                        |   2 +
+ docs/decisions/2026-12-31-one-sided-pairs.md  |   2 +-
+ .../2027-01-01-pairs-many-and-looked.md       |  16 ++
+ packages/anticheat/src/pairs.ts               |  10 +-
+ packages/anticheat/test/pairs.test.ts         |  14 +-
+ packages/core/src/settings.ts                 |   6 +-
+ packages/server/src/account-data.ts           |   3 +-
+ packages/server/src/admin.ts                  |  36 +++-
+ packages/server/src/fairplay-pairs.ts         | 194 +++++++++++++-----
+ packages/server/src/fairplay-schema.ts        |  10 +
+ packages/server/test/account-data.test.ts     |   1 +
+ packages/server/test/fairplay-pairs.test.ts   | 173 ++++++++++++++--
+ packages/server/test/permissions-table.ts     |   1 +
+ packages/sim/scripts/one-sided-pairs-sim.ts   |  75 ++++++-
+ reports/one-sided-pairs.md                    |  34 ++-
+ 15 files changed, 495 insertions(+), 82 deletions(-)
+ create mode 100644 docs/decisions/2027-01-01-pairs-many-and-looked.md
+
+diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
+index f1004fcca..e632d8abb 100644
+--- a/docs/areas/fairplay.md
++++ b/docs/areas/fairplay.md
+@@ -520,6 +520,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
+   - **One-sided pairs** (Dec 31; [decision](../decisions/2026-12-31-one-sided-pairs.md); numbers `reports/one-sided-pairs.md`): the review page's `pairs`
+     tab lists two accounts with `duel.pairs.minGames` (15) rated games against each other in 30 days, one winning `minShare` (70%) or more and
+     `bar` (3) standard deviations above what their ratings said (anticheat `pairs.ts`, server `fairplay-pairs.ts`). Worked out as the tab opens; it opens no case and moves no level.
++    A second list (Jan 1; [decision](../decisions/2027-01-01-pairs-many-and-looked.md)) shows one account that gains from several (`duel.pairs.many`, `gainsFromMany`).
++    "Looked at" (`/admin/fairplay/looked`, table `fairplay_looked`) takes a row off until the games after it are one-sided by themselves.
+   - **Settling and the digest:** the schedule (`duelRun`) settles games past `programWaitHours` with what came, the oldest first, until
+     it has spent its share of the run's D1 queries (`OPS.schedule`, [ops.md](ops.md)); the daily digest's 1 v 1 line (`duelDigestLine`) gives the flags, the games
+     waiting to settle, the deep check's queue by tier and the games waiting for prices, with "⚠️" first when the oldest waits
+diff --git a/docs/decisions/2026-12-31-one-sided-pairs.md b/docs/decisions/2026-12-31-one-sided-pairs.md
+index 59b3d6531..29dd6c279 100644
+--- a/docs/decisions/2026-12-31-one-sided-pairs.md
++++ b/docs/decisions/2026-12-31-one-sided-pairs.md
+@@ -6,7 +6,7 @@ Ranked 1 v 1 limits what two accounts can move between them in a day, but nothin
+   standard deviations above what their ratings said.
+ - **Shown only:** no case, no level, nothing stored. It is worked out from the stored games when the tab opens.
+ - **Why 70%:** a coach who lets a pupil win some games was listed up to 97% of the time without it.
+-- **One pair at a time:** ten accounts that each lose 14 games to one player show no pair. Next: one account that gains from many.
++- **One pair at a time:** ten accounts that each lose 14 games to one player show no pair. Since Jan 1 a second list shows that account ([note](2027-01-01-pairs-many-and-looked.md)).
+ - **No rule for losing on purpose or second accounts yet:** throwing placements costs rank (`reports/ranked-1v1.md`), and new accounts already meet new accounts first.
+ 
+ Numbers: `reports/one-sided-pairs.md`. Settings: `FAIRPLAY.duel.pairs`.
+diff --git a/docs/decisions/2027-01-01-pairs-many-and-looked.md b/docs/decisions/2027-01-01-pairs-many-and-looked.md
+new file mode 100644
+index 000000000..68bb9e3e1
+--- /dev/null
++++ b/docs/decisions/2027-01-01-pairs-many-and-looked.md
+@@ -0,0 +1,16 @@
++# One account that gains from several, and "Looked at" (Jan 1, 2027)
++
++The review of the pairs tab found two gaps: ten accounts that each lose 14 games to one player showed nothing, and a pair somebody had read stayed
++listed for 30 days.
++
++- **One account that gains from several:** a second list on the `pairs` tab. It needs 3 or more other accounts, each with 7 or more rated games against
++  the winner in 30 days, 2 standard deviations above what the ratings said and 70% of the points. They must also be 10% or more of the accounts it plays
++  that often, or luck would list whoever plays hundreds of people.
++- **Shown only,** like the pairs: no case and no level.
++- **"Looked at"** takes a row off. Only games after the last one the row showed count from then on, so it comes back when those are one-sided by
++  themselves. The two lists are marked separately: a look at one account doesn't hide its pairs.
++- **Stored:** the two accounts, that game's time and the admin (`fairplay_looked`). A press clears those past the tab's 30 days. It isn't in fair play's log,
++  where an admin's line reads as a decision on the account. It goes with either account, and it isn't in the player's download.
++- **Still missed:** fewer than 7 games with each account, and accounts that give away only about half of their games.
++
++Numbers: `reports/one-sided-pairs.md`. Settings: `FAIRPLAY.duel.pairs.many`.
+diff --git a/packages/anticheat/src/pairs.ts b/packages/anticheat/src/pairs.ts
+index 073844488..4af1ec691 100644
+--- a/packages/anticheat/src/pairs.ts
++++ b/packages/anticheat/src/pairs.ts
+@@ -36,8 +36,16 @@ export function pairRead(games: readonly PairGame[]): PairRead {
+   return { games: games.length, score, expected, z: variance > 0 ? (score - expected) / Math.sqrt(variance) : 0 };
+ }
+ 
++type PairBars = { minGames: number; bar: number; minShare: number };
++/** The bars for one of several accounts that one gains from (`many`), lower than a pair's alone (gainsFromMany: how many must pass). */
++export const manyBars = (s: typeof FAIRPLAY.duel.pairs = FAIRPLAY.duel.pairs): PairBars => ({ minGames: s.many.minGames, bar: s.many.bar, minShare: s.minShare });
++
++/** Whether an account gains from several: `from` others past manyBars, of the `regulars` it has many.minGames games or more with. */
++export const gainsFromMany = (from: number, regulars: number, s: typeof FAIRPLAY.duel.pairs = FAIRPLAY.duel.pairs): boolean =>
++  from >= s.many.accounts && from >= s.many.ofRegulars * regulars;
++
+ /** Whether a pair is one-sided enough to show: enough games, one side past the bar, and that side winning most of them. */
+-export function oneSided(r: PairRead, s: typeof FAIRPLAY.duel.pairs = FAIRPLAY.duel.pairs): boolean {
++export function oneSided(r: PairRead, s: PairBars = FAIRPLAY.duel.pairs): boolean {
+   const share = (r.z > 0 ? r.score : r.games - r.score) / r.games;
+   return r.games >= s.minGames && Math.abs(r.z) >= s.bar && share >= s.minShare;
+ }
+diff --git a/packages/anticheat/test/pairs.test.ts b/packages/anticheat/test/pairs.test.ts
+index 72a39ac2b..57a5f4cf0 100644
+--- a/packages/anticheat/test/pairs.test.ts
++++ b/packages/anticheat/test/pairs.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from "vitest";
+ import { FAIRPLAY } from "@chessroyale/core";
+-import { oneSided, pairRead, type PairGame } from "../src/index.ts";
++import { gainsFromMany, manyBars, oneSided, pairRead, type PairGame } from "../src/index.ts";
+ 
+ /** One-sided pairs in ranked 1 v 1 (FAIRPLAY.duel.pairs; reports/one-sided-pairs.md). */
+ const s = FAIRPLAY.duel.pairs;
+@@ -31,6 +31,18 @@ describe("one-sided pairs", () => {
+     expect(oneSided(pupil)).toBe(false);
+   });
+ 
++  it("one of several that an account gains from: fewer games, all won, pass the lower bars and not a pair's own; an even split passes neither", () => {
++    const few = pairRead(games(s.many.minGames, s.many.minGames));
++    expect([oneSided(few), oneSided(few, manyBars())]).toEqual([false, true]);
++    expect(oneSided(pairRead(games(14, 7)), manyBars())).toBe(false);
++    expect(oneSided(pairRead(games(s.many.minGames - 1, s.many.minGames - 1)), manyBars())).toBe(false);
++  });
++
++  it("several of them make a listing, unless they're a small part of everyone the account plays regularly", () => {
++    const { accounts, ofRegulars } = s.many;
++    expect([gainsFromMany(accounts - 1, accounts), gainsFromMany(accounts, accounts), gainsFromMany(accounts, accounts / ofRegulars), gainsFromMany(accounts, accounts / ofRegulars + 1)]).toEqual([false, true, true, false]);
++  });
++
+   it("too few games are never enough", () => {
+     expect(oneSided(pairRead(games(s.minGames - 1, s.minGames - 1)))).toBe(false);
+     expect(oneSided(pairRead(games(s.minGames, s.minGames)))).toBe(true);
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index bf7f34ce6..99fd6bfbf 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -8489,9 +8489,11 @@ export const FAIRPLAY = {
+      * the last `days`, one of them scoring `bar` standard deviations or more above what the two ratings said before each game, and
+      * `minShare` of the points or more (without it, a coach who lets a much weaker pupil win a game in ten was listed up to 97% of the
+      * time). Shown on the review page's pairs tab and nothing more: no case, no level. `shown`: the most pairs it lists; `read`: the
+-     * most it weighs.
++     * most it weighs. `many`: one account that gains from several (Jan 1): `accounts` others or more, each with `minGames` games against
++     * it and it `bar` standard deviations or more above and `minShare` of the points, so games given away in small parts by many show too;
++     * and they're `ofRegulars` or more of all the accounts it has `minGames` games with, or luck alone lists whoever plays hundreds of people.
+      */
+-    pairs: { days: 30, minGames: 15, bar: 3, minShare: 0.7, shown: 100, read: 1000 },
++    pairs: { days: 30, minGames: 15, bar: 3, minShare: 0.7, shown: 100, read: 1000, many: { accounts: 3, minGames: 7, bar: 2, ofRegulars: 0.1 } },
+   },
+ } as const;
+ 
+diff --git a/packages/server/src/account-data.ts b/packages/server/src/account-data.ts
+index f410d1a6d..a7bd9d7b8 100644
+--- a/packages/server/src/account-data.ts
++++ b/packages/server/src/account-data.ts
+@@ -531,7 +531,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
+     // fairplay-pool.ts) outlive the account with its case (banned, in review or pooled: a person can still decide it, and a ban's points
+     // back still reach the players it beat); otherwise they go, and another player's event names nobody in its place.
+     name: "fairPlay",
+-    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "anticheat_pool", "anticheat_events", "judge_replays"],
++    tables: ["fairplay_cases", "fairplay_log", "fairplay_matches", "fairplay_identities", "fairplay_devices", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail", "fairplay_looked", "anticheat_pool", "anticheat_events", "judge_replays"],
+     export: async (sql, u) => ({
+       banned: (await caseOf(sql, u.id))?.status === "banned",
+       appeals: await all(sql, "SELECT at, text, status, decided_at, reply FROM fairplay_appeals WHERE user_id = ? ORDER BY at", u.id),
+@@ -540,6 +540,7 @@ export const ACCOUNT_STORES: AccountStore[] = [
+       const { now, keepFairPlay, identities } = ctx;
+       const gone = [
+         ...["fairplay_matches", "fairplay_appeals", "fairplay_bosses", "fairplay_boss_flags", "fairplay_duel", "fairplay_duel_trail"].map((t) => stmt(`DELETE FROM ${t} WHERE user_id = ?`, u.id)),
++        stmt("DELETE FROM fairplay_looked WHERE a = ?1 OR b = ?1", u.id),
+         // (Another player's battle that this account's device hosted keeps the battle, not who it was.)
+         stmt("UPDATE fairplay_bosses SET host = NULL WHERE host = ?", u.id),
+         // (A judges' check waiting for its replay (judge-replays.ts, at most a day) loses this account, and still checks the other judge's.)
+diff --git a/packages/server/src/admin.ts b/packages/server/src/admin.ts
+index e5f2c6e29..39e280912 100644
+--- a/packages/server/src/admin.ts
++++ b/packages/server/src/admin.ts
+@@ -20,7 +20,7 @@ import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
+ import { LINK_LIVE, OLDER_REVIEW, PLACE_LINE, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
+ import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
+ import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
+-import { oneSidedPairs, type OneSidedPair } from "./fairplay-pairs.ts";
++import { lookedAt, oneSidedPairs, type ManySided, type OneSidedPair } from "./fairplay-pairs.ts";
+ import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
+ import { parseHeld, type HeldLine, type Where } from "./chat-report.ts";
+ import { liveHub } from "./live-hub.ts";
+@@ -779,6 +779,12 @@ export async function handleAdmin(
+   // The page (admins only). Posts come from this page only (the session cookie is SameSite=Lax; the origin is checked too).
+   if (request.method === "POST") {
+     const form = await request.formData();
++    // (The pairs tab's "Looked at": one row, off the list until newer games are one-sided by themselves. fairplay-pairs.ts.)
++    if (url.pathname === "/admin/fairplay/looked") {
++      const other = form.get("other");
++      await lookedAt(sql, String(form.get("id") ?? ""), other === null ? null : String(other), Number(form.get("up_to")), by, now);
++      return Response.redirect(`${url.origin}/admin/fairplay?status=${PAIRS_TAB}`, 303);
++    }
+     const m = url.pathname.match(/^\/admin\/fairplay\/case\/([A-Za-z0-9_-]{1,64})$/);
+     if (!m) return notFound();
+     const action = String(form.get("action") ?? "");
+@@ -1126,7 +1132,7 @@ function listPage(
+   duels: Awaited<ReturnType<typeof duelFlagList>> | null = null,
+   long: LongPooled[] = [],
+   reported: Reported[] | null = null,
+-  pairs: OneSidedPair[] | null = null,
++  pairs: { pairs: OneSidedPair[]; many: ManySided[] } | null = null,
+ ): string {
+   const tabs = [...LISTS, REPORTED_TAB, BOSS_TAB, DUEL_TAB, PAIRS_TAB].map((s) => (s === status ? `<b>${s}</b>` : `<a href="/admin/fairplay?status=${s}">${s}</a>`)).join(" · ");
+   return `<h1>Fair play</h1>
+@@ -1221,17 +1227,31 @@ function duelSection(rows: Awaited<ReturnType<typeof duelFlagList>>): string {
+ ${rows.length ? rows.map(row).join("") : `<tr><td colspan="6" class="muted">Nobody is flagged.</td></tr>`}</table></div>`;
+ }
+ 
+-/** The review page's pairs tab: two accounts whose 1 v 1 games go one way far more than their ratings say (fairplay-pairs.ts). */
++/** The review page's pairs tab: 1 v 1 games that go one way far more than the ratings say, between two accounts or from many to one (fairplay-pairs.ts). */
+ const PAIRS_TAB = "pairs";
+ const PAIRS_ABOUT = `Two accounts that played ${FAIRPLAY.duel.pairs.minGames} or more rated 1 v 1 games against each other in the last ${FAIRPLAY.duel.pairs.days} days, where one won far more than their ratings before each game said. This can mean games given away, engine use by the winner, or a rating that is still too low, so read their games before you decide anything. Nothing happens to either account by being listed here.`;
+-function pairSection(rows: OneSidedPair[]): string {
++const MANY_ABOUT = `One account that won far more than the ratings said against ${FAIRPLAY.duel.pairs.many.accounts} or more others, over ${FAIRPLAY.duel.pairs.many.minGames} or more games with each of them in the last ${FAIRPLAY.duel.pairs.days} days, when they're at least ${100 * FAIRPLAY.duel.pairs.many.ofRegulars}% of the accounts it plays that often. The bar for each of them is lower than for a pair below. The same reasons are possible, and nothing happens to any of these accounts by being listed here.`;
++const LOOKED_ABOUT = "“Looked at” takes a row off this page. It comes back only if the games played after that are one-sided by themselves.";
++/** How many of the others a many-sided row names. */
++const MANY_NAMED = 10;
++function pairSection({ pairs, many }: { pairs: OneSidedPair[]; many: ManySided[] }): string {
+   const who = (p: OneSidedPair["winner"]) => `<a href="/admin/fairplay/case/${esc(p.id)}">${esc(p.name ?? DELETED_NAME)}</a>`;
+   const n = (x: number) => String(Math.round(x * 10) / 10);
++  const points = (x: number) => `${x > 0 ? "+" : ""}${x}`;
++  const looked = (id: string, other: string | null, upTo: number) =>
++    `<form method="post" action="/admin/fairplay/looked"><input type="hidden" name="id" value="${esc(id)}">${other === null ? "" : `<input type="hidden" name="other" value="${esc(other)}">`}<input type="hidden" name="up_to" value="${upTo}"><button>Looked at</button></form>`;
+   const row = (p: OneSidedPair) =>
+-    `<tr><td>${who(p.winner)}</td><td>${who(p.loser)}</td><td>${p.games}</td><td>${n(p.score)}</td><td>${n(p.expected)}</td><td>${n(p.z)}</td><td>${p.points > 0 ? "+" : ""}${p.points}</td><td>${when(p.lastAt)}</td></tr>`;
+-  return `<p class="muted">${esc(PAIRS_ABOUT)}</p>
+-<div class="card scroll"><table><tr><th>Winner</th><th>Other player</th><th>Games</th><th>Points won</th><th>Points expected</th><th>Standard deviations above</th><th>Rank points gained</th><th>Last game</th></tr>
+-${rows.length ? rows.map(row).join("") : `<tr><td colspan="8" class="muted">No pairs to show.</td></tr>`}</table></div>`;
++    `<tr><td>${who(p.winner)}</td><td>${who(p.loser)}</td><td>${p.games}</td><td>${n(p.score)}</td><td>${n(p.expected)}</td><td>${n(p.z)}</td><td>${points(p.points)}</td><td>${when(p.lastAt)}</td><td>${looked(p.winner.id, p.loser.id, p.lastAt)}</td></tr>`;
++  const others = (m: ManySided) => `${m.from.slice(0, MANY_NAMED).map((p) => `${who(p.loser)} (${n(p.score)} of ${p.games})`).join(", ")}${m.from.length > MANY_NAMED ? ` and ${m.from.length - MANY_NAMED} more` : ""}`;
++  const manyRow = (m: ManySided) =>
++    `<tr><td>${who(m.winner)}</td><td>${m.from.length}</td><td class="wrap">${others(m)}</td><td>${m.games}</td><td>${n(m.score)}</td><td>${n(m.expected)}</td><td>${points(m.points)}</td><td>${when(m.lastAt)}</td><td>${looked(m.winner.id, null, m.lastAt)}</td></tr>`;
++  return `<p class="muted">${esc(LOOKED_ABOUT)}</p>
++<h2>One account that gains from several (${many.length})</h2><p class="muted">${esc(MANY_ABOUT)}</p>
++<div class="card scroll"><table><tr><th>Winner</th><th>Accounts</th><th>Points won from each</th><th>Games</th><th>Points won</th><th>Points expected</th><th>Rank points gained</th><th>Last game</th><th></th></tr>
++${many.length ? many.map(manyRow).join("") : `<tr><td colspan="9" class="muted">Nobody to show.</td></tr>`}</table></div>
++<h2>One-sided pairs (${pairs.length})</h2><p class="muted">${esc(PAIRS_ABOUT)}</p>
++<div class="card scroll"><table><tr><th>Winner</th><th>Other player</th><th>Games</th><th>Points won</th><th>Points expected</th><th>Standard deviations above</th><th>Rank points gained</th><th>Last game</th><th></th></tr>
++${pairs.length ? pairs.map(row).join("") : `<tr><td colspan="9" class="muted">No pairs to show.</td></tr>`}</table></div>`;
+ }
+ 
+ /**
+diff --git a/packages/server/src/fairplay-pairs.ts b/packages/server/src/fairplay-pairs.ts
+index 6dfba8760..ad5712c9b 100644
+--- a/packages/server/src/fairplay-pairs.ts
++++ b/packages/server/src/fairplay-pairs.ts
+@@ -1,23 +1,43 @@
+ /**
+- * One-sided pairs in ranked 1 v 1, for the review page's pairs tab (Dec 31, 2026; anticheat pairs.ts, FAIRPLAY.duel.pairs;
+- * reports/one-sided-pairs.md). Worked out from the stored games when the tab is opened: nothing is stored, no case is opened and no
+- * account's level moves. Only a person looks at it.
++ * One-sided ranked 1 v 1 for the review page's pairs tab (Dec 31, 2026; anticheat pairs.ts, FAIRPLAY.duel.pairs; reports/one-sided-pairs.md):
++ * one-sided pairs, and accounts that gain from many others (Jan 1). Worked out from the stored games when the tab is opened: no case is
++ * opened and no account's level moves. Only a person looks at it, and what they've looked at stays off it until the games after that are
++ * one-sided by themselves (`lookedAt`).
+  */
+ import { FAIRPLAY } from "@chessroyale/core";
+-import { oneSided, pairRead, type PairGame, type PairRead } from "@chessroyale/anticheat";
+-import type { Sql } from "./accounts.ts";
++import { gainsFromMany, manyBars, oneSided, pairRead, type PairGame, type PairRead } from "@chessroyale/anticheat";
++import type { Sql, Stmt } from "./accounts.ts";
++
++interface Person {
++  id: string;
++  name: string | null;
++}
+ 
+ export interface OneSidedPair extends PairRead {
+-  winner: { id: string; name: string | null };
+-  loser: { id: string; name: string | null };
++  winner: Person;
++  loser: Person;
+   /** The rank points the winner gained from the other in these games, losses taken off. */
+   points: number;
+   lastAt: number;
+ }
+ 
++/** An account that won far more than its ratings said against several others: those pairs, the furthest first, and their sums. */
++export interface ManySided {
++  winner: Person;
++  from: OneSidedPair[];
++  games: number;
++  score: number;
++  expected: number;
++  points: number;
++  lastAt: number;
++}
++
+ interface PairRow {
+   a: string;
+   b: string;
++  /** How many accounts each of them has many.minGames games or more with. */
++  ra: number;
++  rb: number;
+   white_id: string;
+   result: string;
+   pre: string;
+@@ -26,6 +46,15 @@ interface PairRow {
+   ended_at: number;
+ }
+ 
++/** One game of a pair (`a` before `b`), from a's side, with the points each side's rank moved. */
++interface Game extends PairGame {
++  at: number;
++  pa: number;
++  pb: number;
++}
++
++const DAY = 86_400_000;
++
+ /** SQL: a rated game between two people (no Weekly Cup game, none past the pair's daily limit, no test ladder's), since ?1. */
+ const RATED = `ended_at > ?1 AND event IS NULL AND unrated IS NULL AND test_ladder IS NULL AND pre IS NOT NULL AND result != 'aborted'`;
+ 
+@@ -34,56 +63,117 @@ const ratingOf = (pre: string, side: "w" | "b") => {
+   return p ? { rating: p.r, rd: p.rd } : null;
+ };
+ 
++/** A pair's games after `since`, from the side of whoever did better than the ratings said. */
++function readOf(a: string, b: string, games: readonly Game[], since: number): OneSidedPair {
++  const g = games.filter((x) => x.at > since);
++  const read = pairRead(g);
++  const up = read.z > 0;
++  const person = (id: string): Person => ({ id, name: null });
++  return {
++    ...(up ? read : { games: read.games, score: read.games - read.score, expected: read.games - read.expected, z: -read.z }),
++    winner: person(up ? a : b),
++    loser: person(up ? b : a),
++    points: g.reduce((t, x) => t + (up ? x.pa : x.pb), 0),
++    lastAt: g.reduce((t, x) => Math.max(t, x.at), 0),
++  };
++}
++
+ /**
+- * The pairs of the last `days` with `minGames` rated games against each other and one side far above its expected score, the furthest
+- * first. Residents and test accounts are left out (programs lose to nobody on purpose), and so is a deleted account's side.
++ * The one-sided pairs of the last `days` (`minGames` rated games against each other, one side far above its expected score), and the
++ * accounts that gain from several others (each pair past `many`'s bars; anticheat gainsFromMany), the furthest first. Residents and test accounts
++ * are left out (programs lose to nobody on purpose), and so is a deleted account's side. The SQL only narrows down which pairs are read;
++ * a pair with an account somebody has looked at is always read, since its newer games may be one-sided where all of them together aren't.
+  */
+-export async function oneSidedPairs(sql: Sql, now: number, s: typeof FAIRPLAY.duel.pairs = FAIRPLAY.duel.pairs): Promise<OneSidedPair[]> {
+-  const since = now - s.days * 86_400_000;
+-  const rows = await sql.all<PairRow>(
+-    `WITH pairs AS (
+-       SELECT MIN(white_id, black_id) AS a, MAX(white_id, black_id) AS b, COUNT(*) AS n,
+-         ABS(SUM(CASE result WHEN '1/2-1/2' THEN 0 WHEN '1-0' THEN 1 ELSE -1 END * CASE WHEN white_id < black_id THEN 1 ELSE -1 END)) AS lead
+-       FROM ranked_1v1_games WHERE ${RATED} GROUP BY 1, 2 HAVING n >= ?2 AND lead >= (2 * ?3 - 1) * n - 0.001 ORDER BY lead DESC LIMIT ?4
+-     ), people AS (
+-       SELECT a, b FROM pairs WHERE a IN (SELECT id FROM users WHERE resident IS NULL AND test IS NOT 1) AND b IN (SELECT id FROM users WHERE resident IS NULL AND test IS NOT 1)
+-     )
+-     SELECT p.a, p.b, g.white_id, g.result, g.pre, g.white_points, g.black_points, g.ended_at
+-     FROM people p JOIN ranked_1v1_games g ON g.white_id = p.a AND g.black_id = p.b WHERE ${RATED}
+-     UNION ALL
+-     SELECT p.a, p.b, g.white_id, g.result, g.pre, g.white_points, g.black_points, g.ended_at
+-     FROM people p JOIN ranked_1v1_games g ON g.white_id = p.b AND g.black_id = p.a WHERE ${RATED}`,
+-    since,
+-    s.minGames,
+-    s.minShare,
+-    s.read,
+-  );
+-  const pairs = new Map<string, { a: string; b: string; games: PairGame[]; pa: number; pb: number; lastAt: number }>();
++export async function oneSidedPairs(sql: Sql, now: number, s: typeof FAIRPLAY.duel.pairs = FAIRPLAY.duel.pairs): Promise<{ pairs: OneSidedPair[]; many: ManySided[] }> {
++  const since = now - s.days * DAY;
++  const [rows, looks] = await Promise.all([
++    sql.all<PairRow>(
++      `WITH looked AS (SELECT a AS id FROM fairplay_looked UNION SELECT b FROM fairplay_looked),
++       apart AS (SELECT id FROM users WHERE resident IS NOT NULL OR test = 1),
++       met AS (
++         SELECT MIN(white_id, black_id) AS a, MAX(white_id, black_id) AS b, COUNT(*) AS n,
++           SUM(CASE result WHEN '1/2-1/2' THEN 0 WHEN '1-0' THEN 1 ELSE -1 END * CASE WHEN white_id < black_id THEN 1 ELSE -1 END) AS lead
++         FROM ranked_1v1_games WHERE ${RATED} AND white_id NOT IN (SELECT id FROM apart) AND black_id NOT IN (SELECT id FROM apart)
++         GROUP BY 1, 2 HAVING n >= ?2
++       ), regulars AS (SELECT id, COUNT(*) AS n FROM (SELECT a AS id FROM met UNION ALL SELECT b FROM met) GROUP BY id),
++       leans AS (
++         SELECT *, COUNT(*) OVER (PARTITION BY up) AS others FROM (
++           SELECT *, CASE WHEN lead > 0 THEN a ELSE b END AS up, a IN (SELECT id FROM looked) OR b IN (SELECT id FROM looked) AS seen FROM met
++         ) WHERE seen OR ABS(lead) >= (2 * ?4 - 1) * n - 0.001
++       ), pairs AS (
++         SELECT a, b, (SELECT n FROM regulars WHERE id = a) AS ra, (SELECT n FROM regulars WHERE id = b) AS rb FROM leans l
++         WHERE (seen OR n >= ?3 OR (others >= ?5 AND others >= ?6 * (SELECT r.n FROM regulars r WHERE r.id = up)))
++           AND EXISTS (SELECT 1 FROM users WHERE id = a) AND EXISTS (SELECT 1 FROM users WHERE id = b)
++         ORDER BY ABS(lead) DESC LIMIT ?7
++       )
++       SELECT p.a, p.b, p.ra, p.rb, g.white_id, g.result, g.pre, g.white_points, g.black_points, g.ended_at
++       FROM pairs p JOIN ranked_1v1_games g ON g.white_id = p.a AND g.black_id = p.b WHERE ${RATED}
++       UNION ALL
++       SELECT p.a, p.b, p.ra, p.rb, g.white_id, g.result, g.pre, g.white_points, g.black_points, g.ended_at
++       FROM pairs p JOIN ranked_1v1_games g ON g.white_id = p.b AND g.black_id = p.a WHERE ${RATED}`,
++      since,
++      Math.min(s.minGames, s.many.minGames),
++      s.minGames,
++      s.minShare,
++      s.many.accounts,
++      s.many.ofRegulars,
++      s.read,
++    ),
++    sql.all<{ a: string; b: string; at: number }>("SELECT a, b, at FROM fairplay_looked"),
++  ]);
++  const seen = new Map(looks.map((l) => [`${l.a} ${l.b}`, l.at]));
++  const byPair = new Map<string, { a: string; b: string; games: Game[] }>();
++  const regulars = new Map<string, number>();
+   for (const r of rows) {
+-    const [mine, theirs] = r.white_id === r.a ? (["w", "b"] as const) : (["b", "w"] as const);
+-    const me = ratingOf(r.pre, mine);
+-    const opp = ratingOf(r.pre, theirs);
++    regulars.set(r.a, r.ra).set(r.b, r.rb);
++    const white = r.white_id === r.a;
++    const [me, opp] = [ratingOf(r.pre, white ? "w" : "b"), ratingOf(r.pre, white ? "b" : "w")];
+     if (!me || !opp) continue;
+     const key = `${r.a} ${r.b}`;
+-    const p = pairs.get(key) ?? { a: r.a, b: r.b, games: [], pa: 0, pb: 0, lastAt: 0 };
+-    p.games.push({ me, opp, score: r.result === "1/2-1/2" ? 0.5 : (r.result === "1-0") === (mine === "w") ? 1 : 0 });
+-    p.pa += (mine === "w" ? r.white_points : r.black_points) ?? 0;
+-    p.pb += (mine === "w" ? r.black_points : r.white_points) ?? 0;
+-    p.lastAt = Math.max(p.lastAt, r.ended_at);
+-    pairs.set(key, p);
++    const p = byPair.get(key) ?? { a: r.a, b: r.b, games: [] };
++    const [pw, pb] = [r.white_points ?? 0, r.black_points ?? 0];
++    p.games.push({ me, opp, score: r.result === "1/2-1/2" ? 0.5 : (r.result === "1-0") === white ? 1 : 0, at: r.ended_at, pa: white ? pw : pb, pb: white ? pb : pw });
++    byPair.set(key, p);
+   }
+-  const found = [...pairs.values()]
+-    .map((p) => ({ ...p, read: pairRead(p.games) }))
+-    .filter((p) => oneSided(p.read, s))
+-    .sort((x, y) => Math.abs(y.read.z) - Math.abs(x.read.z))
++  const furthest = (x: OneSidedPair, y: OneSidedPair) => y.z - x.z;
++  const pairs = [...byPair]
++    .map(([key, p]) => readOf(p.a, p.b, p.games, seen.get(key) ?? 0))
++    .filter((p) => oneSided(p, s))
++    .sort(furthest)
++    .slice(0, s.shown);
++  const gains = new Map<string, OneSidedPair[]>();
++  for (const { a, b, games } of byPair.values())
++    for (const id of [a, b]) {
++      const r = readOf(a, b, games, seen.get(`${id} `) ?? 0);
++      if (r.winner.id === id && oneSided(r, manyBars(s))) gains.set(id, [...(gains.get(id) ?? []), r]);
++    }
++  const sum = (from: OneSidedPair[], of: (p: OneSidedPair) => number) => from.reduce((t, p) => t + of(p), 0);
++  const many = [...gains.values()]
++    .filter((from) => gainsFromMany(from.length, regulars.get(from[0]!.winner.id) ?? 0, s))
++    .map((from): ManySided => ({ winner: from[0]!.winner, from: from.sort(furthest), games: sum(from, (p) => p.games), score: sum(from, (p) => p.score), expected: sum(from, (p) => p.expected), points: sum(from, (p) => p.points), lastAt: Math.max(...from.map((p) => p.lastAt)) }))
++    .sort((x, y) => y.from.length - x.from.length || y.score - y.expected - (x.score - x.expected))
+     .slice(0, s.shown);
+-  if (!found.length) return [];
+-  const names = new Map((await sql.all<{ id: string; name: string | null }>(`SELECT id, name FROM users WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(found.flatMap((p) => [p.a, p.b])))).map((u) => [u.id, u.name]));
+-  return found.map(({ a, b, read, pa, pb, lastAt }) => {
+-    const person = (id: string) => ({ id, name: names.get(id) ?? null });
+-    // (From the winner's side, whichever account it is.)
+-    return read.z > 0
+-      ? { ...read, winner: person(a), loser: person(b), points: pa, lastAt }
+-      : { games: read.games, score: read.games - read.score, expected: read.games - read.expected, z: -read.z, winner: person(b), loser: person(a), points: pb, lastAt };
+-  });
++  const people = [...pairs, ...many.flatMap((m) => m.from)].flatMap((p) => [p.winner, p.loser]);
++  if (!people.length) return { pairs, many };
++  const names = new Map((await sql.all<Person>(`SELECT id, name FROM users WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify([...new Set(people.map((p) => p.id))]))).map((u) => [u.id, u.name]));
++  for (const p of people) p.name = names.get(p.id) ?? null;
++  return { pairs, many };
++}
++
++/**
++ * An admin has looked at a row of the tab: a pair (`other`), or one account that gains from many (`other` null), up to the last game the
++ * row showed (`upTo`). From then only later games count for that row. Looks older than the tab's window go, since no game is that old.
++ * Not in fair play's log: a line there by an admin reads as a decision on the account, and this is none. False: no such account.
++ */
++export async function lookedAt(sql: Sql, id: string, other: string | null, upTo: number, by: string, now: number, s: typeof FAIRPLAY.duel.pairs = FAIRPLAY.duel.pairs): Promise<boolean> {
++  const [a, b] = other === null ? [id, ""] : id < other ? [id, other] : [other, id];
++  if (!Number.isSafeInteger(upTo) || upTo <= 0 || a === b) return false;
++  const there = await sql.all("SELECT id FROM users WHERE id IN (?, ?)", a, b);
++  if (there.length !== (other === null ? 1 : 2)) return false;
++  const batch: Stmt[] = [
++    { sql: "DELETE FROM fairplay_looked WHERE at <= ?", params: [now - s.days * DAY] },
++    { sql: "INSERT INTO fairplay_looked (a, b, at, by) VALUES (?, ?, ?, ?) ON CONFLICT (a, b) DO UPDATE SET at = MAX(at, excluded.at), by = excluded.by", params: [a, b, Math.min(upTo, now), by] },
++  ];
++  await sql.batch(batch);
++  return true;
+ }
+diff --git a/packages/server/src/fairplay-schema.ts b/packages/server/src/fairplay-schema.ts
+index 3436258a5..3da4c91a8 100644
+--- a/packages/server/src/fairplay-schema.ts
++++ b/packages/server/src/fairplay-schema.ts
+@@ -106,6 +106,16 @@ export const FAIRPLAY_SCHEMA = [
+     user_id TEXT PRIMARY KEY,
+     trail TEXT NOT NULL
+   )`,
++  // The pairs tab's rows an admin has looked at (fairplay-pairs.ts; Jan 1): two accounts (`a` before `b`), or one that gains from many
++  // (`a`; `b` empty), and the last game they saw (`at`), so only games after it count. Once it's past the tab's window
++  // the next press forgets it; either account's deletion does too.
++  `CREATE TABLE IF NOT EXISTS fairplay_looked (
++    a TEXT NOT NULL,
++    b TEXT NOT NULL,
++    at INTEGER NOT NULL,
++    by TEXT NOT NULL,
++    PRIMARY KEY (a, b)
++  )`,
+   // The deep re-check's daily budget (fairplay-deep.ts): searches made each day (a day's key; "<day>:1v1": 1 v 1's share of it;
+   // "<day>:look": those made for the crowd's one look, against its share, deep.lookShare).
+   `CREATE TABLE IF NOT EXISTS fairplay_budget (
+diff --git a/packages/server/test/account-data.test.ts b/packages/server/test/account-data.test.ts
+index 5710b2b53..b9e415bb7 100644
+--- a/packages/server/test/account-data.test.ts
++++ b/packages/server/test/account-data.test.ts
+@@ -215,6 +215,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
+   fairplay_devices: "device user_id first_seen last_seen",
+   fairplay_duel: "user_id level score verdict at",
+   fairplay_duel_trail: "user_id trail",
++  fairplay_looked: "a b at by",
+   fairplay_identities: "kind hash user_id at",
+   fairplay_log: "id user_id at action by reason",
+   fairplay_matches: "id user_id lobby mode played_at counted perf score level summary moves keep_until deep_queued deep_done would deep_fails",
+diff --git a/packages/server/test/fairplay-pairs.test.ts b/packages/server/test/fairplay-pairs.test.ts
+index 1209fa12f..99397922f 100644
+--- a/packages/server/test/fairplay-pairs.test.ts
++++ b/packages/server/test/fairplay-pairs.test.ts
+@@ -1,8 +1,9 @@
+ import { describe, expect, it } from "vitest";
+ import { FAIRPLAY } from "@chessroyale/core";
+-import { createGuest, createSession, ensureSchema, type Sql } from "../src/accounts.ts";
++import { deleteAccount } from "../src/account-data.ts";
++import { createGuest, createSession, ensureSchema, getUser, type Sql } from "../src/accounts.ts";
+ import { handleAdmin } from "../src/admin.ts";
+-import { oneSidedPairs } from "../src/fairplay-pairs.ts";
++import { lookedAt, oneSidedPairs } from "../src/fairplay-pairs.ts";
+ import { recordDuel } from "../src/ranked.ts";
+ import { memoryDb } from "./memory-db.ts";
+ 
+@@ -29,6 +30,22 @@ async function play(sql: Sql, a: string, b: string, n: number, winner: (i: numbe
+   }
+ }
+ 
++/** Everyone's rating back where it began, as their games against other people would keep it. */
++const settle = (sql: Sql) => sql.run("UPDATE ranked_1v1 SET rating = 1500, rd = 60, ladder = 1225");
++const pairsAt = async (sql: Sql, now = NOW) => (await oneSidedPairs(sql, now)).pairs;
++const manyAt = async (sql: Sql, now = NOW) => (await oneSidedPairs(sql, now)).many;
++/** The admin's page: a tab opened, and a press of a button on it. */
++async function adminPages(sql: Sql, d1: ReturnType<typeof memoryDb>["d1"], now: number) {
++  const eric = (await createGuest(sql, now, "Eric")).user;
++  await sql.run("UPDATE users SET email = 'eric@example.com' WHERE id = ?", eric.id);
++  const cookie = `hc_session=${await createSession(sql, eric.id, now)}`;
++  const env = { DB: d1, ADMIN_EMAILS: "eric@example.com" };
++  const open = async (at: string) => (await handleAdmin(new Request(`https://hunchess.test${at}`, { headers: { cookie } }), env))!.text();
++  const press = async (fields: Record<string, string>, as = cookie) =>
++    (await handleAdmin(new Request("https://hunchess.test/admin/fairplay/looked", { method: "POST", headers: { cookie: as, origin: "https://hunchess.test" }, body: new URLSearchParams(fields) }), env))!;
++  return { open, press };
++}
++
+ describe("one-sided pairs on the review page", () => {
+   it("lists the one who won them all, from either color, with what the ratings said; an even pair isn't there; nothing is stored", async () => {
+     const { sql, d1 } = memoryDb();
+@@ -36,7 +53,7 @@ describe("one-sided pairs on the review page", () => {
+     const [ann, bob, cat, dan] = (await people(sql, "Ann", "Bob", "Cat", "Dan")) as [string, string, string, string];
+     await play(sql, ann, bob, 33, () => bob);
+     await play(sql, cat, dan, 30, (i) => (i % 4 < 2 ? cat : dan));
+-    const found = await oneSidedPairs(sql, NOW);
++    const found = await pairsAt(sql);
+     expect(found).toHaveLength(1);
+     expect(found[0]).toMatchObject({ winner: { id: bob, name: "Bob" }, loser: { id: ann, name: "Ann" }, games: 33, score: 33, lastAt: NOW - DAY });
+     expect(found[0]!.expected).toBeGreaterThan(15);
+@@ -53,10 +70,7 @@ describe("one-sided pairs on the review page", () => {
+     const now = Date.now();
+     const [ann, bob] = (await people(sql, "Ann", "<b>Bob")) as [string, string];
+     await sql.run("UPDATE ranked_1v1 SET last_at = ?", now - 14 * DAY);
+-    const eric = (await createGuest(sql, now, "Eric")).user;
+-    await sql.run("UPDATE users SET email = 'eric@example.com' WHERE id = ?", eric.id);
+-    const cookie = `hc_session=${await createSession(sql, eric.id, now)}`;
+-    const open = async (at: string) => (await handleAdmin(new Request(`https://hunchess.test${at}`, { headers: { cookie } }), { DB: d1, ADMIN_EMAILS: "eric@example.com" }))!.text();
++    const { open } = await adminPages(sql, d1, now);
+     expect(await open("/admin/fairplay")).toContain('<a href="/admin/fairplay?status=pairs">pairs</a>');
+     expect(await open("/admin/fairplay?status=pairs")).toContain("No pairs to show.");
+     await play(sql, ann, bob, 33, () => bob, now - DAY);
+@@ -70,22 +84,155 @@ describe("one-sided pairs on the review page", () => {
+     await ensureSchema(sql);
+     const [ann, bob] = (await people(sql, "Ann", "Bob")) as [string, string];
+     await play(sql, ann, bob, 33, () => bob);
+-    expect(await oneSidedPairs(sql, NOW)).toHaveLength(1);
+-    expect(await oneSidedPairs(sql, NOW + 25 * DAY)).toEqual([]);
++    expect(await pairsAt(sql)).toHaveLength(1);
++    expect(await pairsAt(sql, NOW + 25 * DAY)).toEqual([]);
+     for (const set of ["unrated = 1", "event = 'cup'", "test_ladder = 1", "pre = NULL"]) {
+       const column = set.split(" ")[0]!;
+       const kept = await sql.all<{ id: string; v: unknown }>(`SELECT id, ${column} AS v FROM ranked_1v1_games`);
+       await sql.run(`UPDATE ranked_1v1_games SET ${set}`);
+-      expect(await oneSidedPairs(sql, NOW), set).toEqual([]);
++      expect(await pairsAt(sql), set).toEqual([]);
+       for (const k of kept) await sql.run(`UPDATE ranked_1v1_games SET ${column} = ? WHERE id = ?`, k.v as string | null, k.id);
+     }
+     for (const column of ["resident", "test"]) {
+       await sql.run(`UPDATE users SET ${column} = 1 WHERE id = ?`, ann);
+-      expect(await oneSidedPairs(sql, NOW), column).toEqual([]);
++      expect(await pairsAt(sql), column).toEqual([]);
+       await sql.run(`UPDATE users SET ${column} = NULL WHERE id = ?`, ann);
+     }
+-    expect(await oneSidedPairs(sql, NOW)).toHaveLength(1);
++    expect(await pairsAt(sql)).toHaveLength(1);
+     await sql.run("DELETE FROM users WHERE id = ?", ann);
+-    expect(await oneSidedPairs(sql, NOW)).toEqual([]);
++    expect(await pairsAt(sql)).toEqual([]);
++  });
++});
++
++describe("one account that gains from several (Jan 1)", () => {
++  const { accounts, minGames } = FAIRPLAY.duel.pairs.many;
++  /** Main wins every game against each of `n` others, `each` games with each, all over the same days; the ids, Main first. */
++  async function fed(sql: Sql, n: number, each: number, last = NOW - DAY) {
++    const [main, ...others] = (await people(sql, "Main", ...Array.from({ length: n }, (_, i) => `Alt ${i}`))) as [string, ...string[]];
++    for (const [i, o] of others.entries()) {
++      await play(sql, main, o, each, () => main, last - i * 3_600_000);
++      await settle(sql);
++    }
++    return { main, others };
++  }
++
++  it("is listed with each of the others and their sums, though no pair alone is; its honest games with someone else aren't counted", async () => {
++    const { sql } = memoryDb();
++    await ensureSchema(sql);
++    const { main, others } = await fed(sql, accounts, FAIRPLAY.duel.pairs.minGames - 1);
++    const [pal] = (await people(sql, "Pal")) as [string];
++    await play(sql, main, pal, 12, (i) => (i % 4 < 2 ? main : pal), NOW - 2 * DAY);
++    expect(await pairsAt(sql)).toEqual([]);
++    const many = await manyAt(sql);
++    expect(many).toHaveLength(1);
++    const games = accounts * (FAIRPLAY.duel.pairs.minGames - 1);
++    expect(many[0]).toMatchObject({ winner: { id: main, name: "Main" }, games, score: games, lastAt: NOW - DAY });
++    expect(new Set(many[0]!.from.map((p) => p.loser.id))).toEqual(new Set(others));
++    const gained = await sql.first<{ n: number }>("SELECT SUM(CASE WHEN white_id = ?1 THEN white_points ELSE black_points END) AS n FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ?2 NOT IN (white_id, black_id)", main, pal);
++    expect(many[0]!.points).toBe(gained!.n);
++    expect(await sql.all("SELECT * FROM fairplay_cases")).toEqual([]);
++  });
++
++  it("isn't listed with one account too few, with too few games with each, or for the accounts that lose to many", async () => {
++    for (const [n, each] of [[accounts - 1, 14], [accounts + 2, minGames - 1]] as const) {
++      const { sql } = memoryDb();
++      await ensureSchema(sql);
++      await fed(sql, n, each);
++      expect(await manyAt(sql), `${n} accounts, ${each} games`).toEqual([]);
++    }
++  });
++
++  it("isn't listed when they're a small part of everyone it plays that often", async () => {
++    const { sql } = memoryDb();
++    await ensureSchema(sql);
++    // (Enough games for a pair's own list too: those pairs stay listed, and the account isn't.)
++    const { main, others } = await fed(sql, accounts, 14);
++    for (const o of others) {
++      await play(sql, main, o, 14, () => main, NOW - 9 * DAY);
++      await settle(sql);
++    }
++    const regulars = await people(sql, ...Array.from({ length: accounts / FAIRPLAY.duel.pairs.many.ofRegulars - accounts }, (_, i) => `Regular ${i}`));
++    for (const r of regulars) await play(sql, main, r, 8, (i) => (i % 4 < 2 ? main : r));
++    expect(await manyAt(sql)).toHaveLength(1);
++    const [more] = (await people(sql, "One more")) as [string];
++    await play(sql, main, more, 8, (i) => (i % 4 < 2 ? main : more));
++    expect(await pairsAt(sql)).toHaveLength(accounts);
++    expect(await manyAt(sql)).toEqual([]);
++  });
++
++  it("leaves out residents, however many people they beat", async () => {
++    const { sql } = memoryDb();
++    await ensureSchema(sql);
++    const { main } = await fed(sql, accounts, 14);
++    await sql.run("UPDATE users SET resident = 1 WHERE id = ?", main);
++    expect(await manyAt(sql)).toEqual([]);
++  });
++});
++
++describe("looked at (Jan 1)", () => {
++  it("a pair goes off the list, and comes back only once the games after that are one-sided by themselves", async () => {
++    const { sql } = memoryDb();
++    await ensureSchema(sql);
++    const [ann, bob] = (await people(sql, "Ann", "Bob")) as [string, string];
++    await play(sql, ann, bob, 20, () => bob, NOW - 12 * DAY);
++    expect(await pairsAt(sql)).toHaveLength(1);
++    // (Whichever of the two is named first, and a game played while the page was open is newer than what it showed.)
++    expect(await lookedAt(sql, bob, ann, NOW - 12 * DAY, "admin:eric@example.com", NOW)).toBe(true);
++    expect(await pairsAt(sql)).toEqual([]);
++    await settle(sql);
++    await play(sql, ann, bob, 14, () => bob, NOW - 6 * DAY);
++    expect(await pairsAt(sql)).toEqual([]);
++    await settle(sql);
++    await play(sql, ann, bob, 10, () => bob, NOW - DAY);
++    expect((await pairsAt(sql)).map((p) => p.games)).toEqual([24]);
++    // An older page's press never puts the look back.
++    await lookedAt(sql, ann, bob, NOW - DAY, "admin:eric@example.com", NOW);
++    await lookedAt(sql, ann, bob, NOW - 12 * DAY, "admin:eric@example.com", NOW);
++    expect(await pairsAt(sql)).toEqual([]);
++  });
++
++  it("newer games that are one-sided show, though all the pair's games together aren't", async () => {
++    const { sql } = memoryDb();
++    await ensureSchema(sql);
++    const [ann, bob] = (await people(sql, "Ann", "Bob")) as [string, string];
++    await play(sql, ann, bob, 30, () => ann, NOW - 14 * DAY);
++    await lookedAt(sql, ann, bob, NOW - 14 * DAY, "admin:eric@example.com", NOW);
++    await play(sql, ann, bob, 25, () => bob, NOW - DAY);
++    expect((await pairsAt(sql)).map((p) => [p.winner.id, p.games])).toEqual([[bob, 25]]);
++  });
++
++  it("the buttons: each row's own; one account's look leaves its pairs; a player's press, and a made-up account's, change nothing; no line in fair play's log", async () => {
++    const { sql, d1 } = memoryDb();
++    await ensureSchema(sql);
++    const now = Date.now();
++    const [main, ...others] = (await people(sql, "Main", "Alt 1", "Alt 2", "Alt 3")) as [string, ...string[]];
++    await sql.run("UPDATE ranked_1v1 SET last_at = ?", now - 20 * DAY);
++    // (The first of them twice as many: enough for a pair's own list too.)
++    for (const [o, days] of [[others[0]!, 8], [others[0]!, 1], [others[1]!, 1], [others[2]!, 1]] as const) {
++      await play(sql, main, o, 14, () => main, now - days * DAY - others.indexOf(o) * 3_600_000);
++      await settle(sql);
++    }
++    const { open, press } = await adminPages(sql, d1, now);
++    const rows = async () => {
++      const page = await open("/admin/fairplay?status=pairs");
++      return [page.includes("One account that gains from several (1)"), page.includes("One-sided pairs (1)")];
++    };
++    expect(await rows()).toEqual([true, true]);
++    const at = String(now - DAY);
++    // (Another site's press never gets this far: index.ts's one Origin check, accounts-audit.test.ts.)
++    expect((await press({ id: main, up_to: at }, `hc_session=${await createSession(sql, main, now)}`)).status).toBe(404);
++    await press({ id: "nobody", up_to: at });
++    await press({ id: main, up_to: "soon" });
++    expect(await sql.all("SELECT * FROM fairplay_looked")).toEqual([]);
++    const done = await press({ id: main, up_to: at });
++    expect([done.status, done.headers.get("location")]).toEqual([303, "https://hunchess.test/admin/fairplay?status=pairs"]);
++    expect(await rows()).toEqual([false, true]);
++    await press({ id: others[0]!, other: main, up_to: at });
++    expect(await rows()).toEqual([false, false]);
++    expect((await sql.all<{ by: string }>("SELECT by FROM fairplay_looked")).map((r) => r.by)).toEqual(["admin:eric@example.com", "admin:eric@example.com"]);
++    expect(await sql.all("SELECT * FROM fairplay_log")).toEqual([]);
++    // Deleting either account forgets its looks.
++    await deleteAccount(sql, (await getUser(sql, others[0]!))!, now);
++    expect(await sql.all("SELECT a FROM fairplay_looked")).toEqual([{ a: main }]);
+   });
+ });
+diff --git a/packages/server/test/permissions-table.ts b/packages/server/test/permissions-table.ts
+index 17406189e..c0eeb8815 100644
+--- a/packages/server/test/permissions-table.ts
++++ b/packages/server/test/permissions-table.ts
+@@ -414,6 +414,7 @@ export const ROUTES: Row[] = [
+   { method: "GET", path: "/admin/fairplay/find?q=:bob", who: "admin", ok: 303, fields: { "?q": field("a player's id or their profile's link", refused(["", "a b", LONG], 404, "Not found")) } },
+   { method: "GET", path: "/admin/fairplay/case/:bob", who: "admin" },
+   { method: "POST", path: "/admin/fairplay/case/:bob", who: "admin", form: true, body: { action: "x" }, ok: 303, fields: { action: field("one of the page's buttons", refused(["", "x", LONG], 303, null)) } },
++  { method: "POST", path: "/admin/fairplay/looked", who: "admin", form: true, body: { id: ":bob", up_to: "1" }, ok: 303, fields: { id: field("an account's id", refused(["", "a b", LONG], 303, null)), other: field("another account's id, or left out", refused(["", "a b", LONG], 303, null)), up_to: field("the time of the last game the row showed", refused(["", "x", "-1", "1.5"], 303, null)) } },
+   { method: "GET", path: "/api/admin/fairplay/cases", who: "admin", fields: { "?status": field("one of the lists", refused(["", "x"], 400, null)) } },
+   { method: "GET", path: "/api/admin/fairplay/cases/:bob", who: "admin" },
+   { method: "POST", path: "/api/admin/fairplay/cases/:bob/decision", who: "admin", body: { decision: "x", reason: "x" }, ok: 400, fields: { decision: field("one of the decisions there are", refused([...NOT_TEXT, "", LONG], 400, null)) } },
+diff --git a/packages/sim/scripts/one-sided-pairs-sim.ts b/packages/sim/scripts/one-sided-pairs-sim.ts
+index e5a6067f2..1fe1b521a 100644
+--- a/packages/sim/scripts/one-sided-pairs-sim.ts
++++ b/packages/sim/scripts/one-sided-pairs-sim.ts
+@@ -3,10 +3,11 @@
+  * 1 v 1 games between the same two accounts, through core's rankedGame with the pair's daily limits, each also playing others or not.
+  * Seeded, no engine. Writes nothing: reports/one-sided-pairs.md is its output with the reading. A part runs every nth kind of pair (about
+  * a minute each for 10,000 pairs, four at once).
+- * Run: npx tsx packages/sim/scripts/one-sided-pairs-sim.ts [pairs=10000] [part=1/4]
++ * `list=many`: the other list, one account that gains from several (`many`): a month of an account's games with a few regular opponents.
++ * Run: npx tsx packages/sim/scripts/one-sided-pairs-sim.ts [pairs=10000] [part=1/4] [list=many]
+  */
+ import { FAIRPLAY, RANKED_1V1, rankedGame, ratingNow, type RankedRecord } from "../../core/src/index.ts";
+-import { oneSided, pairRead, type PairGame } from "../../anticheat/src/index.ts";
++import { gainsFromMany, manyBars, oneSided, pairRead, type PairGame } from "../../anticheat/src/index.ts";
+ 
+ const DAY = 86_400_000;
+ const N = Number(process.argv.find((a) => a.startsWith("pairs="))?.slice(6) ?? 10_000);
+@@ -94,7 +95,77 @@ function month(k: Kind, perDay: number, others: number): boolean {
+   return oneSided(pairRead(games));
+ }
+ 
++/** A kind of month for the `many` list: A's rating and strength, and how far the others' ratings are off (a standard deviation). */
++interface Month {
++  name: string;
++  rated?: number;
++  rd?: number;
++  climb?: number;
++  off?: number;
++  gap?: number;
++  curve?: number;
++  thrown?: number;
++}
++const REGULARS: Month[] = [
++  { name: "An ordinary player" },
++  { name: "The others' ratings are off by about 100", off: 100 },
++  { name: "Gains 200 in the month", climb: 200, off: 60 },
++  { name: "Rated 300 too low", rated: -300, off: 60 },
++  { name: "A new account, 500 stronger than its first rating", rated: -500, rd: RANKED_1V1.rating.startRd, off: 60 },
++  { name: "A coach of pupils 600 weaker, winning even more than ratings say", gap: 600, curve: 1.3, off: 60 },
++];
++const FED: Month[] = [1, 0.7, 0.5].map((t) => ({ name: `${t * 100}% of games thrown`, thrown: t, off: 60 }));
++
++/** Whether A is listed after a month of `each` games with each of `n` others, mixed over the days, and `others` more a day with strangers. */
++function listedFromMany(k: Month, n: number, each: number, others: number): boolean {
++  const start = 1500 + 200 * norm();
++  let ta = start;
++  let a: RankedRecord = { ...settled(ta + (k.rated ?? 0)), ...(k.rd ? { rd: k.rd } : {}) };
++  const people = Array.from({ length: n }, () => {
++    const t = start - (k.gap ?? 0) + (k.gap ? 100 : 150) * norm();
++    return { t, r: settled(t + (k.off ?? 0) * norm()), games: [] as PairGame[] };
++  });
++  const order = people.flatMap((p) => Array.from({ length: each }, () => p));
++  for (let x = order.length - 1; x > 0; x--) {
++    const y = Math.floor(rnd() * (x + 1));
++    [order[x], order[y]] = [order[y]!, order[x]!];
++  }
++  let q = 0;
++  for (let d = 0; d < 30; d++) {
++    ta += (k.climb ?? 0) / 30;
++    for (let m = 1; q < order.length && q < ((d + 1) * order.length) / 30; q++, m++) {
++      const p = order[q]!;
++      const now = d * DAY + m * 600_000;
++      const score = rnd() < (k.thrown ?? 0) || wins((ta - p.t) * (k.curve ?? 1)) ? 1 : 0;
++      p.games.push({ me: ratingNow(a, now), opp: ratingNow(p.r, now), score });
++      const [x, y] = [rankedGame(a, p.r, score, now).next, rankedGame(p.r, a, 1 - score, now).next];
++      a = x;
++      p.r = y;
++    }
++    for (let i = 0; i < others; i++) {
++      const o = settled(a.rating + 60 * norm());
++      a = rankedGame(a, o, wins(ta - o.rating) ? 1 : 0, d * DAY + 3_600_000 * (12 + i)).next;
++    }
++  }
++  const from = people.map((p) => pairRead(p.games)).filter((r) => r.z > 0 && oneSided(r, manyBars()));
++  return gainsFromMany(from.length, each >= FAIRPLAY.duel.pairs.many.minGames ? n : 0);
++}
++
+ const s = FAIRPLAY.duel.pairs;
++if (process.argv.includes("list=many")) {
++  if (part === 1) console.log(`${s.many.accounts} accounts or more, each with ${s.many.minGames} games or more in ${s.days} days, ${s.many.bar} standard deviations, ${100 * s.minShare}% of the points, and ${100 * s.many.ofRegulars}% of its regular opponents. Share of accounts listed, by regular opponents / games with each / games a day with strangers:\n`);
++  for (const [title, kinds, n, months] of [["Honest accounts", REGULARS, N, [[5, 14, 0], [5, 30, 3], [20, 14, 0], [20, 8, 3], [60, 8, 0]]], ["Games given away by several accounts", FED, Math.min(N, 2000), [[3, 14, 0], [5, 14, 3], [10, 14, 0], [10, 14, 5], [10, 7, 5], [20, 7, 3], [20, 6, 3]]]] as const) {
++    console.log(`| ${title} (${n.toLocaleString("en-US")} each) | ${months.map((m) => m.join(" / ")).join(" | ")} |\n| --- | ${months.map(() => "---").join(" | ")} |`);
++    kinds.forEach((k, i) => {
++      if (i % parts !== part - 1) return;
++      seed = 2000 + i;
++      const cells = months.map(([p, e, o]) => `${((100 * Array.from({ length: n }, () => listedFromMany(k, p, e, o)).filter(Boolean).length) / n).toFixed(2)}%`);
++      console.log(`| ${k.name} | ${cells.join(" | ")} |`);
++    });
++    console.log("");
++  }
++  process.exit(0);
++}
+ if (part === 1) console.log(`${s.minGames} games or more in ${s.days} days, ${s.bar} standard deviations, ${100 * s.minShare}% of the points. Share of pairs listed, by rated games a day against each other / other games a day:\n`);
+ const plays = [[1, 0], [1, 5], [3, 0], [3, 5]] as const;
+ for (const [title, kinds, n] of [["Honest pairs", HONEST, N], ["Games given away", THROWN, Math.min(N, 2000)]] as const) {
+diff --git a/reports/one-sided-pairs.md b/reports/one-sided-pairs.md
+index 419bf14bb..b4fbc2557 100644
+--- a/reports/one-sided-pairs.md
++++ b/reports/one-sided-pairs.md
+@@ -45,4 +45,36 @@ Share of pairs listed, by rated games a day against each other / games a day aga
+   listed. The pair's daily limits (`RANKED_1V1.pair`) are what bounds it.
+ - **Two accounts that play nobody else and throw only some games are missed:** their ratings move until the results look right.
+ - **An honest player whose rating is far too low is the likeliest one to be listed wrongly** (up to 0.87%).
+-- The read takes about 0.35 s over 300,000 games in a test database (10,000 ranked games a day for a month). It runs only when the tab opens.
++- The read (both lists) takes about 0.4 s over 300,000 games between 3,000 people in a test database (10,000 ranked games a day for a month), and
++  1.7 s when only 300 people play them all. It runs only when the tab opens.
++
++# One account that gains from several (Jan 1, 2027)
++
++The same script with `list=many` (in 6 parts). The rule is `FAIRPLAY.duel.pairs.many`.
++
++**The rule:** one account with 3 or more others, each with 7 or more rated games against it in the last 30 days, where it scored 2 standard
++deviations or more above what both ratings said and won at least 70% of the points. They must also be at least 10% of all the accounts it
++has 7 or more games with.
++
++Share of accounts listed, by regular opponents / games with each / games a day with strangers:
++
++| Honest accounts (10,000 each) | 5 / 14 / 0 | 5 / 30 / 3 | 20 / 14 / 0 | 20 / 8 / 3 | 60 / 8 / 0 |
++| --- | --- | --- | --- | --- | --- |
++| An ordinary player | 0.00% | 0.00% | 0.00% | 0.02% | 0.00% |
++| The others' ratings are off by about 100 | 0.00% | 0.00% | 0.24% | 0.45% | 0.02% |
++| Gains 200 in the month | 0.00% | 0.00% | 0.24% | 0.29% | 0.00% |
++| Rated 300 too low | 0.14% | 0.00% | 0.94% | 1.63% | 0.03% |
++| A new account, 500 stronger than its first rating | 0.00% | 0.00% | 0.05% | 0.24% | 0.01% |
++| A coach of pupils 600 weaker, winning even more than ratings say | 0.00% | 0.00% | 0.00% | 0.00% | 0.00% |
++
++| Games given away by several accounts (2,000 each) | 3 / 14 / 0 | 5 / 14 / 3 | 10 / 14 / 0 | 10 / 14 / 5 | 10 / 7 / 5 | 20 / 7 / 3 | 20 / 6 / 3 |
++| --- | --- | --- | --- | --- | --- | --- | --- |
++| 100% of games thrown | 15.05% | 84.25% | 63.55% | 99.50% | 91.10% | 89.45% | 0.00% |
++| 70% of games thrown | 0.10% | 17.80% | 4.40% | 56.90% | 41.15% | 47.15% | 0.00% |
++| 50% of games thrown | 0.00% | 2.25% | 0.35% | 10.15% | 10.60% | 19.25% | 0.00% |
++
++- **Giving away every game is caught most of the time** once 5 accounts do it and the winner also plays strangers. Giving away half is mostly missed.
++- **Spreading the games thinner gets past it:** 6 games with each account is never listed, however many accounts there are.
++- **The likeliest honest account to be listed is one rated 300 too low** that plays 20 regular opponents (up to 1.63%).
++- **Why 2 standard deviations and not 2.5:** at 2.5, no honest row passed 0.13% (1,500 accounts each), but 10 accounts giving away every game were
++  listed 6% of the time when the winner plays nobody else, and 45% with 7 games each.
+-- 
+2.43.0
+

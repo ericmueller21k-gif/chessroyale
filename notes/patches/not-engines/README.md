@@ -1,6 +1,8 @@
 # Not engines: work waiting for its turn (saved Jan 1, 2027)
 
-**Update, Jan 1: all three, with the review's fixes, are on `claude/anticheat-not-engines` at `5d69dcd06`. Use the branch; the patches below are an older version.** Next, after it merges: a reading of one account that gains from many others (the review's N1).
+**Update, Jan 1: all three, with the review's fixes, are on `claude/anticheat-not-engines` at `5d69dcd06`. Use the branch; the patches below are an older version.**
+
+**The follow-up, built and waiting (the review's N1 and N2): `pairs-many-and-looked.patch`.** Its commit is `95f3eb6d4`, on top of `5d69dcd06`. Apply it with `git am` once the branch has merged. It adds a second list on the pairs tab (one account that gains from several) and a "Looked at" button that takes a row off until there's something new. The unit tests of every package pass and the typecheck is clean. No e2e has run and nobody has reviewed it. Full lane: a new table, `fairplay_looked`. Stills: `stills/pairs-computer.png`, `stills/pairs-phone.png`.
 
 The lane's page is `notes/anticheat/not-engines.md`. The 50 v 50 daily limit (#2003) is merged. These three aren't pushed as branches yet. Each is one commit, made with `git format-patch`.
 

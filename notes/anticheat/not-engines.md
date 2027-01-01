@@ -8,6 +8,7 @@ Branch `claude/anticheat-not-engines`. Newest first. Everything here is simulate
 |---|---|---|
 | 50 v 50: small matches have a daily limit on rank points | Picked by Eric | Built (`0ece96ebc`), in review |
 | One-sided 1 v 1 pairs, listed on the review page | Honest pairs listed at most 0.87% of the time, most kinds 0 | Built, its own PR after the limit |
+| One account that gains from several, and "Looked at" on the pairs tab | Honest accounts listed at most 1.63% of the time (rated 300 too low, 20 regular opponents). Five accounts giving away every game: found 84%. Giving away half: 0 to 19% | Built Jan 1, a patch: `notes/patches/not-engines/pairs-many-and-looked.patch` |
 | 50 v 50: two accounts on one device aren't each other's opponents, as two in one party already aren't | No sim. A family loses one opponent each | Built, its own PR after the pairs |
 | Repeated pairs in 50 v 50 | Can't be judged before real results | Waiting for the opening |
 | Losing on purpose, second accounts | Nothing to gain in rank | No rule yet |
