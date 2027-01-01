@@ -59,8 +59,8 @@ import { coinSplit, spendGuard } from "./purchases.ts";
 import { reversalReason } from "./trade-reversal.ts";
 import { takeOutOfOpenTrades } from "./trades.ts";
 
-/** Who acts: an admin ("admin:<email>"; `past`: they said to go past a day's limit), or Claude. */
-export type Actor = { by: string; past?: boolean };
+/** Who acts: an admin ("admin:<email>"; `past`: they said to go past a limit (an admin only); `device`, the one that approved it, for the log), or Claude. */
+export type Actor = { by: string; past?: boolean; device?: string | null };
 /** (Whoever isn't an admin: a program of any name gets Claude's smaller limits, never an admin's.) */
 const isClaude = (a: Actor) => !a.by.startsWith("admin:");
 
@@ -80,6 +80,8 @@ export const CONTROL_LINES = {
   backAlready: "That was put back already.",
   noUndo: "That was an undo. Give or take it again instead.",
   notLost: "That can't be put back from here. Use Give.",
+  boughtGone: "Some of those coins were bought, and that purchase was refunded or disputed since. They can't be put back here.",
+  onlyAdmin: "Only an admin can do that with those coins.",
   noCopy: "We don't have that item's details anymore. Use Give and pick it by hand.",
   waitingFull: `${CONTROL_GIFTS.waitingMax} things are waiting already. They need an answer first.`,
   decided: "That was answered already.",
@@ -257,6 +259,7 @@ interface CopyRow {
   blemish: number;
   seed: number;
   crate: string;
+  got_at: number | null;
   forged_at: number | null;
   worn: number;
   etched: number;
@@ -264,7 +267,7 @@ interface CopyRow {
 }
 const copyRow = (sql: Sql, id: string) =>
   sql.first<CopyRow>(
-    `SELECT i.id, i.user_id, i.def, i.color, i.color2, i.blemish, i.seed, i.crate, i.forged_at,
+    `SELECT i.id, i.user_id, i.def, i.color, i.color2, i.blemish, i.seed, i.crate, i.got_at, i.forged_at,
        EXISTS (SELECT 1 FROM equipped_items e WHERE e.user_id = i.user_id AND e.item_id = i.id) OR EXISTS (SELECT 1 FROM equipped q WHERE q.user_id = i.user_id AND q.item_id = i.id) AS worn,
        (SELECT COUNT(*) FROM etchings t WHERE t.item_id = i.id) AS etched,
        EXISTS (SELECT 1 FROM trade_items x JOIN trades d ON d.id = x.trade_id WHERE x.item_id = i.id AND d.status = 'open') AS trading
@@ -272,12 +275,12 @@ const copyRow = (sql: Sql, id: string) =>
     id,
   );
 
-/** A copy leaving for good, out of any open trade it's in. `before`: only while no Forge was used on it from then on. */
+/** A copy leaving for good, out of any open trade it's in. `before`: only while no Forge was used on it, and no trade brought it, from then on. */
 function copyOut(me: LedgerAccount, it: CopyRow, now: number, before: number | null): Part {
   return {
     words: copyWords(it),
     legs: [leg.itemOut(me.user, it.id, it.crate, now)],
-    when: [has(`SELECT 1 FROM items WHERE id = ? AND user_id = ?${before === null ? "" : " AND COALESCE(forged_at, 0) < ?"}`, it.id, me.user, ...(before === null ? [] : [before]))],
+    when: [has(`SELECT 1 FROM items WHERE id = ? AND user_id = ?${before === null ? "" : " AND COALESCE(forged_at, 0) < ? AND COALESCE(got_at, 0) <= ?"}`, it.id, me.user, ...(before === null ? [] : [before, before]))],
     also: [(ours) => takeOutOfOpenTrades(JSON.stringify([it.id]), "", now, newId(9), ours)],
     notes: [
       ...(it.worn ? ["They have it on now, so it comes off."] : []),
@@ -288,10 +291,11 @@ function copyOut(me: LedgerAccount, it: CopyRow, now: number, before: number | n
   };
 }
 
-const championOutPart = (me: LedgerAccount, c: ChampionCopy): Part => ({
+/** `at`: only the one that came in then. */
+const championOutPart = (me: LedgerAccount, c: ChampionCopy, at: number | null = null): Part => ({
   words: assetWords("champion", championAsset(c), 1)!,
   legs: [leg.championOut(me.user, c)],
-  when: [has(ownsChampionSql, me.user, c.champion, c.chroma)],
+  when: [has(`${ownsChampionSql}${at === null ? "" : " AND got_at = ?"}`, me.user, c.champion, c.chroma, ...(at === null ? [] : [at]))],
   used: NONE,
 });
 
@@ -326,7 +330,7 @@ const bossCratesOut = (me: LedgerAccount, rows: readonly { id: string; crate: st
   used: NONE,
 });
 
-async function takeParts(sql: Sql, me: LedgerAccount, t: Taken, now: number): Promise<Part[] | string> {
+async function takeParts(sql: Sql, actor: Actor, me: LedgerAccount, t: Taken, now: number): Promise<Part[] | string> {
   const few = (have: number, kind: AssetKind, asset: string, n: number) => `They have ${have ? assetWords(kind, asset, have) : "none"}, so ${assetWords(kind, asset, n)} can't be taken.`;
   switch (t.kind) {
     case "item": {
@@ -340,6 +344,8 @@ async function takeParts(sql: Sql, me: LedgerAccount, t: Taken, now: number): Pr
     case "coins": {
       const { bought, earned } = await coinSplit(sql, me.user);
       if (earned >= t.n) return [coinsOut(me, t.n)];
+      // (What they bought isn't a program's to know.)
+      if (isClaude(actor)) return CONTROL_LINES.onlyAdmin;
       return `They have ${plural(Math.max(0, earned), "earned coin")}, so ${plural(t.n, "coin")} can't be taken.${bought ? ` ${bought === 1 ? "The coin" : `The ${num(bought)} coins`} they bought can only be taken on the payments page.` : ""}`;
     }
     case "keys":
@@ -398,8 +404,8 @@ const LOST = ["delete", "taken", "gift-undone", "admin-take"];
 /** Whether a ledger row is something lost that can be put back (an item: if we still have its details, which the caller looks up). */
 export const wasLost = (r: Pick<LedgerRow, "delta" | "reason" | "asset_kind">): boolean => r.delta < 0 && LOST.includes(r.reason) && r.asset_kind !== "purchase";
 
-/** What a lost row gives back. */
-async function backPart(sql: Sql, me: LedgerAccount, r: LedgerRow, op: string, now: number): Promise<Part | string> {
+/** What a lost row gives back. `bought`: the purchases its coins were taken from, each with how many: they go back as bought. */
+async function backPart(sql: Sql, me: LedgerAccount, r: LedgerRow, bought: readonly LedgerRow[], op: string, now: number): Promise<Part | string> {
   const n = -r.delta;
   const words = assetWords(r.asset_kind, r.asset_id, n);
   switch (r.asset_kind) {
@@ -452,8 +458,14 @@ async function backPart(sql: Sql, me: LedgerAccount, r: LedgerRow, op: string, n
     case "shop":
       if (await sql.first(ownsShop, me.user, r.asset_id)) return `They have ${words} already.`;
       return { words: words!, legs: [leg.shopItem(me.user, r.asset_id, now)], when: [hasNo(ownsShop, me.user, r.asset_id)], used: things(0, 1, 0) };
-    case "coins":
-      return { words: words!, legs: [leg.coins(me.user, n)], when: [], notes: ["They come back as earned coins."], used: things(n, 0, 0) };
+    case "coins": {
+      // (Only to a purchase still as it was: one refunded or disputed since has had its money back.)
+      const when = bought.map((b) => has("SELECT 1 FROM purchases WHERE ref = ? AND user_id = ? AND status = 'paid' AND refunded_cents = 0 AND remaining + ? <= coins", b.asset_id, me.user, -b.delta));
+      for (const c of when) if (!(await sql.first(`SELECT 1 WHERE ${c.sql}`, ...c.params))) return CONTROL_LINES.boughtGone;
+      const paid = bought.reduce((a, b) => a - b.delta, 0);
+      const notes = [paid ? `${paid === n ? "They come" : `${num(paid)} of them ${paid === 1 ? "comes" : "come"}`} back as bought coins, which can be refunded as before.` : "They come back as earned coins."];
+      return { words: words!, legs: [leg.coins(me.user, n), ...bought.map((b) => leg.purchase(me.user, b.asset_id, -b.delta))], when, notes, used: things(n, 0, 0) };
+    }
     case "keys":
       return { words: words!, legs: [leg.keys(me.user, n)], when: [], used: things(0, 0, n) };
     case "token":
@@ -467,10 +479,45 @@ async function backPart(sql: Sql, me: LedgerAccount, r: LedgerRow, op: string, n
   }
 }
 
+/**
+ * How much of an amount we gave is still there (coins: earned ones), `have` of it held now: what they used since is gone, and so is what Take
+ * took (unless that was put back), and nothing they got since counts for it. Read from the ledger in the order it was written. `when`: no
+ * change to it since this read, for the undo's guard. `took`: some of it went with Take.
+ */
+async function leftOf(sql: Sql, me: LedgerAccount, r: LedgerRow, have: number): Promise<{ left: number; when: Cond; took: boolean }> {
+  const mine = `account = ? AND (asset_kind = ? AND asset_id = ?${r.asset_kind === "coins" ? " OR asset_kind = 'purchase'" : ""})`;
+  const params = [me.account, r.asset_kind, r.asset_id];
+  const given = (await sql.first<{ n: number }>("SELECT MAX(rowid) AS n FROM ledger WHERE op_id = ?", r.op_id))!.n;
+  const since = await sql.all<{ op: string; reason: string; d: number; last: number; undoes: string | null }>(
+    `SELECT op_id AS op, MAX(reason) AS reason, SUM(CASE asset_kind WHEN 'purchase' THEN -delta ELSE delta END) AS d, MAX(rowid) AS last,
+       (SELECT c.undoes FROM control_log c WHERE c.id = ledger.op_id) AS undoes
+     FROM ledger WHERE ${mine} AND rowid > ? GROUP BY op_id ORDER BY MIN(rowid)`,
+    ...params,
+    given,
+  );
+  let held = have - since.reduce((a, x) => a + x.d, 0);
+  let left = Math.min(r.delta, Math.max(0, held));
+  const took = new Map<string, number>();
+  for (const x of since) {
+    held += x.d;
+    if (x.reason === "taken") {
+      took.set(x.op, Math.min(left, -x.d));
+      left -= took.get(x.op)!;
+    } else if (x.undoes !== null && took.has(x.undoes)) left += took.get(x.undoes)!;
+    left = Math.min(left, Math.max(0, held));
+  }
+  return { left, when: hasNo(`SELECT 1 FROM ledger WHERE ${mine} AND rowid > ?`, ...params, Math.max(given, ...since.map((x) => x.last))), took: took.size > 0 };
+}
+
 /** What's left to take back of a row a gift put in: a part, or a sentence on why none of it is. */
 async function unwindPart(sql: Sql, me: LedgerAccount, r: LedgerRow, bossRows: LedgerRow[], now: number): Promise<Part | string> {
   const words = assetWords(r.asset_kind, r.asset_id, r.delta)!;
-  const some = (left: number, part: Part): Part => (left < r.delta ? { ...part, notes: [`They used the rest of the ${words}.`] } : part);
+  const some = ({ left, when, took }: Awaited<ReturnType<typeof leftOf>>, part: Part): Part => ({
+    ...part,
+    when: [...part.when, when],
+    ...(left < r.delta ? { notes: [took ? `The rest of the ${words} was used or taken already.` : `They used the rest of the ${words}.`] } : {}),
+  });
+  const none = (took: boolean, verb: string) => (took ? `The ${words} can't be undone: what we gave was used or taken already.` : `They ${verb} the ${words} already.`);
   switch (r.asset_kind) {
     case "item": {
       const it = await copyRow(sql, r.asset_id);
@@ -478,18 +525,21 @@ async function unwindPart(sql: Sql, me: LedgerAccount, r: LedgerRow, bossRows: L
       // (Traded on: it stays with who has it now. A trade is undone on its own page.)
       if (it.user_id !== me.user) return `They traded the ${copyName(it)} away, and it stays with the player who has it now. The trade can be reversed on its own page.`;
       if ((it.forged_at ?? 0) >= r.created_at) return `They used a Forge on the ${copyName(it)} since, so it isn't undone. Take still works, and their etching would go with it.`;
+      // (A trade brought it since, or a trade's reversal did.)
+      if ((it.got_at ?? 0) > r.created_at) return `The ${copyName(it)} left in a trade and came back since, so it isn't undone. Take still works.`;
       return copyOut(me, it, now, r.created_at);
     }
     case "champion": {
       const c = championOfAsset(r.asset_id);
-      return c && (await sql.first(ownsChampionSql, me.user, c.champion, c.chroma)) ? championOutPart(me, c) : `They don't have the ${words} anymore.`;
+      return c && (await sql.first(`${ownsChampionSql} AND got_at = ?`, me.user, c.champion, c.chroma, r.created_at)) ? championOutPart(me, c, r.created_at) : `They don't have the ${words} we gave anymore.`;
     }
     case "shop":
-      if (!(await sql.first(ownsShop, me.user, r.asset_id))) return `They don't have ${words} anymore.`;
+      // (The one we gave, never one they bought since.)
+      if (!(await sql.first(`${ownsShop} AND acquired_at = ?`, me.user, r.asset_id, r.created_at))) return `They don't have the ${words} we gave anymore.`;
       return {
         words,
         legs: [leg.shopItemOut(me.user, r.asset_id)],
-        when: [has(ownsShop, me.user, r.asset_id)],
+        when: [has(`${ownsShop} AND acquired_at = ?`, me.user, r.asset_id, r.created_at)],
         also: [
           (ours) => [
             stmt(`UPDATE equipped SET item_id = '${NO_BOARD}' WHERE user_id = ? AND slot = '${BOARD_SLOT.b}' AND item_id = ? AND ${ours.sql}`, me.user, r.asset_id, ...ours.params),
@@ -499,14 +549,14 @@ async function unwindPart(sql: Sql, me: LedgerAccount, r: LedgerRow, bossRows: L
         used: NONE,
       };
     case "coins": {
-      const left = Math.min(r.delta, Math.max(0, (await coinSplit(sql, me.user)).earned));
-      return left ? some(left, coinsOut(me, left)) : `They spent the ${words} already.`;
+      const still = await leftOf(sql, me, r, (await coinSplit(sql, me.user)).earned);
+      return still.left ? some(still, coinsOut(me, still.left)) : none(still.took, "spent");
     }
     case "keys":
     case "token":
     case "series_crate": {
-      const left = Math.min(r.delta, await held(sql, me.user, r.asset_kind, r.asset_id));
-      return left ? some(left, countOut(me, r.asset_kind, r.asset_id, left)) : `They used the ${words} already.`;
+      const still = await leftOf(sql, me, r, await held(sql, me.user, r.asset_kind, r.asset_id));
+      return still.left ? some(still, countOut(me, r.asset_kind, r.asset_id, still.left)) : none(still.took, "used");
     }
     case "boss_crate": {
       const all = assetWords("boss_crate", r.asset_id, bossRows.length)!;
@@ -552,9 +602,12 @@ const fromParts = (parts: readonly Part[], p: Pick<Plan, "reason" | "says" | "di
 });
 
 /** Everything an op took from a player for nothing, given back as it was. */
-async function planBack(sql: Sql, me: LedgerAccount, lostOp: string, op: string, now: number): Promise<Planned> {
-  const rows = (await opRows(sql, me, lostOp)).filter(wasLost);
+async function planBack(sql: Sql, actor: Actor, me: LedgerAccount, lostOp: string, op: string, now: number): Promise<Planned> {
+  const all = await opRows(sql, me, lostOp);
+  const rows = all.filter(wasLost);
   if (!rows.length) return no(CONTROL_LINES.notLost);
+  const bought = all.filter((r) => r.asset_kind === "purchase" && r.delta < 0);
+  if (bought.length && isClaude(actor)) return no(CONTROL_LINES.onlyAdmin);
   if (await sql.first(UNDONE, lostOp)) return no(CONTROL_LINES.backAlready);
   // (Boss crates are a row each: those of a kind as one amount.)
   const lost: LedgerRow[] = [];
@@ -565,7 +618,7 @@ async function planBack(sql: Sql, me: LedgerAccount, lostOp: string, op: string,
   }
   const parts: Part[] = [];
   for (const r of lost) {
-    const part = await backPart(sql, me, r, op, now);
+    const part = await backPart(sql, me, r, bought, op, now);
     if (typeof part === "string") return no(part);
     parts.push(part);
   }
@@ -580,15 +633,19 @@ async function planBack(sql: Sql, me: LedgerAccount, lostOp: string, op: string,
   });
 }
 
-async function planUndo(sql: Sql, me: LedgerAccount, id: string, op: string, now: number): Promise<Planned> {
+async function planUndo(sql: Sql, actor: Actor, me: LedgerAccount, id: string, op: string, now: number): Promise<Planned> {
   const log = await logRow(sql, id);
   if (!log || log.account !== me.account) return no(CONTROL_LINES.noLog);
   if (log.act === "undo") return no(CONTROL_LINES.noUndo);
   if (await sql.first(UNDONE, id)) return no(CONTROL_LINES.undoneAlready);
-  if (log.act === "take") return planBack(sql, me, id, op, now);
-  const rows = await opRows(sql, me, id);
+  if (log.act === "take") return planBack(sql, actor, me, id, op, now);
+  const all = await opRows(sql, me, id);
   const parts: Part[] = [];
   const stays: string[] = [];
+  // (Coins a put back returned as bought stay: only the payments page takes those.)
+  const bought = all.reduce((a, r) => a + (r.asset_kind === "purchase" ? r.delta : 0), 0);
+  if (bought) stays.push("Bought coins stay theirs.");
+  const rows = all.filter((r) => r.asset_kind !== "purchase").map((r) => (r.asset_kind === "coins" ? { ...r, delta: r.delta - bought } : r)).filter((r) => r.delta !== 0);
   const boss = rows.filter((r) => r.asset_kind === "boss_crate");
   for (const r of rows.filter((r) => r.asset_kind !== "boss_crate" || r === boss[0])) {
     const part = await unwindPart(sql, me, r, boss, now);
@@ -606,16 +663,16 @@ async function planUndo(sql: Sql, me: LedgerAccount, id: string, op: string, now
   });
 }
 
-async function planAct(sql: Sql, me: LedgerAccount, act: Act, op: string, now: number): Promise<Planned> {
+async function planAct(sql: Sql, actor: Actor, me: LedgerAccount, act: Act, op: string, now: number): Promise<Planned> {
   const user = me.user === DELETED_ID ? null : await sql.first<{ closed_at: number | null }>("SELECT closed_at FROM users WHERE id = ?", me.user);
   if (!user) return no(CONTROL_LINES.gone);
   const closed = user.closed_at !== null;
   if (act.do === "undo") {
-    const undo = await planUndo(sql, me, act.id, op, now);
+    const undo = await planUndo(sql, actor, me, act.id, op, now);
     return undo.ok && closed && undo.plan.reason === "put-back" ? no(CONTROL_LINES.closed) : undo;
   }
   if (act.do === "take") {
-    const parts = await takeParts(sql, me, act.thing, now);
+    const parts = await takeParts(sql, actor, me, act.thing, now);
     return typeof parts === "string" ? no(parts) : fromParts(parts, { reason: "taken", says: [`They lose ${joined(parts)}.`], did: `Took ${joined(parts)}.`, small: false });
   }
   if (closed) return no(CONTROL_LINES.closed);
@@ -623,36 +680,37 @@ async function planAct(sql: Sql, me: LedgerAccount, act: Act, op: string, now: n
     const part = await givePart(sql, me, act, op, now);
     return typeof part === "string" ? no(part) : fromParts([part], { reason: "gift", says: [`They get ${part.words}.`], did: `Gave ${part.words}${act.tradeable ? ", which can be traded" : ""}.`, small: !act.tradeable, when: [open(me.user)] });
   }
-  return planBack(sql, me, act.op, op, now);
+  return planBack(sql, actor, me, act.op, op, now);
 }
 
 // ---------------- A day's limits ----------------
 
-const dayStart = (now: number) => now - (now % 86_400_000);
+/** A day is the last 24 hours, so a limit never starts over at a midnight. */
+const dayAgo = (now: number) => now - 86_400_000;
 const AXES = ["gifts", "coins", "things", "counts"] as const;
 type Axis = (typeof AXES)[number] | "coinsEach";
 const limitsOf = (a: Actor) => (isClaude(a) ? CONTROL_GIFTS.claude : CONTROL_GIFTS.you);
-/** What's been given since the UTC day began, by `by`, and the coins of it to this account. */
+/** What's been given since a time, by `by`, and the coins of it to this account. */
 const DAY_SUMS = `SELECT COALESCE(SUM(gifts), 0) AS gifts, COALESCE(SUM(coins), 0) AS coins, COALESCE(SUM(things), 0) AS things, COALESCE(SUM(counts), 0) AS counts,
-  COALESCE(SUM(CASE WHEN account = ? THEN coins END), 0) AS coinsEach FROM control_log WHERE by = ? AND at >= ?`;
+  COALESCE(SUM(CASE WHEN account = ? THEN coins END), 0) AS coinsEach FROM control_log WHERE by = ? AND at > ?`;
 const need = (used: Used, axis: Axis) => (axis === "coinsEach" ? used.coins : used[axis]);
 const AXES_ALL: readonly Axis[] = [...AXES, "coinsEach"];
 
-/** What was given today, before this act. */
-const dayGiven = async (sql: Sql, actor: Actor, account: string, now: number) => (await sql.first<Record<Axis, number>>(DAY_SUMS, account, actor.by, dayStart(now)))!;
+/** What was given in the last 24 hours, before this act. */
+const dayGiven = async (sql: Sql, actor: Actor, account: string, now: number) => (await sql.first<Record<Axis, number>>(DAY_SUMS, account, actor.by, dayAgo(now)))!;
 /** The limit an act goes past, in words, or null. */
 function pastLimit(actor: Actor, given: Record<Axis, number>, used: Used): string | null {
   const over = AXES_ALL.find((x) => need(used, x) > 0 && given[x] + need(used, x) > limitsOf(actor)[x]);
   if (!over) return null;
   const max = limitsOf(actor)[over];
   const what = { gifts: plural(max, "gift"), coins: plural(max, "coin"), things: plural(max, "item"), counts: `${num(max)} crates, keys and tokens`, coinsEach: `${plural(max, "coin")} to one player` }[over];
-  return `That's more than ${what} today.`;
+  return `That's more than ${what} in 24 hours.`;
 }
 /** The limits as the op's guard, so two gifts at once can't both fit under one. */
 const limitGuard = (actor: Actor, account: string, used: Used, now: number): Cond => {
   const asked = AXES_ALL.filter((x) => need(used, x) > 0);
-  if (actor.past || !asked.length) return cond("1");
-  return cond(`EXISTS (SELECT 1 FROM (${DAY_SUMS}) d WHERE ${asked.map((x) => `d.${x} <= ?`).join(" AND ")})`, account, actor.by, dayStart(now), ...asked.map((x) => limitsOf(actor)[x] - need(used, x)));
+  if ((actor.past && !isClaude(actor)) || !asked.length) return cond("1");
+  return cond(`EXISTS (SELECT 1 FROM (${DAY_SUMS}) d WHERE ${asked.map((x) => `d.${x} <= ?`).join(" AND ")})`, account, actor.by, dayAgo(now), ...asked.map((x) => limitsOf(actor)[x] - need(used, x)));
 };
 
 // ---------------- Looking, then doing ----------------
@@ -679,7 +737,7 @@ export async function previewAct(sql: Sql, actor: Actor, userId: string, asked: 
   if (!act) return { ok: false, message: CONTROL_LINES.badAct };
   const me = userId === DELETED_ID ? null : await ledgerAccount(sql, userId);
   if (!me) return { ok: false, message: CONTROL_LINES.gone };
-  const planned = await planAct(sql, me, act, "preview", now);
+  const planned = await planAct(sql, actor, me, act, "preview", now);
   return planned.ok ? { ok: true, ...(await previewOf(sql, actor, me, planned.plan, now)) } : planned;
 }
 
@@ -703,16 +761,19 @@ export async function doAct(sql: Sql, actor: Actor, userId: string, form: { requ
   };
   const again = await before();
   if (again) return again;
-  const planned = await planAct(sql, me, act, id, now);
+  // (What waited for a yes, or got its answer: sending it again does nothing, whatever the limits would allow by now.)
+  const asked = waiting === null ? await sql.first<{ status: string }>("SELECT status FROM control_waiting WHERE id = ?", request) : null;
+  if (asked && asked.status !== "waiting") return { ok: false, message: CONTROL_LINES.decided };
+  const planned = await planAct(sql, actor, me, act, id, now);
   if (!planned.ok) return planned;
   const { plan } = planned;
   const seen = await previewOf(sql, actor, me, plan, now);
   if (form.look !== seen.look) return { ok: false, message: CONTROL_LINES.changed, now: seen };
-  if (seen.asks === "yes") return prepare(sql, me, request, act, why, plan, now);
+  if (asked || seen.asks === "yes") return prepare(sql, me, request, act, why, plan, now);
   if (seen.asks === "over" && !actor.past) return { ok: false, message: `${seen.limit!} Give it anyway?`, over: true };
   const past = seen.asks === "over" ? 1 : 0;
   const isWaiting = cond("EXISTS (SELECT 1 FROM control_waiting WHERE id = ? AND status = 'waiting')", waiting);
-  const conds = [...plan.when, limitGuard(actor, me.account, plan.used, now), ...(waiting ? [isWaiting] : [])];
+  const conds = [...plan.when, limitGuard(actor, me.account, plan.used, now), waiting ? isWaiting : hasNo("SELECT 1 FROM control_waiting WHERE id = ?", request)];
   const outcome = await applyOp(sql, me, {
     id,
     reason: plan.reason,
@@ -721,7 +782,7 @@ export async function doAct(sql: Sql, actor: Actor, userId: string, form: { requ
     legs: plan.legs,
     also: (ours) => [
       stmt(
-        `INSERT INTO control_log (id, at, by, account, act, says, gifts, coins, things, counts, past, undoes, asked) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${ours.sql}`,
+        `INSERT INTO control_log (id, at, by, account, act, says, gifts, coins, things, counts, past, undoes, asked, device) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${ours.sql}`,
         id,
         now,
         actor.by,
@@ -735,6 +796,7 @@ export async function doAct(sql: Sql, actor: Actor, userId: string, form: { requ
         past,
         plan.undoes ?? null,
         waiting ? "claude" : null,
+        actor.device ?? null,
         ...ours.params,
       ),
       stmt(`INSERT INTO control_why (id, user_id, why) SELECT ?, ?, ? WHERE ${ours.sql}`, id, me.user, why, ...ours.params),
@@ -746,7 +808,7 @@ export async function doAct(sql: Sql, actor: Actor, userId: string, form: { requ
   const first = await before();
   if (first) return first;
   // (Something moved between the look and the write, or another gift took the last of the day's limit: what would happen now.)
-  const next = await planAct(sql, me, act, id, now);
+  const next = await planAct(sql, actor, me, act, id, now);
   return next.ok ? { ok: false, message: CONTROL_LINES.retry, now: await previewOf(sql, actor, me, next.plan, now) } : next;
 }
 
@@ -771,13 +833,14 @@ async function prepare(sql: Sql, me: LedgerAccount, request: string, act: Act, w
   const json = JSON.stringify(act);
   await sql.run(
     `INSERT INTO control_waiting (id, at, by, user_id, act, why, status) SELECT ?, ?, 'claude', ?, ?, ?, 'waiting'
-     WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND (SELECT COUNT(*) FROM control_waiting WHERE status = 'waiting') < ? ON CONFLICT (id) DO NOTHING`,
+     WHERE EXISTS (SELECT 1 FROM users WHERE id = ?) AND NOT EXISTS (SELECT 1 FROM control_log WHERE id = ?) AND (SELECT COUNT(*) FROM control_waiting WHERE status = 'waiting') < ? ON CONFLICT (id) DO NOTHING`,
     request,
     now,
     me.user,
     json,
     why,
     me.user,
+    opIdOf(me, request),
     CONTROL_GIFTS.waitingMax,
   );
   const row = await sql.first<{ user_id: string; act: string; at: number }>("SELECT user_id, act, at FROM control_waiting WHERE id = ?", request);

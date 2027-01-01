@@ -1572,7 +1572,7 @@ export async function refreshProfile(): Promise<void> {
 /** What a crate's opening can be asked for in a test (the test switches): Fischer Random, a shiny, a bonus crate (any, or that one). */
 export type OpenForce = { fischer?: boolean; shiny?: boolean; bonus?: true | string };
 /** What one crate gave. */
-export type OpenedCrate = { roll: CrateRoll; item: ItemInstance; etching?: OpenedEtching };
+export type OpenedCrate = { roll: CrateRoll; item: ItemInstance; etching?: OpenedEtching; noTrade?: true };
 /** A crate's opening, as the server answers it: its item, and (Dec 23) its bonus crate, opened on the spot: which crate, and its item. */
 export type Opened = OpenedCrate & { opened?: OpenedCrate & { crate: string } };
 /** A crate opening's etching (Dec 17, scoresheets: the item's own, its crate slot): which, and its tier. */
@@ -1586,7 +1586,7 @@ export type OpenedEtching = { etching: string; tier: EtchTier };
 export async function openCrate(crate: string, force: OpenForce = {}): Promise<Opened> {
   const r = await postKept<Opened & { locker: Locker }>(`open:${crate}`, "/api/locker/open", { crate, ...force });
   if (state.profile) set({ profile: { ...state.profile, locker: r.locker } });
-  return { roll: r.roll, item: r.item, ...(r.opened ? { opened: r.opened } : {}), ...(r.etching ? { etching: r.etching } : {}) };
+  return { roll: r.roll, item: r.item, ...(r.opened ? { opened: r.opened } : {}), ...(r.etching ? { etching: r.etching } : {}), ...(r.noTrade ? { noTrade: true } : {}) };
 }
 
 /** Opens a Coin Boost Crate you hold (Nov 26; free, no key: COIN_BOOST.minutes of boost on), once (postKept). Your locker comes back. */

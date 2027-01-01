@@ -26,7 +26,8 @@ export const CONTROL_LOG_SCHEMA = [
     counts INTEGER NOT NULL DEFAULT 0,
     past INTEGER NOT NULL DEFAULT 0,
     undoes TEXT,
-    asked TEXT
+    asked TEXT,
+    device TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS control_log_by ON control_log (by, at)`,
   `CREATE INDEX IF NOT EXISTS control_log_at ON control_log (at)`,

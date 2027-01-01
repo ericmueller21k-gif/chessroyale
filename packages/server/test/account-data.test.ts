@@ -190,7 +190,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   rank_protection: "user_id mode match cheater points listed_at paid_at nonce seen_at",
   anticheat_pool: "user_id since again locked_at mode snap snap_at level above",
   claw_plays: "id user_id request boss won crate at",
-  control_log: "id at by account act says gifts coins things counts past undoes asked",
+  control_log: "id at by account act says gifts coins things counts past undoes asked device",
   control_waiting: "id at by user_id act why status decided_at decided_by",
   control_why: "id user_id why",
   email_codes: "email code_hash expires_at attempts sent_at hour_start sends_this_hour code_seed wrong_at wrong_n code_long",

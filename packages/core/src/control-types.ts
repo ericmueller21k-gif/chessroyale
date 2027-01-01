@@ -65,7 +65,8 @@ export interface ControlHolding {
 export interface ControlPlayer {
   player: ControlPlayerRow;
   lastSeen: number;
-  coins: { all: number; bought: number; earned: number };
+  /** `bought` and `earned`: null for Claude. */
+  coins: { all: number; bought: number | null; earned: number | null };
   /** Crates, crate keys and boss tokens. */
   holds: ControlHolding[];
   copies: ControlCopy[];
@@ -159,7 +160,7 @@ export interface ControlPreview {
   /** tap: Confirm does it. over: it's past a day's limit (`limit` says which): send `over: true`. yes: Claude's, it will wait for Eric. */
   asks: "tap" | "over" | "yes";
   limit?: string;
-  /** What's been given today and the most there is, before this. */
+  /** What's been given in the last 24 hours and the most there is, before this. */
   today: { gifts: ControlCount; coins: ControlCount; things: ControlCount; counts: ControlCount };
 }
 export interface ControlCount {

@@ -83,7 +83,7 @@ inventory only while they're friends. Both sides' open trades count toward `open
   `oneSided`: one side can't get a copy back while the other still gets its own); a copy moved on more than once names its newest later
   trade to reverse first, with the rest; "Reversals" lists a reversal once even after a side deletes its account (grouped by admin, detail
   and day, not `DISTINCT` over the time).
-- **Given by us** (Dec 31, `control-acts.ts`): an item the Control Room gives has `crate` "gift" and, unless ticked, `no_trade` (the tile says "We gave you this, so it can't be traded."). A given crate is stored as `gift:<id>` beside the ordinary ones: it opens after them and before bonus ones, and what comes out has `no_trade`.
+- **Given by us** (Dec 31, `control-acts.ts`): an item the Control Room gives has `crate` "gift" and, unless ticked, `no_trade` (the trade window says "We gave you this, so it can't be traded.", and a given crate's reveal "Not tradeable"). A given crate is stored as `gift:<id>` beside the ordinary ones: it opens after them and before bonus ones, and what comes out has `no_trade`.
 - **Scoresheets' screens** (Dec 17, part 2): the Inventory's tile carries a mark on a copy with etchings, which never stacks; its preview
   shows the Scoresheet plate; a crate's reveal shows its etching; each crate's odds panel has an "Etchings" row. [scoresheets.md](scoresheets.md)
 - **Scoresheets** (Dec 17, part 1 of 4, behind `TRACKERS.enabled`: admins only; [scoresheets.md](scoresheets.md)): etchings on a copy

@@ -5,7 +5,7 @@ import { getUser, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { PLAYER_ROUTES } from "../src/control-players.ts";
 import { SAYS, sentence } from "../src/control-story.ts";
-import { applyOp, leg, ledgerAccount, moveCopiesStatements, newId } from "../src/ledger.ts";
+import { applyOp, leg, ledgerAccount, moveCopiesStatements, newId, takeBackLegs } from "../src/ledger.ts";
 import { deleteLockerItems } from "../src/locker.ts";
 import { ADMIN_EMAIL, NOW, controlKit } from "./control-kit.ts";
 
@@ -59,14 +59,23 @@ describe("who may ask", () => {
   it("Claude is never told an email, a payment or an admin's name, and can't find anyone by an email", async () => {
     const w = await world();
     await w.give(w.ann, { do: "give", thing: { kind: "coins", n: 100 } });
+    await w.sql.run(
+      "INSERT INTO purchases (session_id, ref, user_id, pack, coins, remaining, cents, tax_cents, status, created_at, paid_at) VALUES ('cs_1', 'ref-1', ?, 'p', 512, 0, 499, 0, 'paid', 1, 1)",
+      w.ann,
+    );
+    await op(w.sql, w.ann, "purchase:ref-1", "purchase", NOW - DAY, [leg.coins(w.ann, 512), leg.purchase(w.ann, "ref-1", 512)]);
+    await op(w.sql, w.ann, "refund:ref-1", "refund", NOW - DAY + 1, takeBackLegs(w.ann, "ref-1", 12, 12));
     expect((await w.you.get("/api/control/players?q=annabel@example.com")).body.players).toMatchObject([{ id: w.ann, email: "annabel@example.com" }]);
     expect((await w.claude("GET", "/api/control/players?q=annabel@example.com")).body).toEqual({ players: [] });
     const answers = await Promise.all(["/api/control/players?q=anna", `/api/control/players/${w.ann}`, `/api/control/players/${w.ann}/story`, "/api/control/acts", "/api/control/waiting"].map((p) => w.claude("GET", p)));
     for (const a of answers) {
       expect(a.status).toBe(200);
-      expect(a.text).not.toMatch(/@|admin:|"email"|\/admin\//);
+      expect(a.text).not.toMatch(/@|admin:|"email"|\/admin\/|ref-1"|real money|refunded|bought":\d|earned":\d|512 coins/i);
     }
-    expect(answers[1]!.body).toMatchObject({ player: { name: "Annabel" }, purchases: null, links: { payments: null, case: null } });
+    expect(answers[1]!.body).toMatchObject({ player: { name: "Annabel" }, coins: { all: 600 }, purchases: null, links: { payments: null, case: null } });
+    const told = (answers[2]!.body as unknown as ControlStory).rows;
+    expect(told.map(text)).toEqual(["We gave them 100 coins.", ...Array<string>(2).fill("Something about a payment, which only an admin can see.")]);
+    expect((await w.story(w.ann)).rows.map(text)).toContain("Paid real money for 512 coins.");
     expect(answers[3]!.body.acts).toMatchObject([{ by: "An admin", says: "Gave 100 coins." }]);
   });
 
@@ -276,7 +285,7 @@ describe("giving, from the page", () => {
     expect(look.asks).toBe("over");
     const body = { player: w.ann, act: one, why: "one more", look: look.look, request: "request-over" };
     const no = await w.you.change("/api/control/do", body);
-    expect([no.status, no.body]).toEqual([409, { message: "That's more than 50,000 coins today. Give it anyway?", over: true }]);
+    expect([no.status, no.body]).toEqual([409, { message: "That's more than 50,000 coins in 24 hours. Give it anyway?", over: true }]);
     expect((await w.you.change("/api/control/do", { ...body, over: true })).status).toBe(200);
     expect(((await w.you.get("/api/control/acts")).body as unknown as ControlActs).acts.filter((a) => a.over)).toHaveLength(1);
   });

@@ -3,8 +3,10 @@ import { type ControlAct as Act, CONTROL_GIFTS, TRADES, bossCrateOf, copyHold, m
 import { createGuest, ensureSchema, getUser, signInWithIdentity, stmt, type Sql, type Stmt } from "../src/accounts.ts";
 import { deleteAccount } from "../src/account-data.ts";
 import { openBossCrate } from "../src/boss-tokens.ts";
+import { catalog } from "../src/control-catalog.ts";
 import { CONTROL_LINES, decideWaiting, doAct, previewAct, previewUndo, readAct, undoAct, waitingForYou, type Actor, type Done } from "../src/control-acts.ts";
-import { applyOp, leg, ledgerAccount, ledgerMismatches } from "../src/ledger.ts";
+import { accountStory } from "../src/control-story.ts";
+import { applyOp, leg, ledgerAccount, ledgerMismatches, moveCopiesStatements, newId } from "../src/ledger.ts";
 import { deleteLockerItems, lockerState, openCrate } from "../src/locker.ts";
 import { applySpend, coinSplit } from "../src/purchases.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -41,6 +43,7 @@ const idOf = (d: Done): string => {
   return d.id;
 };
 const hat: Act = { do: "give", thing: { kind: "item", id: "santa-hat", color: "red" } };
+const SHOP_ITEM = catalog().find((e) => e.found.kind === "board")!.found.id;
 const coins = (n: number): Act => ({ do: "give", thing: { kind: "coins", n } });
 const items = async (sql: Sql, user: string) => (await lockerState(sql, user)).items;
 const count = async (sql: Sql, table: string) => (await sql.first<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))!.n;
@@ -239,10 +242,10 @@ describe("a deleted account", () => {
 });
 
 describe("a day's limits", () => {
-  it("an admin past one is asked once more, which the log keeps; the next day starts fresh", async () => {
+  it("an admin past one is asked once more, which the log keeps; 24 hours later it starts fresh", async () => {
     const { sql, ann } = await world();
     expect(await act(sql, you, ann, coins(CONTROL_GIFTS.you.coins))).toMatchObject({ ok: true });
-    expect(await act(sql, you, ann, coins(1))).toEqual({ ok: false, message: "That's more than 50,000 coins today. Give it anyway?", over: true });
+    expect(await act(sql, you, ann, coins(1))).toEqual({ ok: false, message: "That's more than 50,000 coins in 24 hours. Give it anyway?", over: true });
     expect(await act(sql, { ...you, past: true } as Actor, ann, coins(1))).toMatchObject({ ok: true, tell: expect.stringContaining("past the day's limit") });
     expect(await sql.all("SELECT coins, past FROM control_log ORDER BY rowid")).toEqual([{ coins: 50_000, past: 0 }, { coins: 1, past: 1 }]);
     expect(await act(sql, you, ann, coins(1), T0 + DAY)).toMatchObject({ ok: true });
@@ -281,6 +284,38 @@ describe("a day's limits", () => {
       expect(await act(sql, { by, past: true }, ann, { do: "take", thing: { kind: "coins", n: 1 } }), by).not.toHaveProperty("id");
     }
     expect((await coinSplit(sql, ann)).coins).toBe(0);
+  });
+
+  it("the last 24 hours count, so midnight starts nothing over", async () => {
+    const { sql, ann } = await world();
+    const late = Date.UTC(2027, 0, 1, 23, 59);
+    await act(sql, you, ann, coins(50_000), late);
+    expect(await act(sql, you, ann, coins(1), late + 120_000)).toMatchObject({ ok: false, over: true });
+    expect(await act(sql, you, ann, coins(1), late + DAY)).toMatchObject({ ok: true });
+  });
+
+  it("two of Claude's gifts at once stay under its limit, whatever it sends", async () => {
+    for (const who of [claude, { by: "claude", past: true }]) {
+      const { sql, ann, bob } = await world();
+      const plan = async () => ({ request: tap(), act: coins(500), why: "a test of it", look: ((await previewAct(sql, who, bob, coins(500), T0)) as { look: string }).look });
+      idOf(await act(sql, who, ann, coins(400)));
+      const forms = [await plan(), await plan()];
+      await Promise.all(forms.map((f) => doAct(sql, who, bob, f, T0)));
+      expect((await coinSplit(sql, bob)).coins).toBe(500);
+    }
+  });
+
+  it("a request that waited is never done by sending it again: not while it waits, nor after a no", async () => {
+    const { sql, ann } = await world();
+    idOf(await act(sql, claude, ann, coins(500)));
+    const look = await previewAct(sql, claude, ann, coins(400), T0);
+    const form = { request: "same-request", act: coins(400), why: "a test of it", look: look.ok ? look.look : "" };
+    for (const at of [T0, T0 + 2 * DAY]) expect(await doAct(sql, claude, ann, form, at)).toMatchObject({ waiting: "same-request" });
+    expect(await waitingForYou(sql, you, T0 + 2 * DAY)).toHaveLength(1);
+    expect(await decideWaiting(sql, you, "same-request", { yes: false, look: "" }, T0 + 2 * DAY)).toEqual({ ok: true, no: true });
+    for (const at of [T0 + 2 * DAY, T0 + 99 * DAY]) expect(await doAct(sql, claude, ann, form, at)).toEqual({ ok: false, message: CONTROL_LINES.decided });
+    expect(await waitingForYou(sql, you, T0 + 2 * DAY)).toEqual([]);
+    expect((await coinSplit(sql, ann)).coins).toBe(500);
   });
 
   it("only so much waits at once", async () => {
@@ -330,7 +365,11 @@ describe("what's given is marked", () => {
     await act(sql, you, ann, { do: "give", thing: { kind: "crate", id: "winter-1", n: 1 } });
     await act(sql, you, ann, { do: "give", thing: { kind: "crate", id: "winter-1", n: 1 }, tradeable: true });
     const open = (i: number) => openCrate(sql, ann, "winter-1", {}, T0 + i, false, tap(), { rng: mulberry32(i), bonus: { force: "winter-1" } as never });
-    for (const i of [1, 2, 3]) expect(await open(i)).toMatchObject({ ok: true });
+    // (Its reveal is told too, so it can say "Not tradeable".)
+    for (const i of [1, 2, 3]) {
+      const got = await open(i);
+      expect(got.ok && [got.noTrade, got.opened?.noTrade]).toEqual(i === 3 ? [true, true] : [undefined, undefined]);
+    }
     const rows = await sql.all<{ at: number; no_trade: number | null }>("SELECT created_at - ? AS at, no_trade FROM items ORDER BY created_at", T0);
     expect([...new Set(rows.filter((r) => r.no_trade === null).map((r) => r.at))]).toEqual([1, 2]);
     expect([...new Set(rows.filter((r) => r.no_trade === 1).map((r) => r.at))]).toEqual([3]);
@@ -430,5 +469,158 @@ describe("the log and what's let in", () => {
     // (Never tradeable, whatever's ticked; and only what's known is kept.)
     expect(give({ kind: "item", id: "moon-ride-hunchess", extra: 1 }, true)).toEqual({ do: "give", thing: { kind: "item", id: "moon-ride-hunchess" } });
     expect(give({ kind: "item", id: "puddles-mower", color: "galaxy" }, true)).toBeTruthy();
+  });
+});
+
+/** The review of Jan 1: each of these went wrong before it. */
+describe("only what we gave comes back out", () => {
+  const give = (thing: unknown, tradeable?: true) => ({ do: "give", thing, ...(tradeable ? { tradeable } : {}) }) as Act;
+  const wear = (sql: Sql, u: string, slot: string, item: string) => sql.run("INSERT INTO equipped_items (user_id, slot, item_id) VALUES (?, ?, ?)", u, slot, item);
+
+  it("taking or undoing one item leaves everything else worn", async () => {
+    const { sql, ann } = await world();
+    const gift = idOf(await act(sql, you, ann, hat));
+    const given = (await sql.first<{ id: string }>("SELECT id FROM items"))!.id;
+    await applyOp(sql, (await ledgerAccount(sql, ann))!, { id: "own:1", reason: "test", now: T0, legs: [leg.item(ann, { id: "own1", def: "present", color: "red", color2: "pearl", blemish: 0, seed: 1, fischer: false }, "winter-1", T0)] });
+    await wear(sql, ann, "head", given);
+    await wear(sql, ann, "hand", "own1");
+    await undo(sql, you, gift, T0 + 1);
+    expect(await sql.all("SELECT slot, item_id FROM equipped_items")).toEqual([{ slot: "hand", item_id: "own1" }]);
+  });
+  it("coins given, spent, then others earned: an undo takes none of the earned ones", async () => {
+    const { sql, ann } = await world();
+    const me = (await ledgerAccount(sql, ann))!;
+    const gift = idOf(await act(sql, you, ann, coins(100)));
+    await applySpend(sql, me, 100, (s) => ({ id: "spend:1", reason: "test", now: T0 + 1, when: s.when, legs: s.legs }));
+    await applyOp(sql, me, { id: "play:1", reason: "play", now: T0 + 2, legs: [leg.coins(ann, 80)] });
+    await undo(sql, you, gift, T0 + 3);
+    expect((await coinSplit(sql, ann)).coins).toBe(80);
+  });
+  it("a tradeable crate given and opened, another won since: an undo leaves the won one", async () => {
+    const { sql, ann } = await world();
+    const me = (await ledgerAccount(sql, ann))!;
+    const gift = idOf(await act(sql, you, ann, give({ kind: "crate", id: "winter-1", n: 1 }, true)));
+    await applyOp(sql, me, { id: "open:x", reason: "crate open", now: T0 + 1, legs: [leg.seriesCrates(ann, "winter-1", -1)] });
+    await applyOp(sql, me, { id: "level:x", reason: "level", now: T0 + 2, legs: [leg.seriesCrates(ann, "winter-1", 1)] });
+    await undo(sql, you, gift, T0 + 3);
+    expect((await sql.first<{ n: number }>("SELECT n FROM series_crates WHERE crate = 'winter-1'"))!.n).toBe(1);
+  });
+  it("coins given, then taken with Take: an undo of the gift takes no more", async () => {
+    const { sql, ann } = await world();
+    const me = (await ledgerAccount(sql, ann))!;
+    await applyOp(sql, me, { id: "play:1", reason: "play", now: T0 - 2, legs: [leg.coins(ann, 500)] });
+    const gift = idOf(await act(sql, you, ann, coins(100)));
+    await act(sql, you, ann, { do: "take", thing: { kind: "coins", n: 100 } } as Act, T0 + 1);
+    await undo(sql, you, gift, T0 + 2);
+    expect((await coinSplit(sql, ann)).coins).toBe(500);
+  });
+  it("a champion given, taken, then bought: an undo of the gift leaves the bought one", async () => {
+    const { sql, ann } = await world();
+    const { giftChampions } = await import("../src/control-catalog.ts");
+    const { CHROMAS } = await import("@chessroyale/core");
+    const c = { kind: "champion", id: giftChampions()[0]!, chroma: CHROMAS[0]!.id };
+    const gift = idOf(await act(sql, you, ann, give(c)));
+    idOf(await act(sql, you, ann, { do: "take", thing: c } as Act, T0 + 1));
+    await applyOp(sql, (await ledgerAccount(sql, ann))!, { id: "champion:1", reason: "champion", now: T0 + 2, legs: [leg.champion(ann, { champion: c.id, chroma: c.chroma as never }, T0 + 2)] });
+    await undo(sql, you, gift, T0 + 3);
+    expect(await sql.all("SELECT champion FROM champions")).toHaveLength(1);
+  });
+  it("a tradeable gift traded away and traded for again isn't undone", async () => {
+    const { sql, ann, bob } = await world();
+    const gift = idOf(await act(sql, you, ann, { ...hat, tradeable: true } as Act));
+    const item = (await sql.first<{ id: string }>("SELECT id FROM items"))!.id;
+    const [a, b] = [(await ledgerAccount(sql, ann))!, (await ledgerAccount(sql, bob))!];
+    for (const [i, from, to] of [[1, ann, bob], [2, bob, ann]] as const)
+      await sql.batch(moveCopiesStatements({ id: `trade:t:${i}`, reason: "trade", source: "t", now: T0 + i, when: { sql: "1", params: [] }, also: () => [] }, [a, b], [{ item, from, to }], newId(9)));
+    await undo(sql, you, gift, T0 + 5);
+    expect(await sql.all("SELECT id FROM items WHERE user_id = ?", ann)).toHaveLength(1);
+  });
+  it("coins given, some taken with Take and put back, some spent: an undo takes what's left of ours", async () => {
+    const { sql, ann } = await world();
+    const me = (await ledgerAccount(sql, ann))!;
+    await applyOp(sql, me, { id: "play:1", reason: "play", now: T0 - 2, legs: [leg.coins(ann, 500)] });
+    const gift = idOf(await act(sql, you, ann, coins(100)));
+    const take = idOf(await act(sql, you, ann, { do: "take", thing: { kind: "coins", n: 60 } }, T0 + 1));
+    expect(await previewUndo(sql, you, gift, T0 + 2)).toMatchObject({ says: ["They lose 40 coins.", "The rest of the 100 coins was used or taken already."] });
+    await undo(sql, you, take, T0 + 3);
+    expect(await previewUndo(sql, you, gift, T0 + 4)).toMatchObject({ says: ["They lose 100 coins."] });
+  });
+  it("spent and earned between the look and the undo: it's asked again, and takes none of the earned ones", async () => {
+    const { sql, ann } = await world();
+    const me = (await ledgerAccount(sql, ann))!;
+    const gift = idOf(await act(sql, you, ann, coins(100)));
+    const look = await previewUndo(sql, you, gift, T0 + 1);
+    if (!look.ok) throw new Error(look.message);
+    // (The balance is the same again by the time the undo writes, so only the ledger's own rows tell.)
+    let once = true;
+    const late: Sql = {
+      ...sql,
+      batch: async (s: Stmt[]) => {
+        if (once) {
+          once = false;
+          await applySpend(sql, me, 100, (p) => ({ id: "spend:1", reason: "test", now: T0 + 1, when: p.when, legs: p.legs }));
+          await applyOp(sql, me, { id: "play:1", reason: "play", now: T0 + 1, legs: [leg.coins(ann, 100)] });
+        }
+        return sql.batch(s);
+      },
+    };
+    expect(await undoAct(late, you, gift, { request: tap(), why: "by mistake", look: look.look }, T0 + 1)).toMatchObject({ ok: false });
+    expect((await coinSplit(sql, ann)).coins).toBe(100);
+  });
+  it("a board given, taken, then bought: an undo of the gift leaves the bought one", async () => {
+    const { sql, ann } = await world();
+    const board = { kind: "shop", id: SHOP_ITEM } as const;
+    const gift = idOf(await act(sql, you, ann, { do: "give", thing: board }));
+    await sql.batch([stmt("DELETE FROM inventory WHERE user_id = ?", ann)]);
+    await sql.run("INSERT INTO inventory (user_id, item_id, acquired_at) VALUES (?, ?, ?)", ann, SHOP_ITEM, T0 + 2);
+    expect(await undo(sql, you, gift, T0 + 3)).toMatchObject({ ok: false });
+  });
+  it("the story's Undo on an undone take isn't offered", async () => {
+    const { sql, ann } = await world();
+    idOf(await act(sql, you, ann, coins(100)));
+    const take = idOf(await act(sql, you, ann, { do: "take", thing: { kind: "coins", n: 50 } } as Act, T0 + 1));
+    const back = idOf(await undo(sql, you, take, T0 + 2));
+    const row = (await accountStory(sql, ann, you, null, T0 + 3))!.rows.find((r) => r.id === back)!;
+    expect(row.button).toHaveProperty("no");
+  });
+});
+
+describe("coins they bought", () => {
+  /** 500 bought, all of them taken on the payments page. */
+  async function taken() {
+    const w = await world();
+    const me = (await ledgerAccount(w.sql, w.ann))!;
+    await w.sql.run(
+      "INSERT INTO purchases (session_id, ref, user_id, pack, coins, remaining, cents, tax_cents, status, created_at, paid_at) VALUES ('cs_1', 'ref-1', ?, 'p', 500, 0, 499, 0, 'paid', ?, ?)",
+      w.ann, T0 - 9, T0 - 9,
+    );
+    await applyOp(w.sql, me, { id: "purchase:ref-1", reason: "purchase", now: T0 - 8, legs: [leg.coins(w.ann, 500), leg.purchase(w.ann, "ref-1", 500)] });
+    await applyOp(w.sql, me, { id: "play:1", reason: "play", now: T0 - 7, legs: [leg.coins(w.ann, 30)] });
+    await applySpend(w.sql, me, 200, (s) => ({ id: "admin-take:1", reason: "admin-take", now: T0 - 6, when: s.when, legs: s.legs }));
+    expect(await coinSplit(w.sql, w.ann)).toEqual({ coins: 330, bought: 330, earned: 0 });
+    return w;
+  }
+  const back: Act = { do: "putBack", op: "admin-take:1" };
+
+  it("go back as bought, so they can be refunded as before, and an undo of that takes only the earned ones", async () => {
+    const { sql, ann } = await taken();
+    expect(await previewAct(sql, you, ann, back, T0)).toMatchObject({ says: ["They get back 200 coins.", "170 of them come back as bought coins, which can be refunded as before."] });
+    const id = idOf(await act(sql, you, ann, back));
+    expect(await coinSplit(sql, ann)).toEqual({ coins: 530, bought: 500, earned: 30 });
+    await agrees(sql, ann);
+    expect(await previewUndo(sql, you, id, T0 + 1)).toMatchObject({ says: ["They lose 30 coins.", "Bought coins stay theirs."] });
+    await undo(sql, you, id);
+    expect(await coinSplit(sql, ann)).toEqual({ coins: 500, bought: 500, earned: 0 });
+    await agrees(sql, ann);
+  });
+
+  it("aren't put back once their purchase was refunded, nor by Claude, who isn't told why", async () => {
+    const { sql, ann } = await taken();
+    expect(await previewAct(sql, claude, ann, back, T0)).toEqual({ ok: false, message: CONTROL_LINES.onlyAdmin });
+    expect(await previewAct(sql, claude, ann, { do: "take", thing: { kind: "coins", n: 50 } }, T0)).toEqual({ ok: false, message: CONTROL_LINES.onlyAdmin });
+    const look = await previewAct(sql, you, ann, back, T0);
+    await sql.run("UPDATE purchases SET status = 'part_refunded', refunded_cents = 100");
+    expect(await doAct(sql, you, ann, { request: tap(), act: back, why: "taken by mistake", look: look.ok ? look.look : "" }, T0)).toEqual({ ok: false, message: CONTROL_LINES.boughtGone });
+    expect((await coinSplit(sql, ann)).coins).toBe(330);
   });
 });

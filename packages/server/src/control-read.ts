@@ -210,7 +210,7 @@ export async function playerPage(sql: Sql, userId: string, reader: Reader, now: 
   return {
     player: player!,
     lastSeen: row.last_seen,
-    coins: { all: coins.coins, bought: coins.bought, earned: coins.earned },
+    coins: { all: coins.coins, bought: program ? null : coins.bought, earned: program ? null : coins.earned },
     holds,
     copies,
     champions: champions.owned.map((c) => ({
@@ -227,7 +227,7 @@ export async function playerPage(sql: Sql, userId: string, reader: Reader, now: 
     matches,
     purchases: bought && bought.purchases.map((p) => ({ order: p.order, coins: p.coins, cents: p.cents, status: p.status, at: p.paidAt })),
     links: { payments: program ? null : `/admin/payments/account/${encodeURIComponent(userId)}`, case: program || row.fair === null ? null : `/admin/fairplay/case/${encodeURIComponent(userId)}` },
-    wrong: wrong.map((w) => {
+    wrong: wrong.filter((w) => !program || w.kind !== "purchase").map((w) => {
       const words = assetWords(w.kind as AssetKind, w.asset, Math.abs(w.diff)) ?? "a purchase's coins";
       return w.diff > 0 ? `They have ${words} more than their history adds up to.` : `They have ${words} less than their history adds up to.`;
     }),

@@ -433,18 +433,18 @@ export interface OpenedEtching {
 }
 
 /** What one crate gave: its roll, its item and the item's etching. */
-export type OpenedCrate = { roll: CrateRoll; item: ItemInstance; etching?: OpenedEtching };
+export type OpenedCrate = { roll: CrateRoll; item: ItemInstance; etching?: OpenedEtching; noTrade?: true };
 /** What an open gave: its item and (Dec 23) its bonus crate, opened on the spot: which crate, and its item. */
 export type Opening = OpenedCrate & { opened?: OpenedCrate & { crate: string } };
 
 /**
  * What an open (op `opId`) put in your locker, as stored: its item, then its bonus crate's (Dec 23), each with its etching (Dec 17: the
- * item's crate slot). Every attempt at the open answers this. Null: none, or its item gone since. (A bonus item gone since: left out.)
+ * item's crate slot) and, from a crate we gave, `noTrade` (Jan 1). Every attempt at the open answers this. Null: none, or its item gone since. (A bonus item gone since: left out.)
  */
 export async function openedItem(sql: Sql, userId: string, opId: string): Promise<Opening | null> {
-  type Row = Partial<ItemInstance> & { crate: string; fischer: number; etching: string | null; tier: EtchTier | null };
+  type Row = Partial<ItemInstance> & { crate: string; fischer: number; no_trade: number | null; etching: string | null; tier: EtchTier | null };
   const rows = await sql.all<Row>(
-    `SELECT i.id, i.def, i.color, i.color2, i.blemish, i.seed, i.crate, i.fischer, e.etching, e.tier FROM ledger l LEFT JOIN items i ON i.id = l.asset_id AND i.user_id = ?
+    `SELECT i.id, i.def, i.color, i.color2, i.blemish, i.seed, i.crate, i.fischer, i.no_trade, e.etching, e.tier FROM ledger l LEFT JOIN items i ON i.id = l.asset_id AND i.user_id = ?
      LEFT JOIN etchings e ON e.item_id = i.id AND e.slot = ${CRATE_SLOT}
      WHERE l.op_id = ? AND l.asset_kind = 'item' AND l.delta > 0 ORDER BY l.leg LIMIT 2`,
     userId,
@@ -453,7 +453,7 @@ export async function openedItem(sql: Sql, userId: string, opId: string): Promis
   const read = (r: Row | undefined): OpenedCrate | null => {
     if (!r?.id) return null;
     const look = { def: r.def!, color: r.color!, ...(r.color2 ? { color2: r.color2 } : {}), blemish: r.blemish!, seed: r.seed! };
-    return { roll: { fischer: r.fischer === 1, ...look }, item: { id: r.id, ...look }, ...(r.etching && r.tier ? { etching: { etching: r.etching, tier: r.tier } } : {}) };
+    return { roll: { fischer: r.fischer === 1, ...look }, item: { id: r.id, ...look }, ...(r.etching && r.tier ? { etching: { etching: r.etching, tier: r.tier } } : {}), ...(r.no_trade === 1 ? { noTrade: true as const } : {}) };
   };
   const [first, second] = [read(rows[0]), read(rows[1])];
   return first && { ...first, ...(second ? { opened: { crate: rows[1]!.crate, ...second } } : {}) };

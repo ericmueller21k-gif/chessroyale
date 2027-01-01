@@ -138,7 +138,7 @@ export function Privacy() {
         title="Your inventory and rewards"
         what={<p>Your items,{CHAMPIONS_GIVEN ? " champions," : ""} coins, crates, keys, boss tokens, XP, quests and quick-chat picks, and a record of each change to them. If support gives you something, takes something back or returns something you lost: what, when and why. The bosses you've unlocked for Boss Battle, and when.{TUTORIAL.live && " The tutorials you've started and finished, and when."}</p>}
         why="so what you own and earn is yours on every device, each reward counts once, and every coin and item can be accounted for."
-        kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. We keep the details of an item you delete for a year, so support can give it back. After you delete your account, the record of changes, and of what support gave or took, stays without it."
+        kept="until you use them or delete your account, but a boss token's record for 30 days, a daily quest until the day after it's finished and the weekly one until the week ends. We keep the details of an item you delete, or one support takes back, for a year, so support can return it. After you delete your account, the record of changes, and of what support gave or took, stays without it."
       />
       <Item
         title="Purchases"

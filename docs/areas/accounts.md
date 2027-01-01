@@ -117,7 +117,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   or download; all it opens is Auto chess against people (`isTester`, asked at each search). Remove or deleting the account leaves a paid row's hash only. Tests: `testers.test.ts`, `e2e/testers.spec.ts`.
 - **The Control Room's player tools** (Dec 31, [note](../decisions/2026-12-31-control-room-player-tools.md)): find a player, read their page and their story from the
   ledger, give, take, put back what they lost, undo. Each act is one ledger op keyed by its confirm screen's request id, with a row in `control_log` (never edited or
-  deleted; it names an account only by its ledger id) and its reason in `control_why` (erased with the account). A day's limits: `CONTROL_GIFTS`. What Claude may not do
+  deleted; it names an account only by its ledger id) and its reason in `control_why` (erased with the account). Limits over the last 24 hours: `CONTROL_GIFTS`. What Claude may not do
   alone waits in `control_waiting`. **A new ledger `reason` needs its sentence in `control-story.ts` SAYS.** Tests: `control-acts`, `control-players`, `control-catalog.test.ts`.
 - **Sign-in buttons appear only once their secrets are set** (`/api/auth/config`): `GOOGLE_CLIENT_ID` /
   `GOOGLE_CLIENT_SECRET` for Google, `RESEND_API_KEY` for email. They live in the account's Secrets Store (bound in

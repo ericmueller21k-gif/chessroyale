@@ -102,7 +102,7 @@ export function whoDid(by: string, reader: Reader): string {
   return by === "claude" ? "Claude, for you" : by === reader.by ? "You" : "Another admin";
 }
 
-/** A place in a list, newest first, for its next page: "<time>.<id>". */
+/** A place in a list, newest first, for its next page: "<time>.<id>" (the story's id: where the ledger keeps the op, which says nothing of it). */
 export function readCursor(x: string | null): { at: number; id: string } | null {
   const m = /^(\d{1,16})\.(.{1,300})$/.exec(x ?? "");
   return m ? { at: Number(m[1]), id: m[2]! } : null;
@@ -161,19 +161,19 @@ export async function accountStory(sql: Sql, userId: string, reader: Reader, bef
   if (!user.account) return { rows: [], more: null, still: ["Nothing has come into or left this account since our records began."] };
   const account = user.account;
   const from = readCursor(before);
-  const ops = await sql.all<{ id: string; at: number }>(
-    `SELECT op_id AS id, MIN(created_at) AS at FROM ledger WHERE account = ?1 AND ${SHOWN} GROUP BY op_id
-     ${from ? "HAVING MIN(created_at) < ?3 OR (MIN(created_at) = ?3 AND op_id < ?4)" : ""} ORDER BY at DESC, op_id DESC LIMIT ?2`,
+  const ops = await sql.all<{ id: string; at: number; place: number }>(
+    `SELECT op_id AS id, MIN(created_at) AS at, MIN(rowid) AS place FROM ledger WHERE account = ?1 AND ${SHOWN} GROUP BY op_id
+     ${from ? "HAVING MIN(created_at) < ?3 OR (MIN(created_at) = ?3 AND MIN(rowid) < ?4)" : ""} ORDER BY at DESC, place DESC LIMIT ?2`,
     account,
     PAGE + 1,
-    ...(from ? [from.at, from.id] : []),
+    ...(from ? [from.at, Number(from.id) || 0] : []),
   );
   const page = ops.slice(0, PAGE);
   const ids = JSON.stringify(page.map((o) => o.id));
   const inPage = "IN (SELECT value FROM json_each(?))";
   const [legs, logs, undone, still] = await Promise.all([
     sql.all<LedgerRow>(`SELECT op_id, leg, asset_kind, asset_id, delta, reason, source_id, created_at FROM ledger WHERE op_id ${inPage} AND account = ? ORDER BY op_id, leg`, ids, account),
-    sql.all<{ id: string; by: string; why: string | null }>(`SELECT l.id, l.by, w.why FROM control_log l LEFT JOIN control_why w ON w.id = l.id WHERE l.id ${inPage}`, ids),
+    sql.all<{ id: string; by: string; act: string; why: string | null }>(`SELECT l.id, l.by, l.act, w.why FROM control_log l LEFT JOIN control_why w ON w.id = l.id WHERE l.id ${inPage}`, ids),
     sql.all<{ undoes: string }>(`SELECT undoes FROM control_log WHERE undoes ${inPage}`, ids),
     from ? [] : stillLines(sql, account, now),
   ]);
@@ -202,6 +202,7 @@ export async function accountStory(sql: Sql, userId: string, reader: Reader, bef
   const rows = page.map((o): ControlStoryRow => {
     const mine = legs.filter((l) => l.op_id === o.id);
     const first = mine[0]!;
+    if (isProgram(reader) && PAYMENT.includes(first.reason)) return { id: `payment.${o.place}`, at: o.at, says: [{ text: PAYMENT_LINE }], button: null };
     const t = trade.get(first.source_id ?? "");
     const who: ControlPart = t?.name ? { text: t.name, player: t.other } : { text: "a player whose account was deleted" };
     const act = log.get(o.id);
@@ -210,10 +211,10 @@ export async function accountStory(sql: Sql, userId: string, reader: Reader, bef
       at: o.at,
       says: sentence(SAYS[first.reason] ?? "Something changed.", partsOf(mine, 1, look), partsOf(mine, -1, look), who),
       ...(act ? { by: whoDid(act.by, reader), ...(act.why ? { why: act.why } : {}) } : {}),
-      button: buttonOf(mine, !!act, done.has(o.id), look, reader, userId),
+      button: buttonOf(mine, act?.act ?? null, done.has(o.id), look, reader, userId),
     };
   });
-  return { rows, more: ops.length > PAGE ? cursorOf(page[page.length - 1]!) : null, still };
+  return { rows, more: ops.length > PAGE ? cursorOf({ at: page[page.length - 1]!.at, id: String(page[page.length - 1]!.place) }) : null, still };
 }
 
 /** What came in (1) or went out (-1) in an op: amounts of one thing together, each item its own. */
@@ -233,11 +234,14 @@ function partsOf(legs: readonly LedgerRow[], sign: 1 | -1, looks: Looks): Contro
   });
 }
 
+/** All a program is told of anything about a payment. */
+const PAYMENT_LINE = "Something about a payment, which only an admin can see.";
 const PAYMENT = ["purchase", "claim", "refund", "return", "chargeback", "chargeback-undone", "debt"];
 /** The row's one button. An act here only says what may be done: its preview is what decides. */
-function buttonOf(legs: readonly LedgerRow[], ours: boolean, undone: boolean, looks: Looks, reader: Reader, userId: string): ControlButton | null {
+function buttonOf(legs: readonly LedgerRow[], ours: string | null, undone: boolean, looks: Looks, reader: Reader, userId: string): ControlButton | null {
   const { op_id: op, reason, source_id: source } = legs[0]!;
-  if (ours && reason !== "gift-undone") return undone ? { label: "Undo", no: CONTROL_LINES.undoneAlready } : { label: "Undo", act: { do: "undo", id: op } };
+  if (ours === "undo" && reason !== "gift-undone") return { label: "Undo", no: CONTROL_LINES.noUndo };
+  if (ours !== null && reason !== "gift-undone") return undone ? { label: "Undo", no: CONTROL_LINES.undoneAlready } : { label: "Undo", act: { do: "undo", id: op } };
   if (legs.some(wasLost)) {
     const label = "Put back";
     if (undone) return { label, no: CONTROL_LINES.backAlready };

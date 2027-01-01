@@ -52,6 +52,8 @@ describe("the rows", () => {
     const notes: Record<string, string> = {
       "/api/control/ask": "asks the passkey's question",
       "/api/control/sign-out": "ends this browser's own session",
+      "/api/control/preview": "says what an act would do, and writes nothing",
+      "/api/control/waiting/no": "leaves things as they are: what Claude asked for isn't done",
     };
     expect(CONTROL_ROUTES.filter((r) => r.kind === "note").map((r) => r.path).sort()).toEqual([...door, ...Object.keys(notes)].sort());
   });

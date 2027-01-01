@@ -12,7 +12,7 @@ import { accountStory } from "./control-story.ts";
 
 const q = (c: ControlCall, name: string) => (c.url.searchParams.get(name) ?? "").slice(0, 320);
 const before = (c: ControlCall) => q(c, "before") || null;
-const actor = (c: ControlCall): Actor => ({ by: c.by, ...(c.body.over === true ? { past: true } : {}) });
+const actor = (c: ControlCall): Actor => ({ by: c.by, device: c.device, ...(c.who === "you" && c.body.over === true ? { past: true } : {}) });
 const NO_PLAYER = "No account has that id. It may have been deleted.";
 
 /** Whose act it is: the player named, or for an undo from the log, whoever it was done to. */

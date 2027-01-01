@@ -722,7 +722,7 @@ function copiesGone(user: string, ids: readonly string[], now: number, ours: (co
       user,
       list,
     ),
-    change("DELETE FROM equipped_items WHERE user_id = ?", "equipped_items.item_id", user),
+    change("DELETE FROM equipped_items WHERE user_id = ? AND item_id IN (SELECT value FROM json_each(?))", "equipped_items.item_id", user, list),
     // (A crate board on your boards goes off with its copy: the shop's `equipped` row, slot "board", names it (Dec 19). Dec 21.)
     // (Black's place is set free, its row kept: with none it would be White's board. Dec 30.)
     change(`UPDATE equipped SET item_id = '${NO_BOARD}' WHERE user_id = ? AND slot = '${BOARD_SLOT.b}' AND item_id IN (SELECT value FROM json_each(?))`, "equipped.item_id", user, list),
