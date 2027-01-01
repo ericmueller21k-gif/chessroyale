@@ -1,5 +1,7 @@
 # The tutorials start right away (Dec 30, 2026)
 
+**Changed Jan 1:** a new account has the walkthrough first, then the tutorials' list ([2027-01-01-tutorials-on.md](2027-01-01-tutorials-on.md)). The rest stands.
+
 Eric: "The first time they log in, we should start the tutorial right away … go into the cinematic right away of the pawn there and the lights." And of
 home's gold button: it "should completely go away once you've completed the tutorial."
 

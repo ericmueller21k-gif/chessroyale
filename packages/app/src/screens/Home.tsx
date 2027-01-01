@@ -34,14 +34,14 @@ import { DEFAULT_ICON } from "../glyph-art.ts";
 import { Glyph, Skulls } from "../components/Glyph.tsx";
 import { useMedia } from "../components/QuickChat.tsx";
 import { LiveWindow } from "../components/LiveWindow.tsx";
-import { Walkthrough, saveSeen, walkthroughAsked, walkthroughDue } from "../components/Walkthrough.tsx";
+import { Walkthrough, walkthroughDue } from "../components/Walkthrough.tsx";
 import { LIVE_WINDOW_MEDIA } from "../bot-replays.ts";
 import { friendsBadge, useFriends } from "../friends.ts";
 import { FriendsBadge } from "../components/Friends.tsx";
 import { noteLinkCopied } from "./Lobby.tsx";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
-import { tutorialsHeld, useTutorialOpen, useTutorialsHeld } from "../tutorial/open.ts";
-import { useHoldTutorials, useHomeDark, useStraightIn, useTakeIn } from "../tutorial/take-in.ts";
+import { tutorialsHeld, useTutorialOpen, useTutorialsHeld, useTutorialsListed } from "../tutorial/open.ts";
+import { useHoldTutorials, useTakeIn } from "../tutorial/take-in.ts";
 import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
@@ -977,14 +977,13 @@ export function HomeScreen({
   const carded = !!confirming || !!passwording || forgeCrate;
   // (The walkthrough is open: home's pop-ups that open by themselves wait until it closes (the Welcome Crate's notice, review of #1012,
   // S4; Daily Quests and the Weekly Cup, Eric, Dec 8: "it just should take priority"). Known from the first draw, so none opens first.)
-  // (A new account goes straight into its first tutorial, home dark and with no walkthrough (Dec 30, take-in.ts `useStraightIn`), or, with
-  // something in the way of that, as the walkthrough closes. Home's pop-ups wait for it too: docs/areas/tutorial.md. Not over something you've
-  // opened here, nor while you're busy elsewhere (tutorial/open.ts): it waits, and nothing here waits for it.)
-  const straight = useStraightIn(walkthroughAsked, carded);
-  const [touring, setTourUp] = useState(() => !straight.on && walkthroughDue());
-  const may = straight.may(touring);
-  const taking = useTakeIn(TUTORIAL.parts[0], straight.on ? straight.here : !touring && may) && may;
-  const tourUp = !!useTutorialOpen() || straight.on || touring || taking || carded;
+  // (A new account has the tutorials' list as the walkthrough closes (Eric, Jan 1, tutorial/take-in.ts), and home's pop-ups wait for that too:
+  // docs/areas/tutorial.md. Not over something you've opened here, nor while you're busy elsewhere (tutorial/open.ts): it waits, and nothing
+  // here waits for it.)
+  const [touring, setTourUp] = useState(walkthroughDue);
+  const taking = useTakeIn(TUTORIAL.parts[0], !touring);
+  const listed = useTutorialsListed();
+  const tourUp = !!useTutorialOpen() || listed || touring || taking || carded;
   // (Never opening by itself over the queue or another notice: it waits for the next home visit. Review of #575, m3. Nor over the
   // walkthrough: it opens, if still due, once that closes.)
   const quests = useQuests(questsOn === true, queueing, false, tourUp);
@@ -1023,8 +1022,6 @@ export function HomeScreen({
   });
   const inTheWay = queueing || !!raid || friends || party || !!bossMenu || botBox || chatSheet || quests.open || eventsOpen || !!cut.reward;
   useHoldTutorials(carded || inTheWay);
-  // (Straight into the first tutorial: dark over the whole page, the account's own cards alone above it.)
-  const dark = useHomeDark(straight, inTheWay, saveSeen, () => setTourUp(walkthroughDue()));
   // (Home's one pop-up a visit, after a first finished game: first-games.ts, Dec 3. A tap on the Events card always opens it.)
   const due = popDue(events);
   const finished = hasFinishedGame();
@@ -1471,8 +1468,7 @@ export function HomeScreen({
        * friends and Settings in its side menu, your pawn top right, and friends in its live panel.)
        */}
       {/* (Never over a pop-up already up, one you tapped open, nor over an invite: it shows once that closes.) */}
-      {dark && <div class="fd-dark" data-testid="home-dark" aria-hidden="true" />}
-      {!straight.on && <Walkthrough onShop={onShop} onOpenChange={setTourUp} held={quests.open || eventsOpen || inHand} />}
+      <Walkthrough onShop={onShop} onOpenChange={setTourUp} held={quests.open || eventsOpen || inHand} />
       <header class="fd-top">
         {/* (A phone's "Chess first ⓘ" under the wordmark, Eric, Dec 1: in the bar's left column, so the bar keeps its height. A computer's is
             under the side menu's logo.) */}

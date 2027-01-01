@@ -4,7 +4,6 @@ import { LEAVING, NAME_CHANGE_LINES, PASSWORD_CARD_LINES, PLAYER_AGE, RANKED_EMA
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
 import { localSql, named, pageAccountId, pickMode, test } from "./helpers.ts";
 import { plainTag } from "./plain-tag.ts";
-import { noteFrames } from "./tutorial-walk.ts";
 
 /**
  * Making an account and signing in (Eric, Dec 24; docs/decisions/2026-12-24-sign-up.md), on a phone, against the real server: a username
@@ -451,11 +450,11 @@ test.describe("a friend who makes an account from an invite link (Dec 26)", () =
     const join = (p: Page) => p.getByRole("dialog", { name: /^Join lobby/ });
     const tour = (p: Page) => p.getByRole("dialog", { name: "Welcome walkthrough" });
     const card = (p: Page) => p.getByRole("dialog", { name: "Confirm your email" });
-    const tutorial = (p: Page) => p.locator(".tut-root");
+    const tutorials = (p: Page) => p.getByTestId("tutorials");
     const alone = async (p: Page) => {
       await expect(join(p)).toBeVisible({ timeout: 20_000 });
       await p.waitForTimeout(1500);
-      for (const other of [tour(p), card(p), tutorial(p)]) await expect(other).toHaveCount(0);
+      for (const other of [tour(p), card(p), tutorials(p)]) await expect(other).toHaveCount(0);
     };
     await signInOn(page);
     await page.goto(`/lobby/${await lobby()}`);
@@ -468,14 +467,14 @@ test.describe("a friend who makes an account from an invite link (Dec 26)", () =
     await join(page).getByRole("button", { name: "Join lobby" }).click();
     await expect(page.locator(".lobby")).toBeVisible({ timeout: 30_000 });
     await expect(tour(page)).toHaveCount(0);
-    // Out of the lobby, home: the code first, then the walkthrough, then the first tutorial.
+    // Out of the lobby, home: the code first, then the walkthrough, then the tutorials' list.
     await page.getByRole("button", { name: /^(Leave|Exit|Back)/ }).first().click();
     await expect(card(page)).toBeVisible({ timeout: 20_000 });
     await expect(tour(page)).toHaveCount(0);
     await card(page).getByRole("button", { name: "Close" }).click();
     await expect(tour(page)).toBeVisible();
     await tour(page).getByRole("button", { name: "Skip" }).click();
-    await expect(tutorial(page)).toBeVisible({ timeout: 15_000 });
+    await expect(tutorials(page)).toBeVisible({ timeout: 15_000 });
 
     // The same account signed in from the link on another device, and the invite closed: the walkthrough is on home then.
     const other = await (await browser.newContext({ ...test.info().project.use })).newPage();
@@ -491,21 +490,26 @@ test.describe("a friend who makes an account from an invite link (Dec 26)", () =
   });
 });
 
-test.describe("a new account's first moments (Eric, Dec 30)", () => {
+test.describe("a new account's first moments", () => {
   test.use({ tutorialSeen: false, tutorialsTaken: false });
 
   for (const email of [false, true])
-    test(`${email ? "with an email, its card first, over the dark, then" : "from the sign-up"} straight to the light on your pawn: home isn't seen for a frame`, async ({ page }) => {
+    test(`${email ? "with an email, its card first, then" : "from the sign-up,"} the walkthrough, then the tutorials' list (Eric, Jan 1)`, async ({ page }) => {
       await signInOn(page);
-      const frames = await noteFrames(page);
       await page.goto("/");
       const name = `Fay${tag()}`;
       await signUp(page, name, email ? `${name}@example.com` : undefined);
-      if (email) await page.getByRole("dialog", { name: "Confirm your email" }).getByRole("button", { name: "Close" }).click();
-      await expect(page.locator(".tut-opening.beam .tut-you")).toBeVisible({ timeout: 30_000 });
-      await expect(page.locator(".tut-name")).toHaveText(name);
-      expect(await frames()).toContain("dark");
-      expect(await frames()).not.toContain("home");
+      const list = page.getByTestId("tutorials");
+      if (email) {
+        const card = page.getByRole("dialog", { name: "Confirm your email" });
+        await expect(card).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByRole("dialog")).toHaveCount(1);
+        await card.getByRole("button", { name: "Close" }).click();
+      }
+      await expect(page.getByRole("dialog", { name: "Welcome walkthrough" })).toBeVisible({ timeout: 20_000 });
+      await expect(list).toHaveCount(0);
+      await page.locator(".wt-skip").click();
+      await expect(list).toBeVisible({ timeout: 15_000 });
     });
 });
 

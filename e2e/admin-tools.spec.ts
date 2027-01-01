@@ -82,7 +82,8 @@ test("an admin turns on See the game as a player: every admin tool is gone but t
   await expect(ladderLine(page)).toHaveText("The 1 v 1 test ladder is on, so your ranked games are against the test bot.");
   expect((await ladderLine(page).boundingBox())!.height).toBe(room);
   await expect(testing(page).locator("button, input, a, select")).toHaveCount(1);
-  await expect(page.getByRole("heading", { name: "Tutorials" })).toHaveCount(0);
+  // (The tutorials are everyone's since Jan 1.)
+  await expect(page.getByRole("heading", { name: "Tutorials" })).toHaveCount(1);
 
   expect(await adminThings(page)).toEqual({ bosses: 0, grants: 0, tokens: as.tokens - first.length, sizes: 0 });
   // (The server plays along, not only the screens: docs/decisions/2026-12-30-admin-as-player.md.)

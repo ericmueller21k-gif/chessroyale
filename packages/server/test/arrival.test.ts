@@ -78,13 +78,18 @@ describe("GET /api/me answers what it did before its reads were joined (Dec 21)"
     expect(n.trips).toBeLessThanOrEqual(4);
   });
 
-  it("off the test servers no account counts as new to the tutorials until TUTORIAL.newFrom is set", async () => {
-    const waiting = async (env: Record<string, unknown>) => {
+  it("an account made since TUTORIAL.newFrom counts as new to the tutorials; on a test server every account does", async () => {
+    const waiting = async (env: Record<string, unknown>, madeAt?: number) => {
       const { db, call } = await world(env);
-      return JSON.parse((await call("GET", "/api/me", await signedIn(db, "fresh", "Ann", "ann@example.com"))).body).tutorialsWaiting;
+      const who = await signedIn(db, "fresh", "Ann", "ann@example.com");
+      if (madeAt) await db.sql.run("UPDATE users SET created_at = ? WHERE id = 'fresh'", madeAt);
+      return JSON.parse((await call("GET", "/api/me", who)).body).tutorialsWaiting;
     };
     expect(await waiting({ TEST_SWITCHES: "1" })).toEqual(["crowd", "tower"]);
-    if (TUTORIAL.newFrom === null) for (const TEST_SWITCHES of [undefined, "0"]) expect(await waiting({ TEST_SWITCHES })).toBeUndefined();
+    for (const TEST_SWITCHES of [undefined, "0"]) {
+      expect(await waiting({ TEST_SWITCHES }, TUTORIAL.newFrom! - 1)).toBeUndefined();
+      expect(await waiting({ TEST_SWITCHES }, TUTORIAL.newFrom!)).toEqual(["crowd", "tower"]);
+    }
   });
 });
 
@@ -96,7 +101,9 @@ describe("what an arrival asks of D1", () => {
     // Home.
     ["GET", "/api/auth/config", 1, 1],
     ["GET", "/api/status", 1, 1],
-    ["POST", "/api/me?settle=1", 29, 17],
+    // (Two more since Jan 1, in the same trips: the tutorials are on, so the Welcome Chest and the tutorials' crates are read for everyone. A
+    // new account's first ask makes them twice, for its gifts are written in between.)
+    ["POST", "/api/me?settle=1", 33, 19],
     ["GET", "/api/events", 3, 3],
     ["GET", "/api/quests", 9, 3],
     ["GET", "/api/friends", 4, 4],
@@ -134,7 +141,7 @@ describe("what an arrival asks of D1", () => {
     await call("POST", "/api/me?settle=1", who);
     newInstance("full", who);
     await call("POST", "/api/me?settle=1", who);
-    expect([n.statements, n.trips].join("/")).toBe("18/3");
+    expect([n.statements, n.trips].join("/")).toBe("20/3");
   });
   it("the calls home waits on, in trips: the session's read, then one more", async () => {
     const { db, call, n } = await world();

@@ -30,21 +30,6 @@ export async function noteSteps(page: Page): Promise<() => Promise<string[]>> {
   return () => page.evaluate(() => (window as unknown as { tutSteps: string[] }).tutSteps);
 }
 
-/** From the next page load on, what each frame shows: home (any of it, the menu and the panel beside it too), the dark a new account's home starts under, a tutorial, or something else. */
-export async function noteFrames(page: Page): Promise<() => Promise<string[]>> {
-  await page.addInitScript(() => {
-    const seen: string[] = ((window as unknown as { __frames: string[] }).__frames = []);
-    requestAnimationFrame(function look() {
-      const spots = [0.05, 0.3, 0.5, 0.7, 0.95].flatMap((x) => [0.05, 0.3, 0.5, 0.7, 0.95].map((y) => document.elementFromPoint(innerWidth * x, innerHeight * y)));
-      const on = (of: string) => spots.some((e) => e?.closest(of));
-      const now = on(".tut-root, .tut-over") ? "tutorial" : on(".fd-root") && !spots.every((e) => e?.closest(".fd-dark, .fd-sheet-scrim")) ? "home" : on(".fd-dark") ? "dark" : on(".fd-sheet-scrim") ? "card" : "other";
-      if (now !== seen.at(-1)) seen.push(now);
-      requestAnimationFrame(look);
-    });
-  });
-  return () => page.evaluate(() => (window as unknown as { __frames: string[] }).__frames);
-}
-
 /** Taps through to the part's end card, `each` told what shows before every tap. A tap is a real one, where the glow is right then: under something else, it does nothing. */
 export async function walkTutorial(page: Page, each?: (at: TutorialLook) => void): Promise<void> {
   const end = page.getByTestId("tut-end");

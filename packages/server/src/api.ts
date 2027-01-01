@@ -435,7 +435,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   const adminsFor = (me: Pick<User, "email">): AdminCheck => (u) => (u.email === me.email ? playsAsAdmin(env as AdminEnv, me, request) : admins(u));
   // (Ranked's leave rules on the profile, L1: none while PAUSE_LEAVE_PENALTIES is on.)
   // (And 50 v 50's and Squads' ranks and leave rules on your own profile, R2: each only while that mode's rank is recorded.)
-  const leaves = { leaves: !isPaused(env, "leave-penalties"), modes: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) }, newFrom: TUTORIAL.newFrom ?? ((env as AdminEnv).TEST_SWITCHES === "1" ? 0 : null) };
+  const leaves = { leaves: !isPaused(env, "leave-penalties"), modes: { crowd: modeRanksOn(env, "crowd", now), squads: modeRanksOn(env, "squads", now) }, newFrom: (env as AdminEnv).TEST_SWITCHES === "1" ? 0 : TUTORIAL.newFrom };
 
   // GET /api/live: the live line (online, matches running, in queue, the playing-now list, typical waits). Polled by
   // the front door every few seconds and by matches every 30 s, so it also marks you as online.
@@ -1780,7 +1780,7 @@ export async function handleAccountApi(request: Request, env: AccountEnv, fetche
   }
 
   // The tutorials (Dec 23; tutorial.ts). POST /api/tutorial/start {part, user}: a part starts, by the server's clock. POST /api/tutorial/finish {part, user}: it
-  // was played to its end ({finished, waitMs?}). Admins and test servers only until TUTORIAL.live; a guest has none.
+  // was played to its end ({finished, waitMs?}). Everyone signed in, while TUTORIAL.live; a guest has none.
   if ((path === "/api/tutorial/start" || path === "/api/tutorial/finish") && request.method === "POST") {
     if (!isSignedIn(current)) return json({ message: SERVER_LINES.tutorialsSignIn }, 403);
     if (!TUTORIAL.live && !admin && (env as AdminEnv).TEST_SWITCHES !== "1") return json({ message: "Not found" }, 404);

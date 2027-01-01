@@ -4031,15 +4031,15 @@ export const SPEECH = {
 
 /**
  * The tutorials (Eric, Dec 23; docs/areas/tutorial.md; packages/app/src/tutorial/): five parts, one narrator, one light, one skip. While
- * `live` is false only admins see them (`/?tutorial=<part>`), until Eric has played them all.
+ * `live` is false only admins see them (`/?tutorial=<part>`). On since Jan 1, for the people testing the game (Eric).
  */
 export const TUTORIAL = {
-  live: false,
+  live: true,
   /**
-   * Accounts made from this moment on (ms) are taken in by themselves, once: into the first part on home, once the walkthrough closes, and into the
-   * tower's as they first walk into it. Null: none are, except on test servers. Set to the go-live time on the day `live` turns true.
+   * Accounts made from this moment on (ms) are taken in by themselves, once: the list opens on home as the walkthrough closes, and the tower's part as they
+   * first walk into it. Null: none are, except on test servers. Set to the go-live time on the day `live` turns true.
    */
-  newFrom: null as number | null,
+  newFrom: Date.UTC(2027, 0, 1) as number | null,
   /** The parts in their order: 1 to 4 follow on from each other, the last starts the first time an account walks into the Battle Tower. */
   parts: ["crowd", "duel", "boss", "squads", "tower"],
   /** The least time a part takes to play (s): the server never counts one as finished sooner after its start (server tutorial.ts). */
@@ -4065,8 +4065,6 @@ export const TUTORIAL = {
   musicDip: 0.5,
   /** A new account's first tutorial waits this long at most to hear whether a friend's invite is waiting. */
   inviteWaitMs: 3_000,
-  /** A new account's home stays dark this long at most for the first part's code (not counting a card over the dark): then home shows, with the walkthrough. */
-  firstWaitMs: 8_000,
   /** The skip-ahead transition: the dark comes in, holds while the scene is set, and goes (ms each way). */
   skipAheadMs: 420,
   /** The light's glide from one thing to the next (ms). */

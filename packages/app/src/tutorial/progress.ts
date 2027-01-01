@@ -1,6 +1,6 @@
 import { TUTORIAL, type TutorialPartId } from "@chessroyale/core";
 import { account, api, noteTutorials, noteTutorialTaken, refreshProfile } from "../account.ts";
-import { hasTutorials, openTutorial, tutorialAsked, tutorialOpen, tutorialsChanged, tutorialsHeld, type TutorialId } from "./open.ts";
+import { hasTutorials, openTutorial, showTutorials, tutorialAsked, tutorialOpen, tutorialsChanged, tutorialsHeld, type TutorialId } from "./open.ts";
 
 /**
  * Which tutorials you've finished: the account's, on the server (server tutorial.ts). This tells it when a part starts and when it's been played
@@ -80,10 +80,18 @@ export function doorSays(user: string, first: boolean): void {
 export const tutorialDue = (part: TutorialPartId): boolean => !!me() && !tutorialAsked() && hasTutorials() && toCome(part) && !isTaken(part);
 /** The same, and it may open now: nothing holds it (open.ts). */
 export const tutorialWaits = (part: TutorialPartId): boolean => !tutorialsHeld() && tutorialDue(part);
-/** Takes an account into `part`, once ever: from home, after the walkthrough (the first part), or as it walks into the tower (the tower's). */
+/**
+ * Takes an account into `part`, once ever. The first part: on home, as the walkthrough closes, the tutorials' list opens with its first one to
+ * play (Eric, Jan 1). The tower's: as it walks into the tower, the part itself.
+ */
 export function takeIn(part: TutorialPartId): void {
-  if (tutorialWaits(part) && !tutorialOpen() && openTutorial(part)) markTaken(part);
+  if (!tutorialWaits(part) || tutorialOpen()) return;
+  if (part === TUTORIAL.parts[0]) showTutorials(true);
+  else if (!openTutorial(part)) return;
+  markTaken(part);
 }
+/** The list was seen, opened by itself or by a tap: it doesn't open by itself again. */
+export const listSeen = (): void => markTaken(TUTORIAL.parts[0]);
 /** Never opened by itself again: taken in, or begun from the list. (One that isn't still to come needs no note; the tower's always may be, at its door.) */
 function markTaken(part: TutorialPartId): void {
   if ((part !== "tower" && !toCome(part)) || isTaken(part)) return;
