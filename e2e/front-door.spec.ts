@@ -174,6 +174,8 @@ test("the queue: your pawn first and ringed, others pop in, Cancel frees the sea
   await ann.addInitScript(() => ((window as any).__soundLog = []));
   // A queue of its own, so other tests' players don't land in it.
   for (const p of [ann, bo]) await p.goto(`/?debug&pool=queue-${test.info().project.name}`);
+  // (Both at the PLAY button first: the lobby fills 8 s after the first one's tap.)
+  await pickMode(bo);
   await pickMode(ann);
   await ann.getByRole("button", { name: "PLAY", exact: true }).click();
   // The queue screen, not a lobby: the count, the line, the grid.
@@ -181,7 +183,6 @@ test("the queue: your pawn first and ringed, others pop in, Cancel frees the sea
   await expect(ann.locator(".fd-queue-line")).toContainText(/Finding players · \d+ s, then bots fill the rest/);
   await expect(ann.getByText("You're in · seat 1")).toBeVisible();
   await expect(ann.locator(".fd-seat").first()).toHaveClass(/you/);
-  await pickMode(bo);
   await bo.getByRole("button", { name: "PLAY", exact: true }).click();
   await expect(ann.locator(".fd-count-n")).toHaveText("2");
   await expect(ann.locator(".fd-seat:not(.empty)")).toHaveCount(2);
@@ -210,20 +211,32 @@ test("the queue: your pawn first and ringed, others pop in, Cancel frees the sea
   await expect(bo.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   await expect(ann.locator(".fd-count-n")).toHaveText("1");
   const ofAt1 = (await ann.locator(".fd-count-of").boundingBox())!;
-  // Time's up (8 s locally): bots pop into the empty seats, then the match begins.
-  await expect(ann.locator(".fd-count-n")).toHaveText("100", { timeout: 20_000 });
+  // Time's up (8 s locally): bots pop into the empty seats, then the match begins. (The full lobby shows for 1.8 s, less than a busy machine may
+  // take to answer one question about it, so the page notes it as it's drawn: Jan 1.)
+  await ann.evaluate(() => {
+    const look = () => {
+      if (document.querySelector(".fd-count-n")?.textContent !== "100") return;
+      (window as any).__full = { x: document.querySelector(".fd-count-of")!.getBoundingClientRect().x, line: document.querySelector(".fd-queue-line")?.textContent ?? "", bots: [...document.querySelectorAll<HTMLElement>(".fd-seat.bot")].filter((s) => s.style.getPropertyValue("--pop-delay")).length };
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
+    look();
+  });
+  type Full = { x: number; line: string; bots: number } | undefined;
+  const fullNow = () => ann.evaluate(() => (window as any).__full as Full);
+  await expect.poll(fullNow, { timeout: 20_000 }).toBeTruthy();
+  const full = (await fullNow())!;
   // (Nothing shifts, Dec 11: the count keeps the total's digits of room, so "/ 100" stays put from 1 to 100.)
-  const ofAt100 = (await ann.locator(".fd-count-of").boundingBox())!;
-  expect(Math.abs(ofAt100.x - ofAt1.x), "\"/ 100\" stays put as the count grows").toBeLessThanOrEqual(1);
-  await expect(ann.locator(".fd-queue-line")).toContainText("Bots fill the rest");
-  await expect(ann.locator(".fd-seat.bot")).toHaveCount(99);
+  expect(Math.abs(full.x - ofAt1.x), "\"/ 100\" stays put as the count grows").toBeLessThanOrEqual(1);
+  expect(full.line).toContain("Bots fill the rest");
+  expect(full.bots, "every bot's seat has its pop").toBe(99);
   await expect.poll(() => ann.evaluate(() => (window as any).match?.phase.kind), { timeout: 20_000 }).toBe("vote");
-  // Pops: one for each person, and the bots' 99 pops rate-limited to a handful, quieter.
+  // Pops: one for each person at most, and the bots' 99 pops limited and quieter. (At most one each 70 ms of real time, so a busy machine plays
+  // fewer: two on CI, none at a twelfth of the speed. How many a smooth one plays is queue-pops.test.ts's: Jan 1.)
   const log: string[] = await ann.evaluate(() => (window as any).__soundLog);
   const pops = log.filter((l) => l.startsWith("pop:")).length;
   const soft = log.filter((l) => l.startsWith("popSoft:")).length;
   expect(pops).toBeGreaterThanOrEqual(1);
-  expect(soft).toBeGreaterThan(3);
+  expect(pops, "no bot pops as loud as a person").toBeLessThanOrEqual(2);
   expect(soft).toBeLessThan(30);
   expect(log.filter((l) => l.startsWith("popSoft:")).every((l) => l.endsWith(":muted"))).toBe(true);
   await ann.evaluate(() => localStorage.setItem("brc.muted", "0"));
