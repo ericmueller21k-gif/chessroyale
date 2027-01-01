@@ -60,3 +60,28 @@ judges-audit 95, device-recheck 20, judge-replays 14 and account-data 14 pass, t
 +const { sent, build } = JSON.parse(row.own ?? "{}");
 +if (!sent || build !== duelJudgeVersion()) {
 ```
+
+# The fixes, checked (2b5688717)
+
+Verdict: **SHIP** while the game is before launch. One thing to settle before launch: F.
+
+A, B, C and D are fixed. Each was taken out alone in a copy, and its check failed (judges-audit 2, judge-replays 1, judges-audit 3, judge-replays 1).
+
+**F. New in this commit: on a day whose checks are spent, honest players on a page from before a deploy of another build lose their match pay.**
+`packages/server/src/lobby.ts:5649` (`verifyAfter` returns false when no judge of the job is on our build), so the job fails closed (`unaudit`). After
+`uncheckedJobs` (2) such jobs a device judges no more, and once none is left the whole match is unvouched: everyone in it pays as a solo game, unranked.
+Whole honest matches, three seeds each, the engine server refusing every check (`packages/server/test/judges-review-oldpage.test.ts`):
+
+| Devices | Pages | 8e33f47c5 | 2b5688717 |
+|---|---|---|---|
+| 2 or 6 | all older | 120 jobs, nobody marked | 3 to 12 jobs, every judge marked, the match unvouched |
+| 6 | half older | not run | 120 jobs, 2 marked, the match vouched |
+| 2 | half older | not run | 120 jobs, nobody marked |
+
+It needs both at once: a build change (or this first rollout, as today's pages name none) and the day's checks spent. It lasts until those tabs load
+again. It goes against the Dec 4 rule that a spent day never costs honest players their pay. Letting such jobs pass unmarked would fix that, but a
+modified app could then name no build and go unchecked on a spent day. No code is needed if a build change is deployed just after the day's checks
+reset (UTC midnight) and the old tabs load again before they run out.
+
+**The author's other two questions.** The rule for a second build is right, and so is a match already running at the deploy (nobody queued). In a pair
+with one device on our build, comparing the first judge's board is safe: `boardsAgree` needs the same moves and the same numbers on both.

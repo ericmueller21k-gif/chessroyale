@@ -108,14 +108,7 @@ describe("B: a deploy that changes the devices' build, between the answer and ou
       expect(await strikes(sql, a)).toEqual([]);
       expect(await strikes(sql, b)).toEqual([]);
     });
-  it("FINDING: a page open since before the deploy, judging after it: its own build's honest numbers are no strike", async () => {
-    const { sql, a } = await world();
-    DEFAULT_SETTINGS.engineNodes = nodes + 50_000;
-    await queueReplay(sql, await honestCheck("own", [a]), T0);
-    const out = await host(sql, T0, next);
-    console.log("C", JSON.stringify(out));
-    expect(await strikes(sql, a)).toEqual([]);
-  });
+  // (C, a page open since before the deploy, is settled in the lobby since 2b5688717: judges-audit.test.ts, "never compared with our run".)
 });
 
 describe("D: our run late, gone, halfway, twice; old rows", () => {
