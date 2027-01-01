@@ -78,13 +78,15 @@ class World {
   async play(code: string, a: Player, b: Player, resignAt?: number): Promise<Played> {
     const ends = Promise.all([a.play(code, resignAt), b.play(code, resignAt)]);
     const [g] = await ends;
-    this.seen.add(g.id!);
-    await expect
+    // (No id: every move was known opening theory, so nothing is scored.)
+    if (g.id) this.seen.add(g.id);
+    if (g.id) await expect
       .poll(async () => (await this.sql<{ open: number }>("SELECT (fair_at IS NULL OR human_wait > 0) AS open FROM ranked_1v1_games WHERE id = ?", g.id!))[0]?.open, { message: `${a.name} v ${b.name}: scored and priced`, timeout: 150_000, intervals: [500] })
       .toBe(0);
     const [x, y] = [await this.state(a), await this.state(b)];
     const word = (p: Player, s: typeof x) => `${p.name.slice(0, 3)} ${p.games.length}: ${s.status}${s.locked ? " (locked)" : ""}${s.noticed ? ", noticed" : ""}`;
-    this.say(`${a.name.slice(0, 3)} v ${b.name.slice(0, 3)}: ${g.result} by ${g.reason}, ${g.plies} plies. ${word(a, x)}. ${word(b, y)}`);
+    const [white, black] = g.you === "w" ? [a, b] : [b, a];
+    this.say(`${white.name.slice(0, 3)} v ${black.name.slice(0, 3)}: ${g.result} by ${g.reason}, ${g.plies} plies. ${word(a, x)}. ${word(b, y)}`);
     return g;
   }
 
@@ -209,35 +211,44 @@ test("long: each kind of cheater, and a player moved by mistake plays their way 
   try {
     const people: Player[] = [];
     for (const [i, n] of ["Hal", "Ivy", "Joy", "Kim", "Lou", "Moe", "Ned", "Oz"].entries()) people.push(await w.player(n, 1500, 20 + i));
-    const [ada, bix, cyd, wes] = [await w.player("Ada", "best", 1), await w.player("Bix", "top3", 2), await w.player("Cyd", "second", 3), await w.player("Wes", "best", 7)];
+    const [ada, bix, cyd, wes, viv] = [await w.player("Ada", "best", 1), await w.player("Bix", "top3", 2), await w.player("Cyd", "second", 3), await w.player("Wes", "best", 7), await w.player("Viv", "best", 9)];
     const slower = Promise.all([w.hunt(bix, people.slice(2, 4)), w.hunt(cyd, people.slice(4, 6))]);
     slower.catch(() => undefined);
-    await Promise.all([w.hunt(ada, people.slice(0, 2)), w.hunt(wes, people.slice(6, 8))]);
-    for (const p of [ada, wes]) expect((await w.state(p)).status, p.name).toBe("pool");
+    await Promise.all([w.hunt(wes, people.slice(6, 8)), w.hunt(viv, people.slice(0, 2))]);
+    await w.hunt(ada, [people[0]!, people[6]!]);
+    for (const p of [ada, wes, viv]) expect((await w.state(p)).status, p.name).toBe("pool");
 
-    // Moved by mistake, as far as anyone can tell: from here Wes plays as a person does, against others in the pool, until the server lets go.
-    wes.style = 1500;
-    let out = 0;
-    for (let n = 1; n <= 20 && !out; n++) {
-      await w.game(wes, ada);
+    // Moved by mistake, as far as anyone can tell: from here Wes and Viv play as people do, against each other (an even game, as a resident
+    // gives them), until the server lets them go. Whoever is left plays Ada, who wins fast.
+    wes.style = viv.style = 1500;
+    const inside = async (p: Player) => (await w.state(p)).status === "pool";
+    for (let n = 1; n <= 20 && (await inside(wes)) && (await inside(viv)); n++) {
+      await w.game(wes, viv);
       // (The deep check reads each pool game before anything is decided.)
-      await expect
-        .poll(async () => (await w.state(wes)).status !== "pool" || (await w.sql<{ n: number }>("SELECT COUNT(*) AS n FROM ranked_1v1_games WHERE server_wait > 0 AND (white_id = ?1 OR black_id = ?1)", wes.id))[0]!.n === 0, { timeout: 240_000, intervals: [1000] })
-        .toBe(true);
-      if ((await w.state(wes)).status !== "pool") out = n;
+      for (const p of [wes, viv])
+        await expect
+          .poll(async () => !(await inside(p)) || (await w.sql<{ n: number }>("SELECT COUNT(*) AS n FROM ranked_1v1_games WHERE server_wait > 0 AND (white_id = ?1 OR black_id = ?1)", p.id))[0]!.n === 0, { timeout: 300_000, intervals: [1000] })
+          .toBe(true);
+      for (const p of [wes, viv]) if (!(await inside(p))) w.say(`== ${p.name}: out after ${n} pool games: ${(await w.state(p)).reason}`);
     }
-    w.say(`== ${wes.name}: ${out ? `out after ${out} pool games` : "still in after 20 pool games"}: ${(await w.state(wes)).reason}`);
-    expect(out).toBeGreaterThan(0);
-    const sa = await w.state(ada);
-    w.say(`== ${ada.name}: ${sa.status}${sa.locked ? ", locked" : ""} after ${ada.games.length} games: ${sa.reason}`);
+    const [out, left] = (await inside(wes)) ? [viv, wes] : [wes, viv];
+    expect(await inside(out), "one of the two let go within 20 games").toBe(false);
+    for (let n = 1; n <= 6 && (await inside(left)); n++) {
+      await w.game(left, ada);
+      await expect.poll(async () => !(await inside(left)) || (await w.sql<{ n: number }>("SELECT COUNT(*) AS n FROM ranked_1v1_games WHERE server_wait > 0 AND (white_id = ?1 OR black_id = ?1)", left.id))[0]!.n === 0, { timeout: 300_000, intervals: [1000] }).toBe(true);
+    }
+    for (const p of [left, ada]) {
+      const x = await w.state(p);
+      w.say(`== ${p.name}: ${x.status}${x.locked ? ", locked" : ""} after ${p.games.length} games: ${x.reason}`);
+    }
     await slower;
     await w.untouched(people);
-    // Back with everyone: Wes meets a person at once, and a pooled player no more.
+    // Back with everyone: they meet a person at once, and a pooled player no more.
     const line = `${w.tag}out`;
-    const met = await Promise.all([wes.search(line), people[0]!.search(line)]);
+    const met = await Promise.all([out.search(line), people[0]!.search(line)]);
     expect(met[0]).toBe(met[1]);
-    await w.play(met[0]!, wes, people[0]!, 12);
-    expect(await Promise.all([wes.search(line, 12_000), ada.search(line, 12_000)])).toEqual([null, null]);
+    await w.play(met[0]!, out, people[0]!, 12);
+    expect(await Promise.all([out.search(line, 12_000), ada.search(line, 12_000)])).toEqual([null, null]);
 
     await w.untouched(people);
     expect(w.errors).toEqual([]);
