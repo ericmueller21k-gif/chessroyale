@@ -2,6 +2,13 @@
 
 Newest first. Counts only: never a name, a game link or which random number belongs to whom. Code: `packages/sim/scripts/anticheat-people/` (`find.ts` finds, `plan.ts` chooses, `score.ts` judges).
 
+## Jan 1, 01:42Z: the real cost, and the 50 v 50 test's people
+- **Cost on GitHub, from part 1's first runner (368 sides, 39 minutes):** 21.3 s a side per process, about 5.3 runner-seconds a side, plus about 5 minutes a runner to start and download.
+- **Runner-hours left at that speed:** choose about 32, the rest of learn about 43, the 50 v 50 test's people about 12 (an estimate: other settings), first exam about 54, last exam (about 2,450 people) about 112. About 250 in all, or 32 hours on 8 runners without the waiting. The 60 and 90 game parts are extra.
+- **Sides that fail on reading the moves:** 5 of 550 so far, about 1% (1 in 182 in the first trial).
+- **The 50 v 50 test has 247 people, not 250:** 3 matched used lists that came in after the draw. None of the checker's 48 June people is among them.
+- **How that test was frozen:** its pass marks are public, in 8f88ce9c2 on `claude/anticheat-crowd`. One part was frozen by a file fingerprint and not by a public commit (sha256 55cb69617658286d460671e4dfa025f9c217a268fa698ff2cd48a59b042d8b87), because it holds numbers that shouldn't be public. It adds one more reading with the same mark (at most 2 people). Its people are scored only once the director holds that file and has matched it, and the checker's June fit is in as a commit.
+
 ## Jan 1, 01:07Z: part 1 is on GitHub's runners
 - **Drawn:** 113,182 players kept from the month, 46,388 of them with 30 or more games. 5,982 drawn and looked up on Lichess on Jan 1; the marked, closed and missing ones are out of the honest sets.
 - **Honest people by set:** learn about 1,018, choose about 921, exam up to 3,646 (a few fewer as used players are taken out).
