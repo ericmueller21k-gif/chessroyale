@@ -145,21 +145,18 @@ describe("a cheating report asks for a deeper look; only the games decide (Dec 3
     }
   });
 
-  it("the schedule asks again only for a report made during its match: one refused after it, for a player in review, buys nothing once they're cleared", async () => {
+  it("a report made over a match with no code in it (Squads'), and one made during a 1 v 1 game: their places come once the results are in too", async () => {
     const { sql, ann } = await world();
-    const p = await player(sql, "Pat");
-    for (const u of [ann, p]) await recordResult(sql, u.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "QWERT", ranked: true }, T - 1000);
-    await setCase(sql, p.id, "review", "admin:e", "a closer look", T - 500);
-    await reportPlayer(sql, ann, p.id, "Cheating", "QWERT", T);
-    await setCase(sql, p.id, "cleared", "admin:e", "a strong honest player", T + 1);
-    await placeWaiting(sql, T + 2);
-    expect(await places(sql, p.id)).toBe(0);
-    // (A 1 v 1 game reported while it's played: the game's own row is its result.)
-    const q = await player(sql, "Quin");
-    await reportPlayer(sql, ann, q.id, "Cheating", "DUELS", T);
-    await sql.run("INSERT INTO ranked_1v1_games (id, white_id, black_id, control, result, reason, moves, times, started_at, ended_at, nonce) VALUES ('DUELS:1', ?, ?, '3+0', '1-0', 'resign', '', '', 1, ?, 'n')", q.id, ann.id, T + 5);
-    await placeWaiting(sql, T + 6);
-    expect(await places(sql, q.id)).toBe(1);
+    const [p, q] = [await player(sql, "Pat"), await player(sql, "Quin")];
+    for (const u of [p, q]) await reportPlayer(sql, ann, u.id, "Cheating", u === p ? null : "DUELS", T);
+    await placeWaiting(sql, T + 1);
+    expect([await places(sql, p.id), await places(sql, q.id)]).toEqual([0, 0]);
+    await recordFairPlay(sql, p.id, { lobby: "SQUAD", mode: "squads", moves: picks(12, false) }, T + 1000);
+    for (const u of [ann, p]) await recordResult(sql, u.id, { mode: "squads", online: true, placement: 1, players: 8, lobby: "SQUAD", ranked: true }, T + 1000);
+    await sharedGame(sql, ann.id, q.id);
+    await placeWaiting(sql, T + 2000);
+    expect([await places(sql, p.id), await places(sql, q.id)]).toEqual([1, 1]);
+    expect(await queued(sql, p.id)).toEqual([1]);
   });
 
   it("the places wait behind watch's matches, however new", async () => {
