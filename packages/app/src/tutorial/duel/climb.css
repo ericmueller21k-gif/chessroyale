@@ -164,7 +164,8 @@
   box-shadow: 0 0 14px 5px rgba(245, 197, 66, 0.55);
   opacity: 0;
 }
-.tcl.deep .tcl-scan {
+/* (Over once the light lands, so coming back to a finished climb never plays it again.) */
+.tcl.deep:not(.acted) .tcl-scan {
   animation: tcl-scan calc((var(--i) + 1) * 80ms) linear;
 }
 @keyframes tcl-scan {
