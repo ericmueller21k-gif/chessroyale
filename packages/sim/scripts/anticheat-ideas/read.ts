@@ -22,6 +22,8 @@
  *
  *   ANTICHEAT_MONTH=2026-08 [FRESH=1] [CHECKS=1] npx tsx packages/sim/scripts/anticheat-ideas/read.ts [maxGames=24]
  */
+import { peaks, type Peak, type R } from "./adding.ts";
+import { loadScores, openingOf } from "./openings.ts";
 import { gameRatios, whichMove, whichStored } from "./reading.ts";
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
@@ -154,6 +156,7 @@ interface Model {
   within: (p: Pos, m: DuelMove) => number;
 }
 const fitRaw = (from: Player[]): Raw => {
+  if (process.env.CHECKS) console.log(`fit on ${from.length} players, ${from.flatMap((p) => p.games).length} games, ${from.flatMap((p) => p.games.flat()).filter((p) => p.j.other?.length).length} moves; half ${[...new Set(from.map((p) => p.half))]}`);
   const all = from.flatMap((p) => p.games.flat()).filter((p) => p.j.other?.length);
   const of = (time: boolean) => {
     const X = all.map((p) => features(p, p.real, time));
@@ -375,42 +378,6 @@ function engineChances(m: DuelMove, person: number): [number, number, number] {
 
 // ---------------- Adding up ----------------
 
-type R = { r: number; crit: boolean };
-const two = (g: R[]) => mixtureFit(g.filter((x) => x.crit).map((x) => x.r)).evidence + mixtureFit(g.filter((x) => !x.crit).map((x) => x.r)).evidence;
-/** Some games with help on a share of the moves, the others with none. */
-function onOff(games: R[][]): number {
-  let best = 0;
-  for (const p of [0.25, 0.5, 0.75, 1]) {
-    const l = games.map((g) => g.reduce((t, x) => t + Math.log(1 - p + p * x.r), 0));
-    for (const q of [0.1, 0.2, 0.35, 0.5, 0.75, 1]) best = Math.max(best, l.reduce((t, x) => t + Math.log(1 - q + q * Math.exp(Math.min(x, 50))), 0));
-  }
-  return best;
-}
-/** The strongest evidence a career ever shows: one game, two in a row, a run of the newest games (as duelLevel reads them). */
-interface Peak {
-  one: number[];
-  run: number[];
-}
-function peaks(games: R[][], add: "run" | "games"): Peak {
-  const one: number[] = [];
-  const run: number[] = [];
-  for (let k = 0; k < games.length; k++) {
-    const g = games[k]!;
-    const a = g.length >= D.fast.minCounted ? two(g) : 0;
-    const prev = k ? games[k - 1]! : [];
-    const pair = k && g.length + prev.length >= D.fast.minCounted ? two([...prev, ...g]) * (D.fast.one / D.fast.two) : 0;
-    one.push(Math.max(a, pair));
-    let best = 0;
-    const solid = games.slice(Math.max(0, k - D.windowGames + 1), k + 1).filter((x) => x.length >= D.minCounted).length;
-    if (solid >= D.minGames)
-      for (let n = Math.min(D.minRun, k + 1); n <= Math.min(D.slow.games, k + 1); n++) {
-        const part = games.slice(k + 1 - n, k + 1);
-        best = Math.max(best, (add === "run" ? two(part.flat()) : onOff(part)) - Math.max(0, n - D.windowGames) * D.slow.step);
-      }
-    run.push(best);
-  }
-  return { one, run };
-}
 /** The game's own check for an engine's 2nd or 3rd choice, over the newest ten games: every row has it, as the game does. */
 function second(games: DuelMove[][], level: (g: number) => number): number[] {
   const rs = games.map((g, i) => g.map((m) => duelSecondRatio(m, level(i))).filter((x): x is number => x !== null));
@@ -499,10 +466,12 @@ if (process.env.MOVES_OUT) {
   // (share.ts's input: each counted move as numbers, the player's own and the same position with the second engine's best; no name, no move.)
   const side = (m: DuelMove, M1: Model, p: Pos) => [duelOutcome(m), +M1.within(p, m).toFixed(4), +today(p, m).ratio.toFixed(4)];
   // (Somebody with a position the second engine never saw counts as an honest person only: `honest`, no engine moves planted.)
+  // (OPEN=1: each game's first five moves too, openings.ts.)
+  if (process.env.OPEN) loadScores();
   const out = people.map((pl) => {
     const all = pl.games.flat().every((p) => p.j.other?.length);
     const Mx = M[pl.half];
-    return { half: pl.half, set: pl.set, ...(all ? {} : { honest: true }), ...(PEOPLE ? { tags: tagsOf.get(pl.key) } : {}), level: pl.games.flat()[0]!.s.level, games: pl.games.map((g) => g.map((p) => {
+    return { half: pl.half, set: pl.set, ...(all ? {} : { honest: true }), ...(PEOPLE ? { tags: tagsOf.get(pl.key) } : {}), level: pl.games.flat()[0]!.s.level, ...(process.env.OPEN ? { opens: pl.games.map((g) => (g[0] ? openingOf(g[0].s) : null)) } : {}), games: pl.games.map((g) => g.map((p) => {
       const x = features(p, p.real, false);
       const f = [1, (p.real.gap ?? 0) >= D.hardGap ? 1 : 0, p.real.near >= 2 ? 1 : 0];
       const lin = (w: readonly number[]) => w.reduce((t, c, i) => t + c * f[i]!, 0);
