@@ -4,7 +4,7 @@
 1. `refit+move`: the gain is real but about half of what the page said. Quote the "engine unknown" row below.
 2. The guard at 4: its "4 prepared" row isn't unseen, and 31% of its planted games use our own judge's best move.
 3. Recaptures' seconds: no honest person flagged on 92 new people of another month. Its catch rests on a guess of 4 s by hand.
-4. Running on this box: 48 new people from June 2026, with Stockfish 16's and Fruit's moves planted. They test 1, 2 and the crowd's late-game gap.
+4. Running on this box: 48 new people from June 2026, with two other engines' moves planted (one modern, one old; which ones goes to the director by message). They test 1, 2 and the crowd's late-game gap.
 5. Asked, waiting for totals: the crowd lane (four questions), hard finds (five), the 1 v 1 lane (the guard's catch without our judge's moves).
 
 ## Claims
