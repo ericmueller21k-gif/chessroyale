@@ -2,7 +2,8 @@
  * The quick moves as a Reading (the shape in notes/briefs/anticheat-surge.md and the full file's `Reader`): whether the moves somebody makes
  * within 3 seconds fit a much weaker player better than one of their own level. Pure. Every field but `low` is a stored 1 v 1 move's
  * (DuelMove). `low`, Maia's chance of the played move at a level 800 under theirs, has to be asked for, for these moves only.
- * Not checked: the live level is read generously (2320 for a 2200), which leans honest people's readings a little toward the weaker player.
+ * The live level is read generously (2320 for a 2200). That leans honest people a little toward the weaker player: of 60 real 2200s read so,
+ * still none reached 20 to 1 (TAG=live LOW=1520 HIGH=2320 in picks.ts).
  *
  * Run directly, it tries itself on picks.ts's real people (`people <level> <n> quick`): how often do honest 2200s reach each odds?
  *
