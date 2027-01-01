@@ -56,13 +56,14 @@ const SITS: Kind[] = [
     const some = byLoss(s).slice(3, 10).filter((x) => x.loss <= 10);
     return some[Math.floor(rnd() * some.length)]?.move ?? s.engine[0]!;
   }),
-  // (The last two play as a real 2200 does, move by move: shown, never counted.) The move whose loss is nearest to one the real player, rated there, gave away somewhere in the same game.
+  // The move whose loss is nearest to one the real player, rated there, gave away somewhere in the same game.
   sits("a real 2200's loss", (rnd) => (s) => {
     const real = s.line.plies.flatMap((j) => (j.m ? [j.m.loss] : []));
     const want = real[Math.floor(rnd() * real.length)] ?? 0;
     return byLoss(s).reduce((a, b) => (Math.abs(b.loss - want) < Math.abs(a.loss - want) ? b : a)).move;
-  }, true),
-  // A human-like engine's own draw at their level, among the moves that were scored.
+  }),
+  // A human-like engine's own draw at their level, among the moves that were scored: it plays as the real player does, so it's shown and
+  // never counted.
   sits("a human-like engine", (rnd) => (s) => {
     const row = s.maia.filter(([m]) => s.scored.some((x) => x.move === m));
     let x = rnd() * row.reduce((t, [, p]) => t + p, 0);

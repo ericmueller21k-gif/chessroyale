@@ -191,8 +191,8 @@ describe("the exam's marks", () => {
     expect(calibrated(all, 30, 0.05, 0.85, 0.95).true).toBeCloseTo(0.826, 2);
   });
 
-  it("shows every kind with the people behind it, and counts the kinds that play as people do neither way", () => {
-    expect(KINDS.filter((k) => k.light).map((k) => k.name)).toEqual(["10% of moves", "sits at 2200, a real 2200's loss", "sits at 2200, a human-like engine"]);
+  it("shows every kind with the people behind it, and counts the kinds marked light neither way", () => {
+    expect(KINDS.filter((k) => k.light).map((k) => k.name)).toEqual(["10% of moves", "sits at 2200, a human-like engine"]);
     const honestOnes = Array.from({ length: 2000 }, (_, i) => sitter(i, null, false, false));
     const caughtOnes = Array.from({ length: 100 }, (_, i) => sitter(5000 + i, "a", false, true));
     const like = Array.from({ length: 50 }, (_, i) => sitter(7000 + (i % 25), "like people", false, false));
