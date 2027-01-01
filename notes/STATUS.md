@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 15:10Z. The way out, first real numbers** (claude/way-out 75459ea92, `two-games-release.ts`): best rule so far **b4**: the pool games say "a person" 7 to 1 on both readings (won positions and exact moves too), 4 games, 15 counted moves, no game looking like an engine's. Honest out within 5/10/20: 8/66/94% today, 45/90/99%; read 1.5 times too low: 6/34/65, 12/43/69. Cheaters as today (always best 0, top 3 1% by 20, only 2nd or 3rd 9%); the part-time ones sooner (best move on 3 in 10: 44 to 52% by 20; 3 clean games then 1: 24 to 27%). The plain sum is out (frees 80% of those who play clean first). A second run is coming; then a pass mark written first and one run on unseen people.
+- Proof helper done (session_01JuCWRuU8tbdwAr9hVjSthq); its tests-only PR for claude/pool-deep-read e6cc4691b is open.
+
 - **Jan 1, 15:06Z. The missing deep read wasn't a fault:** none of his 45 scored moves in that game count for a release, so there was nothing to read; the server ends that wait at the program's next ask (new unit test on claude/pool-deep-read, tests only, a light PR to come). He stayed in on his evidence (-0.49 after 17 games, 2 needed). Way-out list: under a steady backlog an older pool game's deep read could hold a release up (newest first). Nothing else holds the stamp but main's whole run (53151946747) and the host on 7d40bb853.
 
 - **Jan 1, 14:58Z. The residents run ended red:** a player moved by mistake was still in after 21 pool games (the first run: out after 7). notes/anticheat/way-out-case-1.md, given to the way-out helper. **To settle before the stamp if possible:** his game 4 had no deep read 76 minutes on; if a release waits for such a game for ever, that's a fault in version 1 (asked the proof helper: by the code, then a unit test).
