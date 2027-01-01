@@ -45,10 +45,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     each game's first `after` (4) alone, at stricter odds (`later` 3.5, 33 to 1). Every counted move adds up, so a short game counts for what it
     has; a game the deep check gave up on counts on the devices' numbers, and the player is read again as it gives up. The newest `release.read` (60) pool games since the pooling are read, however
     old (the delta review's D1). Or the newest `release.long.games` (10) deep-checked games of `long.minCounted` (12) counted moves or more, below
-    watch together, whatever the sums say (the rule before Jan 2027; here a game the deep check gave up on is passed over). Nothing is decided while a game waits for prices or the deep check.
+    watch together, whatever the sums say (the rule before Jan 2027; here a game the deep check gave up on is passed over). Nothing is decided while a game waits for prices or the deep check,
+    or has ended and isn't settled (at most `release.settleHours`, 48: the schedule settles it by 24 h and reads the player again).
     `release.odds` (**off** until its one test on unread people passes: `anticheat-real/WAY-OUT-PASS.md`): or the two-game rule's reading of
     them (`poolOdds`: won positions too), 4 games, 15 counted moves, 7 to 1, no game leaning to an engine or
-    with a number missing (`unread`); in practice 5 games at the least.
+    with a number missing (`unread`); in practice 5 games at the least. Known limit: five short
+    games thrown with a plain mistake each pass it too; nobody is told they're pooled, and a second pooling goes to a person.
     Their crowd matches since the last decision before the pooling that still wait for it then count once they're read; those already read don't count again (`poolLeft`, `weighed`).
   - **Still pooled after `release.personAfterGames` (20) read games**, neither locked nor released: a person decides. One log line a stay
     (`notePooled`) puts them in the "nobody sits pooled forever" list below; nothing changes for the player.

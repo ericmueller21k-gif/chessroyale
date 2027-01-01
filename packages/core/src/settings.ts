@@ -8035,9 +8035,11 @@ export const FAIRPLAY = {
      * test on unread people passes: packages/sim/scripts/anticheat-real/WAY-OUT-PASS.md): or the two-game rule's own reading of them
      * (duel.odds: won positions too, the very move played, both fits, the worse one counting): over `games` or more games it reads with
      * `counted` or more counted moves in all, a person is `evidence` likelier than each of those engine users but the 2nd or 3rd choice's
-     * (the second fit is theirs), no game is past `most`, and the games are below watch together.
+     * (the second fit is theirs), no game is past `most` or has a number missing, and the games are below watch together. `settleHours`: a
+     * pool game that has ended but isn't settled holds every release this long at most. It settles by `duel.programWaitHours` with what
+     * came, and the player is read again then; only one that fails to settle every time is passed over here.
      */
-    release: { games: 4, moves: 30, evidence: 2, after: 4, later: 3.5, engine: { share: 0.3, some: 1 / 3 }, personAfterGames: 20, read: 60, long: { games: 10, minCounted: 12 }, odds: { on: false as boolean, games: 4, counted: 15, evidence: 2, most: -1 } },
+    release: { games: 4, moves: 30, evidence: 2, after: 4, later: 3.5, engine: { share: 0.3, some: 1 / 3 }, personAfterGames: 20, read: 60, settleHours: 48, long: { games: 10, minCounted: 12 }, odds: { on: false as boolean, games: 4, counted: 15, evidence: 2, most: -1 } },
     /** A pooling within this many days of a release (anyone's) goes to a person instead of releasing automatically. */
     againDays: 90,
     /**

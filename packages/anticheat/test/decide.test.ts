@@ -300,6 +300,9 @@ describe("the release by the two-game rule's reading (release.odds: off until it
       expect(poolOdds([...games, x]).unread).toBe(1);
       expect(at([...games, x]).why).not.toMatch(/games-in-a-row/);
     }
+    // (Today's rule still lets them out beside a game that never gets its number, so it holds nobody for good.)
+    const never = gone((m) => ({ ...m, human: undefined, humanPlayed: undefined }));
+    expect(at([...clean(ENOUGH), { ...never, deep: undefined }]).action).toBe("release");
     // (A lost position and a forced move are never read, so nothing is missing there.)
     expect(poolOdds([...games, { ...full, moves: [...full.moves, { ...won[0]!, bestExp: 0.02 }, { ...won[1]!, legal: 1 }] }]).unread).toBe(0);
   });
