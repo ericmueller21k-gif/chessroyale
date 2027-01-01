@@ -666,7 +666,7 @@ test("signing out with your 50 v 50 party up, searching or not, leaves it first:
     expect(said.filter((m) => m === '{"t":"leave"}'), "the party is told, once, and so is the lobby").toHaveLength(searching ? 2 : 1);
     // (Past the lobby's fill: its match begins without this page.)
     if (searching) await page.waitForTimeout(30_000);
-    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
     if (searching) break;
     // (Signed in with no page up: a guest page's answer still on its way would put its guest's cookie over the account's.)
     await page.goto("about:blank");
@@ -699,8 +699,8 @@ test("signing out while your Squads party's lobby waits leaves the lobby too: it
   expect(said.filter((m) => m === '{"t":"leave"}'), "the lobby is told, once").toHaveLength(1);
   // (Past the lobby's fill, 8 s here.)
   await page.waitForTimeout(15_000);
-  await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe("/settings");
+  await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/");
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /^brc\.(squads\.|party\.)/.test(k)))).toEqual([]);
   await page.context().close();
 });
