@@ -1,5 +1,7 @@
 # The join: where the pieces met, and what was kept
 
+Reviewed at add33f1ee: ship (`reports/review-anticheat-join.md` on `review/anticheat-join`). Its three findings and the sentence below are fixed in the follow-up.
+
 Branch `claude/anticheat-full-file`, one merge commit a piece, in this order:
 
 | Commit | Brings in |
@@ -9,6 +11,7 @@ Branch `claude/anticheat-full-file`, one merge commit a piece, in this order:
 | f7571d2f8 | 50 v 50's room record, abaa8a831 |
 | afe730251 | 1 v 1's guard, lock and way out, e54010041 (not the two unreviewed sim commits after it) |
 | add33f1ee | main 636c8a001 (#2008, #2011, #2012), no clash |
+| 7d6b959e0 | the room record's note cut to 248 words, docs only (two commits) |
 
 To see only what was written by hand in a merge: `git show --remerge-diff <commit>`.
 

@@ -24,7 +24,7 @@ HunChess AntiCheat: four reviewed pieces in one. Each was reviewed on its own ("
 
 New test files: `full-file`, `plain-answers`, `quick-moves`, `room-record`, `fairplay-file`, `room-watch`. No check guarding a rule in `docs/rules/eric.md` changed.
 
-**Tests:** TESTS_LINE Not run: any e2e, and the program on the real host.
+**Tests:** typecheck and the whole unit suite (13,771 passed, 6 skipped) on add33f1ee; only the room record's note changed after it. An independent review of the joining says ship; its three findings are older than the join and go in the next PR. Not run: any e2e, and the program on the real host.
 
 **Lane:** full (`full-e2e`). Decisions, all 2027-01-01: full-file, plain-answers, quick-move-prices, room-record, duel-pool-rules.
 
