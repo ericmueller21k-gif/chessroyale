@@ -1,9 +1,9 @@
 /**
  * Eric's two-step rule (Jan 1), measured. The trigger: in one game, some RUN of a player's own moves in a row after the opening with 80 or
  * 90% of them our judge's first choice, or among its top 3. Once it fires, every later move counts, in won and lost positions too, for
- * the rest of that game and all of the next. Pooled: the share of engine moves among those later moves is over the bar (or the trigger
- * fires again in the next game). Before it fires, moves count as they do today (`today`), with only moves and recaptures (`easy`), or
- * with won positions too (`won`). Honest people as they played, every pair of games in a row; each engine on every move, games 1 and 2.
+ * the rest of that game and all of the next. Pooled: the share of engine moves among the trigger's own run and every later move is over
+ * the bar (or the trigger fires again in the next game). Before it fires, won positions count too (`won`, the rule); beside it, moves as
+ * today (`today`) and with only moves and recaptures (`easy`). The bar is the lowest that pools no honest pair of MIN_LATER moves or more. Honest people as they played, every pair of games in a row; each engine on every move, games 1 and 2.
  *
  *   ANTICHEAT_MONTH=2026-09 IDEAS_SET=run npx tsx packages/sim/scripts/anticheat-engines/trigger.ts
  */
@@ -67,17 +67,17 @@ function movesOf(s: Side, who: string | null): M[] {
 }
 const BEFORE: Record<string, Set<Why>> = { today: new Set<Why>(["counted"]), easy: new Set<Why>(["counted", "only", "recapture"]), won: new Set<Why>(["counted", "only", "recapture", "won"]) };
 const NEED: [run: number, of: number, label: string][] = [8, 10, 12].flatMap((n) => [0.8, 0.9].map((q): [number, number, string] => [n, Math.ceil(n * q - 1e-9), `${Math.ceil(n * q - 1e-9)} of ${n}`]));
-/** The index after the move that fires it, or null. */
-function fires(g: M[], before: Set<Why>, run: number, of: number, top: number): number | null {
+/** The first run that fires it, by the game's moves: where it begins, and the move after it; or null. */
+function fires(g: M[], before: Set<Why>, run: number, of: number, top: number): [from: number, after: number] | null {
   const at = g.flatMap((m, i) => (before.has(m.why) ? [i] : []));
-  for (let k = run; k <= at.length; k++) if (at.slice(k - run, k).filter((i) => g[i]!.rank < top).length >= of) return at[k - 1]! + 1;
+  for (let k = run; k <= at.length; k++) if (at.slice(k - run, k).filter((i) => g[i]!.rank < top).length >= of) return [at[k - run]!, at[k - 1]! + 1];
   return null;
 }
 const people = new Map<string, (Side & { set: string })[]>();
 for (const s of sides.sort((a, b) => a.n - b.n)) if (s.n === (people.get(s.key)?.length ?? 0)) people.set(s.key, [...(people.get(s.key) ?? []), s]);
 const ALL = [...people].filter(([, v]) => v.length >= 2 && v.length);
 const pc = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(a / b < 0.1 ? 1 : 0)}%` : "-");
-const MIN_LATER = Number(process.env.MIN_LATER ?? 10);
+const MIN_LATER = Number(process.env.MIN_LATER ?? 20);
 const cache = new Map<string, M[]>();
 const get = (s: Side, who: string | null) => {
   const k = `${idOf(s)}|${who}`;
@@ -99,12 +99,33 @@ for (const [name, before] of Object.entries(BEFORE)) {
       const h = every.filter((x) => hit(x.s, null));
       console.log(`| ${top === 1 ? "first choice" : "top 3"} | ${label} | ${WHO.map((w) => { const v = w === WHO[0] || ready(first[0]![1][0]!) ? first : []; return pc(v.filter(([, g]) => hit(g[0]!, w)).length, v.length); }).join(" | ")} | ${pc(first.filter(([, g]) => hit(g[0]!, null)).length, first.length)} | ${pc(h.length, every.length)} | ${new Set(h.map((x) => x.key)).size} |`);
     }
+  // What the second step costs: the games it reads in full for honest people (the one it fires in and the next), and their moves today's
+  // reading doesn't judge (won and lost ones after the trigger).
+  console.log(`\nServer looks for honest people, per 1,000 games:\n\n| Engine move | Run | Triggers | Games read in full | Extra positions |\n|---|---|---|---|---|`);
+  for (const top of [1, 3])
+    for (const [run, of, label] of NEED) {
+      let [n, fired, read, moves] = [0, 0, 0, 0];
+      for (const [, v] of ALL) {
+        const ok = v.filter((s) => full(s));
+        let open = false;
+        for (const s of ok) {
+          const g = get(s, null);
+          const f = fires(g, before, run, of, top);
+          n++;
+          if (f) fired++;
+          if (f || open) read++;
+          moves += (open ? g : f ? g.slice(f[1]) : []).filter((m) => m.why !== "counted").length;
+          open = !!f;
+        }
+      }
+      if (n) console.log(`| ${top === 1 ? "first choice" : "top 3"} | ${label} | ${Math.round((1000 * fired) / n)} | ${Math.round((1000 * read) / n)} | ${Math.round((1000 * moves) / n)} |`);
+    }
   const pairsOf = (v: (Side & { set: string })[]) => v.slice(1).flatMap((b, i) => (full(v[i]!) && full(b) ? [[v[i]!, b] as const] : []));
   const one = ALL.filter(([, v]) => pairsOf(v.slice(0, 2)).length);
   const honest = ALL.flatMap(([key, v]) => pairsOf(v).map(([a, b]) => ({ key, a, b })));
   if (!one.length) continue;
-  console.log(`\nPooled after game 2: ${one.length} people with each engine, ${honest.length} honest pairs of games in a row (${new Set(honest.map((x) => x.key)).size} people). The later moves need ${MIN_LATER}.\n`);
-  console.log(`| Engine move | Run | Honest pairs past the trigger | Bar for the later moves | ${WHO.join(" | ")} | Fires in both games: honest pairs (people) | ${WHO.join(" | ")} |\n|---|---|---|---|${WHO.map(() => "---|").join("")}---|${WHO.map(() => "---|").join("")}`);
+  console.log(`\nPooled after game 2: ${one.length} people with each engine, ${honest.length} honest pairs of games in a row (${new Set(honest.map((x) => x.key)).size} people). The trigger's moves and the later ones need ${MIN_LATER}.\n`);
+  console.log(`| Engine move | Run | Honest pairs past the trigger | Bar | ${WHO.join(" | ")} | Fires in both games: honest pairs (people) | ${WHO.join(" | ")} |\n|---|---|---|---|${WHO.map(() => "---|").join("")}---|${WHO.map(() => "---|").join("")}`);
   const near: string[] = [];
   for (const top of [1, 3])
     for (const [run, of, label] of NEED) {
@@ -112,7 +133,8 @@ for (const [name, before] of Object.entries(BEFORE)) {
         const ga = get(a, who);
         const at = fires(ga, before, run, of, top);
         if (at === null) return null;
-        const v = [...ga.slice(at), ...get(b, who)];
+        const own = ga.slice(at[0], at[1]).filter((m) => before.has(m.why));
+        const v = [...own, ...ga.slice(at[1]), ...get(b, who)];
         return [v.filter((m) => m.rank < top).length, v.length];
       };
       const share = (x: [number, number] | null) => (x && x[1] >= MIN_LATER ? x[0] / x[1] : -1);
@@ -127,5 +149,5 @@ for (const [name, before] of Object.entries(BEFORE)) {
           near.push(`| ${top === 1 ? "first choice" : "top 3"}, ${label} | ${numbers.indexOf(x.key)}${x.a.set === "I" ? " (improving)" : ""} | ${x.a.level} | ${x.a.n + 1} and ${x.b.n + 1} | ${x.l![0]} of ${x.l![1]} | ${pc(x.l![0], x.l![1])} |`);
       }
     }
-  console.log(`\nClosest honest people (their highest pair):\n\n| Trigger | Person | Read at | Games | Later moves | Share |\n|---|---|---|---|---|---|\n${near.join("\n")}`);
+  console.log(`\nClosest honest people (their highest pair):\n\n| Trigger | Person | Read at | Games | Engine moves | Share |\n|---|---|---|---|---|---|\n${near.join("\n")}`);
 }
