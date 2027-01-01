@@ -9,7 +9,7 @@ export const SAWYER: ChampionDef = {
   passive: {
     name: "Saw", text: "He cuts a piece of theirs that comes close to him.", every: s(2),
     parts: [
-      { do: "touch", look: "saw", pick: { who: "theirs", by: "him", reach: 1500 }, each: [{ do: "damage", amount: 36 }] },
+      { do: "touch", look: "saw", pick: { who: "theirs", by: "him", reach: 1500 }, each: [{ do: "damage", amount: 44 }] },
     ],
   },
   ult: {

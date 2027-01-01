@@ -1,54 +1,77 @@
 # Rush: the champions' balance (Dec 31, 2026)
 
-A rough balance, measured by the game's computer against itself with `packages/sim/scripts/rush-champions.ts`, on the pieces and the computer of
-`claude/rush-feel` 42937dee8 (stopped pieces stay). How people play may differ.
+Two good small players (`packages/sim/src/rush/`) against each other, measured with `packages/sim/scripts/rush-champions.ts` on battles to 100 points at 80% speed.
+They are measuring tools: people may play differently.
 
-**The battles** are other ones than those the numbers were set with: 500 a champion for "wins" (give or take about 2 points), and 500 on normal, 300 on
-hard and 200 on easy for the rest. Wrangler won 61% of his, so his lasso went from every 5 to every 6 seconds. His 53% is from 2,000 battles after that;
-everything else is from just before it.
+- **Wins:** a deck with two of him in place of its own two nearest in cost, against the same deck without him. The goal is 42 to 58%. Before: 200 battles each, good to
+  about 7 points. After: 600 each on battles the numbers weren't set with, good to about 4 (Boingo 1,000, about 3).
+- **Stays:** seconds on the clock he's out against a good player who goes for him, half of the time / on average. 300 battles before, 400 after.
+- **One in ten:** one stay in ten is longer than this.
 
-| All champions | Easy | Normal | Hard | Aim |
-| --- | --- | --- | --- | --- |
-| Champions a side in a battle | 1.7 | 4.8 | 6.1 | 4 to 6 |
-| Battles that last until the whistle | 0% | 1% | 6% | 15% at most |
-| Champions' share of what's beaten or turned | 13% | 24% | 26% | a third at most |
-| Median length | 2.0 min | 2.4 min | 3.2 min | |
+| Champion | Cost | Wins before | Wins now | Stays before | Stays now | One in ten | Ults a stay | What changed |
+|---|---|---|---|---|---|---|---|---|
+| Dash | 1 | 45% | 49% | 14 / 22 | 14 / 21 | 43 | 1.4 | slap takes 12% wind (was 8) |
+| Chub & Chirp | 1 | 53% | 52% | 17 / 24 | 14 / 23 | 55 | 1.4 | - |
+| Ginger | 2 | 54% | 51% | 16 / 30 | 17 / 36 | 89 | 1.7 | - |
+| Smudgy | 2 | 51% | 50% | 15 / 24 | 17 / 23 | 43 | 0.9 | - |
+| Grex | 3 | 60% | 51% | 17 / 36 | 19 / 39 | 118 | 1.6 | sparkler every 7 s (5), rockets 38 damage (42), every 22 s (17) |
+| Boingo | 3 | 43% | 49% | 24 / 40 | 33 / 53 | 122 | 2.1 | Funhouse over the whole board (your half), every 20 s (18), life 78 (88) |
+| Timber | 3 | 56% | 50% | 28 / 58 | 33 / 63 | 164 | 3.1 | life 80 (88) |
+| Puddles | 3 | 52% | 48% | 20 / 31 | 23 / 43 | 119 | 1.6 | a seed every 7 s (8) |
+| Bramble | 4 | 54% | 47% | 32 / 53 | 27 / 52 | 124 | 2.7 | - |
+| Sawyer | 4 | 47% | 48% | 22 / 50 | 17 / 42 | 118 | 2.6 | hand saw 44 damage (36) |
+| Wrangler | 4 | 51% | 51% | 23 / 50 | 26 / 47 | 131 | 1.9 | - |
+| Moo & Moon | 4 | 54% | 53% | 25 / 53 | 25 / 55 | 164 | 2.6 | - |
+| Babur | 5 | 57% | 54% | 25 / 52 | 26 / 52 | 148 | 2.2 | - |
+| Don Dough | 5 | 54% | 48% | 23 / 46 | 18 / 37 | 108 | 1.9 | dough every 9 s (7), life 105 (118) |
+| Hollow | 5 | 48% | 54% | 21 / 37 | 20 / 39 | 93 | 2.1 | drain takes 20% wind (16) |
+| Folio | 5 | 48% | 50% | 28 / 58 | 26 / 59 | 143 | 4.9 | - |
+| Big Boy | 6 | 38% | 53% | 24 / 53 | 31 / 66 | 197 | 4.2 | block every 3 s (4), wall every 12 s (15), life 100 (105) |
+| Chandy | 6 | 61% | 54% | 27 / 63 | 19 / 59 | 183 | 2.6 | Rapid Fire 18 damage a shot (23), life 105 (132) |
+| Birdie | 6 | 61% | 55% | 33 / 65 | 28 / 56 | 157 | 2.1 | life 90 (132) |
+| Alfil | 7 | 37% | 51% | 41 / 63 | 32 / 67 | 193 | 3.2 | tusks reach 1.6 squares (0.8) for 40 damage (20), life 108 (148) |
+| Santa | 7 | 52% | 56% | 24 / 48 | 17 / 37 | 106 | 1.4 | life 125 (148) |
+| The Stranger | 8 | 79% | 53% | 29 / 71 | 15 / 41 | 127 | 1.2 | frostfire every 8 s (6), storm every 30 s (26), life 92 (140) |
 
-"Wins" is a deck with three of him in place of its nearest in cost, against the same deck without him. "Played" is how many of the battles with him in a
-deck he came out in. "Beaten" leaves out those who were still standing when the battle ended. "Spent" is what the pieces that pressed on a beaten one cost,
-in times his cost. This table is on normal.
+In the last round of numbers, 1,000 battles each on other seeds gave Dash 50, Grex 55, Timber 54, Sawyer 49, Don Dough 48, Hollow 49, Big Boy 55, Birdie 55, Chandy 54, Alfil 50, Santa 54 and the
+Stranger 52%. Nobody was outside 42 to 58%.
 
-| Champion | Cost | Wins | Played | Lives | Beaten | Ults | Spent |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Dash | 1 | 48% | 57% | 15 s | 92% | 1.2 | 2.3 |
-| Chub & Chirp | 1 | 53% | 59% | 18 s | 88% | 1.5 | 2.2 |
-| Ginger | 2 | 47% | 52% | 23 s | 83% | 1.4 | 1.3 |
-| Smudgy | 2 | 54% | 39% | 21 s | 81% | 0.9 | 1.2 |
-| Grex | 3 | 47% | 54% | 26 s | 84% | 1.7 | 1.1 |
-| Boingo | 3 | 49% | 53% | 28 s | 87% | 1.2 | 1.0 |
-| Timber | 3 | 52% | 37% | 41 s | 66% | 2.6 | 1.1 |
-| Puddles | 3 | 53% | 50% | 16 s | 86% | 0.8 | 1.0 |
-| Bramble | 4 | 50% | 49% | 31 s | 81% | 2.0 | 0.8 |
-| Sawyer | 4 | 46% | 49% | 23 s | 84% | 1.8 | 0.9 |
-| Wrangler | 4 | 53% | 45% | 31 s | 76% | 1.5 | 0.9 |
-| Moo & Moon | 4 | 53% | 43% | 32 s | 77% | 1.9 | 0.9 |
-| Babur | 5 | 54% | 44% | 27 s | 76% | 1.4 | 0.8 |
-| Don Dough | 5 | 51% | 47% | 18 s | 85% | 1.2 | 0.7 |
-| Hollow | 5 | 49% | 57% | 29 s | 79% | 1.9 | 0.8 |
-| Folio | 5 | 44% | 48% | 37 s | 65% | 3.8 | 0.7 |
-| Big Boy | 6 | 50% | 55% | 42 s | 61% | 2.8 | 0.6 |
-| Chandy | 6 | 51% | 55% | 32 s | 75% | 1.8 | 0.6 |
-| Birdie | 6 | 51% | 58% | 29 s | 76% | 1.3 | 0.6 |
-| Alfil | 7 | 52% | 61% | 39 s | 69% | 2.4 | 0.6 |
-| Santa | 7 | 54% | 52% | 26 s | 61% | 1.2 | 0.6 |
-| The Stranger | 8 | 52% | 51% | 43 s | 50% | 1.8 | 0.6 |
+## The ready-made decks
 
-**What misses its aim**
+Each against the other three, 300 battles a pair. The goal is 43 to 57%. Before the pass, the retune's 180 battles a deck.
 
-- **What beating him costs (1.5 times his cost):** over twice for the cheapest, about 1 to 1.3 times for 2 and 3, and only 0.6 to 0.9 times for 4 and up.
-  The big ones are too cheap to beat. More life or harder hits raise it, but then they live longer and more battles last until the whistle.
-- **Wins (45 to 55%):** Folio is a point under. None is over.
-- **Life (25 to 40 s):** Dash, Puddles, Chub & Chirp and Don Dough live 15 to 18 s, Smudgy, Ginger and Sawyer 21 to 23 s. The Stranger (43 s), Big Boy
-  (42 s) and Timber (41 s) are just over. On hard they live about 4 to 13 s longer.
-- **A 7 or 8 in most battles with one in a deck:** Alfil 61%, Santa 52%, The Stranger 51%.
-- **Champions a side:** 1.7 on easy, as the easy computer seldom goes for one.
+| Deck | Before | Now | What changed |
+|---|---|---|---|
+| First | 62% | 50% | - |
+| Second | 31% | 47% | a Dash, Boingo, Bramble and Chandy out; Timber, Grex, Moo & Moon and Babur in |
+| Third | 57% | 56% | Puddles out, Boingo in |
+| Fourth | 49% | 47% | Folio out, Hollow in |
+
+The third beats the fourth 60 to 40 when they meet.
+
+## Someone who only taps
+
+Wins against the computer, six kinds of tapper together. Easy and normal: 240 battles before, 180 now. Hard: 720 each.
+
+| A tap every | Easy | Normal | Hard |
+|---|---|---|---|
+| 1.2 s | 42% to 36% | 13% to 10% | 8% to 7% |
+| 3 s | 33% to 34% | 18% to 16% | **8% to 11%** |
+| 4.5 s | 60% to 59% | 30% to 32% | 8% to 9% |
+
+The 4.5-second beginner wins 71% on easy (66 before) and 36% on normal (34), and is 2 and 3 points behind at 1:00.
+
+## What misses its aim
+
+- **Some stays are long.** Half of every champion's stays are over within 33 seconds, but one in ten of the big ones lasts two to three minutes. Hardly anything reaches them
+  in those: the pieces sent at him meet others on the way. Less life for everyone didn't shorten them much. Big Boy stays longer than before (31 seconds, was 24).
+- **Stretches without a point** are as long as they were: 90 to 99 seconds in the middle for a good player on normal (93 before). The goal was under 60.
+- **On hard, the 3-second tapper wins 11%,** a point over the limit of 10.
+
+## A jammed queue behind a champion
+
+- **What a player sees:** a piece of yours stands stopped at your own edge, sometimes because it was shoved back there. Pieces sent on that file line up in the strip under it, five at
+  most, paid for. One more tap there is refused and costs nothing. Every clear file still works, and a hand walks through and winds up what stopped.
+- **How often:** in 320 battles, partway through this pass, both sides were never full together for more than a fifth of a second. One side was full about 1% of the time, mostly for a second or two.
+- **It needs no new rule.** The longest, 4 minutes, was a simulated player, who sends no hand to a stopped pawn. The hard computer was full for 80 seconds once: it could use a hand.
+- The battle in the lead (seed 10, step 3301) didn't jam when it was played again on 3b3c705ba with four sets of dice for the computers, so that very jam wasn't seen.

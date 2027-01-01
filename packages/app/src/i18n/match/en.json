@@ -76,7 +76,7 @@
   "match.leaderboard": "Leaderboard",
   "match.previousMove": "Previous move",
   "match.backToLiveLabel": "Back to the live position",
-  "match.backToLive": "Move {n} · {ply}/{total} · back to live",
+  "match.backToLive": "Back to live · move {n}",
   "match.nextMove": "Next move",
   "match.dontShowThese": "Don't show these again",
   "match.stepOf": "{n} of {of}",

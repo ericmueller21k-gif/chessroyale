@@ -69,9 +69,9 @@ describe("the review of #610: its findings, fixed", () => {
     await ensureSchema(sql);
     const p = await player(sql, "Honest");
     await recordFairPlay(sql, p.id, { lobby: "AAAAA", mode: "crowd", moves: forgedMatch() }, QUIET - HOUR);
-    expect((await caseOf(sql, p.id))?.status).toBe("review");
+    expect((await caseOf(sql, p.id))?.status).toBe("watch");
     for (let i = 0; i < 5; i++) await deepCheckRun(sql, onlyMoveSearch, QUIET, { all: true, perRun: 200 });
-    // At the ban bar on that one match, so on one lobby's judges: the engine pool since Nov 11 (a review before: the #618 review, M3).
+    // At the ban bar on that one match, so on one lobby's judges: the engine pool since Nov 11, read in full from a watch (deep.fullScore, Dec 31).
     // Quiet and undone by a person's Release; the deep re-check's own facts per move (ROADMAP.md, fair play: M1 steps 1-3) close it.
     expect(await caseOf(sql, p.id)).toMatchObject({ status: "pool", reason: expect.stringMatching(/^level ban: one match/) });
     const r = await decide(sql, p.id, "ban", "reviewer", "deep re-check confirms engine moves", QUIET + 1000);
@@ -87,10 +87,10 @@ describe("the review of #610: its findings, fixed", () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const p = await player(sql, "Cheat");
-    // Control: no failure, the verdict opens a review and queues the deep re-check.
+    // Control: no failure, the verdict opens a watch and queues the deep re-check.
     const q = await player(sql, "Control");
     const control = await recordFairPlay(sql, q.id, { lobby: "AAAAA", mode: "crowd", moves: forgedMatch(), since: 1 }, QUIET);
-    expect((await caseOf(sql, q.id))?.status).toBe("review");
+    expect((await caseOf(sql, q.id))?.status).toBe("watch");
     // The same match for p, with D1 failing once right after the row went in (at queueDeep), then retried as writeResult does.
     let blip = true;
     const flaky: Sql = {
@@ -108,8 +108,8 @@ describe("the review of #610: its findings, fixed", () => {
     // Weighed once (its own row isn't counted twice): the same score and level as the control's.
     expect(retry.summary.score).toBe(control.summary.score);
     expect(retry.verdict).toEqual(control.verdict);
-    expect(retry.acted).toBe("review");
-    expect((await caseOf(sql, p.id))?.status).toBe("review");
+    expect(retry.acted).toBe("watch");
+    expect((await caseOf(sql, p.id))?.status).toBe("watch");
     expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE user_id = ?", p.id))?.n).toBe(1);
     expect((await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_matches WHERE user_id = ? AND deep_queued = 1", p.id))?.n).toBe(1);
   });

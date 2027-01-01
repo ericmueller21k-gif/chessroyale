@@ -139,8 +139,8 @@ export class DuelDemo implements DuelSession {
   sheet: "ranks" | "report" | null = null;
   /** The engine's choices are drawn on the board. */
   lines = false;
-  /** The example case is up in the game's place, and whether its stamp has landed. */
-  page: "case" | "flagged" | null = null;
+  /** A page in the game's place: how a move is checked (the answers agree, then one differs), or the example case, and whether its stamp has landed. */
+  page: "agree" | "differ" | "case" | "flagged" | null = null;
 
   readonly chat = new MatchChat({ code: () => "TUTORIAL", me: () => "w", send: () => undefined, emit: () => this.emit(), local: (at) => at, teams: () => false, picks: () => null });
   readonly talk: DuelTalk = {
@@ -189,7 +189,7 @@ export class DuelDemo implements DuelSession {
     await this.ctx.wait(500);
   }
 
-  /** The example case. */
+  /** A page of its own in the game's place. */
   file(page: DuelDemo["page"]) {
     this.show("qf3");
     this.page = page;

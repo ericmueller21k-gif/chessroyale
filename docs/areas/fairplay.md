@@ -286,17 +286,25 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   set up, so it has no file). Until then a guest's reports, log, judged matches, appeals, device markers, boss battles and case joined
   the account it signed in to (`fairPlayMoves`, deleted); the rows it moved stay, its log lines marked "guest …", which banCheck's links
   still leave out.
-- **Reports** never ban anyone: they raise a player's review priority and record their moves. A report of a line in
+- **The crowd's review** (Dec 31, [2026-12-31-fair-reviews.md](../decisions/2026-12-31-fair-reviews.md)): the scores of the newest
+  `levels.windowMatches` (10) matches with `reviewCounted` (4) counted moves or more, whatever the mode, averaged over `reviewOver` (5)
+  matches at least, at `reviewAverage` (3.5) or more, `reviewMatches` (2) of them at `levels.watch` or more (`reviewAverage`, `atReview`). One match at `levels.watch` opens a watch.
+- **Reports** never ban anyone, and a cheating report opens no case (Dec 31, the same decision): it gives the player a place in the deep
+  check's queue (`askDeep`: a `note` line in `fairplay_log` by `reports`), and only their games decide. The place takes in their newest `reports.placeGames` matches
+  and 1 v 1 games (1 v 1: those read past Maia's range), the one reported, and what they play in the next `placeNextDays`; one a player in
+  `placeDays`. The reporter must be signed in, have shared a match with them (`SHARED_MATCH`) and be no test account; `placesPerReporter`
+  and `cleanReports` limit each. A report made during the match gets its place from the 15-minute schedule once both results are in (`placeWaiting`). The review page's `reported` tab lists the players reported for cheating with no case open. Other reasons open a watch, for a person to read. A report of a line in
   the town square's chat ("Offensive chat", Oct 28: [chat.md](chat.md)) carries the line's text and time, read from the
   server's room, and the case page shows it under Reports. So does the profile sheet's chat report ("Something they typed in
   chat", Dec 3): the player's recent typed lines the server held (`reports.lines`), with Remove on the player's own global chat
   line (logged in `chat_mod_log`, which answers the report); counted apart from the other reasons, and a quiet Discord line says how
   many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
-  either without the words and refuses to let it clear such a case: a moderator reads the lines first. A test account's reports
-  (`users.test`, [accounts.md](accounts.md)) never count toward the reporters that put a player in review. Since Dec 3 (the ranked
-  audit; [decision](../decisions/2026-12-03-ranked-no-hold.md)) a cheating report counts toward a review only from an account that shared
-  a match with the player (`SHARED_MATCH`: a 1 v 1 game, or a result of the same lobby within `RANK_PROTECTION.crowdMatchMs`); a stranger's
-  is kept and opens a watch. A player's 1 v 1 games count toward `newAccountMatches` with their online results.
+  either without the words and refuses to let it clear such a case: a moderator reads the lines first. The schedule lets go of cases open from
+  before Dec 31 that rest only on the rules that ended then (`letGoOld`); one a person opened, decided or added to stays.
+- **The full file** (Jan 1, 2027; [decision](../decisions/2027-01-01-full-file.md); anticheat `full-file.ts`, server `fairplay-file.ts`, table `fairplay_files`, settings `FAIRPLAY.file`): every
+  stored game of one player read by every check, on the case page for a person to weigh. Two different people's cheating reports (within the limits above; two accounts on one device are one), reaching
+  watch, or the page's button asks for it; the schedule builds it. **Logged only:** nothing reads it, and it asks for no deep reads, which would move the live levels; it's built again as the ones asked for come in.
+  To add a check, write a `Reader` and add one line to `READERS`. Checks of the same games are averaged, then different games added (`addUp`), until the overlap is measured.
 - **Residents** (Nov 25; [accounts.md](accounts.md)): their matches are recorded as anyone's, with what detection would have done in
   `fairplay_matches.would`. Detection, reports and evasion never open or move their case (`setCase`, `raiseCase`; a person still can); their
   own reports are dropped; a report of one is kept, with no case; never pooled; the deep re-check skips them. A real person's crowd
@@ -323,7 +331,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   instance, `fairplay-1`, its own daily budget, from the Worker's schedule: cases in review at once, the rest
   off-peak), over every legal move in groups of at most 8 (`moveGroups`), never the judges' list, which a device
   sent (Nov 10); every match of a pooled player is queued, whatever it scored; a position's whole budget taken before its first search, and outside a review, a ban or the pool a match only as far as
-  `levels.banMatchChecked` (8) moves (a review queues the rest: `setCase`). The judges' quick numbers can open a review, never a ban. **Detection never bans since Nov 10**
+  `levels.banMatchChecked` (8) moves (a review queues the rest: `setCase`), but for one scoring `deep.fullScore` (8), before its reads or after, read as a review's are. A report's places wait behind watch's and the pool's matches. The judges' quick numbers can open a review, never a ban. **Detection never bans since Nov 10**
   (the outside review's finding 3): at the ban bar it pools (`FAIRPLAY.enforcement: "pool"`); bans are a person's. A move in a position Stockfish refuses is
   passed over (the engine server never gets one: [engine.md](engine.md)), so it can't stop the queue.
   When a search gets no answer, the run asks a known position (two kings, `KNOWN`), then the first one again. The known one silent too: the
@@ -413,11 +421,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     /api/admin/residents/deep`: `residentsDeepList`, `residentDeep`; `dm`, `dh` on the side, beside the devices' `m`). About 7.6 s a search
     and 2.5 minutes a side on one vCPU, about $0.003 a side (the engine server's would be about 0.9¢, and its budget about 13 sides a
     day: the report's "The deep check's queue"). Its order (core `duelDeepOrder`, the tier kept on the row in `server_wait`): tier 0
-    reported games, a player in review's, and the new games of a player at watch or review; 1 a watched player's other games, the
+    the games of a player in review, the pool or with a cheating report's place, and the new games of one at watch; 1 a watched player's other games, the
     verdict's ask past Maia's range (`deepFirst`: the newest game there it hasn't read, once a watch) and upsets (`upsetGap`); 2 new
-    accounts (`newGames`) and fast risers (`riseGap` over `riseGames`); reported first within a tier, then the newest; a side it failed
+    accounts (`newGames`) and fast risers (`riseGap` over `riseGames`); a case's or a place's first within a tier, then the newest; a side it failed
     on last, and after `deep.failTries` it stops waiting. A tier 2 or 3 wait ends `deep.waitDays` after its game (`endStaleWaits`, run by
-    `duelRun`; the #1127 review's S5: at launch nearly every account is new), unless the game is reported or a player in it is at watch or
+    `duelRun`; the #1127 review's S5: at launch nearly every account is new), unless a player in it is at watch or
     review (D2). The pricing loop reads a deep side whenever a pass priced
     nothing (M1), starts its engines outside the per-side catch so one that won't load charges no side, and posts a deep read refused
     as malformed (400) again as failed (D1). The case page's press sends a player's 20 newest games at tier 0
@@ -619,7 +627,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   `fairplay-bosses.test.ts` ("the way out of the engine pool"), the crowd's lock in `engine-pool.test.ts` ("the level path"), a case in
   review pooled with no mode by both the level path and the new-account rule (D5), every pool match queued for the deep re-check (P1)
   and the pool tab's "Pooled by" (D6), and its
-  matchmaking in `duel-queue.test.ts` (a resident takes a person's game after a minute, pooled or not), `engine-pool.test.ts`; `packages/server/test/fairplay.test.ts`, `fairplay-lobby.test.ts`,
+  matchmaking in `duel-queue.test.ts` (a resident takes a person's game after a minute, pooled or not), `engine-pool.test.ts`; `packages/server/test/fairplay.test.ts`, `fairplay-review.test.ts` (the crowd's review at its bar, old cases let go), `fairplay-reports.test.ts` (a report's place and its limits), `fairplay-lobby.test.ts`,
   `fairplay-deep.test.ts`, `fairplay-admin.test.ts`, `engine-pool.test.ts`, `fairplay-bosses.test.ts`,
   `squads-fairplay.test.ts` (Squads: a pick recorded, a pick outside the top scored after it or bounded by the top's lowest, idle
   devices only, each skip, a test lobby, guests, never the pickers' own parties' devices, whose word a job rests on read as it settled,
@@ -677,6 +685,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
   that older account's review a person's until a person decides it or the 90 days pass, a Watch holding at the next PLAYs, a live
   account's device markers kept at a decision), `fairplay-deep.test.ts` (a linked account's match read at peak hours, in full),
   `fairplay-duel-detection.test.ts` (a linked account's games at tier 0), core `duel-fairplay.test.ts`.
+- The full file: anticheat `full-file.test.ts` (each check, the sum, what's missing), server `fairplay-file.test.ts` (who gets one; building one changes no other table).
 - e2e: `e2e/fairplay.spec.ts` (HunChess AntiCheat's silent pool in ranked 1 v 1: pooled accounts meet each other, never an honest
   one, and a pooled one alone meets a resident after a minute; a ban means you can't sign in: a tab open drops to the ban line, every URL and API route answers
   only it (sign-in's included), signing in again is refused, a lifted ban signs in, phone and

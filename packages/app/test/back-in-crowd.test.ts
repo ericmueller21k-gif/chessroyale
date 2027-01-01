@@ -46,6 +46,13 @@ describe("a page back in a 50 v 50, by its messages", () => {
     expect(m.phase).toMatchObject({ kind: "reveal", board: { ...before, recent: MOVES.slice(4, 8) } });
   });
 
+  it("back during a reveal of a capture (a raid's banner reads them): the board before it doesn't have it taken yet", () => {
+    const { m, tell } = reloaded();
+    const took = (ply: number) => ({ ply, side: "w", from: "f3", to: "e5", piece: "p", color: "b" });
+    tell({ ...reveal(9), board: { ...boardAt(9), captures: [took(3), took(9)] } });
+    expect(m.phase.kind === "reveal" && m.phase.board.captures).toEqual([took(3)]);
+  });
+
   it("back during a reveal after rounds it slept through: never on the older board it had", () => {
     const { m, tell } = reloaded();
     const now = Date.now();

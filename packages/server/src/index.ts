@@ -41,7 +41,7 @@ import { lockRefusal, modeRefusal, type ModeRefusal } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
-import { banCheck } from "./fairplay.ts";
+import { banCheck, letGoOld, placeWaiting } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { handleAdmin, isAdmin, playsAsAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
@@ -51,6 +51,7 @@ import { residentsHostTick, type ResidentsHostEnv } from "./residents-host.ts";
 import { handleFriendBots } from "./friend-bots.ts";
 import { asksTestSwitches, lobbyOptions } from "./lobby-options.ts";
 import { deepCheckRun } from "./fairplay-deep.ts";
+import { filesRun } from "./fairplay-file.ts";
 import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
 import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
@@ -288,6 +289,16 @@ export default {
         if (r.flagged) console.log(`boss results guard: ${r.players} players weighed, ${r.flagged} flagged`);
         // (A player's weigh that failed: the run went on without them; /admin/ops hears of it.)
         if (r.failed) throw new Error(`boss results guard: ${r.failed} of ${r.players} players' weighs failed`);
+      });
+      // Fair play: cheating reports made during a match that has ended since ask for the deep check, and cases that rest only on the rules
+      // that ended on Dec 31 are read again (fairplay.ts).
+      await step("fairplay-reports", (sql) => placeWaiting(sql, Date.now()));
+      await step("fairplay-old-cases", (sql) => letGoOld(sql, Date.now()));
+      // Fair play's full files (fairplay-file.ts): every check on every stored game of a player two people reported, or who reached watch, for
+      // a person to look at. Bounded by its own limits; nothing acts on them.
+      await step("fairplay-files", async (sql) => {
+        const r = await filesRun(sql, Date.now(), failed("fairplay-files"));
+        if (r.built) console.log(`fair play full files: ${r.built} built`);
       });
       // Fair play's deep re-check of flagged players' moves on the engine server (cases in review at once, the rest off-peak).
       const mail = secrets && caseMailer(secrets);

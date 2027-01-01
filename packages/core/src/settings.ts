@@ -5222,7 +5222,7 @@ export const RANKED_1V1 = {
   drawHoldMs: 1_200,
   /** After a draw offer is declined (or lapses with a move), its maker offers again only after this many more moves of their own. */
   drawOfferEveryMoves: 3,
-  /** Accept and Decline take no tap for this long after the offer shows: they come up where other buttons were, under a thumb on its way (Dec 30). */
+  /** Accept and Decline take no tap for this long after the offer shows, nor a result's buttons after it does: they come up where other buttons, or the board, were, under a thumb on its way (Dec 30, Dec 31). */
   drawAnswerWaitMs: 600,
   /** A finished game's results stay up this long, then the game's object deletes everything it stored. */
   resultsKeepMinutes: 10,
@@ -7937,7 +7937,7 @@ export const FAIRPLAY = {
     perRun: 50,
   },
   reports: {
-    /** What a report can be about (the sheet's buttons, in order). Only "cheating" counts toward an automatic review. */
+    /** What a report can be about (the sheet's buttons, in order). "Cheating" asks for the deep check; the rest open a watch, for a person to read. */
     reasons: ["Cheating", "Offensive name or icon", "Something they typed in chat", "Something else"] as const,
     /**
      * The sheet's chat reason (Eric, Dec 3: "add a report button there with chat as an option"): the server attaches the reported
@@ -7972,13 +7972,33 @@ export const FAIRPLAY = {
     chatReason: "Offensive chat",
     /** Reports one account can make a day (one per player per match; outside a match one per player a day). */
     perDay: 20,
-    /** Cheating reports from this many different signed-in accounts within `reviewDays` put a player in review. */
-    reviewReporters: 3,
-    reviewDays: 7,
-    /** A new account (fewer than `newAccountMatches` online matches) goes to review with this many instead. */
-    newAccountMatches: 10,
-    newAccountReporters: 2,
+    /**
+     * A cheating report asks for a deeper look and opens nothing by itself: only the games decide (Dec 31; server fairplay.ts askDeep;
+     * docs/decisions/2026-12-31-fair-reviews.md). It gives the reported player a place in the deep check's queue: their newest `placeGames`
+     * matches and as many 1 v 1 games still kept, the one reported, and those they play in the next `placeNextDays`. (1 v 1: games read past
+     * Maia's range, as inside it the first check has already priced every move.) One place a player in `placeDays`, however many report
+     * them. Only a signed-in reporter who shared a match with them buys one, at most `placesPerReporter` in `placeDays`, and none while
+     * their places of the last `cleanDays` came back clean for `cleanReports` different players (a game deep-checked since the report,
+     * nothing found) and led to no review. A report made during the match waits up to `placeWaitHours` for the match's results.
+     */
+    placeDays: 7,
+    placeNextDays: 2,
+    placeGames: 5,
+    placeWaitHours: 3,
+    placesPerReporter: 5,
+    cleanReports: 3,
+    cleanDays: 30,
+    /** The case page counts the cheating reports of this many days. */
+    shownDays: 7,
   },
+  /**
+   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): every stored game of one player read by every
+   * check, for a person to look at; nothing acts on it. Made when `reporters` different people reported them for cheating within `reportDays`
+   * (each within the limits above), when they reach watch, or by an admin's button. One file a player. The 15-minute schedule builds
+   * `perRun` at a time; one still waiting for a check or the deep check is built again every `againHours`, for `againDays` after it was
+   * asked for. It reads the newest `games` 1 v 1 games and as many crowd matches, and goes `keepDays` after that with no open case.
+   */
+  file: { reporters: 2, reportDays: 30, perRun: 3, againHours: 12, againDays: 14, games: 100, keepDays: 30 },
   /** Evidence (each judged move of a match): kept this many days when the player was flagged or reported, otherwise this few. */
   evidenceDays: 30,
   evidenceDaysUnflagged: 3,
@@ -8000,8 +8020,10 @@ export const FAIRPLAY = {
    */
   deep: {
     nodes: 2_000_000,
-    /** Matches queued for it: a match scoring this much, or any match of a player with an open case or a report. */
+    /** Matches queued for it: a match scoring this much, or any match of a player with an open case (or a cheating report's place, `reports.placeDays`). */
     queueScore: 2,
+    /** A match scoring this much is read as a review's are: first, at any hour and every counted move, so the one-match bar (`levels.banOne*`) can be read. */
+    fullScore: 8,
     /** Searches a day, and per scheduled run. */
     dailySearches: 500,
     perRun: 40,
@@ -8125,9 +8147,16 @@ export const FAIRPLAY = {
     windowDays: 30,
     windowMatches: 10,
     watch: 3,
-    /** Review: one match this high, or the best two adding up to this. */
-    reviewOne: 8,
-    reviewTwo: 12,
+    /**
+     * Review: the average score of the newest `windowMatches` matches with `reviewCounted` counted moves or more each (one left at once says
+     * nothing), counted over `reviewOver` matches at least, at `reviewAverage` or more, and `reviewMatches` of them or more at the
+     * watch bar: one match never opens a review by itself, beside quiet ones or not (Dec 31; anticheat reviewAverage, atReview;
+     * docs/decisions/2026-12-31-fair-reviews.md).
+     */
+    reviewAverage: 3.5,
+    reviewOver: 5,
+    reviewCounted: 4,
+    reviewMatches: 2,
     /**
      * Auto-ban: only overwhelming evidence, and only from matches the deep re-check has gone through (`banMatchChecked`
      * moves or more each). Either at least `banMatches` such matches in the window whose evidence adds up to `banEvidence`, with `banDeepChecked` moves
@@ -8163,7 +8192,7 @@ export const FAIRPLAY = {
    * score the whole game once it ends, each player's moves taken from the other's device and checked against their own's (the browser
    * engine is deterministic, so two honest answers on the same build are identical). Any ply the two didn't agree on, our residents'
    * program scores itself on the same build (Dec 1, simplified: no side is left alone). The deep check (the full network on our residents'
-   * host) reads suspicious and reported games again. A flag opens a review (a person decides); never a ban.
+   * host) reads suspicious games again, and a reported player's (`reports.placeDays`). A flag opens a review (a person decides); never a ban.
    */
   duel: {
     /**
@@ -8308,8 +8337,8 @@ export const FAIRPLAY = {
     /**
      * The deep check (Dec 1, simplified: on our residents' host, the full network at `FAIRPLAY.deep.nodes`, one search a position over
      * `group` moves: the move played, the judge's best and the moves Maia gives a person at their level `realChance` or more, then Maia's
-     * next likeliest; reports/fairplay-duel.md, "The deep check's queue"). Its order: tier 0 reported games, a player in review's and the
-     * new games of a player at watch or review; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win
+     * next likeliest; reports/fairplay-duel.md, "The deep check's queue"). Its order: tier 0 the games of a player in review or with a
+     * cheating report's place (`reports.placeDays`) and the new games of one at watch; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win
      * over someone `upsetGap` or more above); 2 new accounts (fewer than `newGames` games before) or fast risers (`riseGap` or more over
      * their last `riseGames`); 3 none. The list reads `candidates` waiting sides of each kind. A side it fails on `failTries` times stops
      * waiting: the devices' numbers stand. So does a side at tier 2 or 3 still waiting `waitDays` after its game (the #1127 review's S5: at
