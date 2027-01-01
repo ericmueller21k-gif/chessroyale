@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 08:55Z. ERIC: FREEZE A VERSION 1** of the anti-cheat, all wired together and stamped: `notes/anticheat/VERSION-1.md` is the whole list. Nothing is added to it. Weak old engines: dropped. He asks how the rule does on cheaters who pick among the top 3, or 2nd and 3rd choices: the 1 v 1 helper measures it with the frozen numbers (no rule change).
+  - #2016 Weekly Cup MERGED (ef0efdbc0), live, looked at; 2,627 passed, 1 retry: recluse.spec:1092, its glint measured from frames on a slow machine (fix: read the animation's own clock). Main's red on fa7d1531c: two retries, languages-guard:199 (known) and tower-party.spec:389 desktop at 900x700 (a champion's words dip 1 px over a teammate during the pop-in when they stand right on the edge: speech-place.ts `edge`, MATE_GAP). Both fixes wait in SMALL.
+  - Ready and waiting for after the stamp: the 1 v 1 re-score (claude/anticheat-judges 29e7ca524, needs a fresh reviewer; body in its message 6bd097f0), J7's Squads.
+
 - **Jan 1, 08:13Z.** **Two-game rule: review said NOT YET** (reports/reviews/2027-01-01-two-game-rule.md on review/duel-pool-rules). Calls: the rule never counts toward the LOCK; device scores compared whole (ties too); a waiting game breaks the row; results before a release count for the lift only; small ones. Author fixes, then joins 775a08e5f and cedb44c9b; same reviewer checks.
   - **Squads (J7, claude/anticheat-squads 94f8bcb70):** "14 of 92" left out the deep check: with a stand-in, 9 reviews open, 4 still over, 7 of the 9 rated 2200+. Call: a Squads review opens only while the reading is above 0, built ON in the same PR (1 of the 9 would open). Then a fresh reviewer.
   - **To ask Eric when Squads is ready (his Nov 11 rule):** five Squads matches averaging 3,000 go straight to the pool; it would catch 1 of 92 unmarked people (2391, averaged 3,021). Ask: only if the new reading doesn't lean honest?
