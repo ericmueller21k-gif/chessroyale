@@ -3,8 +3,8 @@ import { useEffect, useState } from "preact/hooks";
 import { account } from "../account.ts";
 import { testParams, testSwitchesAllowed } from "../test-switches.ts";
 
-/** A part, the walk through the locker (chest/: after the first free crate, and on the checklist; not one of the five), or the kit's own sample (sample/index.tsx: the admins' switch alone opens it). */
-export type TutorialId = TutorialPartId | "chest" | "sample";
+/** A part, the walk through the locker (chest/: after the first free crate, and on the checklist; not one of the five), the kit's own sample (sample/index.tsx), or the 1 v 1's climb until it's wired in (climb/climb.ts): the admins' switch alone opens those two. */
+export type TutorialId = TutorialPartId | "chest" | "sample" | "climb";
 
 /** Which tutorial is open, if any (light: home, Settings and the tower open one from here; the kit itself loads with the first). */
 export interface Opened {
@@ -21,7 +21,7 @@ export function watchTutorials(f: () => void): () => void {
   return () => void subs.delete(f);
 }
 
-const isPart = (p: string | null): p is TutorialId => p === "sample" || p === "chest" || (TUTORIAL.parts as readonly (string | null)[]).includes(p);
+const isPart = (p: string | null): p is TutorialId => p === "sample" || p === "climb" || p === "chest" || (TUTORIAL.parts as readonly (string | null)[]).includes(p);
 
 /** Whether this account has tutorials: everyone signed in once they're live, only admins (and test servers) until then. Guests never. */
 export const hasTutorials = (): boolean => testSwitchesAllowed() || (TUTORIAL.live && !!account().profile?.user.signedIn);

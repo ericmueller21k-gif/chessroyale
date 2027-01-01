@@ -1,0 +1,218 @@
+/* A cheater climbs the boards (Climb.tsx). Everything is measured from one step's height (`--step`) and a board's width (`--board`), both from
+   the page's own room, so it's one picture at any size. Dark in both themes: the light only shows in the dark. */
+.tcl-page {
+  container-type: inline-size;
+  display: grid;
+  justify-items: center;
+  color: var(--fd-text);
+}
+/* (Lengths of its own, so the hop can read them as px.) */
+@property --step {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --left {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --right {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.tcl {
+  /* (Over the narrator's box on a phone.) */
+  --tall: calc(100dvh - 28px - 10px - 24px - 148px);
+  --step: calc(var(--tall) / (var(--boards) + 1.15));
+  --board: min(var(--step) * 2.3, (100cqw - 20px) / 2.85);
+  --left: calc(var(--board) * 0.62);
+  --right: calc(var(--board) * 1.7);
+  --pawn: calc(var(--step) * 1.2);
+  position: relative;
+  width: calc(var(--board) * 2.85);
+  height: var(--tall);
+  margin-top: 10px;
+  border-radius: 14px;
+  background: #0b0c10;
+  color: #fff;
+  font-family: Archivo, sans-serif;
+  font-size: clamp(11px, var(--board) * 0.125, 16px);
+  line-height: 1.2;
+  font-weight: 600;
+}
+.tcl > * {
+  position: absolute;
+}
+.tcl-game,
+.tcl-pawn,
+.tcl-beam {
+  left: var(--x);
+  bottom: calc((var(--i) + 0.72) * var(--step));
+}
+/* (Its middle, where he stands, is its place.) */
+.tcl-game {
+  width: calc(var(--board) * 1.04);
+  translate: -50% 62%;
+}
+.tcl-game svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  opacity: 0.2;
+  transition: opacity 160ms ease-out;
+}
+.tcl-game.over svg {
+  opacity: 1;
+}
+.tcl-game .top {
+  fill: #f0d9b5;
+}
+.tcl-game .dark {
+  fill: #b58863;
+  transition: fill 160ms ease-out;
+}
+.tcl-game rect {
+  fill: #8a6547;
+  transition: fill 160ms ease-out;
+}
+/* (An odd game: its dark squares turn red.) */
+.tcl-game.odd .dark {
+  fill: #e5342f;
+}
+.tcl-game.odd rect {
+  fill: #a81f1b;
+}
+.tcl-game .ring {
+  fill: none;
+  stroke: #f5c542;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.tcl-game.last .ring {
+  opacity: 1;
+}
+.tcl-pawn {
+  height: var(--pawn);
+  aspect-ratio: 29 / 35;
+  margin-left: calc(var(--pawn) * -29 / 70);
+}
+.tcl-pawn svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.tcl-pawn path {
+  fill: #e5342f;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.tcl.careful .tcl-pawn path {
+  fill: #3d8bf2;
+}
+
+/* The light on him. */
+.tcl-beam {
+  width: calc(var(--board) * 0.9);
+  height: calc(var(--step) * 1.55);
+  margin-bottom: calc(var(--board) * -0.07);
+  translate: -50% 0;
+  clip-path: polygon(34% 0, 66% 0, 100% 92%, 82% 100%, 18% 100%, 0 92%);
+  background: linear-gradient(to top, rgba(255, 238, 180, 0.75), rgba(255, 238, 180, 0.4) 60%, rgba(255, 238, 180, 0));
+  opacity: 0;
+  transition: opacity 0ms;
+}
+.tcl.acted .tcl-beam {
+  opacity: 1;
+  transition: opacity 300ms ease-out;
+}
+
+/* The deeper check: a bar of light goes up over all his games, and each stays lit as it passes. */
+.tcl-scan {
+  left: 0;
+  width: calc(var(--right) + var(--board) * 0.6);
+  bottom: calc(var(--step) * 0.1);
+  height: 4px;
+  border-radius: 2px;
+  background: #f5c542;
+  box-shadow: 0 0 14px 5px rgba(245, 197, 66, 0.55);
+  opacity: 0;
+}
+.tcl.deep .tcl-scan {
+  animation: tcl-scan calc((var(--i) + 1) * 200ms) linear;
+}
+@keyframes tcl-scan {
+  from,
+  to {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(calc((var(--i) + 1) * var(--step) * -1));
+  }
+}
+.tcl.deep .tcl-game.over .ring {
+  opacity: 1;
+  transition-delay: calc((var(--i) + 0.6) * 200ms);
+}
+
+/* What's been found so far, filling up to the top. */
+.tcl-meter {
+  right: calc(var(--board) * 0.12);
+  bottom: calc(var(--step) * 0.35);
+  top: calc(var(--step) * 1.15);
+  width: calc(var(--board) * 0.18);
+  border-radius: 99px;
+  background: #2a2d37;
+  overflow: hidden;
+}
+.tcl-meter i {
+  position: absolute;
+  inset: 0;
+  transform: scaleY(var(--found));
+  transform-origin: bottom;
+  background: #ff3b30;
+  transition: transform 320ms ease-out;
+}
+.tcl-enough {
+  right: calc(var(--board) * 0.12);
+  text-align: right;
+  bottom: calc(100% - var(--step) * 1.05);
+  width: min-content;
+  color: #f5c542;
+}
+.tcl-spot {
+  left: calc(100% + 24px);
+  top: 38%;
+  width: 340px;
+  height: 1px;
+}
+.tcl-from {
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-weight: 400;
+  color: var(--fd-sub);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* On a computer he talks beside it: the two of them stand in the middle of the page, as far as it has room. */
+@media (min-width: 900px) {
+  .tcl {
+    --tall: calc(100dvh - 28px - 20px - 44px);
+    margin: 20px min(364px, 100cqw - var(--board) * 2.85 - 20px) 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tcl * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

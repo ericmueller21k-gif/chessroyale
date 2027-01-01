@@ -38,6 +38,7 @@ export const SCENES: readonly Scene[] = [
   { id: "rush-pieces", name: "Rush: its pieces, what each does and what stops it", view: "rushPieces" },
   { id: "rush-packs", name: "Rush: a pack's five cards turned (&shut: before the first tap; &best: the ten best; &all=0 to 8: every card in turn)", view: "rushPacks" },
   { id: "rush-deck", name: "Rush: My deck, 18 of 20 (&all: every card yours)", view: "rushDeck" },
+  { id: "duel-climb", name: "Tutorials: a cheater climbs the boards (&at=climb-enough: its end)", path: "/?nolanding&tutorial=climb&at=climb-every" },
   { id: "duel-search", name: "1 v 1: searching, a puzzle on its first move", view: "duelSearch" },
   { id: "duel-search-puzzle", name: "1 v 1: searching at 0:52, a puzzle mid-way", view: "duelSearchPuzzle" },
   { id: "duel-search-solved", name: "1 v 1: searching, a puzzle solved", view: "duelSearchSolved" },

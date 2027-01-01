@@ -21,7 +21,7 @@ const ENGINE = LINES.map((move, i) => ({ move, brush: CHEAT_BRUSHES[i]!, label: 
 
 const noop = () => undefined;
 /** The side menu's taps: nowhere to go in the tutorial. */
-const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+export const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /** A square's place on the board from White's side, in percent. */
 const place = (sq: string) => ({ left: `${(sq.charCodeAt(0) - 97) * 12.5}%`, top: `${(8 - Number(sq[1])) * 12.5}%` });

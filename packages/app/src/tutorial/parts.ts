@@ -11,5 +11,6 @@ export const PARTS: Record<TutorialId, () => Promise<TutorialPart<any>>> = {
   squads: () => import("./squads/index.tsx").then((m) => m.part),
   chest: () => import("./chest/index.tsx").then((m) => m.part),
   sample: () => import("./sample/index.tsx").then((m) => m.part),
+  climb: () => import("./climb/climb.ts").then((m) => m.part),
   tower: () => import("./tower/index.tsx").then((m) => m.part),
 };
