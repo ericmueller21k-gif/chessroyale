@@ -6,8 +6,8 @@
 (`FAIRPLAY.duel.spotPlies`), and our residents' program scores them afterwards.
 
 - Our numbers then stand for those moves in the stored check.
-- A device's number that differs from ours on the same build: our program scores the rest of the game, and the game is read on our numbers.
-- The difference is noted on the side's check as before (`x`), for a person. It raises no watch or review by itself (`disputeWatch`).
+- A device's number that differs from ours: our program scores the rest of the game, and the game is read on our numbers.
+- On the same build, the difference is noted on the side's check as before (`x`), for a person. It raises no watch or review by itself (`disputeWatch`).
 
 **Calls made**
 - Nothing waits for it: not the game, rank points, or the two-game rule (the director's call).

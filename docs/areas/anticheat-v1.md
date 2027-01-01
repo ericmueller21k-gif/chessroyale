@@ -5,8 +5,8 @@ What happens to someone who uses an engine in ranked 1 v 1. Each step was seen o
 
 ## The steps, in order
 
-1. **Every game is scored** by both players' devices, and our own program settles what they don't agree on. It then adds how likely a person at
-   that rating is to play each move.
+1. **Every game is scored** by both players' devices, and our own program settles what they don't agree on, and checks
+   2 of each player's moves in the rest. It then adds how likely a person at that rating is to play each move.
 2. **Noticed.** One game that looks like an engine's changes nothing for the player. Our program reads their next games first, and their next
    search can take up to 30 seconds longer.
 3. **Moved.** Two games in a row past the bar (or 3 to 6 past theirs) put them in the silent pool, as early as before their third game.

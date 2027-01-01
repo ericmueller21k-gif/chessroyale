@@ -405,7 +405,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     out clears too). `n` on the side: `agreed` (both devices), `ours`, `missing`, `builds` (plies the devices scored on
     different builds), `spot` (plies drawn, and scored since). **Once a game both devices scored has settled, our program scores `spotPlies` (2)
     plies a side too** (Jan 1, [the decision](../decisions/2027-01-01-duel-rescore.md)), drawn at random, after everything else it's asked for; one that
-    differs on the same build, and it scores the rest; then ours stand in the side's numbers (`spotNumbers`; `judged` is kept until then). Nothing waits for it. No move counts from one device alone, so nothing waits on the engine server first and no evidence is projected.
+    differs, whatever build the device names, and it scores the rest; then ours stand in the side's numbers (`spotNumbers`; `judged` is kept until then). Nothing waits for it. No move counts from one device alone, so nothing waits on the engine server first and no evidence is projected.
   - **The human-move check** (v2): every settled side's moves are priced by our residents' program with Maia-3 at the level the side is
     read against (`scripts/residents/human.ts`; `GET`/`POST /api/admin/residents/human`: `residentsHumanList`, `residentHuman`; `h` on the
     side; `human_wait` 1 to price, 3 only what it failed on, listed last: S4). The level is who they were going in (core `duelAnchor`: the

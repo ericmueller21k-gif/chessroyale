@@ -422,13 +422,13 @@ function drawSpot(plies: readonly number[], n: number): number[] {
 }
 
 /**
- * What our program has yet to score of a settled game's draw (`s`): the drawn plies, then, where a device's number for one differs from ours
- * on the same build (two honest answers there are identical), every other ply.
+ * What our program has yet to score of a settled game's draw (`s`): the drawn plies, then, where a device's number for one differs from
+ * ours, every other ply. Whatever build the device names: the name is the device's own word (only what's charged to it asks for ours, `x`).
  */
 function spotWanted(j: Judged, plies: readonly number[]): number[] {
   const drawn = j.s ?? [];
   const left = drawn.filter((p) => !j.r?.[p]);
-  const differs = (p: number) => (["w", "b"] as const).some((c) => j.v?.[c] === j.v?.r && lied(j[c]?.[p], j.r![p]!));
+  const differs = (p: number) => (["w", "b"] as const).some((c) => lied(j[c]?.[p], j.r![p]!));
   return left.length || !drawn.some(differs) ? left : plies.filter((p) => !j.r?.[p]);
 }
 
@@ -662,12 +662,15 @@ async function lateNumbers(sql: Sql, row: GameRow, reports: Record<string, unkno
  * its player's level is worked out again, as after any check (residentHuman): it acts from then on and undoes nothing by itself. Answers
  * whether it still takes more.
  */
-async function spotNumbers(sql: Sql, row: GameRow, reports: Record<string, unknown>, engine: string | null): Promise<boolean> {
+async function spotNumbers(sql: Sql, row: GameRow & { judged: string | null }, reports: Record<string, unknown>, engine: string | null): Promise<boolean> {
   const patch = packedOf(row, reports);
+  // (Updated between two of its scorings: no one build stands for them all, so a difference is charged to nobody.)
+  const was = parseJson<Judged>(row.judged)?.v?.r;
+  const build = was !== undefined && was !== engine ? "two builds" : engine;
   if (Object.keys(patch).length)
     await sql.run(
       "UPDATE ranked_1v1_games SET judged = json_patch(judged, ?) WHERE id = ? AND fair_at IS NOT NULL AND json_extract(judged, '$.s') IS NOT NULL",
-      JSON.stringify({ r: patch, v: { r: engine ?? "?" } } satisfies Judged),
+      JSON.stringify({ r: patch, v: { r: build ?? "?" } } satisfies Judged),
       row.id,
     );
   const fresh = await sql.first<{ judged: string | null; checked: string | null; human_wait: number }>("SELECT judged, checked, human_wait FROM ranked_1v1_games WHERE id = ?", row.id);
@@ -776,6 +779,16 @@ function humanWaitOf(checks: Checks): number {
 }
 
 /**
+ * Writes a game's place in the pricing list (`human_wait`) as its sides were read, and only while they still are: a correction's place
+ * (spotNumbers) never goes back to what came before it. One left behind is put right at the list's next read. Returns the place.
+ */
+async function keepWait(sql: Sql, r: Pick<GameRow, "id" | "checked"> | null): Promise<number> {
+  const wait = humanWaitOf(parseJson<Checks>(r?.checked ?? null) ?? {});
+  if (r) await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ? AND checked = ?", wait, r.id, r.checked);
+  return wait;
+}
+
+/**
  * The residents' program's pricing list (GET /api/admin/residents/human): settled games' sides whose moves aren't priced yet, those it
  * failed on last, the oldest first within each, each with its level (Maia reads its opponent at the same level) and every ply's scored
  * moves near the best and good; an anchored side twice, at its level and at its review level (`T`: Fable's point 5). A row with nothing left
@@ -792,7 +805,7 @@ export async function residentsHumanList(sql: Sql, limit = 3, slot: { k: number;
     const checks = parseJson<Checks>(r.checked) ?? {};
     // (Its place kept true: nothing left, or a place that moved.)
     const w = humanWaitOf(checks);
-    if (w !== r.human_wait) await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ?", w, r.id);
+    if (w !== r.human_wait) await keepWait(sql, r);
     for (const c of ["w", "b"] as const) {
       // (Its level's prices, then an anchored side's at its review level: Fable's point 5.)
       for (const top of [false, true]) {
@@ -859,8 +872,7 @@ export async function residentHuman(sql: Sql, body: unknown, now: number): Promi
   const uid = c === "w" ? row.white_id : row.black_id;
   if (failed) {
     await sql.run(`UPDATE ranked_1v1_games SET checked = json_set(checked, '$.${c}.hf', ?) WHERE id = ?`, now, row.id);
-    const fresh = parseJson<Checks>((await sql.first<{ checked: string | null }>("SELECT checked FROM ranked_1v1_games WHERE id = ?", row.id))?.checked ?? null) ?? {};
-    await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ?", humanWaitOf(fresh), row.id);
+    await keepWait(sql, await sql.first<Pick<GameRow, "id" | "checked">>("SELECT id, checked FROM ranked_1v1_games WHERE id = ?", row.id));
     // (The level worked out again, which a side it can't price no longer holds: the delta review's N3.)
     await duelRelevel(sql, uid, now);
     return { ok: true, done: false };
@@ -874,9 +886,7 @@ export async function residentHuman(sql: Sql, body: unknown, now: number): Promi
   const lows = low === null || b.low !== low ? {} : quickOf(b.quick, want, s.q?.L === b.level && s.q.low === low ? s.q.v : {});
   const q = Object.keys(lows).length ? { L: b.level, low, v: lows } : null;
   await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(json_set(checked, '$.${c}.${top ? "ht" : "h"}', json(?)${q ? `, '$.${c}.q', json(?)` : ""}), '$.${c}.hf') WHERE id = ?`, JSON.stringify({ L: b.level, v }), ...(q ? [JSON.stringify(q)] : []), row.id);
-  const fresh = await sql.first<{ checked: string | null }>("SELECT checked FROM ranked_1v1_games WHERE id = ?", row.id);
-  const wait = humanWaitOf(parseJson<Checks>(fresh?.checked ?? null) ?? {});
-  await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ?", wait, row.id);
+  const wait = await keepWait(sql, await sql.first<Pick<GameRow, "id" | "checked">>("SELECT id, checked FROM ranked_1v1_games WHERE id = ?", row.id));
   await duelRelevel(sql, uid, now);
   return { ok: true, done: wait === 0 };
 }
