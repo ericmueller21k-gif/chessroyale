@@ -309,6 +309,8 @@ export const over = (b: By, m: number, [B, Q, D]: readonly [readonly number[], r
   return (v("either.b") >= B[0]! && v("either.q") >= Q[0]!) || (v("either.t") >= B[1]! && v("either.qt") >= Q[1]!) || (v("deep.b") >= B[2]! && v("deep.q") >= Q[2]!) ||
     (m < 5 && ((v("either.b") >= D[0]! && v("deep.b") >= D[1]! && v("either.q") >= D[3]!) || (v("either.t") >= D[2]! && v("either.qt") >= D[4]!)));
 };
+/** Today's pool level counts only when the later picks lean the same way. */
+export const leans = (b: By, m: number) => b["either.q"]![m]! >= 1.5 || b["either.qt"]![m]! >= 2.5 || b["deep.q"]![m]! >= 1.5;
 export const FIRST = [[7.5, 15, 5.5], [3, 5, 3], [5, 4, 10, 2.2, 4]] as const;
 
 /** The same with a lower bar for the 2nd and 3rd choices (solid strong people play many of those), or on the best move alone. */
@@ -516,7 +518,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     for (const s of sides) if (s[0]!.real) by.set(s[0]!.real.p, [...(by.get(s[0]!.real.p) ?? []), s]);
     // (PART=i/n: a share of the people, each part its own luck.)
     const [part, parts] = (process.env.PART ?? "0/1").split("/").map(Number) as [number, number];
-    reseed(3 + part);
+    reseed(3 + part + 100 * env("SEED", 0));
     for (const [p, gs] of by) {
       if (gs.length < 5 || p % parts !== part) continue;
       const one = (move: (pos: Held, k: number) => string, skipTheory: boolean, redraws = env("BOOT", 0)) => {
@@ -538,16 +540,18 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         }
         // (30 matches drawn from these games over and over: a person's own style kept, and the luck of these games with it, so it reads high.)
         const boot = Array.from({ length: redraws }, () => {
-          const { by } = readings(Array.from({ length: MATCHES }, () => picks[Math.floor(rng() * picks.length)]!), [MATCHES]);
+          const drawn = Array.from({ length: MATCHES }, () => Math.floor(rng() * picks.length));
+          const { by } = readings(drawn.map((i) => picks[i]!), [MATCHES]);
+          const now = todayOf(drawn.map((i) => fair[i]!), drawn.map((i) => at[i]!), () => gs[0]![0]!.real!.elo);
           const seen = (f: (m: number) => boolean) => by.n!.findIndex((_n, m) => f(m)) + 1;
-          return { watch: seen((m) => by["either.bg"]![m]! >= 4 || by["either.tg"]![m]! >= 6 || by["deep.bg"]![m]! >= 4), pool: seen((m) => over(by, m, FIRST)), ...Object.fromEntries(Object.entries(OTHERS).map(([k, b]) => [k, seen((m) => over(by, m, b))])) };
+          return { watch: seen((m) => by["either.bg"]![m]! >= 4 || by["either.tg"]![m]! >= 6 || by["deep.bg"]![m]! >= 4), pool: seen((m) => over(by, m, FIRST)), rule: seen((m) => over(by, m, FIRST) || (now.lv[m]! >= 3 && leans(by, m))), "today review": now.review, "today pool": now.pool, ...Object.fromEntries(Object.entries(OTHERS).map(([k, b]) => [k, seen((m) => over(by, m, b))])) };
         });
         const all = readings(picks, [gs.length]);
         return { boot, ...all.run, by: all.by, n: picks.reduce((t, x) => t + x.length, 0), c: [0, 1, 2, 3].map((c) => picks.flat().filter((x) => x.c.deep === c).length), today: todayOf(fair, at, () => gs[0]![0]!.real!.elo) };
       };
       const real = one((q) => q.real!.move, false);
       const same = Array.from({ length: 8 }, () => one((q) => person(q, q.real!.elo), false));
-      console.log(JSON.stringify({ p, band: gs[0]![0]!.real!.band, elo: [gs[0]![0]!.real!.elo, gs.at(-1)![0]!.real!.elo], games: gs.length, real, noTheory: one((q) => q.real!.move, true, 0), maia: same, mixed: Object.fromEntries([1, 0.5, 0.3, 0.2].map((share) => [share, one((q) => (rng() < share ? engine(q) : q.real!.move), false)])), run4: one((q, k) => (k >= 2 && k < 6 ? engine(q) : q.real!.move), false) }));
+      console.log(JSON.stringify({ p, band: gs[0]![0]!.real!.band, elo: [gs[0]![0]!.real!.elo, gs.at(-1)![0]!.real!.elo], games: gs.length, real, ...(process.env.PEOPLE_ONLY ? { maia: same } : { noTheory: one((q) => q.real!.move, true, 0), maia: same, mixed: Object.fromEntries([1, 0.5, 0.3, 0.2].map((share) => [share, one((q) => (rng() < share ? engine(q) : q.real!.move), false)])), run4: one((q, k) => (k >= 2 && k < 6 ? engine(q) : q.real!.move), false) }) }));
     }
   }
 }
