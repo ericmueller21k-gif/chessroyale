@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1. Main f26269fd3's whole run is green** (2,630 passed, 0 failed, 0 retries). The red marks on that sha are the spikes trial's batch 53177570710 (9 of 16 runners crashed with a Node error; its helper is told), not the game's tests.
+
 - **Jan 1, 18:20Z. The way out played on the real local server with the new rule** (f199a4594, 43 min, one run of one made-up honest player rated 1055): let out on their first 6 pool games (the test says 7: game 7 had started). New rule's sum after games 2 to 6: -0.14, 0.81, 1.21, 1.61, 2.02 (needs 2). The old rule after 6: -0.04, still held. Each readable clean game adds about 0.4, so about 5 readable games are needed; a close pass, so another run could take a game or two longer.
 
 - **Jan 1, 18:17Z. #2029's full run is green** (f199a4594: 2,630 passed, 0 failed, 0 retries; merges cleanly). Still a draft, **held for Eric's answer**. On his yes: merge, live look, then the follow-up (claude/anticheat-judges 6bfa51d87).
