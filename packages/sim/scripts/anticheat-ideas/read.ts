@@ -25,7 +25,7 @@
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelHumanClasses, duelLevel, duelMoveRatio, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
-import { CACHE, fnv1a } from "../anticheat-real/common.ts";
+import { CACHE, fnv1a, speedOf } from "../anticheat-real/common.ts";
 import { duelMove, gameInput, ranked, replaced } from "../anticheat-real/analyze.ts";
 import { maiaChance, type Judged, type Side } from "../anticheat-real/judge.ts";
 import { logisticFit, median, quantile } from "../anticheat-real/stats.ts";
@@ -430,6 +430,38 @@ const frozen = process.env.FROZEN ? (JSON.parse(readFileSync(process.env.FROZEN,
 const M = frozen ? ([modelOf(frozen.raw), modelOf(frozen.raw)] as const) : ([modelOf(fitRaw(readable.filter((p) => p.half === 1))), modelOf(fitRaw(readable.filter((p) => p.half === 0)))] as const);
 console.log(`${people.length} clean players (${people.filter((p) => p.set === "I").length} improvers), ${people.reduce((t, p) => t + p.games.length, 0)} games, median ${median(people.map((p) => p.games.length))} a player; ${people.reduce((t, p) => t + p.games.flat().length, 0)} counted moves`);
 
+if (process.env.ROWS_OUT) {
+  // (anticheat-sum's input, for every clean player read: numbers only, no name, game, date or move. The player's own move, the judge's best
+  // and the second engine's first three in the same position, each as [class, which move, today's ratio, the 2nd or 3rd choice's ratio].)
+  const { plain } = await import("../anticheat-sum/plain.ts");
+  const four = (x: number) => +x.toFixed(4);
+  const side = (m: DuelMove, M1: Model, p: Pos) => { const r2 = duelSecondRatio(m, p.s.level); return [duelOutcome(m), four(M1.within(p, m)), four(today(p, m).ratio), r2 === null ? null : four(r2)]; };
+  const order = people.map((pl) => ({ pl, at: Math.random() })).sort((a, b) => a.at - b.at);
+  const lines = order.map(({ pl }, id) => {
+    const Mx = M[pl.half];
+    const first = pl.games.find((g) => g[0])![0]!.s;
+    return JSON.stringify({ id, half: pl.half, set: pl.set, level: Math.round(first.level / 50) * 50, seen: seen.has(pl.key) ? 1 : 0, tc: speedOf(first.tc), games: pl.games.map((g, gi) => ({
+      plain: plain(bySide.get(pl.key)![gi]!),
+      m: g.map((p, i) => {
+        const x = features(p, p.real, false);
+        const f = [1, (p.real.gap ?? 0) >= D.hardGap ? 1 : 0, p.real.near >= 2 ? 1 : 0];
+        const lin = (w: readonly number[]) => w.reduce((t, c, k) => t + c * f[k]!, 0);
+        const e0 = Math.min(0.98, sigm(lin(D.cheat.best)));
+        const e1 = Math.max(e0 + 0.02 * (1 - e0), Math.min(0.98, sigm(lin(D.cheat.good))));
+        const put = (u?: string) => { const r = u ? replaced(p.s, p.j, u) : null; return r ? side(r, Mx, p) : null; };
+        return { ply: p.real.ply, t: Math.min(30, Math.round(p.real.thinkMs / 1000)), x: Math.round(p.real.bestExp * 20) / 20, a: four(lineOf(Mx.raw.plain.near, x)), b: four(lineOf(Mx.raw.plain.ok, x)), e0: four(e0), g: four((e1 - e0) / (1 - e0)), c: today(p, p.real).crit ? 1 : 0, own: side(p.real, Mx, p), eng: [0, 1, 2].map((k) => put(p.j.other?.[k])), pre: i < 8 ? put(p.order[0]?.move) : null };
+      }),
+    })) });
+  });
+  // (SUM_PUB: sealed under this public key, so only its owner reads it.)
+  if (process.env.SUM_PUB) {
+    const { Sealed } = await import("../anticheat-real/seal.ts");
+    const f = new Sealed(process.env.ROWS_OUT, process.env.SUM_PUB);
+    for (const l of lines) f.line(l);
+  } else writeFileSync(process.env.ROWS_OUT, lines.join("\n") + "\n");
+  console.log(`${lines.length} players' rows written`);
+  process.exit(0);
+}
 if (process.env.MOVES_OUT) {
   // (share.ts's input: each counted move as numbers, the player's own and the same position with the second engine's best; no name, no move.)
   const side = (m: DuelMove, M1: Model, p: Pos) => [duelOutcome(m), +M1.within(p, m).toFixed(4), +today(p, m).ratio.toFixed(4)];
