@@ -36,7 +36,7 @@ export function duelLockSettings(times: number = FAIRPLAY.anticheat.lockTimes, d
     slow: { ...d.slow, games: d.windowGames },
     // (The odds over games in a row never lock, at any bar: a player whose rating is too low for them stays too low in the pool, so the
     // same mistake would lock them. The review of Jan 1, 2027. An engine user stays in the pool either way.)
-    odds: { ...d.odds, bars: [] },
+    odds: { ...d.odds, bars: [], mix: { ...d.odds.mix, bars: [] } },
   } as DuelSettings;
 }
 

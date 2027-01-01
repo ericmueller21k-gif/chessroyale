@@ -504,8 +504,23 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       once on the frozen numbers (the highest −0.4): that alone fits a true rate of up to about 2 in 100 of such people. Carried on to 100 games each, about 1.8 per 1,000 pooled wrongly by two
       games and 1.6 by longer runs. **Limits:** those rates are a curve past what was seen, not a count, and 8 to 16 people stand for each hard
       kind (opening experts, strong new accounts and improvers about 6 per 1,000 by two games). **Kinds to watch** by the longer runs: premovers
-      (2.8 per 1,000 by two games, 4.6 by three to six) and very slow players (0.7, 2.5); the digest counts the two apart. Only an engine on every move is measured.
+      (2.8 per 1,000 by two games, 4.6 by three to six) and very slow players (0.7, 2.5); the digest counts the two apart.
       Games past Maia's range aren't read here, nor ones under 4 readable moves (1 player in 11 has one in their first two).
+      A later 300 unseen people (the second reading's, below): none pooled, but one honest pair read 7.4. All 1,135 together carry on to 1.7 per
+      1,000 (90% range 0.4 to 8.2).
+    - **The second reading, for people who mix in the engine's 2nd and 3rd choices** (`odds.mix`; Jan 1;
+      [decision](../decisions/2027-01-01-mixed-choices.md)): the same moves and prices with a fit of its own, bars for 2, 4 and 6 games in a
+      row, and its own notice. Past either reading is the pool; the rest is as above. Pooled by game 2 / 4 / 6, Stockfish 19 on 114 people's
+      positions (Stockfish 16 within 3 points), skipping a choice over 100 centipawns worse, each read by a fit of the other half:
+
+      | They play | The first reading alone | Both |
+      |---|---|---|
+      | Any of the top 3 | 25 / 53 / 73% | 39 / 70 / 88% |
+      | Best half the time, else 2nd or 3rd | 35 / 65 / 83% | 43 / 73 / 90% |
+      | Only the 2nd or 3rd | 4 / 17 / 29% | 37 / 69 / 87% |
+
+      Honest people: none of 300 unseen ones pooled in 12 games each (the highest pair 5.7 against 11; almost nobody there was above about
+      2400, past Maia's range). Both readings together: about 4 per 1,000 wrongly over 100 games, 9 to 10 for the hard kinds.
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.
     - **Past Maia's range** (`above`): every run of their games there in a row (a short game between two others passed over), their

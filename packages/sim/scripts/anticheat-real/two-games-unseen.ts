@@ -11,7 +11,7 @@
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelOdds } from "@chessroyale/anticheat";
-import { hardOf, input, runs, type Edge, type Side } from "./two-games-raw.ts";
+import { ALONE, hardOf, input, runs, type Edge, type Side } from "./two-games-raw.ts";
 import { unseal } from "./seal.ts";
 
 const [older, won, key] = process.argv.slice(2);
@@ -29,7 +29,7 @@ function table(name: string, sides: readonly Side[]) {
     const over = (two: boolean) => new Set(r.filter((x) => (x.n === 2) === two && x.v >= o.bars[x.n - 2]!).map((x) => x.who));
     const [by2, more] = [over(true), over(false)];
     const pairs = r.filter((x) => x.n === 2).map((x) => x.v);
-    console.log(`| ${kind} | ${new Set(own.map((g) => g.who)).size} | ${own.length} | ${pairs.length} | ${by2.size} | ${[...more].filter((w) => !by2.has(w)).length} | ${pairs.length ? Math.max(...pairs).toFixed(1) : "–"} | ${((100 * own.filter((g) => duelOdds([input(g)]).noticed).length) / own.length).toFixed(1)}% |`);
+    console.log(`| ${kind} | ${new Set(own.map((g) => g.who)).size} | ${own.length} | ${pairs.length} | ${by2.size} | ${[...more].filter((w) => !by2.has(w)).length} | ${pairs.length ? Math.max(...pairs).toFixed(1) : "–"} | ${((100 * own.filter((g) => duelOdds([input(g)], [], ALONE).noticed).length) / own.length).toFixed(1)}% |`);
   }
 }
 table("A. As the game reads them", hardOf(a, b, false));

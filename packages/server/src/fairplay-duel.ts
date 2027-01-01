@@ -1290,8 +1290,9 @@ export async function duelInputs(sql: Sql, userId: string, now: number, since = 
 
 /**
  * What the odds over games in a row read beside a player's games since their case's last decision, `since` (anticheat DuelAround): when the
- * games not settled yet ended, and their last results before that decision, none from the silent pool: a pool game's record (`R`), or a locked player's side, never checked (the lift alone reads them: a player
- * let out keeps the rating they had, so how far it's behind them too).
+ * games not settled yet ended, and their last results before that decision, none from the silent pool: a pool game's record (`R`), or a locked
+ * player's side, never checked (nor is anything of their game against a resident or another locked player; a cleared game keeps no moves, and
+ * counts). The lift alone reads them: a player let out keeps the rating they had, so how far it's behind them too.
  */
 export async function duelAround(sql: Sql, userId: string, now: number, since: number): Promise<{ waiting: number[]; before: DuelResult[] }> {
   const mine = "(white_id = ?1 OR black_id = ?1)";
@@ -1299,7 +1300,7 @@ export async function duelAround(sql: Sql, userId: string, now: number, since: n
   const rows = await sql.all<Pick<GameRow, "white_id" | "result" | "pre" | "ended_at"> & { waits: number }>(
     `SELECT white_id, result, pre, ended_at, 1 AS waits FROM ranked_1v1_games WHERE ${mine} AND ended_at > ?2 AND ended_at <= ?3 AND fair_at IS NULL AND pre IS NOT NULL
      UNION ALL SELECT * FROM (SELECT white_id, result, pre, ended_at, 0 AS waits FROM ranked_1v1_games WHERE ${mine} AND ended_at <= ?4 AND pre IS NOT NULL
-     AND (checked IS NULL OR (json_type(checked, CASE WHEN white_id = ?1 THEN '$.w' ELSE '$.b' END) IS NOT NULL AND json_type(checked, CASE WHEN white_id = ?1 THEN '$.w.R' ELSE '$.b.R' END) IS NULL)) ORDER BY ended_at DESC LIMIT ?5)`,
+     AND ((checked IS NULL AND moves = '') OR (json_type(checked, CASE WHEN white_id = ?1 THEN '$.w' ELSE '$.b' END) IS NOT NULL AND json_type(checked, CASE WHEN white_id = ?1 THEN '$.w.R' ELSE '$.b.R' END) IS NULL)) ORDER BY ended_at DESC LIMIT ?5)`,
     userId,
     Math.max(since, now - FAIRPLAY.duel.windowDays * DAY),
     now,
@@ -1725,9 +1726,12 @@ export async function cupReading(sql: Sql, gameIds: readonly string[], userId: s
   // (Read as of the last game, so a card opened weeks later reads the same.)
   const last = Math.max(0, ...inputs.map((g) => g.at));
   // (Around them, what the live rule reads too: their results from before the Cup, which lift the two-game rule's bar, and the games still
-  // waiting, which break a row. No ranked game falls between: the server refuses a ranked search during an event.)
-  const around = await duelAround(sql, userId, last, Math.min(last, ...rows.map((r) => r.ended_at)) - 1);
-  const v = duelLevel(inputs, null, last, D, { ...around, waiting: [...around.waiting, ...unpricedAt] });
+  // waiting, which break a row. So does a ranked game of theirs between two Cup games, which the card doesn't read: a player paused for missing
+  // a round may play one.)
+  const first = Math.min(last, ...rows.map((r) => r.ended_at));
+  const around = await duelAround(sql, userId, last, first - 1);
+  const between = await sql.all<{ at: number }>("SELECT ended_at AS at FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND ended_at < ?3 AND pre IS NOT NULL AND id NOT IN (SELECT value FROM json_each(?4))", userId, first, last, JSON.stringify(gameIds));
+  const v = duelLevel(inputs, null, last, D, { ...around, waiting: [...around.waiting, ...unpricedAt, ...between.map((g) => g.at)] });
   const s = v.signals;
   const reads: CupRead[] = [
     ...(s.fast ? [{ what: s.fast.games === 1 ? ("one game" as const) : ("two games in a row" as const), evidence: s.fast.evidence, bar: s.fast.bar, honest: s.fast.games === 1 ? honest.one : honest.two }] : []),

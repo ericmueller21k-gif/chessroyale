@@ -7,8 +7,8 @@
 | Honest, read 1.25 times too low | 139 | as first built | 0.4% | 66% | 88% | 98% |
 | Honest, read 1.25 times too low | 139 | as it ships | 0% | 66% | 88% | 98% |
 | Honest, read 1.25 times too low | 139 | no odds in the pool | 0% | 66% | 88% | 98% |
-| Honest, read 1.5 times too low | 139 | as first built | 3.5% | 46% | 73% | 90% |
-| Honest, read 1.5 times too low | 139 | as it ships | 1.6% | 46% | 74% | 91% |
+| Honest, read 1.5 times too low | 139 | as first built | 3.8% | 46% | 73% | 89% |
+| Honest, read 1.5 times too low | 139 | as it ships | 1.6% | 46% | 73% | 91% |
 | Honest, read 1.5 times too low | 139 | no odds in the pool | 1.6% | 46% | 74% | 91% |
 | our judge | 117 | as first built | 99% | 0% | 0% | 0% |
 | our judge | 117 | as it ships | 93% | 0% | 0% | 0% |
@@ -17,8 +17,8 @@
 | Stockfish 19, full network | 117 | as it ships | 88% | 0% | 0% | 0% |
 | Stockfish 19, full network | 117 | no odds in the pool | 88% | 0% | 0% | 0% |
 | Stockfish 10 | 117 | as first built | 94% | 0.3% | 0.4% | 1.3% |
-| Stockfish 10 | 117 | as it ships | 55% | 0.3% | 1.0% | 3.7% |
+| Stockfish 10 | 117 | as it ships | 55% | 0.3% | 0.9% | 3.4% |
 | Stockfish 10 | 117 | no odds in the pool | 55% | 0.4% | 1.6% | 5.3% |
-| Glaurung 2.2 | 117 | as first built | 53% | 8.3% | 17% | 23% |
-| Glaurung 2.2 | 117 | as it ships | 9.5% | 8.3% | 18% | 27% |
+| Glaurung 2.2 | 117 | as first built | 54% | 8.1% | 17% | 22% |
+| Glaurung 2.2 | 117 | as it ships | 9.5% | 8.1% | 18% | 27% |
 | Glaurung 2.2 | 117 | no odds in the pool | 9.5% | 8.3% | 20% | 29% |
