@@ -1,86 +1,137 @@
 # Engine users on many engines (J5, claude/anticheat-many-engines)
 
-**Hand-off (Jan 1, 02:30Z)**
-1. **Today's 1 v 1 reading leans on the engine being a modern one.** With an older engine, or a modern one set very weak, each engine move gives under a third of the evidence, and in the two worst cases none at all.
-2. Every move from the two worst (D, E): 27% and 14% of simulated users flagged within about 12 games, against 86% with a modern Stockfish.
-3. `refit+move late` gets part of it back: 59% and 35%. On 40% of moves, nearly nobody using D or E is found by any reading.
+**Hand-off (Jan 1, 05:10Z). The full tables: `reports/anticheat-many-engines.md` on the branch.**
+1. **After one game, today's reading catches few every-move users of any engine:** 17% on Stockfish 19, 3% on Stockfish 10 and Ethereal, 1% on Toga and Glaurung. After two games: 37%, 8 to 10% and 3%.
+2. **The reading leans on the engine being a modern one.** A move from Stockfish 10 gives under a third of Stockfish 19's evidence, Ethereal and a very weak Stockfish 16 about none, and Toga and Glaurung speak for the player.
+3. **The ideas lane's `refit+move after` with the guard gets part of it back:** after two games 53% on Stockfish 19, 21% on Stockfish 10, 5% on Glaurung. Within about 12 games Glaurung goes from 241 to 526 per 1,000.
 4. Search depth hardly matters for a modern Stockfish: phone speed, 60,000 nodes and a deep search read the same.
-5. **What must be fixed:** the reading expects an engine user to make almost no mistakes by our judge's count. These engines make 13 to 21%. Not tried here: a second picture of an engine user who errs more, at an equal honest rate.
-6. **Still running:** GitHub run 53066926609 (8 runners; four had started by 02:21Z). Its output is sealed. This session's box holds the key, and the director was sent a copy sealed to theirs.
-7. **To read it:** unzip its artifacts, then `data.ts open <dir>`, `data.ts labels`, and `read.ts` with `ENGINES=1` and the ideas lane's frozen fit, in a new `IDEAS_SET` holding the same `key.pem`.
-8. Which engine is which letter goes to the director by message, not on this page.
+5. **What must be fixed:** the reading expects an engine user to make almost no mistakes by our judge's count. The older engines make 12 to 21%. Not tried here: a second picture of an engine user who errs more, at an equal honest rate.
+6. **Being measured now:** the same after one and two games with the won and lost positions counted too (the 1 v 1 helper's reading). `won.ts` scores them for every engine.
+7. **To read it again:** unzip the artifacts of run 53066926609 (or take `reports/anticheat-ideas/`), then `data.ts open <dir>`, `data.ts labels`, and `read.ts` with `ENGINES=1` and the ideas lane's frozen fit, in an `IDEAS_SET` holding `key.pem` (the director has a copy).
 
 ## How it was measured
-- **People:** 37 real players from Lichess's September 2026 database (34 at random, 3 improvers), 441 games, 4,104 counted moves. Only names the frozen fit never saw; nobody marked. One is read at 2100 or more.
+- **People:** 116 real players from Lichess's September 2026 database (109 at random, 7 improvers), 1,750 games, 17,339 counted moves. Only names the frozen fit never saw; nobody marked or closed.
 - **Engine users, all simulated:** each counted position was put to seven engines or settings, and the engine's move takes the person's place on a share of the moves. Every engine gets the same people, positions and habits, so a difference comes from the engine.
-- **Bars:** today's (one game 8, two games 11, a run 14), the same for every row. So the honest rate is the same down a column, though 0 of 37 can't show what it is.
+- **Bars:** today's (one game 8, two games 11, a run 14), the same for every row.
 - **A trap for other lanes:** a planted move outside our judge's best 8 used to be dropped without a word, and the person's own move stayed. That's about 1% of a modern Stockfish's moves and up to 7% of an older engine's. Here the judge scores it, as it does a real pick.
 
+## Caught after one, two, three and five games
+The bars are today's (8 for one game, 11 for two in a row, 14 for a longer run), with the guard: the moves past each game's first four must say so on their own. The honest players were never flagged at these bars.
+
+**Today's reading**
+
+| Engine on every move | Players | Game 1 | Game 2 | Game 3 | Game 5 |
+|---|---|---|---|---|---|
+| our judge's own | 116 | 30% (22 to 39) | 66% (58 to 74) | 80% (72 to 88) | 88% (82 to 94) |
+| Stockfish 19, full network | 116 | 17% (11 to 24) | 37% (28 to 47) | 50% (41 to 59) | 73% (66 to 81) |
+| Stockfish 16, phone | 116 | 16% (10 to 23) | 34% (25 to 42) | 47% (37 to 56) | 72% (64 to 81) |
+| Stockfish 10 | 116 | 3% (1 to 7) | 10% (5 to 16) | 16% (9 to 24) | 35% (27 to 45) |
+| Ethereal 12 | 116 | 3% (1 to 7) | 8% (3 to 13) | 12% (7 to 18) | 27% (19 to 35) |
+| Stockfish 16, weak | 116 | 3% (1 to 8) | 6% (3 to 11) | 10% (5 to 16) | 22% (16 to 30) |
+| Toga II 3 | 116 | 1% (0 to 3) | 3% (0 to 6) | 5% (2 to 9) | 6% (3 to 11) |
+| Glaurung 2.2 | 116 | 1% (0 to 3) | 3% (1 to 7) | 4% (1 to 9) | 5% (2 to 9) |
+
+**`refit+move late`**
+
+| Engine on every move | Players | Game 1 | Game 2 | Game 3 | Game 5 |
+|---|---|---|---|---|---|
+| our judge's own | 116 | 34% (26 to 43) | 72% (65 to 80) | 83% (76 to 89) | 92% (87 to 97) |
+| Stockfish 19, full network | 116 | 26% (18 to 34) | 53% (43 to 63) | 65% (56 to 72) | 80% (73 to 87) |
+| Stockfish 16, phone | 116 | 23% (16 to 31) | 45% (35 to 54) | 59% (51 to 68) | 77% (69 to 84) |
+| Stockfish 10 | 116 | 11% (5 to 17) | 21% (14 to 28) | 32% (24 to 41) | 48% (40 to 57) |
+| Ethereal 12 | 116 | 7% (3 to 12) | 12% (7 to 18) | 21% (15 to 28) | 35% (28 to 44) |
+| Stockfish 16, weak | 116 | 9% (4 to 16) | 16% (9 to 22) | 24% (17 to 32) | 37% (28 to 46) |
+| Toga II 3 | 116 | 4% (1 to 9) | 10% (5 to 16) | 12% (6 to 18) | 17% (11 to 24) |
+| Glaurung 2.2 | 116 | 3% (0 to 6) | 4% (1 to 9) | 6% (2 to 10) | 11% (6 to 17) |
+
+**`refit+move after`**
+
+| Engine on every move | Players | Game 1 | Game 2 | Game 3 | Game 5 |
+|---|---|---|---|---|---|
+| our judge's own | 116 | 35% (26 to 44) | 72% (64 to 80) | 84% (77 to 91) | 92% (87 to 97) |
+| Stockfish 19, full network | 116 | 27% (19 to 34) | 53% (44 to 62) | 66% (57 to 74) | 83% (76 to 90) |
+| Stockfish 16, phone | 116 | 24% (16 to 31) | 46% (37 to 55) | 61% (53 to 70) | 77% (68 to 84) |
+| Stockfish 10 | 116 | 11% (6 to 17) | 21% (13 to 28) | 33% (25 to 41) | 53% (44 to 63) |
+| Ethereal 12 | 116 | 9% (4 to 15) | 13% (7 to 19) | 23% (16 to 31) | 35% (28 to 45) |
+| Stockfish 16, weak | 116 | 9% (4 to 16) | 16% (9 to 22) | 25% (17 to 33) | 40% (31 to 48) |
+| Toga II 3 | 116 | 5% (2 to 9) | 11% (6 to 17) | 13% (7 to 19) | 23% (16 to 31) |
+| Glaurung 2.2 | 116 | 3% (0 to 6) | 5% (2 to 9) | 7% (3 to 12) | 14% (8 to 20) |
+
 ## Evidence a move
-Natural log of how much likelier the move is from an engine user. Below 0 speaks for the player.
+Natural log of how much likelier the move is from an engine user. Below 0 speaks for the player. The deep search looked at one game in three.
 
 | Engine followed | Counted moves | Our judge's best | Near the best | Called a mistake | Evidence a move, today | `refit+move late` | `refit+move after` |
 |---|---|---|---|---|---|---|---|
-| The honest people themselves | 4086 | 26% | 44% | 36% | -0.710 | -0.944 | -0.999 |
-| Our judge's own best | 4086 | 100% | 100% | 0% | 0.781 | 1.076 | 1.151 |
-| Modern Stockfish, full network (what other lanes plant) | 4086 | 62% | 83% | 6% | 0.439 | 0.521 | 0.556 |
-| Modern Stockfish, phone speed | 4086 | 62% | 82% | 6% | 0.421 | 0.522 | 0.548 |
-| Modern Stockfish, deep search | 1201 | 66% | 84% | 6% | 0.459 | 0.550 | 0.579 |
-| A | 4086 | 52% | 72% | 13% | 0.129 | 0.134 | 0.129 |
-| B | 4086 | 48% | 69% | 14% | 0.063 | 0.038 | 0.035 |
-| C | 4086 | 46% | 67% | 16% | 0.017 | 0.029 | 0.031 |
-| D | 4086 | 42% | 62% | 18% | -0.108 | -0.143 | -0.153 |
-| E | 4086 | 40% | 60% | 21% | -0.189 | -0.248 | -0.260 |
+| The honest people themselves | 17289 | 27% | 45% | 34% | -0.692 | -0.920 | -0.975 |
+| Our judge's own best | 17289 | 100% | 100% | 0% | 0.766 | 1.063 | 1.137 |
+| Stockfish 19, full network | 17289 | 62% | 83% | 6% | 0.408 | 0.496 | 0.526 |
+| Stockfish 16, phone speed | 17289 | 62% | 83% | 6% | 0.408 | 0.499 | 0.528 |
+| Stockfish 16, deep search | 5341 | 64% | 84% | 5% | 0.455 | 0.531 | 0.558 |
+| Stockfish 10 | 17289 | 52% | 72% | 12% | 0.128 | 0.135 | 0.127 |
+| Ethereal 12 | 17289 | 49% | 69% | 14% | 0.051 | 0.032 | 0.029 |
+| Stockfish 16 at 2,000 positions a move | 17289 | 46% | 67% | 15% | 0.004 | 0.001 | 0.003 |
+| Toga II 3 | 17289 | 43% | 63% | 18% | -0.123 | -0.173 | -0.185 |
+| Glaurung 2.2 | 17289 | 40% | 60% | 21% | -0.198 | -0.261 | -0.282 |
 
-A to E are four older engines and a modern one at a very weak setting. The deep search looked at one game in three; on those same positions phone speed gives 0.413 today, and the two can't be told apart.
-
-## Flagged
+## Flagged within about 12 games
 Two simulated careers a person; the ranges draw people again.
 
 | Flagged within about 12 games, per 1,000 (95% range, by person) | Today | `refit+move late` | `refit+move after` with the guard |
 |---|---|---|---|
-| Honest, as they played | 0 of 34 | 0 of 34 | 0 of 34 |
-| Honest, 4 / 8 prepared moves planted in every game | 378 / 919 | 297 / 919 | 0 / 919 |
-| Our judge's own best, every move | 919 (811 to 1000) | 919 (811 to 1000) | 919 (811 to 1000) |
-| Modern Stockfish, full network (what other lanes plant), every move | 865 (756 to 947) | 865 (756 to 947) | 892 (784 to 973) |
-| Modern Stockfish, phone speed, every move | 865 (756 to 947) | 892 (784 to 973) | 892 (784 to 973) |
-| A, every move | 784 (622 to 919) | 865 (756 to 947) | 838 (703 to 946) |
-| B, every move | 703 (567 to 838) | 838 (703 to 946) | 838 (703 to 946) |
-| C, every move | 595 (432 to 730) | 757 (595 to 865) | 757 (595 to 865) |
-| D, every move | 270 (134 to 406) | 595 (432 to 730) | 676 (514 to 811) |
-| E, every move | 135 (54 to 243) | 351 (189 to 486) | 405 (243 to 541) |
-| Our judge's own best, 40% | 473 (338 to 622) | 649 (500 to 771) | 689 (554 to 811) |
-| Modern Stockfish, full network (what other lanes plant), 40% | 122 (27 to 216) | 243 (135 to 365) | 311 (176 to 459) |
-| Modern Stockfish, phone speed, 40% | 176 (68 to 284) | 270 (148 to 392) | 297 (175 to 432) |
-| A, 40% | 27 (0 to 68) | 122 (41 to 216) | 122 (41 to 216) |
-| B, 40% | 27 (0 to 68) | 54 (14 to 108) | 68 (14 to 135) |
-| C, 40% | 14 (0 to 41) | 54 (0 to 122) | 54 (14 to 108) |
-| D, 40% | 14 (0 to 41) | 0 (0 to 0) | 0 (0 to 0) |
-| E, 40% | 0 (0 to 0) | 14 (0 to 41) | 14 (0 to 41) |
-| Modern Stockfish, phone: 25% | 27 (0 to 68) | 81 (14 to 149) | 108 (41 to 189) |
-| Modern Stockfish, phone: 20% | 0 (0 to 0) | 27 (0 to 68) | 41 (0 to 81) |
-| Modern Stockfish, phone: only when worse | 27 (0 to 81) | 108 (27 to 216) | 135 (27 to 243) |
-| Modern Stockfish, phone: until comfortably ahead | 865 (756 to 947) | 865 (756 to 947) | 865 (756 to 947) |
-| Modern Stockfish, phone: 2nd to 5th choice, every move | 230 (108 to 338) | 243 (121 to 365) | 243 (121 to 365) |
+| Honest, as they played | 0 of 109 | 0 of 109 | 0 of 109 |
+| Honest, 4 / 8 prepared moves planted in every game | 448 / 966 | 414 / 966 | 52 / 974 |
+| Our judge's own best, every move | 983 (957 to 1000) | 983 (957 to 1000) | 983 (957 to 1000) |
+| Stockfish 19, full network, every move | 948 (905 to 983) | 966 (931 to 991) | 974 (940 to 1000) |
+| Stockfish 16, phone speed, every move | 957 (914 to 991) | 966 (931 to 991) | 974 (940 to 1000) |
+| Stockfish 10, every move | 862 (793 to 922) | 922 (871 to 966) | 922 (870 to 966) |
+| Ethereal 12, every move | 759 (681 to 828) | 862 (793 to 922) | 905 (853 to 957) |
+| Stockfish 16 at 2,000 positions a move, every move | 733 (655 to 810) | 845 (776 to 914) | 853 (793 to 914) |
+| Toga II 3, every move | 405 (319 to 483) | 681 (586 to 776) | 707 (621 to 784) |
+| Glaurung 2.2, every move | 241 (164 to 319) | 517 (431 to 612) | 526 (431 to 612) |
+| Our judge's own best, 40% | 578 (496 to 651) | 767 (698 to 836) | 797 (737 to 862) |
+| Stockfish 19, full network, 40% | 129 (82 to 181) | 371 (293 to 444) | 414 (332 to 491) |
+| Stockfish 16, phone speed, 40% | 181 (125 to 246) | 371 (293 to 448) | 448 (366 to 530) |
+| Stockfish 10, 40% | 39 (13 to 65) | 151 (99 to 211) | 168 (116 to 224) |
+| Ethereal 12, 40% | 22 (4 to 43) | 52 (22 to 82) | 78 (43 to 116) |
+| Stockfish 16 at 2,000 positions a move, 40% | 9 (0 to 22) | 78 (43 to 116) | 91 (56 to 125) |
+| Toga II 3, 40% | 9 (0 to 22) | 17 (4 to 34) | 26 (9 to 47) |
+| Glaurung 2.2, 40% | 0 (0 to 0) | 4 (0 to 17) | 13 (0 to 30) |
+| Stockfish 16, phone: 25% | 13 (0 to 30) | 78 (43 to 121) | 99 (60 to 147) |
+| Stockfish 16, phone: 20% | 4 (0 to 13) | 26 (9 to 48) | 39 (17 to 60) |
+| Stockfish 16, phone: only when worse | 43 (9 to 86) | 129 (78 to 198) | 138 (78 to 207) |
+| Stockfish 16, phone: until comfortably ahead | 948 (905 to 983) | 948 (905 to 983) | 957 (914 to 991) |
+| Stockfish 16, phone: 2nd to 5th choice, every move | 302 (220 to 379) | 336 (250 to 414) | 349 (263 to 423) |
 
-- **By level, today, every move:** under 1500 a modern Stockfish is found in 67% of careers, because low-rated games have few counted moves (3 to 6 a game for most). From 1500 on it's all of them. E is found in none of 20 careers at 1900 and up.
-- **Until comfortably ahead** costs a cheater nothing in our eyes: found as often as every move, since decided positions aren't counted anyway.
-- **Only when worse** is found in 3% of careers today and 11 to 14% by the new readings.
-- **The branch has the ideas lane's 1e5a7aea9 merged in** (Jan 1, 02:28Z). The same 37 people give the same table as before the merge.
+- **Until comfortably ahead** costs a cheater nothing in our eyes: found as often as every move, since decided positions aren't counted today.
 
 ## The version with no engine's habits (ideas 6d80188b3, `STORED=1 SEAT=flat`)
-It reads only what the live check stores and doesn't know how any engine picks between equal moves. Same people, same bars, 0 of 37 honest flagged. Flagged per 1,000:
+It reads only what the live check stores and doesn't know how any engine picks between equal moves.
 
-| Engine followed | Every move: today / `move late` / `move after` with the guard | 40%: the same three |
-|---|---|---|
-| Modern Stockfish, phone speed | 865 / 865 / 865 | 176 / 243 / 284 |
-| A | 784 / 838 / 838 | 27 / 122 / 108 |
-| B | 703 / 838 / 838 | 27 / 41 / 54 |
-| C | 595 / 730 / 730 | 14 / 0 / 27 |
-| D | 270 / 486 / 568 | 14 / 0 / 0 |
-| E | 135 / 270 / 351 | 0 / 0 / 0 |
-
-It keeps most of the gain over today and loses about 5 to 11 points of it on D and E, every move.
+| Flagged within about 12 games, per 1,000 (95% range, by person) | Today | `refit+move late` | `refit+move after` with the guard |
+|---|---|---|---|
+| Honest, as they played | 0 of 109 | 0 of 109 | 0 of 109 |
+| Honest, 4 / 8 prepared moves planted in every game | 448 / 966 | 422 / 974 | 34 / 974 |
+| Our judge's own best, every move | 983 (957 to 1000) | 983 (957 to 1000) | 983 (957 to 1000) |
+| Stockfish 19, full network, every move | 948 (905 to 983) | 966 (931 to 991) | 983 (957 to 1000) |
+| Stockfish 16, phone speed, every move | 957 (914 to 991) | 957 (914 to 991) | 966 (931 to 991) |
+| Stockfish 10, every move | 862 (793 to 922) | 905 (845 to 948) | 914 (862 to 957) |
+| Ethereal 12, every move | 759 (681 to 828) | 862 (793 to 922) | 905 (845 to 957) |
+| Stockfish 16 at 2,000 positions a move, every move | 733 (655 to 810) | 845 (784 to 905) | 853 (793 to 914) |
+| Toga II 3, every move | 405 (319 to 483) | 647 (552 to 733) | 690 (603 to 776) |
+| Glaurung 2.2, every move | 241 (164 to 319) | 448 (362 to 534) | 526 (431 to 612) |
+| Our judge's own best, 40% | 578 (496 to 651) | 698 (629 to 772) | 759 (685 to 836) |
+| Stockfish 19, full network, 40% | 129 (82 to 181) | 319 (241 to 397) | 366 (293 to 444) |
+| Stockfish 16, phone speed, 40% | 181 (125 to 246) | 349 (276 to 427) | 414 (327 to 487) |
+| Stockfish 10, 40% | 39 (13 to 65) | 134 (86 to 185) | 142 (99 to 194) |
+| Ethereal 12, 40% | 22 (4 to 43) | 47 (17 to 82) | 69 (39 to 103) |
+| Stockfish 16 at 2,000 positions a move, 40% | 9 (0 to 22) | 43 (17 to 69) | 47 (22 to 69) |
+| Toga II 3, 40% | 9 (0 to 22) | 13 (0 to 26) | 22 (4 to 43) |
+| Glaurung 2.2, 40% | 0 (0 to 0) | 0 (0 to 0) | 4 (0 to 13) |
+| Stockfish 16, phone: 25% | 13 (0 to 30) | 60 (30 to 91) | 91 (56 to 134) |
+| Stockfish 16, phone: 20% | 4 (0 to 13) | 17 (4 to 34) | 26 (9 to 47) |
+| Stockfish 16, phone: only when worse | 43 (9 to 86) | 121 (60 to 181) | 138 (78 to 198) |
+| Stockfish 16, phone: until comfortably ahead | 948 (905 to 983) | 948 (905 to 983) | 957 (914 to 991) |
+| Stockfish 16, phone: 2nd to 5th choice, every move | 302 (220 to 379) | 319 (233 to 397) | 328 (237 to 401) |
 
 ## Not measured
 - The deep check, the crowd's reading and the Squads score on these engines.
