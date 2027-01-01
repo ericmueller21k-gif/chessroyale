@@ -270,9 +270,15 @@ test("the players' list keeps the ✓'s room: as you pick, your 16-letter name s
     await expect.poll(() => phase(page), { timeout: 60_000 }).toBe("play");
     const seen = async () => ((await page.evaluate(() => (window as any).__row)) as string[]).map((x) => JSON.parse(x)).filter((r) => r.wide === width);
     await expect.poll(async () => (await seen()).some((r) => !r.picked), { timeout: 30_000 }).toBe(true);
-    const fen = await page.evaluate(() => (window as any).match.phase.board.fen as string);
-    await submitMove(page, pickMove(fen), fen);
-    await expect.poll(async () => (await seen()).some((r) => r.picked), { timeout: 30_000 }).toBe(true);
+    // (Picked on the board of the moment until the pick is in: the turn before can end between reading the board and the pick, which then goes
+    // nowhere. It did once on #2001's run: "49/50 picked", all waiting for you.)
+    const pick = async () => {
+      if ((await seen()).some((r) => r.picked)) return true;
+      const fen = await page.evaluate(() => ((window as any).match.phase.board?.fen ?? null) as string | null);
+      if (fen) await submitMove(page, pickMove(fen), fen);
+      return (await seen()).some((r) => r.picked);
+    };
+    await expect.poll(pick, { timeout: 30_000 }).toBe(true);
     const rows = await seen();
     const at = `${width} x ${height}: ${JSON.stringify(rows)}`;
     expect(new Set(rows.map(({ picked: _, ...r }) => JSON.stringify(r))).size, `the same before and after your pick: ${at}`).toBe(1);
