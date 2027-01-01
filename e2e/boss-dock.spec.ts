@@ -1,6 +1,6 @@
 import { devices, expect, type Page } from "@playwright/test";
 import { Chess, type Move } from "chess.js";
-import { BOARD_SEL, asAdmin, chatTyper, engineTop, named, submitMove, test, bossAloneFromHome, openBossRaid } from "./helpers.ts";
+import { BOARD_SEL, asAdmin, chatTyper, engineTop, named, submitMove, test, bossAloneFromHome, openBossRaid, settled as heldStill } from "./helpers.ts";
 import { phase, playQuiet, yourMove } from "./boss-battle.ts";
 import { VIEWPORTS, viewportContext } from "./viewports.ts";
 import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "json" };
@@ -832,7 +832,8 @@ test("a battle with others on a phone (Dec 24): the Chat tab shows two whole lin
     await page.setViewportSize({ width, height });
     for (const [picker, first] of [[".qtype-quick", ".qbuttons .qchip"], [".qtype-emo", ".chat-emo-pick"]] as const) {
       const at = `${width} × ${height}, ${picker}`;
-      const still = await page.locator(".dk-panel .qtype-row").boundingBox();
+      // (Settled first: the dock is laid out again a moment after the window's new size.)
+      const still = await heldStill(page, () => page.locator(".dk-panel .qtype-row").boundingBox());
       await page.locator(`.dk-panel ${picker}`).click();
       const one = (await page.locator(`.dk-panel ${first}`).first().boundingBox())!;
       const [x, y] = [one.x + one.width / 2, one.y + one.height / 2];
