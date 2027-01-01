@@ -1,5 +1,7 @@
 # Not engines: work waiting for its turn (saved Jan 1, 2027)
 
+**Update, Jan 1, 05:10Z: all three are on `claude/anticheat-not-engines` at `80e43f42c`, on newer main. Use the branch. The patches below are older: the third there also changes Rank Protection.**
+
 The lane's page is `notes/anticheat/not-engines.md`. The 50 v 50 daily limit (#2003) is merged. These three aren't pushed as branches yet. Each is one commit, made with `git format-patch`.
 
 Apply in this order with `git am`, starting from `0ece96ebc` (#2003's last commit, on main):
