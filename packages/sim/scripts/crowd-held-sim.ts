@@ -29,6 +29,8 @@ const ROOMS = 4;
 const LATE = env("LATE", 20);
 /** The whole reading counts up to this many times what the picks from `LATE` on say by themselves. */
 const BACK = env("BACK", 2);
+/** The pool's later picks: from this ply on (move 15). */
+const ENDPLY = env("ENDPLY", 28);
 type Pick = RoomPick & { late: boolean; end: boolean };
 export interface Held extends Pos {
   real?: { p: number; band: string; g: number; elo: number; move: string; theory: boolean };
@@ -196,7 +198,7 @@ export function fairMove(pos: Held, room: RoomRead, move: string): FairMove {
 export function roomPick(pos: Held, room: RoomRead, move: string): Pick {
   const h = {} as RoomPick["h"];
   for (const read of READS) h[read] = { room: room.h[read], shape: room.h[read], maia: room.h[read] };
-  return { c: perRead((read) => classOf(pos, read, move)), h, late: pos.ply >= LATE, end: pos.ply >= 28 };
+  return { c: perRead((read) => classOf(pos, read, move)), h, late: pos.ply >= LATE, end: pos.ply >= ENDPLY };
 }
 const deepOf = (m: FairMove, pos: Held): FairMove => {
   const order = [...new Set([...pos.cheat, ...pos.top])];
@@ -467,7 +469,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             const a = mod.prior.map((w, k) => roomDifficulty(shapeMean(w, pos), mod.sd[k]!, mod.slope[k]!, r2, c2.map((c) => (c <= k ? 1 : 0)), -1));
             const h = table((d) => roomChances(a, d, mod));
             const one = { room: h, shape: h, maia: h };
-            got[i]!.push({ c: perRead(() => cs[i]!), h: perRead(() => one), late: pos.ply >= LATE, end: pos.ply >= 28 });
+            got[i]!.push({ c: perRead(() => cs[i]!), h: perRead(() => one), late: pos.ply >= LATE, end: pos.ply >= ENDPLY });
           });
         }
         team.forEach((f, i) => {
