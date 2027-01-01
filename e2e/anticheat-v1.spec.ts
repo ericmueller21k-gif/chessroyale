@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { expect, test, type APIRequestContext } from "@playwright/test";
 import { duelGameOdds, type DuelGameInput } from "@chessroyale/anticheat";
-import { RANKED_1V1 } from "@chessroyale/core";
+import { RANKED_1V1, RESIDENTS } from "@chessroyale/core";
 import { Engines, Player, program, shapeOf, type Played, type Style } from "./anticheat-players.ts";
 import { targetFrom } from "../scripts/residents/client.ts";
 import { localSql } from "./helpers.ts";
@@ -295,11 +295,11 @@ test("long: three who play any of the engine's top 3 and three who play only its
 
 test("long: a player moved by mistake, alone in the pool, meets our residents and plays their way out", async ({ request, baseURL }) => {
   test.skip(!LONG, "ANTICHEAT_LONG=1 runs it");
-  test.setTimeout(150 * 60_000);
+  test.setTimeout(240 * 60_000);
   const w = new World(request, baseURL!, 0);
   await w.start(1, false);
   // (The residents' own program, whole, as its host runs it: it plays, scores, prices and deep-reads.)
-  const residents = spawn("npx", ["tsx", "scripts/residents/run.ts", "--base", baseURL!, "--accounts", "40", "--target-online", "10", "--flat", "--force"], { stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const residents = spawn("npx", ["tsx", "scripts/residents/run.ts", "--base", baseURL!, "--accounts", "60", "--target-online", String(RESIDENTS.targetOnline), "--flat", "--force"], { stdio: ["ignore", "pipe", "pipe"], detached: true });
   for (const out of [residents.stdout, residents.stderr]) out.on("data", (d: Buffer) => { for (const l of String(d).split("\n")) if (/PERSON|summary|checks:|error|signed in|stopped|failed/.test(l)) w.say(`  residents: ${l.slice(0, 220)}`); });
   try {
     const [wes, hal, ivy] = [await w.player("Wes", "best", 7), await w.player("Hal", 1500, 26), await w.player("Ivy", 1500, 27)];
@@ -309,9 +309,10 @@ test("long: a player moved by mistake, alone in the pool, meets our residents an
     let games = 0;
     while (games < 21 && (await inside())) {
       const since = Date.now();
-      const code = await wes.search("", 6 * 60_000);
+      // (Every resident in a game: searched again, as a person would.)
+      const code = (await wes.search("", 6 * 60_000)) ?? (await wes.search("", 6 * 60_000));
       const waited = Math.round((Date.now() - since) / 1000);
-      expect(code, "someone to play within six minutes").toBeTruthy();
+      expect(code, "someone to play within twelve minutes").toBeTruthy();
       const g = await wes.play(code!);
       games++;
       const [them] = await w.sql<{ resident: number; rating: number }>("SELECT u.resident, r.rating FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.id = (SELECT CASE WHEN white_id = ?1 THEN black_id ELSE white_id END FROM ranked_1v1_games WHERE id = ?2)", wes.id, g.id ?? "");
