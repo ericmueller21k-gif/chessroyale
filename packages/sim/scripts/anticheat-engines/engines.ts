@@ -124,12 +124,40 @@ async function engines(): Promise<Plain[]> {
   return all;
 }
 
-async function main(mode: string, slot: number, slots: number): Promise<void> {
+/** Puts a judged side's counted positions to every engine. `time`: each one's seconds, answers and how often it gave our judge's best. */
+export async function asker(): Promise<{ ask: (side: Side, plies: Judged[]) => Promise<Asked>; time: Map<string, [number, number, number]> }> {
   const all = await engines();
   const s = DEFAULT_SETTINGS;
   const judge = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
-  const done = new Set(askedSides().map((x) => x.key + ":" + x.g));
   const time = new Map<string, [number, number, number]>();
+  const ask = async (side: Side, plies: Judged[]): Promise<Asked> => {
+    const id = side.key + ":" + side.g;
+    const fens = duelPositions(side.moves);
+    const out: Asked = { key: side.key, g: side.g, at: {}, more: {} };
+    for (const j of plies) {
+      const real = duelMove(side, j);
+      if (!real || duelSkip(real) !== null) continue;
+      const at: Record<string, string[]> = (out.at[j.ply] = {});
+      for (const e of all) {
+        if (e.dead || (e.kind.every && fnv1a(id + "#deep") % e.kind.every)) continue;
+        const t = Date.now();
+        at[e.kind.name] = await e.best(fens[j.ply]!);
+        const v = time.get(e.kind.name) ?? [0, 0, 0];
+        const top = [...j.scores!].sort((a, b) => b[1] - a[1])[0]![0];
+        time.set(e.kind.name, [v[0] + Date.now() - t, v[1] + 1, v[2] + (at[e.kind.name]![0] === top ? 1 : 0)]);
+      }
+      const have = new Set(j.scores!.map((x) => x[0]));
+      const missing = [...new Set(Object.values(at).flat())].filter((m) => !have.has(m)).sort();
+      if (missing.length) out.more[j.ply] = (await judge.scoreMoves(fens[j.ply]!, missing)).map((x) => [x.move, Math.round(x.expected * 1e4) / 1e4]);
+    }
+    return out;
+  };
+  return { ask, time };
+}
+
+async function main(mode: string, slot: number, slots: number): Promise<void> {
+  const { ask, time } = await asker();
+  const done = new Set(askedSides().map((x) => x.key + ":" + x.g));
   let sides = 0;
   const t0 = Date.now();
   for (;;) {
@@ -137,24 +165,7 @@ async function main(mode: string, slot: number, slots: number): Promise<void> {
     const mine = lines<Side>(DIR + "sides.jsonl").filter((x) => judged.has(x.key + ":" + x.g) && !done.has(x.key + ":" + x.g) && (fnv1a(x.key) >>> 8) % slots === slot);
     for (const side of mode === "speed" ? mine.slice(0, 4) : mine) {
       const id = side.key + ":" + side.g;
-      const fens = duelPositions(side.moves);
-      const out: Asked = { key: side.key, g: side.g, at: {}, more: {} };
-      for (const j of judged.get(id)!) {
-        const real = duelMove(side, j);
-        if (!real || duelSkip(real) !== null) continue;
-        const at: Record<string, string[]> = (out.at[j.ply] = {});
-        for (const e of all) {
-          if (e.dead || (e.kind.every && fnv1a(id + "#deep") % e.kind.every)) continue;
-          const t = Date.now();
-          at[e.kind.name] = await e.best(fens[j.ply]!);
-          const v = time.get(e.kind.name) ?? [0, 0, 0];
-          const top = [...j.scores!].sort((a, b) => b[1] - a[1])[0]![0];
-          time.set(e.kind.name, [v[0] + Date.now() - t, v[1] + 1, v[2] + (at[e.kind.name]![0] === top ? 1 : 0)]);
-        }
-        const have = new Set(j.scores!.map((x) => x[0]));
-        const missing = [...new Set(Object.values(at).flat())].filter((m) => !have.has(m)).sort();
-        if (missing.length) out.more[j.ply] = (await judge.scoreMoves(fens[j.ply]!, missing)).map((x) => [x.move, Math.round(x.expected * 1e4) / 1e4]);
-      }
+      const out = await ask(side, judged.get(id)!);
       done.add(id);
       if (mode === "run") appendFileSync(DIR + `engines-${slot}.jsonl`, JSON.stringify(out) + "\n");
       if (++sides % 10 === 0) console.log(`slot ${slot}: ${sides} sides, ${((Date.now() - t0) / 1000 / sides).toFixed(1)} s a side`);

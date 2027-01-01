@@ -293,6 +293,8 @@ async function batch(): Promise<void> {
   mkdirSync(ROOT + "reports/anticheat-ideas", { recursive: true });
   const out = new Sealed(ROOT + `reports/anticheat-ideas/part-${k}.sealed`, process.env.IDEAS_PUB ?? "");
   const { engine, other, maia } = await engines();
+  // (MANY=1: the same positions put to more engines, ../anticheat-engines.)
+  const more = process.env.MANY ? await (await import("../anticheat-engines/engines.ts")).asker() : null;
   const rd = RANKED_1V1.rating.minRd;
   const until = Date.now() + num("MINUTES", 70) * 60_000;
   let done = 0;
@@ -301,7 +303,7 @@ async function batch(): Promise<void> {
       const p = g[i];
       if (!p || Date.now() >= until) continue;
       const key = p.key.split("|")[0]!;
-      const sides: (Side & { set: string; band: number; plies: Judged[] })[] = [];
+      const sides: (Side & { set: string; band: number; plies: Judged[]; asked?: unknown })[] = [];
       for (const [j, x] of by.get(p.key)!.slice(p.start, p.start + GAMES).entries()) {
         const { side } = x;
         const rec = load(x);
@@ -313,11 +315,13 @@ async function batch(): Promise<void> {
         const clock = rec[12].map((_, t) => (t >= 2 ? rec[12][t - 2]! : base));
         const think = rec[12].map((c, t) => Math.max(0, Math.round((clock[t]! - c + (t >= 2 ? inc : 0)) * 1000)));
         const s: Side = { key, group: "clean", split: splitOf(key), title: "", g: rec[0], at: rec[1], tc: rec[2], side, n: j, rating: rated(x), opp: side === "w" ? rec[6] : rec[5], score: side === "w" ? rec[9] : 1 - rec[9], then: null, level: lv.level, above: false, rd, moves, think, clock, ev: null, term: rec[10] };
-        sides.push({ ...s, set: p.set, band: p.band, plies: await judgeWith(s, engine, other, maia) });
+        const plies = await judgeWith(s, engine, other, maia);
+        sides.push({ ...s, set: p.set, band: p.band, plies, ...(more ? { asked: await more.ask(s, plies) } : {}) });
       }
       if (sides.length) out.line(JSON.stringify(sides));
       if (++done % 5 === 0) console.log(`shard ${k}/${n}: ${done} players`);
     }
+  for (const [name, [ms, at, same]] of more?.time ?? []) console.log(`${name}: ${(ms / at / 1000).toFixed(2)} s a position, our judge's best ${Math.round((100 * same) / at)}% of ${at}`);
   console.log(`shard ${k}/${n} done: ${done} players`);
   process.exit(0);
 }
@@ -328,8 +332,8 @@ async function batch(): Promise<void> {
  * they have most of.
  */
 function open(dir: string): void {
-  const have = new Set(readFileSync(DIR + "sides.jsonl", "utf8").split("\n").filter(Boolean).map((l) => (JSON.parse(l) as Side).key));
-  type Got = Side & { set: string; plies: Judged[] };
+  const have = new Set((existsSync(DIR + "sides.jsonl") ? readFileSync(DIR + "sides.jsonl", "utf8") : "").split("\n").filter(Boolean).map((l) => (JSON.parse(l) as Side).key));
+  type Got = Side & { set: string; plies: Judged[]; asked?: unknown };
   const by = new Map<string, Map<string, Got>>();
   for (const f of sealedFiles(dir, "part-"))
     for (const l of unseal(f, DIR + "key.pem"))
@@ -346,8 +350,10 @@ function open(dir: string): void {
     const g = of(most).sort((a, b) => a.at - b.at);
     const set = g.some((x) => x.set === "I") ? "I" : "R";
     sides += g.length;
-    appendFileSync(DIR + "sides.jsonl", g.map(({ plies: _p, ...x }, n) => JSON.stringify({ ...x, n, set })).join("\n") + "\n");
+    appendFileSync(DIR + "sides.jsonl", g.map(({ plies: _p, asked: _a, ...x }, n) => JSON.stringify({ ...x, n, set })).join("\n") + "\n");
     appendFileSync(DIR + "judged-99.jsonl", g.map((x) => JSON.stringify({ key: x.key, g: x.g, plies: x.plies })).join("\n") + "\n");
+    const put = g.filter((x) => x.asked).map((x) => JSON.stringify(x.asked) + "\n");
+    if (put.length) appendFileSync(DIR + "engines-99.jsonl", put.join(""));
   }
   console.log(`${by.size} players and ${sides} sides added`);
 }
