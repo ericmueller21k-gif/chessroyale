@@ -125,13 +125,14 @@ Lane: the director, full lane (stored data, items, fair play). Santa himself, hi
     match was asked for: one saved during or after it proves the win too, without the server's count of the losses before. That costs an account and knowing the request. It wins nothing alone:
     he still has to beat Santa in the refereed match, under fair play, within the day's 20 matches, for a crate given once.
 - **A flagged win holds the crate for a person** (`claus_crate_holds`, one row per account). It is held when:
-  - the fair-play check of that match couldn't run, found a level above none, acted, or scored at or above the watch level;
+  - the fair-play check of that match couldn't run, found a level above none, acted, or scored at or above the watch level (a watch by the room
+    record alone, [fairplay.md](fairplay.md), never holds a prize);
   - fewer than `FAIRPLAY.score.minCounted` (8) of the player's own moves counted (`TOO_FEW_JUDGED`), since nothing then clears
     the win, and the hat rule lets a player skip their own judged turns;
   - more of the player's turns were left out for his powers than counted (`TOO_MANY_UNCOUNTED`; the result writer counts the
     match's "bossPower" skips). A piece aimed at his nice pawn makes a turn such a skip, so a player could choose which turns
     go unjudged. Counting those turns among the moves the hat rule allows is fair play's own job, queued by the director;
-  - the account's case is in review, in the pool or banned, or on a watch that anything but an earlier held crate opened.
+  - the account's case is in review, in the pool or banned, or on a watch that anything but an earlier held crate or the room record alone opened.
 - **A hold raises a watch case** by the source `santa` with the reason, once per held match. That watch alone doesn't hold a
   later win (`santasOwnWatch`: the case's newest status line is Santa's, and no other automatic source has written since).
 - **A person decides a hold** on the player's fair-play case page (`admin.ts` `clausCard`, "Santa's prize"): "Grant the Claus

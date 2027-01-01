@@ -22,7 +22,7 @@
  * when the player was flagged or reported, and never deleted while their case is open (see purgeEvidence).
  */
 import { BANNED_LINE, FAIRPLAY, RANK_PROTECTION, SERVER_LINES } from "@chessroyale/core";
-import { looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
+import { looksHuman, matchSignals, newAccountPool, playerLevel, pooledAgain, referenceStrength, ROOM_LINE, type FairLevel, type FairMove, type FairSummary, type LevelInput, type LevelVerdict, type ReleaseInput } from "@chessroyale/anticheat";
 import { getUser, googleLink, guardRefused, identityHashes, ratingAgain, signInWithIdentity, stmt, type SignInExtra, type Sql, type Stmt, type User } from "./accounts.ts";
 import { forgetBanChecks } from "./ban-cache.ts";
 import { mergeHeld, parseHeld, storedHeld, type HeldReport } from "./chat-report.ts";
@@ -200,14 +200,16 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
     writes.push(openPoolWrite(userId, now, poolMode, again));
     if (again) writes.push(caseLine(userId, "note", "anticheat", `pooled again within ${FAIRPLAY.anticheat.againDays} days of a release: a person decides (no automatic release)`, now));
   }
-  // Flagged or reported: their recent matches' evidence is kept the full time, and waits for the deep re-check.
+  // Flagged or reported: their recent matches' evidence is kept the full time, and waits for the deep re-check. (Not for a watch by the
+  // room record alone, which reads the round's own numbers: Jan 1.)
+  const free = status === "watch" && by === "detection" && reason.startsWith(ROOM_LINE);
   if (status === "watch" || open(status))
     writes.push(
       stmt("UPDATE fairplay_matches SET keep_until = MAX(COALESCE(keep_until, 0), ?) WHERE user_id = ? AND moves IS NOT NULL", now + FAIRPLAY.evidenceDays * DAY, userId),
-      deepQueued(userId),
+      ...(free ? [] : [deepQueued(userId)]),
     );
-  // (Their 1 v 1 games already waiting for the deep check, whatever their age: to the tier a new one would get.)
-  if (status === "watch" || status === "review" || status === "pool") writes.push(...raiseWaits(userId, status === "watch" ? 1 : 0));
+  // (Their 1 v 1 games already waiting for the deep check, whatever their age: to the tier a new one would get. Not for that watch either.)
+  if ((status === "watch" && !free) || status === "review" || status === "pool") writes.push(...raiseWaits(userId, status === "watch" ? 1 : 0));
   // Banned: every online result is held, and no rating (out of ranking, percentiles and later leaderboards).
   const held = (c: CaseStatus | undefined) => c === "review" || c === "banned";
   if (status === "banned") writes.push(stmt("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1", userId), stmt("UPDATE users SET rating = NULL WHERE id = ?", userId));
@@ -260,6 +262,21 @@ function closeAppeals(userId: string, by: string, reason: string, reply: string,
 }
 
 // ---------------- Bans: identities, devices, the check ----------------
+
+/** SQL over a log row `l`: a line of the room record's. */
+const ROOM_SAID = (l: string) => `(${l}.by = 'detection' AND substr(${l}.reason, 1, ${ROOM_LINE.length}) = '${ROOM_LINE}')`;
+/**
+ * SQL over a case row (`c`): at watch by the room record alone: a line of its since the case's last decision, and none from anything else
+ * (a place in the deep check's queue, a prize's hold and a person's note aren't evidence) in the last FAIRPLAY.evidenceDays: by then that
+ * watch would have closed (purgeEvidence), and the room record's lines mustn't keep it alive. It holds no prize and asks for no deep check.
+ */
+export const ROOM_ONLY = (c: string, now: number) => {
+  const since = `rl.user_id = ${c}.user_id AND rl.at >= COALESCE(${c}.decided_at, 0) AND rl.action IN ('watch', 'note')`;
+  return `(${c}.status = 'watch' AND EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND ${ROOM_SAID("rl")})
+    AND NOT EXISTS (SELECT 1 FROM fairplay_log rl WHERE ${since} AND rl.at >= ${Math.floor(now - FAIRPLAY.evidenceDays * DAY)} AND NOT ${ROOM_SAID("rl")} AND NOT ${PLACE_LINE("rl")} AND rl.by NOT IN ('santa', 'snowman') AND NOT (rl.action = 'note' AND rl.by LIKE 'admin:%')))`;
+};
+/** Whether this account is at watch by the room record alone (ROOM_ONLY). */
+export const roomOnly = async (sql: Sql, userId: string, now: number): Promise<boolean> => !!(await sql.first(`SELECT 1 AS n FROM fairplay_cases c WHERE c.user_id = ? AND ${ROOM_ONLY("c", now)}`, userId));
 
 /** Every answer to a banned account (Eric, Nov 13): core's BANNED_LINE. */
 export const BANNED_MESSAGE = BANNED_LINE;
@@ -665,7 +682,8 @@ export async function decide(
     // (So is a pooled player's possible new account while its link lives (LINK_LIVE): the reviewer's routine Watch would end the link
     // before any evidence. The #1169 review's M1.)
     // (And an older account of a deleted pooled one, in review for its identity (OLDER_REVIEW): the #1177 review's S1.)
-    const held = await sql.first<{ linked: number; older: number }>(`SELECT ${LINK_LIVE("c", now)} AS linked, ${OLDER_REVIEW("c")} AS older FROM fairplay_cases c WHERE c.user_id = ?`, userId);
+    const held = await sql.first<{ linked: number; older: number; room: number }>(`SELECT ${ROOM_ONLY("c", now)} AS room, ${LINK_LIVE("c", now)} AS linked, ${OLDER_REVIEW("c")} AS older FROM fairplay_cases c WHERE c.user_id = ?`, userId);
+    if (held?.room) return { ok: false, status: 409, message: "a watch by the room record alone is for a person" };
     if (held?.linked) return { ok: false, status: 409, message: "an account linked to a pooled one is for a person" };
     if (held?.older) return { ok: false, status: 409, message: "an older account of a deleted pooled one is for a person" };
     // (A deleted account's kept case has no evidence left to weigh: account-data.ts.)
@@ -743,6 +761,11 @@ export async function raiseCase(sql: Sql, userId: string, status: "watch" | "rev
     // Already there: the new evidence goes in the log, and the case stays open.
     const same = await sql.first("UPDATE fairplay_cases SET updated_at = MAX(updated_at, ?) WHERE user_id = ? AND status = ? RETURNING user_id", now, userId, c.status);
     if (!same) return raiseCase(sql, userId, status, by, reason, now);
+    // (A watch from anything else, on a case the room record opened: its matches go to the deep check and its waiting 1 v 1 games move up, as they would have.)
+    if (c.status === "watch" && !reason.startsWith(ROOM_LINE) && (await roomOnly(sql, userId, now))) {
+      await queueDeep(sql, userId);
+      await sql.batch(raiseWaits(userId, 1));
+    }
     await logCase(sql, userId, "note", by, reason, now);
     return false;
   }
@@ -900,19 +923,27 @@ const CLEAN = `(NOT EXISTS (SELECT 1 FROM fairplay_cases qc WHERE qc.user_id = q
 /** SQL over the reports row `q`: its player was put in review, the pool or a ban since, by anything but reports. */
 const FOUND = "EXISTS (SELECT 1 FROM fairplay_log qf WHERE qf.user_id = q.target AND qf.at > q.at AND qf.by != 'reports' AND qf.action IN ('review', 'pool', 'banned'))";
 
-/**
- * SQL: a cheating report by the account in `reporter` may give the one in `target` a place at `now` (askDeep's rules).
- */
-const MAY_PLACE = (reporter: string, target: string, now: number): string => {
+/** SQL: the account in `reporter` is within the limits of a cheating report about the one in `target`: who may ask for anything by one. `at`: now, or a report's own time (`k.at`), by the reports made before it. */
+const WITHIN_LIMITS = (reporter: string, target: string, at: number | "k.at"): string => {
   const s = FAIRPLAY.reports;
-  const from = (days: number) => Math.floor(now - days * DAY);
-  return `EXISTS (SELECT 1 FROM users t WHERE t.id = ${target} AND t.resident IS NOT 1)
-         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = ${target} AND c.status IN ('review', 'pool', 'banned')) AND NOT ${PLACED(target, now, s.placeDays)}
-         AND EXISTS (SELECT 1 FROM users u WHERE u.id = ${reporter} AND ${signedInSql("u.")} AND u.test IS NOT 1 AND u.resident IS NOT 1) AND ${SHARED_MATCH(reporter, target)}
-         AND (SELECT COUNT(*) FROM reports q WHERE q.reporter = ${reporter} AND q.at > ${from(s.placeDays)} AND ${BOUGHT}) < ${s.placesPerReporter}
-         AND ((SELECT COUNT(DISTINCT q.target) FROM reports q WHERE q.reporter = ${reporter} AND q.at > ${from(s.cleanDays)} AND ${BOUGHT} AND ${CLEAN}) < ${s.cleanReports}
-           OR EXISTS (SELECT 1 FROM reports q WHERE q.reporter = ${reporter} AND q.at > ${from(s.cleanDays)} AND ${BOUGHT} AND ${FOUND}))`;
+  const lately = (days: number) => (typeof at === "number" ? `q.at > ${Math.floor(at - days * DAY)}` : `q.at > ${at} - ${days * DAY} AND q.at < ${at}`);
+  return `EXISTS (SELECT 1 FROM users u WHERE u.id = ${reporter} AND ${signedInSql("u.")} AND u.test IS NOT 1 AND u.resident IS NOT 1) AND ${SHARED_MATCH(reporter, target)}
+         AND (SELECT COUNT(*) FROM reports q WHERE q.reporter = ${reporter} AND ${lately(s.placeDays)} AND ${BOUGHT}) < ${s.placesPerReporter}
+         AND ((SELECT COUNT(DISTINCT q.target) FROM reports q WHERE q.reporter = ${reporter} AND ${lately(s.cleanDays)} AND ${BOUGHT} AND ${CLEAN}) < ${s.cleanReports}
+           OR EXISTS (SELECT 1 FROM reports q WHERE q.reporter = ${reporter} AND ${lately(s.cleanDays)} AND ${BOUGHT} AND ${FOUND}))`;
 };
+
+/** SQL: a cheating report by the account in `reporter` may give the one in `target` a place at `now` (askDeep's rules). */
+const MAY_PLACE = (reporter: string, target: string, now: number): string =>
+  `EXISTS (SELECT 1 FROM users t WHERE t.id = ${target} AND t.resident IS NOT 1)
+         AND NOT EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id = ${target} AND c.status IN ('review', 'pool', 'banned')) AND NOT ${PLACED(target, now, FAIRPLAY.reports.placeDays)}
+         AND ${WITHIN_LIMITS(reporter, target, now)}`;
+
+/**
+ * SQL over the reports row `k`: a cheating report that counts toward the full file (fairplay-file.ts): it bought a place, or its reporter was
+ * within the same limits when they made it. (The second person to report someone buys no place while the first one's lasts, and still counts.)
+ */
+export const REPORT_COUNTS = `(k.reason = 'Cheating' AND (EXISTS (SELECT 1 FROM reports q WHERE q.id = k.id AND ${BOUGHT}) OR (${WITHIN_LIMITS("k.reporter", "k.target", "k.at")})))`;
 
 /**
  * Cheating reports made during a match (their two results aren't written until it ends, so askDeep found no shared match): asked again by
@@ -1017,7 +1048,7 @@ export async function recordFairPlay(
   const once = match.since !== undefined && match.lobby !== null;
   const history = await sql.all<HistoryRow>(
     `SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ${once ? "AND NOT (lobby IS ? AND played_at >= ?)" : ""}
-     ORDER BY played_at DESC, id DESC LIMIT 20`,
+     ORDER BY played_at DESC, id DESC LIMIT ${FAIRPLAY.room.matches}`,
     userId,
     ...(once ? [match.lobby, match.since] : []),
   );
@@ -1069,8 +1100,9 @@ export async function recordFairPlay(
   // pooled player, quiet ones too: the pool's lock and the crowd's one look read them all deep-checked, as the sim did (the pooling's
   // matches leave the level's window by the tenth pool match, and nothing else queued the quiet ones after it: the #1139 delta 2 review's P1).
   // And every match of an account linked to a pooled one (Fable 1.4, linkPooled), so its first match at the bar pools it.
+  // (Never for the room record alone: it reads the round's own numbers, Jan 1.)
   const linked = c?.status === "watch" && (await isLinked(sql, userId, now));
-  if (summary.score >= FAIRPLAY.deep.queueScore || verdict.level !== "none" || watched || linked || c?.status === "pool") await queueDeep(sql, userId);
+  if (summary.score >= FAIRPLAY.deep.queueScore || (verdict.level !== "none" && verdict.path !== "room") || watched || linked || c?.status === "pool") await queueDeep(sql, userId);
   else if (placed) await sql.run(`UPDATE fairplay_matches SET deep_queued = 1 WHERE ${UNREAD("?1", "?2")}`, userId, FAIRPLAY.reports.placeGames);
   // (A retry acts only when the case is still below what the verdict asks: it finishes what an earlier try missed, and writes no
   // second note when nothing was missed. The delta review of #610, m1-a.)
@@ -1127,9 +1159,16 @@ async function weighed(sql: Sql, userId: string, c: Case | null): Promise<{ at: 
   return { at, look };
 }
 
+/** How many of a player's newest stored matches today's rules read; past them only the room record reads on (FAIRPLAY.room.matches). */
+const LEVEL_MATCHES = 20;
 /** A player's stored matches as playerLevel reads them: those the case's last decision didn't weigh (weighed). */
 function levelInputs(history: readonly HistoryRow[], w: { at: number; look: number }): LevelInput[] {
-  return history.filter((h) => h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1)).map((h) => releaseInput(h));
+  // (Past the newest 20 only the room's numbers go on: a review averages the matches it's given, and mustn't reach further back for them.)
+  return history.flatMap((h, i): LevelInput[] => {
+    if (!(h.played_at > w.at || (h.played_at > w.look && h.deep_done === 1))) return [];
+    const m = releaseInput(h);
+    return [i < LEVEL_MATCHES ? m : { at: m.at, score: 0, perf: null, counted: 0, ...(m.room ? { room: m.room } : {}) }];
+  });
 }
 
 /** A stored match as playerLevel reads it, with the deep re-check's very best and top 3 picks that "Looks human now" reads too. */
@@ -1148,6 +1187,7 @@ function releaseInput(h: HistoryRow, deepDone?: boolean): ReleaseInput {
     deepMatch: deep.deepMatch ?? 0,
     evidence: deep.evidence ?? 0,
     at: h.played_at,
+    ...(deep.room ? { room: deep.room } : {}),
     ...(deepDone === undefined ? {} : { deepDone }),
     ...(deep.deepExact === undefined ? {} : { deepExact: deep.deepExact }),
     ...(deep.deepTop3 === undefined ? {} : { deepTop3: deep.deepTop3 }),
@@ -1202,8 +1242,9 @@ export function wouldHave(verdict: LevelVerdict): "watch" | "review" | "pool" | 
 /** A player's level from their stored matches now (since the case's last decision), acting on nothing. */
 async function levelNow(sql: Sql, userId: string, c: Case | null, now: number): Promise<LevelVerdict> {
   const history = await sql.all<HistoryRow>(
-    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT 20",
+    "SELECT id, perf, score, counted, played_at, summary, deep_done FROM fairplay_matches WHERE user_id = ? ORDER BY played_at DESC, id DESC LIMIT ?",
     userId,
+    FAIRPLAY.room.matches,
   );
   return playerLevel(levelInputs(history, await weighed(sql, userId, c)), now, FAIRPLAY.levels);
 }
@@ -1241,6 +1282,8 @@ async function actOn(sql: Sql, userId: string, verdict: LevelVerdict, now: numbe
   const mode = FAIRPLAY.enforcement as Enforcement;
   const why = verdict.reasons.join("; ");
   if (verdict.level === "watch" || mode === "watch") {
+    // (The room record says the same after every match while it stands: one line a day on an open case.)
+    if (verdict.path === "room" && pooled && OPEN.includes(pooled.status) && (await sql.first(`SELECT 1 AS n FROM fairplay_log rl WHERE rl.user_id = ? AND rl.at > ? AND ${ROOM_SAID("rl")}`, userId, now - DAY))) return "watch";
     await raiseCase(sql, userId, "watch", "detection", verdict.level === "watch" ? why : `level ${verdict.level}, not acted on (watch only): ${why}`, now);
     return "watch";
   }
@@ -1343,7 +1386,7 @@ const OLD_REASON = `((c.status = 'review' AND (c.reason LIKE 'a match scored %' 
 export async function letGoOld(sql: Sql, now: number, limit = 10): Promise<void> {
   const since = "l.user_id = c.user_id AND l.at >= COALESCE(c.decided_at, 0)";
   // (What else the case has: a watch-level line that isn't a cheating report's, a chat report say, or 1 v 1's watch.)
-  const watched = `(EXISTS (SELECT 1 FROM fairplay_log l WHERE ${since} AND l.action IN ('watch', 'note') AND NOT ${REPORTS_OLD("l")} AND NOT ${PLACE_REASON("l.reason")})
+  const watched = `(EXISTS (SELECT 1 FROM fairplay_log l WHERE ${since} AND l.action IN ('watch', 'note') AND NOT ${REPORTS_OLD("l")} AND NOT ${PLACE_REASON("l.reason")} AND NOT ${ROOM_SAID("l")})
       OR EXISTS (SELECT 1 FROM fairplay_duel d WHERE d.user_id = c.user_id AND d.level = 'watch' AND d.at > COALESCE(c.decided_at, 0)))`;
   const rows = await sql.all<Case & { watched: number }>(
     `SELECT c.user_id, c.status, c.reason, c.opened_at, c.updated_at, c.decided_at, c.decided_by, ${watched} AS watched
@@ -1351,7 +1394,7 @@ export async function letGoOld(sql: Sql, now: number, limit = 10): Promise<void>
      WHERE c.status IN ('review', 'watch') AND ${OLD_REASON} AND (c.status = 'review' OR NOT ${watched})
        AND EXISTS (SELECT 1 FROM fairplay_log l WHERE ${since} AND l.action = c.status AND l.reason = c.reason AND l.by IN ('detection', 'reports'))
        AND NOT EXISTS (SELECT 1 FROM fairplay_log l WHERE ${since} AND l.at > COALESCE(c.decided_at, 0) AND NOT (l.by IN ('reports', 'judges', 'santa', 'snowman')
-         OR (l.by = 'detection' AND (l.action IN ('watch', 'closed') OR l.reason LIKE 'a match scored %' OR l.reason LIKE 'two matches scored %' OR l.reason LIKE '1 v 1:%'))))
+         OR (l.by = 'detection' AND (l.action IN ('watch', 'closed') OR l.reason LIKE 'a match scored %' OR l.reason LIKE 'two matches scored %' OR l.reason LIKE '1 v 1:%' OR ${ROOM_SAID("l")}))))
        AND NOT EXISTS (SELECT 1 FROM fairplay_duel d WHERE d.user_id = c.user_id AND d.level = 'review' AND d.at > COALESCE(c.decided_at, 0))
      ORDER BY c.updated_at LIMIT ?`,
     limit,
@@ -1368,7 +1411,7 @@ export async function letGoOld(sql: Sql, now: number, limit = 10): Promise<void>
     }
     const to = verdict.level === "watch" || c.watched ? "watch" : "closed";
     if (to === c.status) continue;
-    await setCase(sql, c.user_id, to, "detection", LET_GO, now, null, null, c);
+    await setCase(sql, c.user_id, to, "detection", to === "watch" && !c.watched && verdict.path === "room" ? `${verdict.reasons.join("; ")} (${LET_GO})` : LET_GO, now, null, null, c);
   }
 }
 /** The log's line for a case letGoOld let go. */

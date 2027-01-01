@@ -6326,7 +6326,7 @@ export class LobbyCore {
       players: b.result.players,
     }));
     let added = false;
-    for (const [id, moves] of crowdPicks(boards, people, residents, round.picks)) {
+    for (const [id, moves] of crowdPicks(boards, people, residents, round.picks, Object.fromEntries(this.r.humans.map((h) => [h.id, h.rating])))) {
       ((this.r.fair ??= {})[id] ??= []).push(...moves);
       added = true;
     }

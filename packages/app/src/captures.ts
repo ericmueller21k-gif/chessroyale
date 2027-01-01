@@ -150,5 +150,5 @@ export function layTaken(taken: readonly TakenKind[], end: RowEnd = "right"): La
 /** A 1 v 1's moves as rows, each worked out once, as it comes: the same array until the next move. */
 export function useMoveRows(moves: readonly string[]): readonly PlyRow[] {
   const cache = useRef(newPlyCache());
-  return useMemo(() => [...plyRows(cache.current, "game", moves)], [moves.length, moves.at(-1)]);
+  return useMemo(() => [...plyRows(cache.current, "game", moves)], [moves.join()]);
 }

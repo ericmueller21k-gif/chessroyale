@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
 import { HumanUciEngine, START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
 import { duelPositions } from "@chessroyale/chess/duel";
-import { priceSide, type HumanAsk } from "../../../scripts/residents/human-price.ts";
-import { EngineStart, humanPass, humanWork } from "../../../scripts/residents/human.ts";
+import { priceSide, type HumanAsk, type QuickPrices } from "../../../scripts/residents/human-price.ts";
+import { EngineStart, humanPass, humanStats, humanWork, quickSide } from "../../../scripts/residents/human.ts";
 import { maiaProcess } from "../../sim/src/maia-process.ts";
 
 /**
@@ -86,6 +86,71 @@ describe("pricing a side", () => {
   }, 180_000);
 });
 
+describe("the quick moves at the lower level (logged only)", () => {
+  const moves = line(1, 12);
+  const fens = duelPositions(moves);
+  const ask: HumanAsk = { game: "g", side: "w", moves, level: 1800, low: 1000, plies: [{ ply: 6, near: [], good: [], quick: 1 }, { ply: 8, near: [], good: [] }, { ply: 10, near: [], good: [], quick: 1 }] };
+  const maia = (answer: (n: number) => Promise<unknown>) => {
+    const asked: [string, number][] = [];
+    return { asked, candidates: (async (fen: string, level: number) => answer(asked.push([fen, level]))) as unknown as HumanUciEngine["candidates"] };
+  };
+  const at = (fenPly: number) => ({ best: "a", moves: [{ move: "zz", p: 0.1 }, { move: moves[fenPly]!, p: 0.71239 }], ms: 1 });
+
+  it("asks each quick move once, at the lower level; nothing for a side with none or no lower level", async () => {
+    const m = maia(async (n) => at(n === 1 ? 6 : 10));
+    expect(await quickSide(m, ask)).toEqual({ "6": 0.7124, "10": 0.7124 });
+    expect(m.asked).toEqual([[fens[6], 1000], [fens[10], 1000]]);
+    const idle = maia(async () => at(6));
+    expect(await quickSide(idle, { ...ask, low: undefined })).toEqual({});
+    expect(await quickSide(idle, { ...ask, plies: [ask.plies[1]!] })).toEqual({});
+    expect(idle.asked).toEqual([]);
+  });
+
+  it("never takes longer than its limit: slow answers keep those that came in time, and a question never answered throws", async () => {
+    const t = Date.now();
+    expect(await quickSide(maia((n) => new Promise((r) => setTimeout(() => r(at(n === 1 ? 6 : 10)), 90))), ask, 100)).toEqual({ "6": 0.7124 });
+    await expect(quickSide(maia(() => new Promise(() => {})), ask, 100)).rejects.toThrow(/didn't answer/);
+    await expect(quickSide(maia(async () => null), ask, 100)).rejects.toThrow(/didn't answer/);
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
+
+  it("a fast player's long game keeps the answers that came in time (55 quick moves at 80 ms each)", async () => {
+    const long = line(3, 126);
+    const plies = Array.from({ length: 55 }, (_, i) => ({ ply: 8 + 2 * i, near: [], good: [], quick: 1 as const }));
+    const got = await quickSide(maia(() => new Promise((r) => setTimeout(() => r({ best: "a", moves: [{ move: "zz", p: 0.5 }], ms: 80 }), 80))), { ...ask, moves: long, plies });
+    expect(Object.keys(got).length).toBeGreaterThan(20);
+    expect(Object.keys(got)).toEqual(plies.slice(0, Object.keys(got).length).map((p) => String(p.ply)));
+  }, 20_000);
+
+  it("the real program: a Maia stuck on a quick move costs neither the prices nor the next side, which gets a fresh one", async () => {
+    const { work, eng } = humanWork();
+    try {
+      await work.start("price");
+      const quick: QuickPrices = {};
+      const prices = await work.price(ask, quick);
+      expect(Object.keys(prices)).toEqual(["6", "8", "10"]);
+      expect(Object.keys(quick)).toEqual(["6", "10"]);
+      // (Stuck from the first question at the lower level on.)
+      const stuck = eng.maia!;
+      const real = stuck.candidates.bind(stuck);
+      stuck.candidates = ((...q: Parameters<typeof real>) => (q[1] === 1000 ? new Promise(() => {}) : real(...q))) as typeof real;
+      const none: QuickPrices = {};
+      const lost = humanStats.quickLost;
+      const t = Date.now();
+      expect(await work.price(ask, none)).toEqual(prices);
+      expect(Date.now() - t).toBeLessThan(FAIRPLAY.duel.quick.limitMs + 5000);
+      expect(none).toEqual({});
+      expect(eng.maia).toBeNull();
+      expect(humanStats.quickLost).toBe(lost + 1);
+      const again: QuickPrices = {};
+      expect(await work.price(ask, again)).toEqual(prices);
+      expect(again).toEqual(quick);
+    } finally {
+      work.reset("all");
+    }
+  }, 120_000);
+});
+
 describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () => {
   /** A server that lists `human` and `deep` sides and answers posts with `deepStatus`; every request kept. */
   function server(human: object[], deep: object[], deepStatus = 200) {
@@ -125,6 +190,17 @@ describe("the pricing loop's pass (scripts/residents/human.ts, humanPass)", () =
     const ok = server([side], [deepSide]);
     await humanPass(ok.api, world, work(false), new Map());
     expect(ok.calls.some((c) => c.path.startsWith("/api/admin/residents/deep"))).toBe(false);
+  });
+
+  it("posts the quick moves' chances beside the prices, and no key when there are none", async () => {
+    const { api, calls } = server([{ ...side, low: 1000 }], []);
+    const filled = { ...work(false), price: async (_ask: HumanAsk, quick?: QuickPrices) => (Object.assign(quick!, { "8": 0.2 }), { "8": [0.5, 0.3, 0.5] as [number, number, number] }) };
+    await humanPass(api, world, filled, new Map());
+    const body = (c: typeof calls) => c.find((x) => x.method === "POST" && x.path === "/api/admin/residents/human")!.body;
+    expect(body(calls)).toEqual({ game: "G1", side: "w", level: 1800, prices: { "8": [0.5, 0.3, 0.5] }, quick: { "8": 0.2 }, low: 1000 });
+    const bare = server([side], []);
+    await humanPass(bare.api, world, work(false), new Map());
+    expect(body(bare.calls)).not.toHaveProperty("quick");
   });
 
   it("M1: a deep post the server refuses as malformed (400) is posted again as failed, so it's listed after the rest", async () => {
