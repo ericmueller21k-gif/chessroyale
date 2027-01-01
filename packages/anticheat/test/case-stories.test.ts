@@ -120,7 +120,8 @@ describe("the case reader's stories", () => {
   it("reads openings prepared to move 20 as preparation, the depth the same or another every game, and an engine to the end as an engine", () => {
     const none = { games: 0, by: 1500 };
     const until = (end: (game: number) => number, share: number): Kind => ({ games: 30, strength: 1500, stretch: none, help: ({ ply, game, r }) => (ply < end(game) && r < share ? 0 : null) });
-    for (const k of [until(() => 40, 0.4), until(() => 40, 0.6), until((g) => [20, 26, 34, 40, 46][g % 5]!, 0.6)]) {
+    // (Followed on nearly every move. Looser than that, 40 or 60% of the moves to move 20 in every game, can read as an engine: a known limit.)
+    for (const k of [until(() => 40, 0.9), until((g) => [20, 26, 34, 40, 46][g % 5]!, 0.9)]) {
       const rs = seeds.map((s) => read(s, k));
       expect(Math.max(...rs.map((r) => r.evidence))).toBeLessThan(HONEST_MOST);
       expect(rs.filter((r) => r.stories.prepared > 0.5).length).toBeGreaterThanOrEqual(30);

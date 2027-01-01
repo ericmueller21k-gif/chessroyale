@@ -57,12 +57,13 @@ export const STORY_START: StoryNumbers = {
 
 /** Strengths read, as points above the rating. */
 export const OFFSETS: readonly number[] = Array.from({ length: 21 }, (_, i) => -800 + 100 * i);
-const PREPARED = [0.3, 0.6, 0.9];
+/** People follow their preparation on nearly every move: a looser share would describe an engine now and then just as well, and excuse it. */
+const PREPARED = [0.9];
 /**
- * Where a game's preparation can end (plies: moves 10 to 26). It starts at the first move and ends for good, at another place each game;
+ * Where a game's preparation can end (plies: moves 6 to 26). It starts at the first move and ends for good, at another place each game;
  * a deeper end is rarer (`preparedFade`). From there on the person plays alone, so what follows has to look like them.
  */
-const PREPARED_ENDS = [20, 24, 28, 32, 36, 40, 44, 48, 52];
+const PREPARED_ENDS = [12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52];
 const EVERY = [0.8, 0.9, 1];
 const SOME = [0.1, 0.2, 0.3, 0.45, 0.6];
 const HARD = [0.4, 0.7, 1];
