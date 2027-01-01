@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WEEKLY_CUP, WEEKLY_CUP_TEXT, cupId, mulberry32, prizesFor, startOnOrAfter } from "@chessroyale/core";
+import { ROOM_LINE } from "@chessroyale/anticheat";
+import { FAIRPLAY, NEEDS, WEEKLY_CUP, WEEKLY_CUP_TEXT, cupId, mulberry32, prizesFor, startOnOrAfter } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, getUser, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { forgetKept, handleEventsApi } from "../src/events-api.ts";
 import type { Env } from "../src/index.ts";
@@ -44,8 +45,8 @@ import {
   type DeepCheck,
 } from "../src/events.ts";
 import { eventDeepCheck } from "../src/fairplay-duel.ts";
-import { setCase } from "../src/fairplay.ts";
-import { lockPool } from "../src/fairplay-pool.ts";
+import { caseOf, raiseCase, roomOnly, setCase } from "../src/fairplay.ts";
+import { lockPool, notePooled } from "../src/fairplay-pool.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
 import { needsYou } from "../src/needs.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -1384,16 +1385,47 @@ describe("the review of #1202: never pay a struck player, pay what the person sa
     expect(await of(c)).toMatchObject({ status: "held", unread: 0 });
   });
 
-  it("Needs you: the event reads as prizes waiting for fair play while every prize left waits, and as a sign-off once one is ready", async () => {
+  it("Needs you: while every prize left waits, the event reads as prizes waiting for fair play with no due date; once one is ready, as a sign-off that can be late", async () => {
     const { sql, x } = await caseOpen("review");
-    const title = async () => (await needsYou(sql, T + 1)).items.filter((i) => i.kind === "the Weekly Cup").map((i) => i.title);
-    expect(await title()).toEqual(["Weekly Cup: sign off the prizes"]);
+    const LATE = T + (NEEDS.dueDays.cup + 30) * 86_400_000;
+    const cup = async () => (await needsYou(sql, LATE)).items.filter((i) => i.kind === "the Weekly Cup").map((i) => [i.title, i.due !== null && i.due < LATE]);
+    expect(await cup()).toEqual([["Weekly Cup: sign off the prizes", true]]);
     await signOff(sql, ID, "admin:e@x", T + 1);
-    expect(await title()).toEqual(["Weekly Cup: prizes waiting for fair play"]);
+    expect(await cup()).toEqual([["Weekly Cup: prizes waiting for fair play", false]]);
     await setCase(sql, x, "cleared", "admin:e@x", "clean", T + 2);
-    expect(await title()).toEqual(["Weekly Cup: sign off the prizes"]);
+    expect(await cup()).toEqual([["Weekly Cup: sign off the prizes", true]]);
     await signOff(sql, ID, "admin:e@x", T + 3);
-    expect(await title()).toEqual([]);
+    expect(await cup()).toEqual([]);
+  });
+
+  it("a watch by the room record alone holds no prize", async () => {
+    const { sql, ps } = await played(16, 4);
+    await advancePayouts(sql, T, readDeep);
+    await raiseCase(sql, ps[0]!.id, "watch", "detection", `${ROOM_LINE}: 108 moves of 12 matches read 9 on an engine's best move, 9 with its 2nd and 3rd`, T);
+    expect(await roomOnly(sql, ps[0]!.id, T)).toBe(true);
+    expect((await prizesOf(sql)).map((r) => r.p.waits)).toEqual([null, null, null, null]);
+    expect(await signOff(sql, ID, "admin:e@x", T + 1)).toEqual({ ok: true, paid: 4 });
+  });
+
+  it("the silent pool holds a prize whichever mode pooled them, and after 20 read games with no answer; the automatic release frees it, and a pooling again holds it again", async () => {
+    for (const mode of ["1v1", "crowd"] as const) {
+      const { sql, ps } = await played(16, 4);
+      await advancePayouts(sql, T, readDeep);
+      const x = ps[0]!.id;
+      const waits = async () => (await prizesOf(sql))[0]!.p.waits;
+      await setCase(sql, x, "pool", "detection", "probe", T, null, mode);
+      expect(await waits()).toBe("pool");
+      // (Neither locked nor released: a person is asked, and the prize waits for them.)
+      await notePooled(sql, x, T, FAIRPLAY.anticheat.release.personAfterGames, T + 1);
+      expect(await waits()).toBe("pool");
+      // (The release as the pool's own read makes it: fairplay-duel.ts poolAct.)
+      expect(await setCase(sql, x, "watch", "anticheat", "their pool games read as a person's", T + 2, null, null, await caseOf(sql, x))).toBe("set");
+      expect(await waits()).toBe(null);
+      await setCase(sql, x, "pool", "detection", "probe again", T + 3, null, mode);
+      expect(await waits()).toBe("pool");
+      expect(await signOff(sql, ID, "admin:e@x", T + 4)).toMatchObject({ ok: true, paid: 3 });
+      expect(await coinsOf(sql, x)).toBe(0);
+    }
   });
 
   it("Pay this prize anyway: pays only the prize and the reason the card showed, once, and the log says who; a struck player never", async () => {

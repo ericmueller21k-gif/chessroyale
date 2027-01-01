@@ -71,14 +71,14 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   once, each its own guarded ledger op (`event:<event>:<ledger id>`), and the event is `done` (`signed_off_at`) once none is left. Sign-off
   is greyed while any prize's checks run. **A prize waits** (`WAITS_SQL`, read again inside the payment's own statement) while its winner's
   case is in review, pooled or locked, or a game is `unread`: the others are paid without it, and it's ready when the case closes or the
-  games are read. **Pay this prize anyway** (`payWaiting`) pays it sooner; the log says who. The players' pages read Checking on every
+  games are read. The silent pool holds it until an automatic release or a person's decision; a watch, the room record's too, holds nothing. **Pay this prize anyway** (`payWaiting`) pays it sooner; the log says who. The players' pages read Checking on every
   prize until the last is paid (`payoutShown`), so nobody can tell whose waits. **It pays what the person saw:** the card carries its prizes in a hidden field (`cardOf`), and a sign-off whose
   prizes changed since (a ban, the cron) pays nothing and says "The prizes changed since you opened the page. Look again." **A struck
   player is never paid:** every statement that pays or gives a prize refuses one, and a sign-off that finds a struck player's prize that
   isn't void works the places out again and asks for that look. The players
   just below the paid places, to 12th (`checkTop`), are asked too, so a disqualification that moves them up finds them read. An event
   waiting for sign-off gets one alert and a line in each morning digest (alerts.ts). "Needs you" (needs.ts) lists it too, as prizes waiting
-  for fair play while every prize left waits.
+  for fair play, with no due date, while every prize left waits.
 - **Disqualify and Undo** (`disqualify`, `undoDisqualify`), from `/admin/events` or fair play's ban (setCase → `disqualifyBanned`, for
   an event running or not yet signed off). A struck player isn't paired again, leaves the standings, and their games count as forfeit
   wins for their opponents. Before the sign-off the places and prizes are worked out again (nothing is paid yet; a prize won again

@@ -995,6 +995,18 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("read");
   });
 
+  it("the Weekly Cup's prize hold: a winner at watch by the room record alone still has their Cup games deep-checked", async () => {
+    const s = await setup();
+    await s.sql.run("UPDATE ranked_1v1 SET games = 200, rd = 50");
+    await setCase(s.sql, s.ann.id, "watch", "detection", "the room record: 108 moves of 12 matches read 9 on an engine's best move, 9 with its 2nd and 3rd", T0 - MIN);
+    const id = await agreed(s, line(123), T0, { w: human, b: human });
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("waiting");
+    expect(await roomOnly(s.sql, s.ann.id, T0 + 4 * MIN)).toBe(true);
+    expect((await residentsDeepList(s.sql, 20, T0 + 4 * MIN)).sides.some((x) => x.game === id && x.side === "w")).toBe(true);
+    await deep(s.sql, human, PLAIN, T0 + 5 * MIN, "w");
+    expect(await eventDeepCheck(s.sql, [id], s.ann.id)).toBe("read");
+  });
+
   it("a winner's Cup games read alone, for the sign-off card: engine play over the bar, an honest player unmarked, a game not read yet said so", async () => {
     const s = await setup();
     const ids: string[] = [];
