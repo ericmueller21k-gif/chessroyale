@@ -3,7 +3,7 @@
  * fairplay.ts alone, so the match's summary (fairplay.ts matchSignals) can hold it.
  */
 import { FAIRPLAY } from "@chessroyale/core";
-import { nearBest, skipReason, type FairMove } from "./fairplay.ts";
+import { flatPosition, nearBest, skipReason, type FairMove } from "./fairplay.ts";
 
 /** Plies played before a pick counts as a later one: move 15 on, the crowd's cut for prepared openings. */
 export const SQUADS_LATER = 28;
@@ -13,13 +13,6 @@ export const SQUADS_LATER = 28;
  * about as good; a hard one, the next best `duel.hardGap` points or more behind), then by pick (near the best, good, a mistake).
  */
 export type SquadsTally = number[];
-
-/**
- * A flat position: every move the judge scored (`deep.candidates` of them, or all there are) is within 2 points of the best, as in a long
- * drawn endgame. Almost anything played there is "near the best", so it says nothing of who played it: one real person's 41 such moves read
- * 300 to 1 (notes/anticheat/squads.md).
- */
-export const flatPosition = (m: Pick<FairMove, "near" | "legal">): boolean => m.near >= Math.min(FAIRPLAY.deep.candidates, m.legal);
 
 /** The position's kind: 0 one best move, 1 two about as good, 2 a hard one. */
 const shapeOf = (gap: number) => (gap >= FAIRPLAY.duel.hardGap ? 2 : gap <= FAIRPLAY.deep.nearBestLoss ? 1 : 0);

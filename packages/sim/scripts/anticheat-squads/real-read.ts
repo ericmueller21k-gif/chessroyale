@@ -6,7 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { SQUADS_LATER, flatPosition, duelExpected, duelHonest, duelMoveRatio, duelOutcome, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
+import { SQUADS_LATER, duelExpected, duelHonest, duelMoveRatio, duelOutcome, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
 import type { RealMove } from "./real.ts";
 
 const rng = mulberry32(77);
@@ -16,6 +16,8 @@ const used = new Set(process.argv.includes("--but") ? load([but]).map((r) => r.p
 const rows = load(files).filter((r) => !used.has(r.p));
 const by = new Map<number, RealMove[]>();
 for (const r of rows) by.set(r.p, [...(by.get(r.p) ?? []), r]);
+// (In the order they were played, whatever the files' order.)
+for (const rs of by.values()) rs.sort((a, b) => a.g - b.g || a.ply - b.ply);
 
 interface Read {
   fair: FairMove;
@@ -65,21 +67,8 @@ for (const [lo, hi] of [[0, 1400], [1400, 1800], [1800, 2200], [2200, 9999]] as 
     console.log(`${lo}-${hi} | ${["one best", "two as good", "hard"][kind]} | ${ms.length} | ${pct((m, k) => (m.outcome === k ? 1 : 0))} | ${pct((m, k) => m.shape[k]!)} | ${pct((m, k) => m.maia[k]!)}`);
   }
 
-// Today's live score on the same moves (fairplay.ts matchSignals, no crowd), 20 counted picks a match: as it is, and without flat positions.
-const scores = (flat: boolean, q = 0) =>
-  enough.flatMap((p) => {
-    const ms = p.own.map((m, i) => (rng() < q ? p.engine[i]! : m)).filter((m) => m.counted && (flat || !flatPosition(m.fair)));
-    return Array.from({ length: Math.floor(ms.length / 20) }, (_, k) => matchSignals(ms.slice(k * 20, k * 20 + 20).map((m) => m.fair), p.elo).score);
-  });
-for (const flat of [true, false]) {
-  const s = scores(flat);
-  console.log(`${flat ? "\nToday's live score" : "The same without flat positions"}: ${s.length} matches of 20 counted picks; ${s.filter((x) => x >= 3).length} at watch (3), ${s.filter((x) => x >= 8).length} at review (8); highest ${Math.max(...s).toFixed(1)}`);
-  for (const q of [1, 0.5, 0.3]) {
-    const e = scores(flat, q);
-    console.log(`  engine on ${q * 100}% of picks: ${((100 * e.filter((x) => x >= 3).length) / e.length).toFixed(0)}% at watch, ${((100 * e.filter((x) => x >= 8).length) / e.length).toFixed(0)}% at review`);
-  }
-}
-
+// (Flat positions counted, as when notes/anticheat/squads.md's tables were made; real-flat.ts compares the two.)
+const COUNTED = { ...FAIRPLAY.signals, flatMoves: 0 };
 const SHARES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const shareEvidence = (rs: readonly number[]) => {
   const logs = SHARES.map((p) => rs.reduce((t, r) => t + Math.log(1 + p * (r - 1)), 0));
@@ -96,7 +85,7 @@ function look(ms: readonly Read[], elo: number, matches: number): number[] {
   let t = new Array<number>(18).fill(0);
   for (let m = 1; m <= matches && m * 20 <= counted.length; m++) {
     const now = counted.slice((m - 1) * 20, m * 20);
-    const s = matchSignals(now.map((x) => x.fair), perfs.length ? [...perfs].sort((a, b) => a - b)[perfs.length >> 1]! : elo);
+    const s = matchSignals(now.map((x) => x.fair), perfs.length ? [...perfs].sort((a, b) => a - b)[perfs.length >> 1]! : elo, COUNTED);
     ev.push(Math.exp(s.evidence));
     perfs.push(s.perf!);
     t = squadsTally(now.map((x) => x.fair)).map((n, i) => n + t[i]!);

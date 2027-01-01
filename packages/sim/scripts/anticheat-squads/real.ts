@@ -5,6 +5,7 @@
  *
  *   npx tsx packages/sim/scripts/anticheat-squads/real.ts choose <month, e.g. 2016-03> <out.json> [megabytes of the month to read]
  *   npx tsx packages/sim/scripts/anticheat-squads/real.ts judge <chosen.json> <out.jsonl> <worker> <workers> <minutes>
+ *   npx tsx packages/sim/scripts/anticheat-squads/real.ts room <chosen.json> <judged.jsonl> <out.jsonl> <worker> <workers>   # what a 50 v 50's others would play (Maia)
  */
 import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -32,7 +33,11 @@ export interface RealMove {
   e: string;
   /** Maia's chances of each move for a person at their rating + 120 (1 v 1's level for a settled rating), down to 0.5%. */
   h: [string, number][];
+  /** What people of each of `ROOM` play here, by Maia (the `room` step). */
+  room?: [string, number][][];
 }
+/** The ratings a 50 v 50's others are drawn at (nearest to N(1500, 350)). */
+export const ROOM = [1150, 1500, 1850];
 const BANDS = [1000, 1200, 1400, 1600, 1800, 2000, 2200];
 const PER_BAND = 40;
 const GAMES = 14;
@@ -140,9 +145,24 @@ async function judge(file: string, out: string, w: number, n: number, minutes: n
   console.log(`all: ${all} moves`);
 }
 
+async function room(file: string, judged: string, out: string, w: number, n: number): Promise<void> {
+  const players = JSON.parse(readFileSync(file, "utf8")) as Raw[][];
+  const maia = new HumanUciEngine(maiaProcess());
+  if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error ?? "no reason"}`);
+  const rows = readFileSync(judged, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as RealMove);
+  for (const r of rows.filter((_, i) => i % n === w)) {
+    const chess = new Chess();
+    for (const san of players[r.p]![r.g]!.sans.slice(0, r.ply)) chess.move(san);
+    r.room = [];
+    for (const level of ROOM) r.room.push(((await maia.candidates(chess.fen(), level, null, { temperature: 0, topP: 1, multipv: 20 }))?.moves ?? []).filter((x, i) => i === 0 || x.p >= 0.005).map((x) => [x.move, Math.round(x.p * 1e4) / 1e4]));
+    appendFileSync(out, JSON.stringify(r) + "\n");
+  }
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(3);
   if (process.argv[2] === "choose") await choose(a[0]!, a[1]!, Number(a[2] ?? 300));
+  else if (process.argv[2] === "room") await room(a[0]!, a[1]!, a[2]!, Number(a[3]), Number(a[4]));
   else await judge(a[0]!, a[1]!, Number(a[2]), Number(a[3]), Number(a[4]));
   process.exit(0);
 }

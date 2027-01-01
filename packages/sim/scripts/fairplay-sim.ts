@@ -13,7 +13,7 @@
  * Other modes (environment variables): FAIRPLAY_SETS='name:levels.banEvidence=8,signals.strengthCap=2800;…' adds
  * threshold sets to compare; FAIRPLAY_GRID=1 prints one line per set instead of the report; FAIRPLAY_USE_FITTED=1 uses
  * the models fitted in this run instead of settings.ts's; FAIRPLAY_DIAG / DIAG2 / DIAG3 / DIAG4 print distributions
- * and the model's calibration; FAIRPLAY_BANNED=1 lists the honest players a set would ban, match by match.
+ * and the model's calibration; FAIRPLAY_FLAT=1 reads every kind with and without flat positions, with a crowd and with none (Squads); FAIRPLAY_BANNED=1 lists the honest players a set would ban, match by match.
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -790,6 +790,21 @@ if (process.env.FAIRPLAY_BANNED) {
       .join(" || ");
   for (const sub of honest.filter((x) => x.levels[MATCHES - 1] === "ban")) console.log(`HONEST ${sub.kind.elo}: ${sub.levels.join(",")} :: ${show(sub)}`);
   for (const sub of cheaters.filter((x) => x.kind === CHEATERS[0]).slice(0, 6)) console.log(`ENGINE: ${sub.levels.join(",")} :: ${show(sub)}`);
+  process.exit(0);
+}
+
+if (process.env.FAIRPLAY_FLAT) {
+  // Flat positions (signals.flatMoves): the same matches with them counted and left out, with a crowd (50 v 50) and with none (as in Squads).
+  const kinds = [...HONEST.filter((k) => k.elo >= 1500), ...MAIA, ...CHEATERS];
+  const rooms = { crowd: [...honest, ...maiaHonest, ...cheaters], "no crowd": run(kinds, PLAYERS / 2, false) };
+  for (const [room, subs] of Object.entries(rooms)) {
+    console.log(`\n${room}: % with a match at watch / at review / pooled, within ${MATCHES} matches\nwho | players | counted | left out`);
+    const read = [0, 8].map((flatMoves) => {
+      evaluate(subs, { ...base, signals: { ...base.signals, flatMoves } });
+      return new Map(kinds.map((k) => [k, subs.filter((x) => x.kind === k)] as const).map(([k, of]) => [k, [(["watch", "review", "ban"] as const).map((l) => pct(reached(of, l, MATCHES))).join(" / "), quant(of.flatMap((x) => x.summaries.map((m) => m.counted)), 0.5), of.length] as const]));
+    });
+    for (const k of kinds) console.log(`${k.name} | ${read[0]!.get(k)![2]} | ${read.map((r) => `${r.get(k)![0]} (${r.get(k)![1]} counted a match)`).join(" | ")}`);
+  }
   process.exit(0);
 }
 

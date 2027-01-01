@@ -8128,6 +8128,11 @@ export const FAIRPLAY = {
     foundLoss: 1,
     /** Position complexity: moves within this many points of the best (of those the judges scored). */
     nearPoints: 2,
+    /**
+     * A flat position, where nearly any move reads as the engine's best: this many moves (or every legal one) within `nearPoints`. Left out
+     * of a match's score in 50 v 50, raids and Squads (anticheat scoreSkip), never in 1 v 1. 8: as many as the judge lists. 0: they count.
+     */
+    flatMoves: 8,
     /** An only move: every other scored move loses at least this many points. */
     onlyGap: 20,
     /** Only moves and recaptures are skipped when at least this share of the crowd found them, or there's no crowd. */

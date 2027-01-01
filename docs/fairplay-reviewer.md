@@ -37,7 +37,7 @@ agree. Background: DECISIONS.md, "Fair play"; the numbers behind the thresholds:
 - `matches` (newest first, up to 30): `perf` (match strength on our engine-rating scale), `counted`, `score`, `level`,
   `summary` (every signal and the score's parts) and `moves`: each judged pick with
   - `moveNo`, `pick` and `best` (SAN), `loss` (points against the judges' best), `found` (within 1 point);
-  - `counted` and `skip` (why not: book, forced, only, recapture, decided, powerUp);
+  - `counted` and `skip` (why not: book, forced, only, recapture, decided, powerUp, or flat: 8 moves or more within 2 points of the best);
   - `crowd`, `crowdFound`, `crowdRate` (the share of the other people in that position who found the best move;
     null with fewer than 8);
   - `near` (moves within 2 points of the best), `gap` (what the second-best loses);
