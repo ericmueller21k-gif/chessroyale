@@ -15,7 +15,7 @@
  *     nor while held) and a mark (ranked_conduct, mode "crowd"), unless PAUSE_LEAVE_PENALTIES; the bot that takes their seat plays at
  *     their 50 v 50 rating (lobby.ts giveSeat, core leaverBotSkill). Too many marks lock the mode's queue (`modeLockOf`), as 1 v 1's.
  */
-import { LEAVES, MODE_API_NAMES, MODE_RANKS, MODE_RANKS_LIVE, SMALL_CROWD, crowdRankOf, isSmallCrowd, ladderAfterFee, lockedLine, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type LeaveMode, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
+import { CROWD_SHARED_DEVICE, LEAVES, MODE_API_NAMES, MODE_RANKS, MODE_RANKS_LIVE, SMALL_CROWD, crowdRankOf, isSmallCrowd, ladderAfterFee, lockedLine, modeRankSettings, newModeRecord, rankView, type CrowdEntrant, type ModeDone, type ModeRankResult, type ModeRecord, type LeaveMode, type RankMode, type RankedLeaves, type SquadEntrant } from "@chessroyale/core";
 import { d1Sql, recordResult, stmt, type MatchResult, type ResultEtch, type Sql, type Stmt } from "./accounts.ts";
 import { isPaused } from "./kill-switches.ts";
 import type { ModeSeat } from "./lobby.ts";
@@ -78,6 +78,21 @@ export async function modeRecordOf(sql: Sql, userId: string, mode: RankMode): Pr
   if (!row) return null;
   if (row.rating !== null && row.rd !== null && row.games !== null && row.wins !== null) return { record: modeRecordFromRow(row as ModeRow), stored: true };
   return { record: newModeRecord(mode, { duel: row.duel, crowd: row.crowd }), stored: false };
+}
+
+/**
+ * The accounts that played from a device this one played from, both lately (fair play's device markers; CROWD_SHARED_DEVICE): read as
+ * they take a seat in a public 50 v 50, and kept with it (ModeSeat.shares).
+ */
+export async function sharedDeviceAccounts(sql: Sql, userId: string, now: number): Promise<string[]> {
+  const rows = await sql.all<{ id: string }>(
+    `SELECT DISTINCT o.user_id AS id FROM fairplay_devices d JOIN fairplay_devices o ON o.device = d.device AND o.user_id != d.user_id
+     WHERE d.user_id = ?1 AND d.last_seen > ?2 AND o.last_seen > ?2 ORDER BY o.last_seen DESC LIMIT ?3`,
+    userId,
+    now - CROWD_SHARED_DEVICE.days * 86_400_000,
+    CROWD_SHARED_DEVICE.read,
+  );
+  return rows.map((r) => r.id);
 }
 
 export type { ModeSeat };

@@ -38,7 +38,7 @@ import { readTogether } from "./reads.ts";
 import { socketAllows } from "./socket-limits.ts";
 import { wornLook } from "./locker.ts";
 import { socketChatNo, socketRefusal } from "./typed-chat.ts";
-import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, type ModeSeat } from "./mode-ranks.ts";
+import { modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordCrowdResult, sharedDeviceAccounts, type ModeSeat } from "./mode-ranks.ts";
 import type { SeatAccounts } from "./party-seats.ts";
 
 const library = openings as unknown as Opening[];
@@ -193,8 +193,10 @@ export class Lobby extends DurableObject<Env> {
     if (!rec || rec.phase !== "lobby" || !this.env.DB || !crowdRankedLobby(rec) || !modeRanksOn(this.env, "crowd")) return null;
     if (Object.entries(rec.accounts ?? {}).some(([pid, uid]) => uid === userId && rec.modes?.[pid])) return null;
     try {
-      const read = await modeRecordOf(d1Sql(this.env.DB), userId, "crowd");
-      return read ? modeSeatOf(read.record) : null;
+      const sql = d1Sql(this.env.DB);
+      // (Who they share a device with: a read that fails leaves nobody out, and their rank counts as ever.)
+      const [read, shares] = await Promise.all([modeRecordOf(sql, userId, "crowd"), sharedDeviceAccounts(sql, userId, Date.now()).catch(() => [])]);
+      return read ? { ...modeSeatOf(read.record), ...(shares.length ? { shares } : {}) } : null;
     } catch (e) {
       console.log(`lobby ${rec.code}: ${userId}'s 50 v 50 record couldn't be read (${String(e)}): unranked in this match`);
       countCall("lobby.modeSeatFailed");

@@ -5486,6 +5486,13 @@ export const MODE_RANKS = {
 export const SMALL_CROWD = { opponents: 10, pointsPerDay: 40, windowHours: 24 };
 
 /**
+ * Two accounts that both played from one device in the last `days` don't count as each other's opponents in 50 v 50's rank (Dec 31;
+ * docs/decisions/2026-12-31-shared-device-50v50.md; server mode-ranks.ts sharedDeviceAccounts), as two in one party don't. Both are still
+ * ranked against everyone else. `read`: the most accounts read for one player.
+ */
+export const CROWD_SHARED_DEVICE = { days: 30, read: 100 };
+
+/**
  * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
  * non-ranked modes available right now. Everything's just ranked by default"; docs/decisions/2026-12-05-mode-ranks-live.md, which says
  * what 50 v 50's rank rests on in the judges' scores). Off, a test server (TEST_SWITCHES "1": the e2e suite, local runs) still records

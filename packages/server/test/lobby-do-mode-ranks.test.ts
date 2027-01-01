@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { CROWD_CUTS, MATCH_SAVE, MODE_RANKS_LIVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
+import { CROWD_CUTS, CROWD_SHARED_DEVICE, MATCH_SAVE, MODE_RANKS_LIVE, RANKED_1V1, newModeRecord } from "@chessroyale/core";
 import { createGuest, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
-import { newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
+import { crowdEntrantsOf, newLobbyRecord, type LobbyRecord, type PendingResult } from "../src/lobby.ts";
 import { modeSeatOf } from "../src/mode-ranks.ts";
 import { memoryDb } from "./memory-db.ts";
 
@@ -107,6 +107,25 @@ describe("the join's read", () => {
     const token = L.record().humans.find((h) => L.record().accounts?.[h.id] === ann)!.token;
     await L.hello("Ann", ann, token);
     expect(seatOf(L.record(), ann)!.rating).toBe(1700);
+  });
+
+  it("who they share a device with lately is kept with it, and leaves the two out of each other's field; an old or another device doesn't", async () => {
+    const L = await lobbyOf({ TEST_SWITCHES: "1" });
+    const [ann, bo, cy, di] = [await account(L.sql, "Ann", null), await account(L.sql, "Bo", null), await account(L.sql, "Cy", null), await account(L.sql, "Di", null)];
+    const played = (device: string, id: string, daysAgo: number) =>
+      L.sql.run("INSERT INTO fairplay_devices (device, user_id, first_seen, last_seen) VALUES (?, ?, 0, ?)", device, id, Date.now() - daysAgo * 86_400_000);
+    await played("home", ann, 1);
+    await played("home", bo, CROWD_SHARED_DEVICE.days - 1);
+    await played("home", cy, CROWD_SHARED_DEVICE.days + 1);
+    await played("other", di, 0);
+    for (const [name, id] of [["Ann", ann], ["Bo", bo], ["Cy", cy], ["Di", di]] as const) await L.hello(name, id);
+    expect(seatOf(L.record(), ann)!.shares).toEqual([bo]);
+    expect(seatOf(L.record(), bo)!.shares).toEqual([ann]);
+    for (const id of [cy, di]) expect(seatOf(L.record(), id)).toEqual(modeSeatOf(newModeRecord("crowd")));
+    const pid = (id: string) => Object.entries(L.record().accounts!).find(([, u]) => u === id)![0];
+    const entrants = crowdEntrantsOf({ ...L.record(), runner: null });
+    expect(entrants).toHaveLength(4);
+    expect(entrants.map((e) => [e.id, e.shares])).toEqual([[pid(ann), [pid(bo)]], [pid(bo), [pid(ann)]], [pid(cy), undefined], [pid(di), undefined]]);
   });
 
   it("none for players while it's switched off (MODE_RANKS_LIVE), none while PAUSE_MODE_RANKS rests it, none in a private lobby", async () => {

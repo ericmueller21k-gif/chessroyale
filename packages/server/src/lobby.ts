@@ -423,6 +423,8 @@ export interface ModeSeat {
   rating: number;
   rd: number;
   lastAt: number | null;
+  /** 50 v 50: the accounts that played from a device of theirs lately (mode-ranks.ts sharedDeviceAccounts); left out: none. */
+  shares?: string[];
 }
 
 export interface LobbyRecord {
@@ -1043,13 +1045,14 @@ const LEFT_MID_MATCH = new Set(["resigned", "away", "kicked", "afk"]);
  *     write comes mid-match) is 0, ahead of every place there is, as they will be of the leaver's;
  *   - their windows (the runner's PlayerState.perMoveAt; a leaver's don't count);
  *   - their party (a matchmade party of 2 or more: its members aren't in each other's field);
+ *   - who of them shares a device with them (ModeSeat.shares: not in each other's field);
  *   - whether they left mid-match. A person who left before move 1 was never in it, and isn't here; one who left once out keeps their place.
  * Their records carry only what the others' expected results need (each person's own is read fresh when their result is written).
  * Before the match (no runner yet) they're the people in their seats, so the queue can say whether it will count.
  * (Here, beside the lobby, so its message can say whether the match counts: crowdCounts. The results' writes use it too: lobby-do.ts.)
  */
 export function crowdEntrantsOf(
-  rec: Pick<LobbyRecord, "modes" | "left" | "placements" | "crowdParties"> & { humans?: readonly { id: string }[]; runner: { state: { players: readonly PlayerState[] } } | null },
+  rec: Pick<LobbyRecord, "modes" | "left" | "placements" | "crowdParties" | "accounts"> & { humans?: readonly { id: string }[]; runner: { state: { players: readonly PlayerState[] } } | null },
 ): CrowdEntrant[] {
   const out: CrowdEntrant[] = [];
   const players = new Map((rec.runner?.state.players ?? []).map((p) => [p.id, p]));
@@ -1057,21 +1060,23 @@ export function crowdEntrantsOf(
   for (const [id, seat] of Object.entries(rec.modes ?? {})) {
     const record: ModeRecord = { rating: seat.rating, rd: seat.rd, games: 0, wins: 0, ladder: null, peak: null, lastAt: seat.lastAt };
     const party = parties.find(([, p]) => p.ids.includes(id))?.[0] ?? null;
+    const near = seat.shares && Object.keys(rec.modes ?? {}).filter((o) => o !== id && seat.shares!.includes(rec.accounts?.[o] ?? ""));
+    const shares = near?.length ? { shares: near } : {};
     const left = rec.left?.find((l) => l.id === id);
     if (left?.how === "early") continue;
     if (left?.result && LEFT_MID_MATCH.has(left.how)) {
       // (Half a place behind their result's: behind anyone who stayed and was placed the same at a later cut, equal with another leaver
       // there. The review of #1111, S2: a stayer cut last at the next cut would otherwise tie the one who quit.)
-      out.push({ id, record, party, place: left.result.placement + 0.5, perMoveAt: [], left: true });
+      out.push({ id, record, party, ...shares, place: left.result.placement + 0.5, perMoveAt: [], left: true });
       continue;
     }
     if (!rec.runner) {
-      if (rec.humans?.some((h) => h.id === id)) out.push({ id, record, party, place: 0, perMoveAt: [], left: false });
+      if (rec.humans?.some((h) => h.id === id)) out.push({ id, record, party, ...shares, place: 0, perMoveAt: [], left: false });
       continue;
     }
     const p = players.get(id);
     if (!p || p.isBot) continue;
-    out.push({ id, record, party, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
+    out.push({ id, record, party, ...shares, place: rec.placements?.[id] ?? p.placement ?? 0, perMoveAt: p.perMoveAt ?? [], left: false });
   }
   return out;
 }

@@ -504,6 +504,9 @@ placements "…goes on your record."). Squads: its own section below.
   (`modeRecordOf`: their row, or one seeded from their 1 v 1 rating, else the start; never the account's Rating, which casual play
   moves: the audit's pass 3, #2, Dec 5) into `LobbyRecord.modes` (rating,
   deviation, when it last moved), once; never a practice seat's. A read that fails leaves that person unranked in that match.
+- **One device (Dec 31, [the note](../decisions/2026-12-31-shared-device-50v50.md)):** two accounts that both played from one device in the last
+  `CROWD_SHARED_DEVICE.days` (30) aren't in each other's field, as two in one party aren't (`sharedDeviceAccounts`, read with the seat and
+  kept as `ModeSeat.shares`; core `CrowdEntrant.shares`). Both are ranked against everyone else; with nobody else, the match moves nothing.
 - **The per-cut windows:** core's `endStage` keeps each person's points a move and counted moves at each cut they're in for, keyed
   by the cut's move (`PlayerState.perMoveAt`), and `finishGame` the whole match's for those in at the end. A pair compares over
   the window of the earlier one's last cut, its own moves checked against `scoreMinMoves`; a missing window is no score.

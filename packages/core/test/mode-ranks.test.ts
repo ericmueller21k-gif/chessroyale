@@ -4,6 +4,7 @@ import type { PerMoveWindow } from "../src/match.ts";
 import { expectedScore, glickoUpdate, ladderRating, placeLadder, rankView } from "../src/ranked.ts";
 import { mulberry32 } from "../src/rng.ts";
 import {
+  crowdCounts,
   crowdField,
   crowdIsLast,
   crowdPairScore,
@@ -611,6 +612,18 @@ describe("mode ranks: one player's change, their own row fresh (the write)", () 
     expect(full!.change.points).toBeGreaterThan(1);
     expect(small!.change).toMatchObject({ points: 1, opponents: SMALL_CROWD.opponents, stayed: SMALL_CROWD.opponents - 1 });
     expect(small!.next.rating).toBe(full!.next.rating);
+  });
+
+  it("50 v 50: two who share a device aren't in each other's field, whichever of them names it, and both still are in everyone else's", () => {
+    const lobby = (shares: Partial<Record<string, string[]>>) => ["a", "b", "c"].map((id, i) => seat(id, i + 1, settled(1500), shares[id] ? { shares: shares[id] } : {}));
+    for (const shares of [{ a: ["b"] }, { b: ["a"] }, { a: ["b"], b: ["a"] }]) {
+      const all = crowdRanks(lobby(shares), NOW);
+      expect([...all].map(([id, d]) => [id, d.change.opponents])).toEqual([["a", 1], ["b", 1], ["c", 2]]);
+    }
+    expect([...crowdRanks(lobby({}), NOW).values()].map((d) => d.change.opponents)).toEqual([2, 2, 2]);
+    // (Only the two of them: nobody to compare with, as a party alone.)
+    expect(crowdCounts(lobby({ a: ["b"] }).slice(0, 2))).toBe(false);
+    expect(crowdRanks(lobby({ a: ["b"] }).slice(0, 2), NOW).size).toBe(0);
   });
 
   it("50 v 50's daily limit: a gain against fewer than SMALL_CROWD.opponents is cut to what's left, a loss and a bigger match never; the hidden rating as ever", () => {

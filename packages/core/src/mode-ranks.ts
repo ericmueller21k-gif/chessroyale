@@ -253,6 +253,8 @@ export interface CrowdEntrant {
   record: ModeRecord | null;
   /** The party they queued with (null: alone). Party members aren't in each other's field. */
   party: string | null;
+  /** The entrants they share a device with (ids; CROWD_SHARED_DEVICE): not in each other's field either, whichever of the two names it. */
+  shares?: readonly string[];
   /** The match's place (1 is best; equal places allowed). */
   place: number;
   /**
@@ -300,8 +302,9 @@ export function crowdPairScore(me: CrowdEntrant, opp: CrowdEntrant, m: ModeRankR
   return m.placeWeight * place + (1 - m.placeWeight) * score;
 }
 
-/** Whether `o` is in `me`'s 50 v 50 field (crowdField): another real player outside their party. */
-const inCrowdField = (me: CrowdEntrant, o: CrowdEntrant): boolean => o.record !== null && o.id !== me.id && (me.party === null || o.party !== me.party);
+/** Whether `o` is in `me`'s 50 v 50 field (crowdField): another real player outside their party, never on a device they share. */
+const inCrowdField = (me: CrowdEntrant, o: CrowdEntrant): boolean =>
+  o.record !== null && o.id !== me.id && (me.party === null || o.party !== me.party) && !me.shares?.includes(o.id) && !o.shares?.includes(me.id);
 
 /** The field a real player in a 50 v 50 is measured against: every other real player outside their party, at `now`. */
 export function crowdField(me: CrowdEntrant, entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd, s: RankSettings = modeRankSettings("crowd", m)): FieldOpponent[] {
