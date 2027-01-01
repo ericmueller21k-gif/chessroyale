@@ -43,4 +43,3 @@
 - (Jan 1) The service worker's list downloads the sizes page, the scenes' drawings and the chandy preview to every player's device (found by the Control Room's part 3, asked to fix it in its next round).
 - (Jan 1) Tutorial narrator: for one frame the next line can show whole before it types (`Narrator.tsx`, `typed` keeps the last line's count); seen once in a recorded clip by the climb helper.
 - docs/decisions/2026-12-31-bounded-deep-queue.md, lines 9 to 11: a report no longer moves a waiting game up (only a case does; a report through its place, #2007). Goes into the next fair play change.
-- Jan 1: tower-party.spec:389 desktop, 900 x 700: a champion's words 0.5 to 1.5 px over a teammate while popping in (327 over 326, #2020's run), after #2019's `dip`. Look at `hits`' 0.5 px tolerance, the teammates' own idle step up, and the rounding of a half pixel in `choosePlace`.
