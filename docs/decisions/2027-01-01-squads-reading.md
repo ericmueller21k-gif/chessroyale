@@ -1,6 +1,6 @@
 # Squads gets a reading of its own (Jan 1, 2027)
 
-In Squads teammates see each other's picks, so there's no room to compare a pick with. The match scores then expect an honest player to find the best move about 41% of the time in any position, and strong players beat that.
+In Squads teammates see each other's picks, so there's no room to compare with. The match scores then expect an honest player to find the best move about 41% of the time in any position, and strong players beat that.
 
 - **What:** each Squads match keeps 18 small counts of its picks: how clear the best move was, and whether they found it, before and from move 15. They outlive the picks. The full file reads them over all the player's Squads matches.
 - **Logged only.** Reviews in Squads open on the match scores, as before.
