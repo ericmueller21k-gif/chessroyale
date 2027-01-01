@@ -26,7 +26,7 @@ Lichess's open database, September 2025; people no earlier run read and the fits
 | Control | random | 107 | 4 |
 - Of 354 strong new accounts, 130 were marked or closed by now. A flag in that kind isn't proof of a mistake.
 
-## Which reading flags which kind: 292 people, 24 to 30 games each, 10,044 sides
+## Which reading flags which kind: 292 people, 24 to 30 games each, 8,619 games in all
 Flagged means watch or review for today's check, and a review for the other two. The two Readers can only read people in Maia's range (281 of the 292). Over 3 on a Reader is 20 to 1.
 | Kind | People (past Maia's range) | Today flags | `late` flags | `after` flags | Nearest to a review: today / `late` / `after` (1 = review) | Hard moves: highest | Every move: highest |
 |---|---|---|---|---|---|---|---|
