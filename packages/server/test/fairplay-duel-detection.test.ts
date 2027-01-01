@@ -1143,6 +1143,58 @@ describe("the human-move check (v2): the level and our program's prices", () => 
     expect(await wait(s.sql, id)).toBe(0);
   });
 
+  it("REVIEW R2: chances asked at another lower level (the setting changed between) are never mixed under the new one", async () => {
+    const s = await setup();
+    const id = await agreed(s, line(710), T0);
+    const ws = (await residentsHumanList(s.sql, 20)).sides.find((x) => x.side === "w")!;
+    const [a, b2] = ws.plies.map((p) => String(p.ply)) as [string, string];
+    const one = { [a]: [0.5, 0.3, 0.5] };
+    await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices: one, quick: { [a]: 0.6 } }, T0 + 2 * MIN);
+    const d = FAIRPLAY.duel.quick as { below: number };
+    const was = d.below;
+    try {
+      d.below = was - 200;
+      await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices: { [b2]: [0.5, 0.3, 0.5] }, quick: { [b2]: 0.2 } }, T0 + 3 * MIN);
+      // (`a` was asked at level - 800; the side now says level - 600 for both.)
+      expect((await side(s.sql, id, "w")).q).toEqual({ L: ws.level, low: ws.level - d.below, v: { [b2]: 0.2 } });
+    } finally {
+      d.below = was;
+    }
+  });
+
+  it("REVIEW: faulty, huge and missing q change nothing else; a cleared game keeps none of it; a second post keeps it", async () => {
+    const s = await setup();
+    const id = await agreed(s, line(710), T0);
+    const ws = (await residentsHumanList(s.sql, 20)).sides.find((x) => x.side === "w")!;
+    const prices = Object.fromEntries(ws.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]]));
+    const a = String(ws.plies[0]!.ply);
+    const huge = Object.fromEntries(Array.from({ length: 20_000 }, (_, i) => [String(1000 + i), 0.5]));
+    const before = await side(s.sql, id, "w");
+    for (const quick of [undefined, null, 5, [], [0.1], { [a]: "0.5" }, { [a]: null }, { [a]: -1 }, { [a]: NaN }, { [a]: { x: 1 } }, huge]) {
+      await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w', json(?)), human_wait = 1 WHERE id = ?", JSON.stringify(before), id);
+      expect(await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick }, T0 + 2 * MIN)).toEqual({ ok: true, done: false });
+      const w = await side(s.sql, id, "w");
+      expect(Object.keys(w.h.v)).toHaveLength(ws.plies.length);
+      expect(w).not.toHaveProperty("q");
+    }
+    await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w', json(?)), human_wait = 1 WHERE id = ?", JSON.stringify(before), id);
+    const quick = Object.fromEntries(ws.plies.map((p) => [p.ply, 0.1234]));
+    const size = async () => (await row(s.sql, id))!.checked!.length;
+    await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices }, T0 + 2 * MIN);
+    const without = await size();
+    await s.sql.run("UPDATE ranked_1v1_games SET checked = json_set(checked, '$.w', json(?)), human_wait = 1 WHERE id = ?", JSON.stringify(before), id);
+    await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick }, T0 + 2 * MIN);
+    console.log(`checked: ${without} bytes without q, ${await size()} with (${ws.plies.length} plies)`);
+    await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices: {} }, T0 + 3 * MIN);
+    expect(Object.keys((await side(s.sql, id, "w")).q.v)).toHaveLength(ws.plies.length);
+    // (An open case keeps the game for its review, as every check of it: closed here.)
+    await s.sql.run("DELETE FROM fairplay_cases");
+    await purgeDuelGames(s.sql, T0 + (RANKED_1V1.gamesKeepDays + 1) * 24 * 60 * MIN);
+    const gone = await s.sql.first<{ checked: string | null; kept: string | null }>("SELECT checked, kept FROM ranked_1v1_games WHERE id = ?", id);
+    expect(gone!.checked).toBeNull();
+    expect(gone!.kept ?? "").not.toContain("1234");
+  });
+
   it("a side whose lower level is past Maia's range is listed as before", async () => {
     const s = await setup();
     for (const u of [s.ann, s.bob]) await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES (?, 1300, 60, 12, 0, 0, 0, 500)", u.id);
