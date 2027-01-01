@@ -21,7 +21,7 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
   he stood, with his words. If what he goes by still changes and he's in its way, he
   moves once, and the walks below fail on it. A scene that moves the camera waits for it to rest before he talks (`town/steps.ts` `walk`).
   A screen that places a card itself, with no animation, has it in its place as it shows (`ShopRoom.tsx` `place`).
-- **Away from the game:** a part may show a page of its own in the game's place (1 v 1's picture of how a move is checked, `duel/Check.tsx`, and its example case, `duel/Case.tsx`), in the front door's frame, with `skipAhead` on the
+- **Away from the game:** a part may show a page of its own in the game's place (1 v 1's picture of how a move is checked, `duel/Check.tsx`, its example case, `duel/Case.tsx`, and its climb, `duel/Climb.tsx`), in the front door's frame, with `skipAhead` on the
   way in and out. A made-up player on it is marked "Example" and has a name longer than an account can have.
 - **His box's size:** 340 x 122 on a computer, three rows at the letters' full size. A narrower or wider shape is used only where that one doesn't
   fit. Every English line fits; a longer one gets smaller letters, so split it in two boxes instead.
@@ -78,9 +78,10 @@ While `TUTORIAL.live` is false, only admins and test servers have them.
 1. Eric has played all five and the chest.
 2. The lines are in every language, checked at 360 px. The kit's own are in English, French and Russian: Spanish, German and Brazilian Portuguese
    still need them, `tutorials.inMatch` ("Finish your match first.") too.
-3. `TUTORIAL.live` is true, `TUTORIAL.newFrom` is that moment, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
+3. The 1 v 1 climb's two runs (`RUNS`, `duel/climb.ts`) are confirmed, and the anti-cheat rules that made them are live.
+4. `TUTORIAL.live` is true, `TUTORIAL.newFrom` is that moment, and `UPDATED` in `screens/Legal.tsx` is that day's date: the Privacy page's sentence on tutorials shows from then on.
    Until `newFrom` is set, no account counts as new on the live site.
-4. One try on a real Android phone: a tutorial opens by itself as the page loads, and after it Chrome's own Back works before any tap.
+5. One try on a real Android phone: a tutorial opens by itself as the page loads, and after it Chrome's own Back works before any tap.
 
 ## Settings and tests
 

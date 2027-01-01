@@ -3,6 +3,7 @@ import { RANKED_1V1, botLook, chatSay, controlLabel, duelControl, ladderRating, 
 import { firstMoveBy, clocksRun, canOfferDraw, declineDraw, gameControl, move, newDuel, offerDraw, pick, tick, type Color, type DuelState } from "@chessroyale/chess/duel";
 import { MatchChat } from "../../chat.ts";
 import { account } from "../../account.ts";
+import { ClimbDemo, RUNS, type ClimbContext } from "./climb.ts";
 import type { TutorialContext } from "../types.ts";
 import type { DuelSession, DuelSide, DuelSnapshot, DuelTalk, PawnLine } from "../../duel.ts";
 
@@ -121,6 +122,9 @@ export function duelVars(): Record<string, string | number> {
     high: [...RANKED_1V1.topTiers].sort((a, b) => a.top - b.top)[0]!.name,
     divisions: RANKED_1V1.divisions,
     games: RANKED_1V1.placements.games,
+    everyActed: RUNS.open.games.length,
+    halfQuiet: RUNS.careful.standsOut,
+    halfActed: RUNS.careful.games.length,
   };
 }
 
@@ -139,8 +143,9 @@ export class DuelDemo implements DuelSession {
   sheet: "ranks" | "report" | null = null;
   /** The engine's choices are drawn on the board. */
   lines = false;
-  /** A page in the game's place: how a move is checked (the answers agree, then one differs), or the example case, and whether its stamp has landed. */
-  page: "agree" | "differ" | "case" | "flagged" | null = null;
+  /** A page in the game's place: how a move is checked (the answers agree, then one differs), the example case, and whether its stamp has landed, or a cheater's climb. */
+  page: "agree" | "differ" | "case" | "flagged" | "climb" | null = null;
+  readonly climb: ClimbDemo;
 
   readonly chat = new MatchChat({ code: () => "TUTORIAL", me: () => "w", send: () => undefined, emit: () => this.emit(), local: (at) => at, teams: () => false, picks: () => null });
   readonly talk: DuelTalk = {
@@ -152,7 +157,8 @@ export class DuelDemo implements DuelSession {
     said: (since, now = this.ctx.clock.now()) => this.spoken.filter((l) => l.at >= since && l.at <= now),
   };
 
-  constructor(private readonly ctx: Pick<TutorialContext, "you" | "clock" | "wait" | "redraw" | "onLeave">) {
+  constructor(private readonly ctx: Pick<TutorialContext, "you" | "clock" | "wait" | "redraw" | "onLeave"> & ClimbContext) {
+    this.climb = new ClimbDemo(ctx);
     this.chat.onLog([], []);
     ctx.onLeave(() => this.dispose());
   }

@@ -1,10 +1,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { FrontFrame } from "../../components/FrontMenu.tsx";
 import { PAWN_PATH } from "../../components/Items.tsx";
-import { useMedia } from "../../components/QuickChat.tsx";
 import { tt } from "../words.ts";
 import { BOARDS, type ClimbDemo } from "./climb.ts";
-import { NO_NAV } from "../duel/View.tsx";
 import "./climb.css";
 
 /** A chessboard lying flat, seen from its front: 100 wide, `DEEP` deep, its far side `FAR` wide; under it its front edge. */
@@ -23,20 +20,11 @@ const cells = (dark: boolean) =>
 const DARK = cells(true);
 const TOP = `M${corner(0, 0)}L${corner(8, 0)}L100 ${DEEP}V${DEEP + EDGE}H0V${DEEP}Z`;
 
-export function ClimbView({ demo: d }: { demo: ClimbDemo }) {
-  const computer = useMedia("(min-width: 1024px)");
-  return (
-    <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
-      <ClimbPage demo={d} />
-    </FrontFrame>
-  );
-}
-
 /** The top board is always on the left, so the meter's words have the corner beside it. */
 const sideOf = (i: number) => ((BOARDS - 1 - i) % 2 ? "right" : "left");
 const place = (i: number) => ({ "--i": i, "--x": `var(--${sideOf(i)})` });
 
-function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
+export function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
   const { run, at, over } = d;
   const pawn = useRef<HTMLSpanElement>(null);
   const was = useRef({ run, at });
@@ -45,7 +33,7 @@ function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
     const from = was.current;
     was.current = { run, at };
     const el = pawn.current;
-    if (!el || from.run !== run || at !== from.at + 1 || d.ctx.ahead() || d.ctx.reduced) return;
+    if (!el || from.run !== run || at !== from.at + 1 || d.ctx.ahead?.() || d.ctx.reduced) return;
     const css = getComputedStyle(el);
     const [step, left, right] = ["--step", "--left", "--right"].map((n) => parseFloat(css.getPropertyValue(n)));
     const dx = (sideOf(at) === "left" ? 1 : -1) * (right! - left!);
@@ -85,10 +73,10 @@ function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
         <div class="tcl-meter">
           <i style={{ "--found": found }} />
         </div>
-        <span class="tcl-enough">{tt("tutorial.climb.full")}</span>
+        <span class="tcl-enough">{tt("tutorial.duel.climb.full")}</span>
         {/* (Where he talks on a computer.) */}
         <i class="tcl-spot" data-tut="climb-spot" />
-        <p class="tcl-from">{tt("tutorial.climb.from")}</p>
+        <p class="tcl-from">{tt("tutorial.duel.climb.from")}</p>
       </div>
     </div>
   );

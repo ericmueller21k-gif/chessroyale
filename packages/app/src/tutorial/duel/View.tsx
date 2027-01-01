@@ -8,6 +8,7 @@ import { DuelFront } from "../../screens/Duel.tsx";
 import { CHEAT_BRUSHES } from "../../squads-view.ts";
 import { CheckPage } from "./Check.tsx";
 import { CasePage } from "./Case.tsx";
+import { ClimbPage } from "./Climb.tsx";
 import { CHEAT_PATH, LINES, THEM, YOU_RANK, type DuelDemo } from "./demo.ts";
 import "./duel.css";
 
@@ -21,7 +22,7 @@ const ENGINE = LINES.map((move, i) => ({ move, brush: CHEAT_BRUSHES[i]!, label: 
 
 const noop = () => undefined;
 /** The side menu's taps: nowhere to go in the tutorial. */
-export const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
+const NO_NAV: FrontNav = { home: noop, chessTown: noop, soloBoss: noop, friends: noop, quests: noop, shop: noop, inventory: noop, profile: noop, settings: noop, friendsList: noop, ladder: noop, handbook: noop, events: noop };
 
 /** A square's place on the board from White's side, in percent. */
 const place = (sq: string) => ({ left: `${(sq.charCodeAt(0) - 97) * 12.5}%`, top: `${(8 - Number(sq[1])) * 12.5}%` });
@@ -39,7 +40,13 @@ export function DuelTutorialView({ demo }: { demo: DuelDemo }) {
   if (demo.page)
     return (
       <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
-        {demo.page === "agree" || demo.page === "differ" ? <CheckPage key="check" scene={demo.page} /> : <CasePage key="case" flagged={demo.page === "flagged"} />}
+        {demo.page === "agree" || demo.page === "differ" ? (
+          <CheckPage key="check" scene={demo.page} />
+        ) : demo.page === "climb" ? (
+          <ClimbPage key="climb" demo={demo.climb} />
+        ) : (
+          <CasePage key="case" flagged={demo.page === "flagged"} />
+        )}
       </FrontFrame>
     );
   return (

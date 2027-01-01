@@ -1,4 +1,5 @@
 import type { Step } from "../types.ts";
+import { RUNS, type ClimbDemo } from "./climb.ts";
 import type { DuelDemo, Point } from "./demo.ts";
 
 /**
@@ -16,6 +17,15 @@ const yourMove = (id: string, line: string, uci: string, from: Point, play: (d: 
   { id, say: say(line), only: `square:${uci.slice(0, 2)}`, before: at(from) },
   { id: `${id}-to`, only: `square:${uci.slice(2, 4)}`, before: at(from), after: play },
 ];
+
+/** A step of the climb, on its own page. */
+const climb = (id: string, lines: string[], before: (c: ClimbDemo) => Promise<void>): DuelStep => ({
+  id: `climb-${id}`,
+  say: say(...lines),
+  clear: ["climb"],
+  under: "climb-spot",
+  before: (d) => before(d.climb),
+});
 
 /** What he says in the beam of light. */
 export const DUEL_OPENING = say("intro");
@@ -49,7 +59,13 @@ const STEPS: readonly DuelStep[] = [
   { id: "lit", say: say("lit"), light: "case-games", before: (d) => d.file("case") },
   { id: "one", say: say("one"), light: ["case-game", "case-one"], before: (d) => d.file("case") },
   { id: "flagged", say: say("ten"), light: ["case-stamp", "case-games"], before: (d) => d.file("flagged") },
-  { id: "acts", say: say("acts", "sooner"), clear: ["case-games", "case-one", "case-stamp"], before: (d) => d.file("flagged") },
+  { id: "acts", say: say("acts"), clear: ["case-games", "case-one", "case-stamp"], before: (d) => d.file("flagged") },
+  { ...climb("every", ["climb.every"], (c) => c.start(RUNS.open)), skipAhead: true, before: (d) => (d.file("climb"), d.climb.start(RUNS.open)) },
+  climb("acted", ["climb.acted", "climb.result"], (c) => c.act()),
+  climb("half", ["climb.half"], (c) => c.start(RUNS.careful)),
+  climb("quiet", ["climb.quiet"], (c) => c.climb(RUNS.careful.standsOut - 1)),
+  climb("deeper", ["climb.deeper"], (c) => c.check()),
+  climb("enough", ["climb.enough", "sooner"], (c) => c.act()),
   { id: "report", say: say("report"), skipAhead: true, only: "duel-their-name", before: at("qf3"), after: (d) => d.open("report") },
   { id: "sheet", say: say("sheet", "reads"), light: "report-sheet", before: (d) => d.open("report") },
   { id: "protect", say: say("protect"), only: "duel-your-rank", before: at("qf3"), after: (d) => d.open("ranks") },

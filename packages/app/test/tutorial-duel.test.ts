@@ -7,6 +7,7 @@ import en from "../src/tutorial/duel/words/en.json" with { type: "json" };
 import { fill } from "../src/i18n/index.ts";
 import { CHEAT_PATH, DuelDemo, LINES, MOVES, POINTS, duelVars, forced, moments } from "../src/tutorial/duel/demo.ts";
 import { CASE_GAMES } from "../src/tutorial/duel/case-games.ts";
+import { ClimbDemo, RUNS } from "../src/tutorial/duel/climb.ts";
 import { TutorialClock } from "../src/tutorial/clock.ts";
 import { DUEL_OPENING, DUEL_STEPS } from "../src/tutorial/duel/steps.ts";
 
@@ -65,6 +66,34 @@ describe("the 1 v 1 tutorial's match", () => {
   });
 });
 
+describe("the 1 v 1 tutorial's climb", () => {
+  it("each run ends on the game we act on, and what he says of the careful one is so", () => {
+    for (const { games } of Object.values(RUNS)) {
+      expect(games.at(-1)!.found).toBe(1);
+      for (const g of games.slice(0, -1)) expect(g.found).toBeLessThan(1);
+    }
+    // ("None of their first N games looks odd on its own", then the next one does.)
+    const { games, standsOut } = RUNS.careful;
+    expect(games.findIndex((g) => g.odd)).toBe(standsOut);
+    expect(standsOut).toBeLessThan(games.length - 1);
+  });
+
+  it("plays both climbs one board a game, and the second starts from dark boards", async () => {
+    const seen: string[] = [];
+    const d = new ClimbDemo({ wait: async () => undefined, redraw: () => void seen.push(`${d.run.id} ${d.at} ${d.over}${d.acted ? " acted" : ""}`) });
+    await d.start(RUNS.open);
+    await d.act();
+    expect([d.at, d.over, d.acted]).toEqual([RUNS.open.games.length - 1, RUNS.open.games.length - 1, true]);
+    await d.start(RUNS.careful);
+    expect([d.run.id, d.at, d.over, d.off, d.acted, d.deep]).toEqual(["careful", 0, 0, false, false, -1]);
+    expect(seen).toContain("careful 0 -1");
+    await d.check();
+    expect([d.at, d.deep]).toEqual([RUNS.careful.standsOut, RUNS.careful.standsOut]);
+    await d.act();
+    expect([d.at, d.acted]).toEqual([RUNS.careful.games.length - 1, true]);
+  });
+});
+
 describe("the 1 v 1 tutorial's steps", () => {
   it("each has its own id, and its lines are in en.json, short, with every placeholder filled", () => {
     expect(new Set(DUEL_STEPS.map((s) => s.id)).size).toBe(DUEL_STEPS.length);
@@ -77,7 +106,8 @@ describe("the 1 v 1 tutorial's steps", () => {
     }
     const page = [...new Set([...read("tutorial/duel/Case.tsx").matchAll(/\bw\("(\w+)"/g)].map((m) => m[1]!).concat(CASE_GAMES.map((g) => g.result)))].map((k) => `tutorial.duel.case.${k}`);
     const check = [...read("tutorial/duel/Check.tsx").matchAll(/"(tutorial\.duel\.check\.\w+)"/g)].map((m) => m[1]!);
-    expect(Object.keys(en).sort()).toEqual([...said, ...page, ...check].sort());
+    const climb = [...read("tutorial/duel/Climb.tsx").matchAll(/"(tutorial\.duel\.climb\.\w+)"/g)].map((m) => m[1]!);
+    expect(Object.keys(en).sort()).toEqual([...said, ...page, ...check, ...climb].sort());
   });
 
   it("everything lit or tapped is named on a real screen", () => {
