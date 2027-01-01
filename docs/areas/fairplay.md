@@ -148,10 +148,11 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   once the day's checks on the engine server are spent, an audit or an answer used alone no longer fails closed. The job scores on the
   devices' numbers, and the check waits in D1 (`judge_replays`, `judge-replays.ts`) for the residents' host, which replays it with the
   engine server's own program and Stockfish 17.1 (`scripts/residents/replay.ts`). The Worker judges the replay with the lobby's code: 60
-  points (`soloBlame`, 50 until Dec 5) or more off strikes each judge's account by `recordJudgeStrikes` (an audit: both; a lone answer: its own), in a note
-  of its own on the match ("replayed after the day's checks were spent"). A check the host hasn't replayed within
+  points (`soloBlame`, 50 until Dec 5) or more off, here or in the match, and the host runs the job again on the devices' own build (kind `own`, Jan 1;
+  [the decision](../decisions/2027-01-01-own-build-before-a-strike.md)). Their numbers within `blameMargin` of it: nothing. Further: a strike on each
+  judge's account by `recordJudgeStrikes` (an audit: both; a lone answer: its own), in a note of its own on the match. A check the host hasn't replayed within
   `JUDGE_REPLAY.keepHours` (24) is dropped and strikes no one; a stall pages (ops.md, "The judges' replays"). A judge with no
-  account can't be struck, so its check fails closed as before the replays (Dec 5).
+  account can't be struck, nor one whose page runs another build than our run (`build`, named with its speed check), so its check fails closed as before the replays (Dec 5).
 - **Signals come from the server's own judged data** (the judges' or the engine server's scores for each human pick),
   never numbers a browser makes up: strength, hard finds measured against the crowd, timing. The one exception is the
   look-away count (only the browser can see the page hidden), weak evidence that can add a few points, never ban.
@@ -639,7 +640,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
 ## Tests
 
 - The judges' strikes from replays after a spent day: `packages/server/test/judge-replays.test.ts` (the queue, a replay that differs
-  striking each account once, a lone answer's its own, a host that's behind striking no one, a deleted account never struck).
+  striking each account once, and only when our own run on the devices' build differs too, a lone answer's its own, a host that's behind striking no one, a deleted account never struck).
 - Unit: HunChess AntiCheat's `packages/anticheat/test/` (`adapters.test.ts`: the crowd's and Squads' picks and their skips;
   `room-record.test.ts`: a person's and an engine's picks, an easy position, known openings, what's kept and for how long, a watch and nothing more, the full file's Reader;
   `decide.test.ts`: a second pooling, the lock's bars, the lock, the release on the sum and on

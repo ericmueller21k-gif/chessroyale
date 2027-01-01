@@ -434,8 +434,8 @@ describe("many judges: the lobby", () => {
     L.serve();
     expect(L.core.record.judges!.devices[liar]!.strikes).toBeGreaterThanOrEqual(1);
     expect(L.core.record.judges!.devices[honestOne]!.strikes).toBe(0);
-    // Each strike goes on the account's record with the match's results: kept here with why.
-    expect(L.core.record.judges!.devices[liar]!.why?.length).toBe(L.core.record.judges!.devices[liar]!.strikes);
+    // (On no account's record by that alone: our own run decides it, judges-audit.test.ts. This lobby has no queue for it.)
+    expect(L.core.record.judges!.devices[liar]!.why).toBeUndefined();
   });
 
   it("a device with a strike is never trusted alone: the job waits for its partner; a benched host stops hosting", async () => {

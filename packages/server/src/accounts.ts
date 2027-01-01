@@ -82,7 +82,7 @@ import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
 import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
-import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
+import { JUDGE_REPLAYS_COLUMNS, JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
 import { SANTA_COLUMNS, SANTA_SCHEMA, SANTA_UNLOCK_BACKFILL } from "./santa-schema.ts";
 import { SNOWMAN_SCHEMA } from "./snowman-schema.ts";
@@ -505,6 +505,7 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // (Dec 7, tower shop v2 phase C: fairplay-bosses.ts). NULL: none, or a row from before.
   { table: "fairplay_bosses", column: "items", type: "TEXT" },
   { table: "fairplay_bosses", column: "helps", type: "INTEGER" },
+  ...JUDGE_REPLAYS_COLUMNS,
   // Friend trades' (trades.ts, Dec 16): when a trade brought a copy (items.got_at), when a way in was last added (users.way_in_at).
   ...TRADES_COLUMNS,
   // Scoresheets' (Dec 17): a copy never tradeable (items.no_trade) and when a forge was last used on it (items.forged_at).

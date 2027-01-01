@@ -486,7 +486,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     day's checks on the engine server are spent, the judges' audits and lone answers wait in D1 for this loop (`GET`/`POST
     /api/admin/residents/replay`). On its first job it fetches the engine container's own Stockfish 17.1 file (engine/Dockerfile's
     release, 80 MB, checked by SHA-256) into `~/.cache/hunchess/` and runs `engine/server.mjs` on it locally at `nice` 10: the engine
-    server's numbers exactly (`reports/judge-replay-parity.md`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
+    server's numbers exactly (`reports/judge-replay-parity.md`). One found too far off is listed again (`own`) and run on the app's own
+    build, about 1 s (counters `judges.ownAlike`, `ownDiffered`, `ownStale`). About 3.2 s a check. Estimates: about 8,800 a day at 1,000 daily
     players (0.36 vCPU on average), 4,700 to 13,000 at 10,000, and about 1,300 and 9,000 more for the devices' re-checks (Dec 21); at 1,000 the evening backlog drains
     overnight, inside the 24-hour keep. **At 10,000 it may not fit:** up to 11.6 hours of audits, 8 of re-checks and the residents' own 6 pass 24 a
     day on one vCPU, so settle this host's size before then. Its
@@ -497,6 +498,8 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     waited `JUDGE_REPLAY.alertHours` (12), and one when checks expire unreplayed (at most hourly); the morning digest's line "Judges'
     replays: N waiting, the oldest X h, M dropped unreplayed in 24 h". Drops are noted in D1 `meta` "judge_replays_dropped" (two days).
     Move the host to `standard-3` at the first expired check, or the oldest past about 6 hours at the digest two days running.
+    **A deploy that changes the judge's engine build goes out just after midnight UTC**, when the day's checks reset, so tabs opened before
+    it have loaded again before the checks run out: with them spent, a job nobody's build can be checked on fails closed (kept on purpose).
   - **Run it:** `npx tsx scripts/residents/run.ts [--base https://hunchess.com] [--accounts 200] [--target-online 30] [--hours 0]
     [--modes 1v1] [--flat]`. The live site takes the residents' Access service token from `CF_ACCESS_CLIENT_ID` and
     `CF_ACCESS_CLIENT_SECRET` (headers on every request and socket, never printed); its client ID must be the one
