@@ -41,3 +41,27 @@ Honest rows: real strong players, prepared ones, fast improvers, uneven ones. Re
 
 Together: a short, true answer to "What if somebody cheats carefully?" for a public FAQ. It promises only what was measured, and doesn't say
 which signals are read. First findings to the director after about 60 minutes, then as they come.
+
+## Helper C: the decoy move (Eric, Jan 1 2027, ~00:20Z; page `decoy.md`)
+**Eric, shortened:** "On occasion a move is shown to you that's not actually the move the other person played, but it's the most obvious blunder
+ever, and we see how quickly you respond … If you're locked in you just know right away … if you're cheating, you're still gonna input that
+move into the computer … It could be a toggle in 1 v 1; if even one person has it enabled it applies to both … after that move it would
+reverse the play and say 'anti-cheat move played, continuing from the real position' … It doesn't have to be that exact thing, but try to
+think of something clever like that that could really mess with somebody who has an engine line pulled up, or is inputting the move somewhere."
+
+1. **Measure first, on public games with clocks.** When an opponent really hangs a queen, rook or mate in one, how long do honest people take, by rating,
+   speed, time left and how busy the board is, against their own usual time? How many of 1,000 honest people would look slow after 1, 3, 5 and
+   10 such moments (lag, a distraction, suspicion of a trap)? Do accounts Lichess has marked take longer? Marks by message only, random numbers.
+2. **Four versions, side by side:**
+   a. **Eric's:** a decoy in a real game, then the real move. His version has a second reading: after the reversal, whoever copies moves to
+      another board has to take theirs back too, so the next real move may be slow as well.
+   b. **A practice bot really plays the blunder** in the pool: no fake, nothing to reverse, an ordinary game. Share with helper B's examiner.
+   c. **The real thing for free:** blunders and plain recaptures that happen in every game anyway, added up. No change to the game.
+   d. **Outside the game:** both players get the same obvious position for a few seconds before the clocks start.
+   Any better one you think of.
+3. **Who each one misses, plainly:** somebody who takes the queen without asking the engine; a program that reads the page and answers at once;
+   a cheater who never turns the toggle on and who meets few people with it on.
+4. **If (a) is built:** which moment, how often, what each player sees, clocks (nobody may lose a second by it), premoves, drag in progress, the other
+   player waiting, a bad line, move sounds, screen readers, Focus mode, both sides getting the same number. How much does it throw off an honest player's next moves?
+   The explaining line must be true. It's a screen players see: a proposal and a mockup for Eric, never built without his yes.
+One slow answer is never proof: it only adds to the other evidence. Recommend one version to start with, with its numbers.
