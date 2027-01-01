@@ -31,14 +31,6 @@ export interface MoveTime {
   line: number | null;
 }
 
-/** Anything else worth a line in the file (a check inside the game, say): what, when in the game, and its own numbers. */
-export interface BenchEvent {
-  kind: string;
-  ply: number;
-  at: number;
-  data: Record<string, number | string | boolean>;
-}
-
 export interface Run {
   kind: RunKind;
   you: "w" | "b";
@@ -50,7 +42,6 @@ export interface Run {
   sans: string[];
   times: number[];
   mine: MoveTime[];
-  events: BenchEvent[];
 }
 
 /** What the button copies. No name, no account, no date: a number drawn at random, and the play. */
@@ -77,7 +68,6 @@ const DRAG_PX = 14;
 /** Listens through one game: touches of the board, and the page left and come back to. */
 export class Recorder {
   readonly mine: MoveTime[] = [];
-  readonly events: BenchEvent[] = [];
   private touched: number[] = [];
   private press: { x: number; y: number; drag: boolean } | null = null;
   private gone: { from: number; to: number | null }[] = [];
@@ -99,10 +89,6 @@ export class Recorder {
   back(now: number): void {
     const last = this.gone.at(-1);
     if (last && last.to === null) last.to = now;
-  }
-
-  event(kind: string, ply: number, at: number, data: BenchEvent["data"] = {}): void {
-    this.events.push({ kind, ply, at, data });
   }
 
   /** A move of theirs was played: `turnAt` is when the turn began, `ms` how long the game counted. */

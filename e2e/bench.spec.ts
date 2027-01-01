@@ -9,7 +9,7 @@ const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem
 /** A game kept from before, so the page has both kinds without playing 50 moves here. */
 const game = (kind: string, ms: number) => {
   const plies = Array.from({ length: BENCH.moves }, (_, i) => 2 * i);
-  return { kind, you: "w", control: BENCH.control, bot: 1500, moves: plies.flatMap(() => ["e2e4", "e7e5"]), sans: plies.flatMap(() => ["e4", "e5"]), times: [], events: [], mine: plies.map((ply) => ({ ply, ms, clock: 200_000, touch: ms - 300, touches: 2, pre: false, away: 0, aways: 0, drag: false, line: 40 })) };
+  return { kind, you: "w", control: BENCH.control, bot: 1500, moves: plies.flatMap(() => ["e2e4", "e7e5"]), sans: plies.flatMap(() => ["e4", "e5"]), times: [], mine: plies.map((ply) => ({ ply, ms, clock: 200_000, touch: ms - 300, touches: 2, pre: false, away: 0, aways: 0, drag: false, line: 40 })) };
 };
 const both = { v: 1, id: "123456", first: "own", side: "w", device: "touch", second: "device", level: "1200 to 1800", missed: "", runs: { own: [game("own", 2_500)], copy: [game("copy", 7_500)] } };
 
@@ -37,7 +37,8 @@ test("a game on the real 1 v 1 screen: your moves' times are kept on the device,
   await play.first().click();
   const board = page.locator("[data-board]").first();
   const tap = async (sq: string) => {
-    const b = (await board.boundingBox())!;
+    const b = await board.boundingBox({ timeout: 1_000 }).catch(() => null);
+    if (!b) return;
     const s = b.width / 8;
     await page.mouse.click(b.x + (sq.charCodeAt(0) - 96.5) * s, b.y + (8.5 - Number(sq[1])) * s);
   };
@@ -47,7 +48,17 @@ test("a game on the real 1 v 1 screen: your moves' times are kept on the device,
   await tap("a3");
   // (The bot has answered once it's your move again; an a-pawn's two quiet steps are legal whatever it played.)
   await expect(page.locator(".hb-board .last-move").first()).toBeVisible();
-  await expect.poll(async () => (await tap("a3"), await tap("a4"), (await kept(page))!.runs.own.length), { timeout: 60_000, intervals: [700] }).toBe(1);
+  await expect
+    .poll(
+      async () => {
+        const games = (await kept(page))!.runs.own.length;
+        // (The page comes back once the game is kept: no board to tap.)
+        if (!games && (await board.isVisible())) await tap("a3").then(() => tap("a4"));
+        return games;
+      },
+      { timeout: 60_000, intervals: [1_000] },
+    )
+    .toBe(1);
   const run = (await kept(page))!.runs.own[0]!;
   expect(run.mine.map((m) => m.ply)).toEqual([0, 2]);
   expect(run.moves.filter((_, i) => i % 2 === 0).slice(0, 2)).toEqual(["a2a3", "a3a4"]);

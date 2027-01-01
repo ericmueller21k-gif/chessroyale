@@ -1244,6 +1244,10 @@
         "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts"
       ]
     },
+    "a 1 v 1's extra checks (Jan 1, an experiment: the scenes and the bench's try-out)": {
+      "paths": ["packages/app/src/checks.ts", "packages/app/src/checks-run.ts", "packages/app/src/checks-scene.tsx", "packages/app/src/components/CheckCard.tsx", "packages/app/src/components/check-card.css", "packages/app/src/components/CheckSwitch.tsx", "packages/app/src/bench/CheckTry.tsx", "packages/app/src/duel.ts", "packages/app/src/screens/duel-game.tsx"],
+      "specs": ["e2e/extra-checks.spec.ts"]
+    },
     "Ranked 1 v 1": {
       "paths": [
         "packages/chess/src/duel/**",
@@ -1251,12 +1255,6 @@
         "packages/app/src/duel-finisher.ts",
         "packages/app/src/duel-cues.ts",
         "packages/app/src/duel-back.ts",
-        "packages/app/src/checks.ts",
-        "packages/app/src/checks-run.ts",
-        "packages/app/src/checks-scene.tsx",
-        "packages/app/src/components/CheckCard.tsx",
-        "packages/app/src/components/check-card.css",
-        "packages/app/src/components/CheckSwitch.tsx",
         "packages/app/src/captures.ts",
         "packages/app/src/emblems/emblem-ink.ts",
         "packages/app/src/components/Captured.tsx",

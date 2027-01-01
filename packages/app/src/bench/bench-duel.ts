@@ -1,10 +1,9 @@
-import { BENCH, type DuelZone } from "@chessroyale/core";
+import { BENCH } from "@chessroyale/core";
 import { applyMove, legalMoves } from "@chessroyale/chess";
 import { type Color } from "@chessroyale/chess/duel";
-import type { DuelCheckView } from "../checks.ts";
-import { BotDuel, type DuelSession, type DuelSnapshot } from "../duel.ts";
+import { BotDuel } from "../duel.ts";
 import { testParams } from "../test-switches.ts";
-import { Recorder, type BenchEvent, type Run, type RunKind } from "./record.ts";
+import { Recorder, type Run, type RunKind } from "./record.ts";
 
 /** There and back to our server with one small request (null: no answer). It carries nothing about the game. */
 async function lineDelay(): Promise<number | null> {
@@ -43,16 +42,17 @@ export function evenTrade(fen: string, rnd = Math.random): string | null {
  * The bench's bot game (BotDuel: on this device by the 1 v 1's rules, so nothing about it is sent or recorded anywhere), at a set time control
  * and color, trading whenever it's even, with a recorder beside it. `onEnough`: they've made the moves a game needs.
  */
-class BenchBot extends BotDuel {
+export class BenchDuel extends BotDuel {
   readonly recorder = new Recorder();
   private stop: (() => void)[] = [];
 
   constructor(
-    rating: number,
+    private readonly kind: RunKind,
+    private readonly level: number,
     private readonly side: Color,
-    private readonly onEnough: () => void,
+    private readonly onEnough: () => void = () => undefined,
   ) {
-    super(rating, null, { you: side, control: BENCH.control });
+    super(level, null, { you: side, control: BENCH.control });
     if (typeof window === "undefined") return;
     const on = (at: Window | Document, type: string, f: (e: Event) => void) => {
       at.addEventListener(type, f, true);
@@ -80,90 +80,16 @@ class BenchBot extends BotDuel {
     if (this.recorder.mine.length === gameMoves() && !after.end) this.onEnough();
   }
 
+  /** What's kept of the game so far. */
+  run(): Run {
+    const s = this.snapshot();
+    return { kind: this.kind, you: this.side, control: BENCH.control, bot: Math.round(this.level), moves: [...s.moves], sans: [...s.sans], times: [...(s.times ?? [])], mine: this.recorder.mine };
+  }
+
   override dispose() {
     for (const f of this.stop) f();
     this.stop = [];
     super.dispose();
-  }
-}
-
-/**
- * A check inside the game (claude/opt-in-checks), if one is given: what the screen shows of it, and the moves it takes for itself. None: the
- * game is the plain bot's.
- */
-export interface BenchChecks {
-  view(now: number): DuelCheckView | undefined;
-  over(now: number): boolean;
-  /** True: the check used the move. */
-  move(uci: string): boolean;
-  start(): boolean;
-  ready(): boolean;
-  subscribe(fn: () => void): () => void;
-  dispose(): void;
-}
-export type MakeChecks = (bot: BotDuel, event: (kind: string, data: BenchEvent["data"]) => void) => BenchChecks;
-
-/** The bench's game as the 1 v 1 screen draws it: the bot's, with a check over it if there is one. */
-export class BenchDuel implements DuelSession {
-  readonly chat = null;
-  readonly talk: DuelSession["talk"];
-  readonly checks: BenchChecks | null;
-  private readonly bot: BenchBot;
-
-  constructor(
-    readonly kind: RunKind,
-    private readonly rating: number,
-    private readonly side: Color,
-    onEnough: () => void = () => undefined,
-    checks: MakeChecks | null = null,
-  ) {
-    this.bot = new BenchBot(rating, side, onEnough);
-    this.talk = this.bot.talk;
-    this.checks = checks?.(this.bot, (kind, data) => this.note(kind, data)) ?? null;
-  }
-
-  /** Something else to keep in the file (a check inside the game), at this point of it. */
-  note(kind: string, data: BenchEvent["data"] = {}): void {
-    this.bot.recorder.event(kind, this.bot.snapshot().moves.length, Date.now(), data);
-  }
-
-  snapshot(): DuelSnapshot {
-    const now = Date.now();
-    const check = this.checks?.view(now);
-    return { ...this.bot.snapshot(), ...(check ? { check } : {}), ...(this.checks?.over(now) ? { checkOver: true } : {}) };
-  }
-
-  subscribe(fn: () => void): () => void {
-    const off = [this.bot.subscribe(fn), this.checks?.subscribe(fn)];
-    return () => off.forEach((f) => f?.());
-  }
-
-  move(uci: string) {
-    if (!this.checks?.move(uci)) this.bot.move(uci);
-  }
-  pick(zone: DuelZone) {
-    this.bot.pick(zone);
-  }
-  resign() {
-    this.bot.resign();
-  }
-  draw() {
-    this.bot.draw();
-  }
-  drawNo() {
-    this.bot.drawNo();
-  }
-
-  /** What's kept of the game so far. */
-  run(): Run {
-    const s = this.bot.snapshot();
-    const { mine, events } = this.bot.recorder;
-    return { kind: this.kind, you: this.side, control: BENCH.control, bot: Math.round(this.rating), moves: [...s.moves], sans: [...s.sans], times: [...(s.times ?? [])], mine, events };
-  }
-
-  dispose() {
-    this.checks?.dispose();
-    this.bot.dispose();
   }
 }
 
