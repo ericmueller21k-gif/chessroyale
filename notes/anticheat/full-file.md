@@ -6,7 +6,7 @@
 3. Not measured: whether the sum finds more than the best single reading. That's J2's table; nothing should rest on the sum before it.
 4. It waits for `claude/fair-reviews` to merge. That branch will change once more: merge it in again.
 5. Plain answers (the decoy lane) is in, on trial: stored in the file, out of the sum and off the page. Taking `trial: true` away switches it on, after the lane's bench.
-6. Next: the ideas helper's two Readers (`hardMoves`, `everyMove`, in `packages/sim/scripts/anticheat-ideas/reading.ts`). They need the server secret for their fitted numbers, which isn't built; without it they stay off the list. Their caution for the page: a player who prepares long openings can look like this.
+6. Next: the ideas helper's two Readers (`hardMoves`, `everyMove`, in `packages/sim/scripts/anticheat-ideas/reading.ts`). Their fitted numbers go in the settings file (Eric, Jan 1: they can be public). Their caution for the page: a player who prepares long openings can look like this.
 7. Then the crowd's room record (the crowd lane writes the Reader), and J2's sum in place of `addUp`.
 8. Two lanes each need one more number stored with a move's Maia chances: `which` (ideas) and her chance of the played move 800 lower (helper B's quick moves). One change to the residents' program could price both.
 
