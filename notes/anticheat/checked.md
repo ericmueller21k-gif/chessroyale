@@ -1,20 +1,28 @@
 # What holds and what doesn't (J8, `review/anticheat-numbers`, never for merging)
 
-**Handoff (Jan 1, 01:25Z, being updated)**
-1. `refit+move`: the gain is real but about half of what the page said. Quote the "engine unknown" row below.
-2. The guard at 4: its "4 prepared" row isn't unseen, and 31% of its planted games use our own judge's best move.
-3. Recaptures' seconds: on 478 new people of another month, honest people are flagged at 1.4 per 1,000 after 30 games (the lane said 2). Its catch rests on a guess of 4 s by hand.
-4. Running on this box: 48 new people from June 2026, with two other engines' moves planted (one modern, one old; which ones goes to the director by message). They test 1, 2 and the crowd's late-game gap.
-5. Asked, waiting for totals: the crowd lane (four questions), hard finds (five), the 1 v 1 lane (the guard's catch without our judge's moves).
+**Handoff (Jan 1, 02:31Z)**
+1. **`refit+move after`: build the version with no engine's habits (ideas 6d80188b3, `STORED=1 SEAT=flat`), logged only.** On 45 people nobody had read it finds 378 per 1,000 of the 40% users, today's check 133. Nobody honest went over.
+2. **The guard at 4 (final form) works for 4 prepared moves** (289 per 1,000 down to 0 of 45) and fails at 8 (all of them). 8 is the worst case the lanes agreed on, and 6 already gets two thirds of honest people reviewed.
+3. **Recaptures' seconds:** honest people flagged at 1.4 per 1,000 after 30 games, on 478 new people. Its catch rests on a guessed 4 s by hand.
+4. **Old engines are mostly missed** unless every move comes from one. The engines helper (J5) finds the same.
+5. **If our ratings mean 400 points less or more than Lichess's,** nobody honest goes over, but 400 too high hides most of today's catch.
+6. **Crowd:** June 2026 people play like the lane's 2015 ones, as far as 46 people can tell. Its honest rate waits for its 250 sealed people.
+7. **Waiting for others:** hard finds' count on 160 fresh people, the crowd's 250, J5's big run, and the 1 v 1 lane's third July run.
+8. **Not tested by anyone I know of:** new accounts (read at rating plus 2 deviations, so too high), improvers on the habit-free version outside July and August, games with a prize.
+9. **To run again:** `packages/sim/scripts/anticheat-check/` (`lanes.patch` first, then `final.sh`, `ranges.py`, `shift.ts`, `late.py`, `slope.py`). The games and names live only in this session's box. The frozen weights come from the ideas helper.
+10. **Nothing is running.** Next: read J5's and hard finds' counts when they land, then test new accounts.
 
 ## Claims
 | Claim | Verdict | Why |
 |---|---|---|
 | 1 v 1 honest, real people: 3 of 5,125 reviewed, improvers 6 of 1,100 | **Holds** | Bars written down before the numbers were read, and not moved after. Ranges: 0.1 to 1.7 and 2.0 to 11.8 per 1,000. The May and July people come from the same eighth of names, so a few may be in both months (not counted). Lichess ratings and Lichess players, not ours |
 | Lichess-marked accounts: 7% reviewed within 10 games, 16% of those whose results stood out | **Holds** | Same run. The only catch number here that isn't planted |
-| `refit+move late`: 40% users 541 -> 793 per 1,000, 30% 253 -> 547, 20% 82 -> 272 (3 of 340 honest over) | **About half** | "Which good move" was fitted on the engine that was then planted. Not knowing the engine: 541 -> 657, 253 -> 393, 82 -> 151. Against someone who picks the most human-looking good move: no gain. The lane ran this itself |
-| The same, its ranges | **Somewhat too narrow** | People were drawn again and bars set again, but the fits and the planting were held still |
-| Guard at 4 judged moves: honest people with 4 prepared moves 400 -> 49 per 1,000 | **A direction** | Cut and bar were chosen with both halves in view. Range on its own 412 people: 30 to 74. The plain honest rows are safe: the guard can only take a review away |
+| `refit+move late`: 40% users 541 -> 793 per 1,000, 30% 253 -> 547, 20% 82 -> 272 (3 of 340 honest over) | **About half** | "Which good move" was fitted on the engine that was then planted. Not knowing the engine: 541 -> 657, 253 -> 393, 82 -> 151. The lane ran this itself and dropped `late` |
+| `refit+move after` with the guard, bars 9 and 14 | **Holds on new people** | See below. The habit-free version is the one to build |
+| The `late` table's ranges | **Somewhat too narrow** | People were drawn again and bars set again, but the fits and the planting were held still |
+| Guard at 4 judged moves: honest people with 4 prepared moves 400 -> 49 per 1,000 | **Holds on new people** | Cut and bar were chosen with both halves of July in view, so that number wasn't unseen. The final form on June's people: 289 -> 0 of 45 |
+| The same guard against the agreed worst case, 12 own moves prepared (about 8 counted) | **Fails** | July 93% within 20 games, June 98 to 100% |
+| The second July run: honest 0 of 215, 0 of 23, 0 of 85 | **Not a fresh test** | The same half the first run had read, and the bar of 9 came in between. 50 people (100 careers), and the planted engine was known to the fit |
 | Guard, catch on held-out players (40% of moves 27%, spikes 30%) | **Somewhat high** | 31% of the planted games use our judge's own best move. Range with 202 players: about 6 points either way |
 | 0 of 736 honest reviewed | **Holds** | Could be up to 5 per 1,000, as the page says |
 | The lock and the way out: "no honest player locked", "about 9 games" | **Withdraw from the README** | 9 players at random. The lane says to use no number from before its July batch |
@@ -54,23 +62,25 @@ The final form (after 4 counted moves, hard moments apart, evidence 4) was chose
 | Honest people with an engine's moves prepared in every game | Today, no guard | Today, guard | Habit-free, guard |
 |---|---|---|---|
 | first 4 counted moves | 289 | 0 of 45 | 1 of 45 |
+| first 2 counted moves | 22 | 0 of 45 | 0 of 45 |
+| first 6 counted moves | 822 | 667 | 733 |
 | first 8 counted moves | 1,000 | 1,000 | 978 |
 
 - **It does what it was built for.** At 4 prepared moves it takes the honest reviews away.
 - **It fails the worst case every lane agreed to test:** 12 own moves prepared is about 8 counted ones. The 1 v 1 lane confirmed it on July (93% within 20 games). Its reason for keeping the cut is that real players hardly prepare past known theory, and 0 of 576 were reviewed. A cup with a prize is where that could stop being true, so a person should look at the first 12 moves before acting on any cup case.
 
 ### If our ratings mean something else than Lichess's
-The same people, their first 6 games, with Maia asked again at another level:
-| Honest people read | Over, today / new | Highest one-game evidence, today (bar 8) / new (bar 9) | 40% users found, today / new |
-|---|---|---|---|
-| as rated | 0 / 0 | 2.8 / 6.7 | 33 / 151 |
-| 400 lower | 0 / 0 | 4.2 / 4.0 | 92 / 270 |
-| 400 higher | 0 / 0 | 2.2 / 8.6 | 7 / 92 |
+The same people and games, with Maia asked again at another level. "New" is the habit-free version:
+| Honest people read | Games | Over, today / new | Highest one-game evidence, today (bar 8) / new (bar 9) | 40% users found, today / new |
+|---|---|---|---|---|
+| as rated | 11 | 0 / 0 of 45 | 3.5 / 5.7 | 133 / 378 |
+| 400 lower | 11 | 0 / 0 of 45 | 4.3 / 4.5 | 322 / 578 |
+| 400 higher | 6 | 0 / 0 of 38 | 2.2 / 7.2 | 7 / 59 (as rated at 6 games: 33 / 125) |
 
 - Nobody honest goes over at any level.
 - The new reading leaves honest people less room than today's, and least where a level is too high. On these people it comes from the "which good move" part (3.7 without it, 7.0 with it, at 400 higher): a stronger Maia is surer which good move to play, so a person who picks another one looks less human. It is probably one person's one game.
 - **New accounts** are read at their rating plus 2 deviations, so they're the ones read too high. Nobody has tested that kind. I'd do it before the new reading ever counts.
-- A rating 400 too high hides engine users: today's check finds 7 per 1,000 of the 40% users, not 33.
+- A rating 400 too high hides engine users: at 6 games today's check finds 7 per 1,000 of the 40% users, not 33.
 
 ## Recaptures' seconds, run again
 The lane's shipped numbers, unchanged, on 478 new people from June 2026 (outside every earlier sample). Flagged at a score of 3 (20 to 1):
@@ -85,7 +95,7 @@ The lane's shipped numbers, unchanged, on 478 new people from June 2026 (outside
 - **The catch is a guess:** nobody has measured how long a move takes by hand. At 2.5 s it finds less than half of what it finds at 4 s (30 games). On a quarter of the moves it finds 3% or less.
 
 ## In nearly every lane
-- **The planted engine is always one network:** the full Stockfish, at different depths. Any reading fitted on its habits looks better than it will be.
-- **Everybody's level is a Lichess rating.** Nobody has measured what happens if our 1500 is a Lichess 1800. The people lane prices each move at 400 points lower too, so reading honest people as if rated 400 lower costs no engine time.
+- **The planted engine is usually one network:** the full Stockfish, at different depths. Any reading fitted on its habits looks better than it will be. J5's page and this one are the exceptions: read those numbers first.
+- **Everybody's level is a Lichess rating.** This page reads 1 v 1 people 400 lower and 400 higher. The crowd's record and hard finds haven't been tried that way.
 - **A draw offer can hide a move.** The people lane found the fault in the game reader it uses; hard finds' move pattern looks the same to me (not tested).
 - **Our own games have clocks, devices and prizes that Lichess doesn't.** Nothing here has seen one.
