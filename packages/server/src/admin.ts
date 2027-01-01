@@ -77,8 +77,9 @@ export const playsAsAdmin = (env: AdminEnv, user: Pick<User, "email"> | null, re
  * by a sign-in in the last ADMIN.sessionHours. `stale`: an admin's older session (the page asks them to sign in again: STALE_ADMIN); null:
  * anyone else (the routes answer as they do to a player).
  */
-export async function adminSession(sql: Sql, env: AdminEnv, request: Request, now: number): Promise<{ user: User } | { stale: true } | null> {
-  const token = readCookie(request, SESSION_COOKIE);
+export const adminSession = (sql: Sql, env: AdminEnv, request: Request, now: number) => adminByToken(sql, env, readCookie(request, SESSION_COOKIE), now);
+/** The same, of a session's token (the Control Room's sessions have a cookie of their own: control-passkeys.ts). */
+export async function adminByToken(sql: Sql, env: AdminEnv, token: string | null, now: number): Promise<{ user: User } | { stale: true } | null> {
   const user = await userFromToken(sql, token, now);
   if (!token || !user || !isAdmin(env, user)) return null;
   const s = await sql.first<{ created_at: number }>("SELECT created_at FROM sessions WHERE token_hash = ?", await sha256(token));

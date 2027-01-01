@@ -13,10 +13,11 @@ import { TOWER_LINES } from "../src/tower.ts";
  *   owner    a signed-in account, and only for a thing of its own: `others` is anyone else's answer
  *   tester   an admin or a beta tester (testers.ts): `others` is a player's answer
  *   admin    an admin's session from the last ADMIN.sessionHours ("Not found" to everyone else)
+ *   control  only on the Control Room's own address, behind its locks (control.test.ts asks those): here, on the game's, "Not found" to everyone
  *   test     only where TEST_SWITCHES is "1": `others` is everyone's answer on the live site, an admin's too
  *   machine  a program with its own key or signature: `others` is anyone else's answer
  */
-export type Who = "anyone" | "player" | "owner" | "tester" | "admin" | "test" | "machine";
+export type Who = "anyone" | "player" | "owner" | "tester" | "admin" | "control" | "test" | "machine";
 export type Answer = [status: number, message: string | null];
 
 /** Values a field may not hold, and what they get: `no`, the refusal; without one, they're read as if the field weren't sent. */
@@ -409,6 +410,12 @@ export const ROUTES: Row[] = [
   { method: "POST", path: "/api/events/:cup/wake", who: "test", body: {}, others: hidden },
 
   // ---------------- The admins' own ----------------
+  { method: "POST", path: "/api/control/ask", who: "control", body: {} },
+  { method: "POST", path: "/api/control/devices/add", who: "control", body: {} },
+  { method: "POST", path: "/api/control/devices/remove", who: "control", body: {} },
+  { method: "POST", path: "/api/control/sign-in", who: "control", body: {} },
+  { method: "POST", path: "/api/control/sign-in/ask", who: "control", body: {} },
+  { method: "POST", path: "/api/control/sign-in/setup", who: "control", body: {} },
   { method: "GET", path: "/admin/fairplay", who: "admin" },
   { method: "GET", path: "/admin/fairplay/pool.json", who: "admin" },
   { method: "GET", path: "/admin/fairplay/find?q=:bob", who: "admin", ok: 303, fields: { "?q": field("a player's id or their profile's link", refused(["", "a b", LONG], 404, "Not found")) } },

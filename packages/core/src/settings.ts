@@ -6590,6 +6590,18 @@ export const ADMIN = {
 } as const;
 
 /**
+ * The Control Room (Eric, Dec 31: "it would have to be very well protected"; server control.ts, docs/areas/control-room.md). `askSeconds`: how
+ * long the server's one question for a passkey lasts; `setupCodeMin`: the shortest set-up code it takes; `bodyMax`: a request's most bytes,
+ * unless its route names its own; `keysMax`: devices at once.
+ */
+export const CONTROL = {
+  askSeconds: 120,
+  setupCodeMin: 20,
+  bodyMax: 65_536,
+  keysMax: 6,
+} as const;
+
+/**
  * Beta testers (Eric, Dec 23: "50,000 tokens to start marked internally as a beta play tester"; server testers.ts, the admins' Testers
  * tab): the starting `coins` its form is filled in with and the most it takes (`coinsMax`), and the note's length.
  */

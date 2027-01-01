@@ -60,7 +60,7 @@ import { reversalReason } from "./trade-reversal.ts";
 import { takeOutOfOpenTrades } from "./trades.ts";
 
 /** Who acts: an admin ("admin:<email>"; `past`: they said to go past a day's limit), or Claude. */
-export type Actor = { by: string; past?: boolean } ;
+export type Actor = { by: string; past?: boolean };
 const isClaude = (a: Actor) => a.by === "claude";
 
 /** The crate an item we gave is from, as `items.crate` keeps it. */

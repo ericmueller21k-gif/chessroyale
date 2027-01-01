@@ -215,7 +215,13 @@ describe("the table", () => {
 });
 
 describe("who may ask", () => {
-  it.each(ROUTES.map((r) => [nameOf(r), r] as const))("%s", async (_, r) => {
+  it.each(ROUTES.filter((r) => r.who === "control").map((r) => [nameOf(r), r] as const))("%s: not here, whoever asks", async (_, r) => {
+    for (const who of [null, w.cy, w.tess, w.boss]) {
+      const a = await w.askRow(r, who);
+      expect([a.status, a.message]).toEqual([404, "Not found"]);
+    }
+  });
+  it.each(ROUTES.filter((r) => r.who !== "control").map((r) => [nameOf(r), r] as const))("%s", async (_, r) => {
     // Signed out: in for "anyone"; else asked to sign up, before the route runs. The admins' and the programs' own say what they say to anyone else.
     const [path] = r.path.split("?");
     const guest = await w.askRow(r, null);
@@ -255,7 +261,7 @@ describe("who may ask", () => {
   });
 
   it("a page on another site changes nothing: every request but a GET is refused by its Origin", async () => {
-    for (const r of ROUTES.filter((x) => x.method !== "GET")) {
+    for (const r of ROUTES.filter((x) => x.method !== "GET" && x.who !== "control")) {
       const a = await w.ask(r.method, r.path, w.boss, {}, { headers: { origin: "https://example.com" } });
       expect([nameOf(r), a.status, a.message]).toEqual([nameOf(r), 403, "Not from here."]);
     }
