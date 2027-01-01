@@ -15,3 +15,9 @@ Stamp: all five in main, main's whole run green, and the numbers told to Eric. T
 
 ## Not in version 1 (version 2's list; no work on these before the stamp, except what is already finished)
 Squads' second reading (J7) and the 1 v 1 re-score (reviewed and merged right after the stamp, as 1.1); the 3-minute wait for a device that left; weak old engines (dropped: Eric); spikes and part-time engine use; the careful actor's readers, the exam, the practice-game batch; new accounts' full check; the lock's new look ("after caught"); the graph page; the opening check's wider use; the Control Room.
+
+## Right after the stamp (1.1), in this order
+1. The review's two leftovers (reports/reviews/2027-01-01-two-game-rule.md on review/duel-pool-rules): the Weekly Cup's sign-off card gives the rule the winner's results from before the Cup (**before the next Cup is signed off**: today it can say "Over the bar" when the live rule doesn't); games played while locked don't raise the bar.
+2. The 1 v 1 re-score (claude/anticheat-judges 29e7ca524): a fresh reviewer, then its PR.
+3. The 3-minute wait for a device that left.
+4. Squads' second reading (J7), by its final table.
