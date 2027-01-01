@@ -429,7 +429,7 @@ export class DuelChecks {
     const live = step === "fastNotice" || step === "fast";
     const replaying = (step === "back" && !this.wrong && ply < last) || (!!open && this.spotAt === "asked" && !this.wrong && !this.aside && result.length < set.openMoves);
     const mine = step === "fast" && toMove === you;
-    const secs = open ? (this.spotAt === "asked" ? left(set.openSeconds) : this.spotAt === "played" ? 0 : set.openSeconds) : asked ? left(set.spotSeconds) : step === "back" ? left(this.backSeconds) : step === "fast" ? left(set.fastSeconds) : null;
+    const secs = open ? (this.spotAt === "asked" && result.length < set.openMoves ? left(set.openSeconds) : null) : asked ? left(set.spotSeconds) : step === "back" ? left(this.backSeconds) : step === "fast" ? left(set.fastSeconds) : null;
     const seconds = { w: null, b: null } as DuelCheckView["seconds"];
     if (asked || step === "back" || open || mine) seconds[you] = secs;
     else if (step === "fast") seconds[other(you)] = secs;

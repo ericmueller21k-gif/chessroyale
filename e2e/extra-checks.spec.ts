@@ -67,6 +67,26 @@ test("play it back: both sides' moves, a different one put right, then two fast 
   await fastMoves(page, ["c1e3", "d1d2"]);
 });
 
+test("openings: three of them by name, the next moves for both sides, a wrong one put right; the board never moves", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/?scene=duel-check-openings");
+  await expect(line(page)).toHaveText("Your move", { timeout: 30_000 });
+  const before = [await box(page, "[data-board]"), await box(page, "[data-tut=duel-status]")];
+  for (const [i, [name, moves]] of ([["London System", "e7e6 e2e3 f8d6"], ["Sicilian Defense: Najdorf Variation", "c1e3 e7e5 d4b3"], ["Queen's Gambit Declined", "g1f3 f8e7 c1f4"]] as const).entries()) {
+    await expect(card(page)).toContainText(name, { timeout: 15_000 });
+    await expect(card(page)).toContainText(`Opening ${i + 1} of 3.`);
+    await expect(card(page)).toContainText("Your real game is waiting.");
+    await expect(page.locator(".ck-earlier")).toHaveCount(1);
+    expect([await box(page, "[data-board]"), await box(page, "[data-tut=duel-status]")]).toEqual(before);
+    for (const [k, move] of moves.split(" ").entries()) {
+      await expect(seconds(page)).toBeVisible();
+      await tap(page, move);
+      await expect(card(page).locator(".ck-steps .done")).toHaveCount(k + 1);
+    }
+  }
+  await fastMoves(page, ["d3d4", "a4c2"]);
+});
+
 test("the try-out on the bench: the practice bot's game with extra checks on, and the way back to it", async ({ page }) => {
   test.setTimeout(90_000);
   await asAdmin(page);

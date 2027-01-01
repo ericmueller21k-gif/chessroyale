@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EXTRA_CHECKS as E, RANKED_1V1 } from "@chessroyale/core";
 import { START_FEN, applyMove, legalMoves } from "@chessroyale/chess";
+import { popularSpots } from "../src/checks-openings.ts";
 
 /** A 1 v 1's extra check run in the real bot game (checks-run.ts, duel.ts's hold and release), the engine answering at once. */
 const line = "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6 e1g1 e8g8 f1e1 a7a6 c4b3 c5a7 h2h3 h7h6 b1d2 f8e8 d2f1 c8e6 c1e3 e6b3 d1b3 a7e3 e1e3 a8b8 a1d1 d8d7 f1g3 d7e6".split(" ");
@@ -27,14 +28,14 @@ afterEach(() => {
 const ms = (n: number) => vi.advanceTimersByTimeAsync(n);
 
 /** The bot game with `you` on this side, played along `line` until your move at `upTo`. */
-async function game(you: "w" | "b", upTo: number, kind: "jump" | "back") {
+async function game(you: "w" | "b", upTo: number, kind: "jump" | "back" | "open") {
   const { BotDuel } = await import("../src/duel.ts");
   const { DuelChecks, CHECK_TRY } = await import("../src/checks-run.ts");
   vi.spyOn(Math, "random").mockReturnValue(you === "w" ? 0.1 : 0.9);
   const g = new BotDuel(2_500);
   vi.spyOn(Math, "random").mockReturnValue(0.5);
   const events: [string, Record<string, unknown>][] = [];
-  const check = new DuelChecks(g, { ...CHECK_TRY, kind, from: null }, (k, d) => void events.push([k, d]));
+  const check = new DuelChecks(g, { ...CHECK_TRY, kind, from: null }, (k, d) => void events.push([k, d]), undefined, null, () => ["London System", "Queen's Gambit Declined", "Italian Game"].map((n) => popularSpots().find((s) => s.name === n)!));
   g.pick("blitz");
   for (let i = 0; i < 4_000; i++) {
     const s = g.snapshot();
@@ -131,6 +132,80 @@ describe("an extra check in the bot game", () => {
     const { clockAt } = await import("../src/duel.ts");
     expect(clockAt(after, "w", Date.now())).toBe(stopped.w - after.clock!.baseSeconds * 1000 * E.costShare);
     expect(after.clocks.b).toBe(stopped.b);
+    check.dispose();
+    g.dispose();
+  });
+
+  it("three openings: known moves for both sides, a wrong one put right, out of time; then the real game as it was", async () => {
+    const { g, check, events } = await game("w", 20, "open");
+    const before = g.snapshot();
+    expect(check.start()).toBe(true);
+    await ms(startMs);
+    expect(check.view(Date.now())).toMatchObject({ step: "notice", title: "Openings" });
+    const clocks = g.snapshot().clocks;
+    const view = () => check.view(Date.now())!;
+    const shown = async (name: string) => {
+      expect(view()).toMatchObject({ step: "open", title: name, earlier: true, yours: false, line: expect.stringMatching(/move$/) });
+      // (A tap before it's asked goes nowhere: never to the real game.)
+      expect(check.move(legalMoves(view().fen)[0]!)).toBe(true);
+      await ms(E.stillMs);
+      expect(view().yours).toBe(true);
+      expect(view().moves).toHaveLength(view().ply);
+    };
+    await ms(E.noticeMs);
+    // Known ones all the way, the second not the most common.
+    await shown("London System");
+    for (const m of ["e7e6", "e2e3", "c7c5"]) {
+      await ms(400);
+      check.move(m);
+    }
+    expect(view().steps).toEqual(["done", "done", "done"]);
+    await ms(E.openLandMs);
+    // Not known: the usual one is played. Then a known one that nothing known follows, and a last one.
+    await shown("Queen's Gambit Declined");
+    check.move("a2a4");
+    expect(view()).toMatchObject({ line: "Not that one", yours: false });
+    await ms(E.wrongMs);
+    expect(view()).toMatchObject({ steps: ["missed", "now", "next"], lastMove: "g1f3", line: "Black's move" });
+    check.move("f8e7");
+    check.move("c1f4");
+    await ms(E.openLandMs);
+    // One move, then nothing until the time is up: the rest play themselves.
+    await shown("Italian Game");
+    check.move("c2c3");
+    await ms(E.openSeconds * 1000 + E.slackMs + 2 * E.outMs);
+    expect(view().steps).toEqual(["done", "missed", "missed"]);
+    const open = events.filter(([k]) => k === "open").map(([, d]) => d);
+    expect(open.map((d) => [d.n, d.step, d.known, d.same, d.out])).toEqual([
+      [1, 1, true, true, false], [1, 2, true, true, false], [1, 3, true, false, false],
+      [2, 1, false, false, false], [2, 2, true, true, false], [2, 3, true, true, false],
+      [3, 1, true, true, false], [3, 2, false, false, true], [3, 3, false, false, true],
+    ]);
+    expect(open[1]!.ms).toBe(400);
+    expect(open.every((d) => d.own === false)).toBe(true);
+    expect(g.snapshot().moves).toEqual(before.moves);
+    expect(g.snapshot().clocks).toEqual(clocks);
+    await ms(E.openLandMs + E.otherMs + E.fastNoticeMs);
+    expect(view()).toMatchObject({ step: "fast", earlier: false, yours: true, fen: before.fen });
+    expect(view().moves).toBeUndefined();
+    check.dispose();
+    g.dispose();
+  });
+
+  it("an opening's known move with nothing known after it: it counts, and the usual one is played", async () => {
+    const { g, check, events } = await game("w", 20, "open");
+    check.start();
+    await ms(startMs + E.noticeMs + E.stillMs);
+    const spot = popularSpots().find((s) => s.name === "London System")!;
+    const real = spot.next;
+    const fen = check.view(Date.now())!.fen;
+    (spot as { next: typeof real }).next = (f) => (f === applyMove(fen, "c7c5") ? [] : real(f));
+    check.move("c7c5");
+    expect(check.view(Date.now())).toMatchObject({ line: "That works too", yours: false });
+    await ms(E.wrongMs);
+    expect(check.view(Date.now())).toMatchObject({ lastMove: "e7e6", steps: ["done", "now", "next"], yours: true });
+    expect(events.at(-1)![1]).toMatchObject({ known: true, same: false, out: false });
+    (spot as { next: typeof real }).next = real;
     check.dispose();
     g.dispose();
   });
