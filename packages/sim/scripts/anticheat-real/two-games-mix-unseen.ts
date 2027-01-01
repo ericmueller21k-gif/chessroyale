@@ -7,7 +7,7 @@
  *   1. People the second reading pools within their 12 games, as the live rule would (their results, every run of 2, 4 or 6 in a row): none,
  *      or it doesn't ship on its own and the director hears whom it was and by how much (no name, no number set again on these people).
  *   2. Its risk carried on to 100 games the same way as on the people it was set on (each length's top 1 in 100, no lift): at most 2 in
- *      1,000 by it alone. It was 1.0 there.
+ *      1,000 by it alone. (It was 1.0 on the people it was set on by 100-game careers; by this same sum, 0.1: the last table.)
  *   3. Told beside them, deciding nothing: the first reading's own catches, the games noticed by each, and each tag by itself.
  * Every game is read at the level our game reads that side at; a game past Maia's range is passed over, as live. An anchored side is read at
  * that level and not at the top of their rating, which is stricter on them than live.

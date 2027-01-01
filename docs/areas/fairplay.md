@@ -506,8 +506,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       kind (opening experts, strong new accounts and improvers about 6 per 1,000 by two games). **Kinds to watch** by the longer runs: premovers
       (2.8 per 1,000 by two games, 4.6 by three to six) and very slow players (0.7, 2.5); the digest counts the two apart.
       Games past Maia's range aren't read here, nor ones under 4 readable moves (1 player in 11 has one in their first two).
-      A later 300 unseen people (the second reading's, below): none pooled, but one honest pair read 7.4. All 1,135 together carry on to 1.7 per
-      1,000 (90% range 0.4 to 8.2).
+      A later 300 unseen people (the second reading's, below): none pooled, but one honest pair read 7.4, and by themselves they carry on to 14.4
+      per 1,000 over 100 games (90% range 0.6 to 81; most of it that one player), against 0.6 on the 835. All 1,135 together: 1.7 (0.4 to 8.2).
     - **The second reading, for people who mix in the engine's 2nd and 3rd choices** (`odds.mix`; Jan 1;
       [decision](../decisions/2027-01-01-mixed-choices.md)): the same moves and prices with a fit of its own, bars for 2, 4 and 6 games in a
       row, and its own notice. Past either reading is the pool; the rest is as above. Pooled by game 2 / 4 / 6, Stockfish 19 on 114 people's
@@ -521,6 +521,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 
       Honest people: none of 300 unseen ones pooled in 12 games each (the highest pair 5.7 against 11; almost nobody there was above about
       2400, past Maia's range). Both readings together: about 4 per 1,000 wrongly over 100 games, 9 to 10 for the hard kinds.
+      It keeps mixers in the pool: of those on any of the top 3, 1.6% are let out within 40 games (9.2% with the first reading alone); only the 2nd
+      or 3rd, 12% (64%). People on their own moves get out as before (`two-games-mix-pool.ts`).
+      **How soon a wrongly moved player gets out:** expect about 1 in 4 within 10 pool games and 4 in 10 within 20 (the pool simulation, 22 of 97 and
+      35 of 86, wrongly pooled players only); the 77% and 95% in `two-games-mix-pool.txt` are everybody, most of whom would never be pooled.
     - **The fast path** (`fast`): one game's evidence over `fast.minCounted`+ moves, `fast.one` or more, or the newest two in a row
       `fast.two` or more: a review at once. An anchored game: a watch at its anchored level, a review at the top of their rating.
     - **Past Maia's range** (`above`): every run of their games there in a row (a short game between two others passed over), their

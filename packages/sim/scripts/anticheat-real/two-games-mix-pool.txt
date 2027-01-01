@@ -1,0 +1,30 @@
+114 people, 40 pool games each, 6 draws a person
+| Engine | They play | Rule | Locked | Let out within 10 games | 20 | 40 |
+|---|---|---|---|---|---|---|
+| Stockfish 19, full network | always the best move | as it ships | 89% | 0% | 0% | 0% |
+| Stockfish 19, full network | always the best move | the first reading alone | 89% | 0% | 0% | 0% |
+| Stockfish 19, full network | always the best move | neither | 89% | 0% | 0% | 0% |
+| Stockfish 19, full network | any of the top 3 | as it ships | 9.4% | 0.1% | 0.1% | 1.6% |
+| Stockfish 19, full network | any of the top 3 | the first reading alone | 9.4% | 0.7% | 3.1% | 9.2% |
+| Stockfish 19, full network | any of the top 3 | neither | 8.8% | 0.9% | 14% | 29% |
+| Stockfish 19, full network | best half the time, else 2nd or 3rd | as it ships | 30% | 0% | 0.1% | 0.4% |
+| Stockfish 19, full network | best half the time, else 2nd or 3rd | the first reading alone | 30% | 0% | 0.4% | 2.3% |
+| Stockfish 19, full network | best half the time, else 2nd or 3rd | neither | 30% | 0% | 3.7% | 10% |
+| Stockfish 19, full network | only the 2nd or 3rd | as it ships | 0% | 6.9% | 8.6% | 12% |
+| Stockfish 19, full network | only the 2nd or 3rd | the first reading alone | 0% | 31% | 50% | 64% |
+| Stockfish 19, full network | only the 2nd or 3rd | neither | 0% | 37% | 66% | 82% |
+| Stockfish 19, full network | their own moves | as it ships | 0% | 77% | 95% | 99% |
+| Stockfish 19, full network | their own moves | the first reading alone | 0% | 77% | 95% | 99% |
+| Stockfish 19, full network | their own moves | neither | 0% | 77% | 95% | 99% |
+| Stockfish 16, phone | always the best move | as it ships | 88% | 0% | 0% | 0% |
+| Stockfish 16, phone | always the best move | the first reading alone | 88% | 0% | 0% | 0% |
+| Stockfish 16, phone | always the best move | neither | 88% | 0% | 0% | 0% |
+| Stockfish 16, phone | any of the top 3 | as it ships | 7.7% | 0.4% | 0.9% | 3.5% |
+| Stockfish 16, phone | any of the top 3 | the first reading alone | 7.5% | 0.6% | 4.5% | 11% |
+| Stockfish 16, phone | any of the top 3 | neither | 7.3% | 1.0% | 13% | 29% |
+| Stockfish 16, phone | best half the time, else 2nd or 3rd | as it ships | 32% | 0% | 0.4% | 1.8% |
+| Stockfish 16, phone | best half the time, else 2nd or 3rd | the first reading alone | 32% | 0% | 0.6% | 2.9% |
+| Stockfish 16, phone | best half the time, else 2nd or 3rd | neither | 32% | 0% | 2.3% | 7.5% |
+| Stockfish 16, phone | only the 2nd or 3rd | as it ships | 0% | 4.5% | 6.1% | 9.2% |
+| Stockfish 16, phone | only the 2nd or 3rd | the first reading alone | 0% | 27% | 46% | 65% |
+| Stockfish 16, phone | only the 2nd or 3rd | neither | 0% | 32% | 58% | 77% |
