@@ -1,7 +1,7 @@
 From 402b2687c6a2c7a648346aa2a1eaba888442e9dc Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 05:33:24 +0000
-Subject: [PATCH 4/5] Full file: the quick moves on trial; short crowd matches
+Subject: [PATCH 4/6] Full file: the quick moves on trial; short crowd matches
  are left out of the match scores only
 
 Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH

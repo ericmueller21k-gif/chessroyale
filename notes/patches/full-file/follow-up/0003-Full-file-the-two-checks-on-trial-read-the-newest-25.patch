@@ -1,7 +1,7 @@
 From a7f1371b7418cedcc053d710f4a375c251142ad8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 02:32:51 +0000
-Subject: [PATCH 3/5] Full file: the two checks on trial read the newest 25
+Subject: [PATCH 3/6] Full file: the two checks on trial read the newest 25
  games and no more
 
 Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH

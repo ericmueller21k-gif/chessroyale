@@ -4,7 +4,7 @@ Saved Jan 1, 2027, 04:35Z. Nothing here is for merging. How the work stands: `no
 
 **The join** (#2015): `JOIN.md`.
 
-**The follow-up** is `follow-up/`, five commits on `7d6b959e0` (#2015's head): `git am notes/patches/full-file/follow-up/*.patch` gives the tree `77819d3035e720464aa119a868af4f79cf4d012e`. PR body: `notes/pr-body-full-file-readers.md`. The fifth changes live rules; the other four only what the file logs. Reviewed: ship. It goes on `claude/anticheat-full-file` once #2015 has merged. The three patches one folder up are an older copy of the first three, on `f181a54d0`.
+**The follow-up** is `follow-up/`, six commits on `7d6b959e0` (#2015's head): `git am notes/patches/full-file/follow-up/*.patch` gives the tree `762ce691aadfccc77f51bf6bac8108649acba908`. PR body: `notes/pr-body-full-file-readers.md`. The fifth and sixth change live rules; the first four only what the file logs. Reviewed up to the fifth: ship. It goes on `claude/anticheat-full-file` once #2015 has merged. The three patches one folder up are an older copy of the first three, on `f181a54d0`.
 
 **Files here**
 | File | What it does |
@@ -23,6 +23,7 @@ The scripts have this machine's paths in them (`/home/user/chessroyale`).
 | `7bb1323c7` (patches 1 and 2) | 4,146 | 5,648, 4 skipped | 891 |
 | `86b7659f3` (all three) | 4,146 | 5,648, 4 skipped | 892 |
 | `add33f1ee` (the join, #2015) | 4,249 | 5,704, 4 skipped | 918 |
-| tree `77819d303` (the follow-up, all five) | 4,252 | 5,704, 4 skipped | 924 |
+| tree `77819d303` (the follow-up's first five) | 4,252 | 5,704, 4 skipped | 924 |
+| tree `762ce691a` (all six) | 4,254 | not run again | anticheat 193; core not run again |
 
 e2e hasn't run on any of them.

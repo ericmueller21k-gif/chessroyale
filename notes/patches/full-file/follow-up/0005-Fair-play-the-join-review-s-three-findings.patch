@@ -1,7 +1,7 @@
 From 318720eb82d4a922332b1ee4b15eca25975189b1 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 05:44:26 +0000
-Subject: [PATCH 5/5] Fair play: the join review's three findings
+Subject: [PATCH 5/6] Fair play: the join review's three findings
 
 A crowd match from the pool that still waits for the deep check when 1 v 1 releases the player counts once it's read, and one already read never counts again. 1 v 1's "back to none" line is no evidence against a room-only watch. The pool's look leaves the room record's numbers out, since it never used them.
 

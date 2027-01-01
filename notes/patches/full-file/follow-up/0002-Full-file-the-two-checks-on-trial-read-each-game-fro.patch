@@ -1,7 +1,7 @@
 From ac1aef911a00c952507a41715bafc7338cc64432 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 02:15:38 +0000
-Subject: [PATCH 2/5] Full file: the two checks on trial read each game from
+Subject: [PATCH 2/6] Full file: the two checks on trial read each game from
  move 15 on
 
 Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
