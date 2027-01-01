@@ -37,4 +37,19 @@ What it is: how hard a position was, measured by the others in the room and thei
 
 A pick counts only with at least 9 others in the room, so small 50 v 50s aren't covered by the room record. That changes none of the numbers here.
 
+## The way out of the pool (Jan 1, 02:11Z; to be built after the sealed test)
+Today's rule looks once, after 20 matches, and needs 10 of them with 8 or more counted picks; in the 2015 games only a third of matches have that many. The new rule reads the stored room numbers after every pool match, with no deep check, and frees once they clearly read as a person: 2.5 by 40 picks, or 4.5 on the later picks by 80.
+
+Real people, their own games redrawn to 30 matches, let out:
+| | Today | New |
+|---|---|---|
+| 2015 (173 people) | 14% | 79%, middle match 12 |
+| 2014 (100) | 23% | 83%, middle match 11 |
+| 2100 and above, 2015 (39) / 2014 (17) | 24% / 25% | 69% / 85% |
+| Those who reached a pool rule in some redraw, 2015 (23) / 2014 (13) | 3% / 12% | 36% / 76% |
+
+Simulated engine users who carry on in the pool, let out within 60 matches (48 a kind): best move every time, 2nd or 3rd choice, runs of 4: 0% both ways. Half their moves 0 -> 2%; 40% 0 -> 6%; 30% 0 -> 40%; 20% 0 -> 79%. Today's pool rule hardly pools the last two in the first place.
+
+**Decided:** for a first pooling by the crowd, one automatic release, then a person; the lock as it is. **Written down before the sealed file exists:** on the 247, their own 30 games in order, both rooms, seeds 21 to 24, it holds if at least 65% are let out within 30 matches and at most 5% of the same people with an engine's best move planted on half their moves. It merges only then, after a review.
+
 **Decided (director, Jan 1, 01:02Z):** the record is built for watch and as evidence beside a case; today's pool rule stays; no pooling by the record alone before real players on our site read clean; the way out is measured with today's rule, then built.
