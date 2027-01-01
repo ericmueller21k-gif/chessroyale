@@ -101,5 +101,23 @@ claude/anticheat-speed 853fa3d9a: don't open it as it is (one search is still in
 6. Helper A's rerun when my 45 players near 2200 have 25 games or more. 1,000 of 2,250 games are judged, and it runs on by itself. That cache has player names, so it can't go on GitHub: a container restart loses it, and `data.ts` with IDEAS_SET=2200 makes it again in about 4 hours.
 (Director: step 5 goes ahead of step 4.)
 
+## The rest, each waiting for something
+- Contact form (session_01JuCWRsY8TEHRznCmRthSDn): #2006 open; its leftovers come as a patch.
+- Fair reviews (session_01JuCWRvsuuFqCZXYjFaLYq8): #2007 open.
+- Battle Tower (session_01JuCWRsxe5iSb3WMAf4tLhU), Boss Battle (session_01JuCWRw4sDP5AffUKfTMS5u): #2000, #1997 open; back only for a red.
+- After caught (session_01JuCWRs95cnjMGpLHsu9cwE, claude/after-caught 5f9697570): still owes its review's fixes, then session_01JuCWRvbTTYnBE1Tn9JAEvq; merges only after the lock's rule is live.
+- Control Room guard (session_01JuCWRtHTfzhpXsjDhN57St): #2004 open. Part 3 (session_01JuCWRsntTQSnRh2oWyC1zr): after #2002.
+- Bench J6 (session_01JuCWRrKe63kQKLC1KL7T1G) and the extra checks D (session_01JuCWRsiHdbev4QCanXKR6n): after #2005.
+
+## The order, two at a time, as one finishes (Eric: what ships soonest first)
+1. The tutorial's bars; the climb.
+2. O3 (the openings on the bench), as soon as #2005 is in.
+3. J1 (the full file), as soon as #2007 is in. Then B and Crowd, which merge after it.
+4. The 1 v 1's reviewer; the judges' reviewer; their PRs.
+5. Control Room: player tools after #2004, part 3 after #2002.
+6. Weekly Cup, after #2006 and #2004. Not engines, after #2003.
+7. After caught's fixes, then the lock's own PR.
+8. Choose (People), then reader A, the exam, the actor's bars; the 96 seasons; ideas' simpler version after the 1 v 1's PR; J7's flat positions.
+
 ## Done and archived
 O1, O2 (the opening check's numbers), the Cup's reviewer, the full file's reviewer.
