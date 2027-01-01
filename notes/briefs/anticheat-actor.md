@@ -103,3 +103,12 @@ Both clocks stop; the board goes back 3 to 5 moves; each player plays the real m
   wrong and the time per move.
 - Side by side with the fast moves and the quick question: which one is the least bother for an honest player and the hardest for somebody copying moves? Draw the best one or two, this one surely.
 - The mode is called experimental on the switch.
+
+## Eric's third version, about 00:31Z: JUMP AROUND (scrambled moves)
+His words, shortened: "The other one it does is it plays a move that your opponent played. This might actually be a good strong one too. So it randomly picks a move. It has to be after it's a certain move deep. Let's say it's like 15 to 20 moves at least. So it'll go back to even as far as like the second or third move in the game … it'll play their move, and then … asks you to play your move, and you have to do it like very quickly, and then it goes on to another random. So say it might be like move 3, move 9, move 15, or it could be even 2 in a row … now he's gonna have to move even to other different spots in the game, and then it's gonna be scrambled. And so we don't even have to go in sequential order. We could do like move 8 and then step back to move 2." (He first thought of flipping the board, then dropped it: "they could just flip their screen too".) "maybe it does one of these two": he wants both versions, so either may come up.
+Director's notes, all to be tested, none proven:
+- Each player answers only their own moves, both at the same time, so nobody waits for the other.
+- An honest player needn't remember: it was their own idea, so looking at the position again should often bring the same move. How often, by rating, is the number that decides this one.
+- Moves everybody plays (the first few, a recapture, the only good move) tell nothing. Pick spots where there was a real choice; an early one may stay in as a warm-up that isn't counted.
+- A second good move isn't wrong: record the move and the time, judge nothing on one answer.
+- Somebody with the game in an engine's window can click straight to a move, so the time per spot is what may tell.
