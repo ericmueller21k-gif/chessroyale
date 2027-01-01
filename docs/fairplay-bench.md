@@ -11,19 +11,21 @@ copy it and send it to us. These games never count for your rank, your coins or 
 another phone or computer, or in another window.
 
 1. Open **hunchess.com/bench**. Pick your level and where your second board is.
-2. Play the first game the page offers. Which kind comes first is drawn at random.
+2. Play the first game on the page. Which kind comes first is drawn at random. If you only have time for one game, play the one through a
+   second board.
    - **On your own:** play as you always do, with no help. Don't try to be quick or slow.
    - **Through a second board:** make each of the bot's moves on your second board, wait for its engine, and play the first move it shows. Do
-     this for every move, even the obvious ones.
+     this for every move, even the obvious ones, as fast as you comfortably can.
 3. Each game stops by itself after 25 of your moves. The clock is 5 minutes each, plus 3 seconds a move.
 4. Play the other kind.
 5. Say about how many moves you didn't pass through the second board. A true answer helps more than a perfect game.
 6. Press **Copy the numbers** and paste them into a message to us.
 
-If you have more time, play another of each kind before you copy. All your games go in the same numbers, and every extra pair makes them
-better. If something interrupted a game, press **Delete these games and start over**.
+If you have more time, play another of each kind before you copy. All your games go in the same numbers, and every extra game helps. We most
+want to time the moves that take a piece straight back, and a game has only two or three. If something interrupted a game, press **Delete these games and start over**.
 
 ## For whoever reads the numbers
 
 Save each message as a file in one folder (1.json, 2.json and so on, never a name) and run `npx tsx scripts/bench-read.ts <folder>`. It prints
-each tester's two kinds of game side by side, then plain take-backs and all other moves over everybody. The files never go in the repository.
+each tester's games, then their plain take-backs, only legal moves and ordinary moves apart, then all testers together. Five testers with ten
+take-backs each say more than one tester with fifty. The files never go in the repository.

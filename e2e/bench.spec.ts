@@ -11,7 +11,7 @@ const game = (kind: string, ms: number) => {
   const plies = Array.from({ length: BENCH.moves }, (_, i) => 2 * i);
   return { kind, you: "w", control: BENCH.control, bot: 1500, moves: plies.flatMap(() => ["e2e4", "e7e5"]), sans: plies.flatMap(() => ["e4", "e5"]), times: [], mine: plies.map((ply) => ({ ply, ms, clock: 200_000, touch: ms - 300, touches: 2, pre: false, away: 0, aways: 0, drag: false, line: 40 })) };
 };
-const both = { v: 1, id: "123456", first: "own", side: "w", device: "touch", second: "device", level: "1200 to 1800", missed: "", runs: { own: [game("own", 2_500)], copy: [game("copy", 7_500)] } };
+const both = { v: 1, id: "123456", first: "own", side: "w", device: "touch", second: "device", level: "1200–1800", missed: "", runs: { own: [game("own", 2_500)], copy: [game("copy", 7_500)] } };
 
 test("only for admins: anyone else's /bench is home", async ({ page }) => {
   await page.route("**/api/auth/config", async (route) => {
@@ -30,8 +30,7 @@ test("a game on the real 1 v 1 screen: your moves' times are kept on the device,
   await page.goto("/bench?moves=2");
   const play = page.getByRole("button", { name: "Play", exact: true });
   await expect(play.first()).toBeDisabled();
-  await page.getByRole("radio", { name: "1200 to 1800" }).click();
-  await expect(play.nth(1), "the second game waits for the first").toBeDisabled();
+  await page.getByRole("radio", { name: "1200–1800" }).click();
   const sent: string[] = [];
   page.on("request", (r) => void (r.method() !== "GET" && sent.push(new URL(r.url()).pathname)));
   await play.first().click();
@@ -69,7 +68,8 @@ test("a game on the real 1 v 1 screen: your moves' times are kept on the device,
   }
   expect(run.mine[0]!.touches).toBe(2);
   expect(sent.filter((s) => /1v1|results|fairplay|judge|quests/.test(s))).toEqual([]);
-  // Back on the page, the second game may start.
+  // Back on the page, the other kind can be played, and one kind alone can be copied already.
+  await expect(page.getByRole("button", { name: "Copy the numbers" })).toBeEnabled();
   await expect(play).toBeEnabled();
 });
 

@@ -38,7 +38,7 @@ function keep(k: Kept): void {
   }
 }
 
-const LEVELS = ["Under 1200", "1200 to 1800", "Over 1800"];
+const LEVELS = ["Under 1200", "1200–1800", "Over 1800"];
 const MISSED = ["None", "1 to 3", "More"];
 const SECOND = [
   ["device", "Another device"],
@@ -46,16 +46,16 @@ const SECOND = [
 ] as const;
 const GAMES: Record<RunKind, { title: string; words: string }> = {
   own: { title: "On your own", words: "Play as you always do, with no help." },
-  copy: { title: "Through a second board", words: "Make each of the bot's moves on your second board, then play here the first move its engine shows." },
+  copy: { title: "Through a second board", words: "Make each of the bot's moves on your second board, then play here the first move its engine shows, as fast as you comfortably can." },
 };
 const ROWS: [string, (s: Summary) => string][] = [
   ["Moves read", (s) => String(s.n)],
   ["Usual time for a move", (s) => secs(s.middle)],
   ["Your quickest moves", (s) => secs(s.low)],
   ["Your slowest moves", (s) => secs(s.high)],
-  ["Moves under 2 seconds", (s) => share(s.quick)],
+  ["Moves within 3 seconds", (s) => share(s.quick)],
   ["First touch of the board", (s) => secs(s.touch)],
-  ["Taking a piece back", (s) => secs(s.takeback)],
+  ["Taking a piece back", (s) => (s.takebacks ? `${secs(s.takeback)} (${s.takebacks})` : "–")],
   ["Moves with this page left", (s) => share(s.left)],
 ];
 const secs = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} s` : "–");
@@ -96,7 +96,7 @@ export function BenchScreen({ onBack, nav, frame }: { onBack: () => void; nav: F
     setGame(null);
     if (run.mine.length < Math.min(BENCH.atLeast, gameMoves())) return setSaid(`That game was too short to read. Play at least ${BENCH.atLeast} moves.`);
     setSaid("");
-    change({ ...kept, runs: { ...kept.runs, [run.kind]: [...kept.runs[run.kind], run] } });
+    change({ ...kept, first: kept.runs.own.length + kept.runs.copy.length ? kept.first : run.kind, runs: { ...kept.runs, [run.kind]: [...kept.runs[run.kind], run] } });
   };
   const play = (kind: RunKind) => {
     live.current?.dispose();
@@ -147,7 +147,7 @@ export function BenchScreen({ onBack, nav, frame }: { onBack: () => void; nav: F
                   Game {i + 1}: {GAMES[k].title}
                 </h2>
                 <p>{GAMES[k].words}</p>
-                <button type="button" class={`fd-btn${next === k ? " primary" : ""}`} disabled={!kept.level || (i === 1 && !kept.runs[order[0]!].length)} onClick={() => play(k)}>
+                <button type="button" class={`fd-btn${next === k ? " primary" : ""}`} disabled={!kept.level} onClick={() => play(k)}>
                   {kept.runs[k].length ? `Play another (${kept.runs[k].length} kept)` : "Play"}
                 </button>
               </section>
@@ -172,8 +172,8 @@ export function BenchScreen({ onBack, nav, frame }: { onBack: () => void; nav: F
                 ))}
               </tbody>
             </table>
-            <Pick label="Moves you didn't pass through the second board" options={MISSED.map((m) => [m, m] as const)} at={kept.missed} disabled={!copy} onPick={(missed) => change({ ...kept, missed })} />
-            <button type="button" class="fd-btn primary" disabled={!own || !copy || !kept.missed} onClick={() => void copyNumbers()}>
+            <Pick label="Moves not passed along" options={MISSED.map((m) => [m, m] as const)} at={kept.missed} disabled={!copy} onPick={(missed) => change({ ...kept, missed })} />
+            <button type="button" class="fd-btn primary" disabled={(!own && !copy) || (!!copy && !kept.missed)} onClick={() => void copyNumbers()}>
               Copy the numbers
             </button>
             <p class="bn-said" role="status">
