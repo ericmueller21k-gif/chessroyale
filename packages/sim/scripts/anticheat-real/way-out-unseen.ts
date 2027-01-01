@@ -73,12 +73,14 @@ function played(x: Spot, move: string, list: readonly Score[]): DuelMove[] {
 }
 function gaps(data: ReturnType<typeof load>): number {
   const places = data.cheats.flatMap((c) => c.games.flatMap((g) => g.spots.map((x) => ({ x, a: data.asked.get(`${g.p}|${g.n}`) }))));
+  const failed = [...data.asked.values()].filter((x) => (x as { error?: string }).error !== undefined || !x.at).map((x) => `player ${x.p} game ${x.n}`);
   const notAsked = places.filter(({ x, a }) => ENGINES.some((e) => !a?.at?.[x.ply]?.[e]?.length)).length;
   // (A choice our judge has no score for would read as a blunder, and the cheater as a person.)
   const noScore = places.filter(({ x, a }) => ENGINES.some((e) => good(a?.at?.[x.ply]?.[e] ?? []).some((v) => ![...x.scores, ...(a!.more?.[x.ply] ?? [])].some((y) => y[0] === v)))).length;
   const counted = data.people.flatMap((p) => p.games.flatMap((g) => g.spots.flatMap((x) => played(x, x.m.move, x.scores)))).filter((m) => m.human && duelSkip(m) === null).length;
   console.log(`${data.total} people: ${data.people.length} with 7 or more games inside Maia's range (the likeliest tenth of them is ${Math.round(data.people.length / 10)}), ${data.cheats.length} of them with an engine's choices to put in`);
   console.log(`${data.people.reduce((t, p) => t + p.games.length, 0)} of their games read, ${counted} counted moves; ${data.bad.past} games past Maia's range passed over, ${data.bad.errors} that couldn't be read at all`);
+  console.log(`${failed.length} games whose engines' choices came back as an error${failed.length ? ` (a gap below where a cheater plays one): ${failed.join(", ")}` : ""}`);
   console.log(`Gaps (each must be 0): ${data.bad.unread} moves with nothing to read them by, ${notAsked} of ${places.length} positions without both engines' choices, ${noScore} with a choice our judge has no score for, ${data.noChoices} people without any${REHEARSAL ? " (left out of the cheaters: a rehearsal)" : ""}`);
   return data.bad.unread + notAsked + noScore + (REHEARSAL ? 0 : data.noChoices);
 }
