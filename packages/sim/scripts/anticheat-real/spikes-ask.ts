@@ -66,6 +66,7 @@ const UBUNTU = "http://archive.ubuntu.com/ubuntu/pool/universe/";
 const sums: [string, string][] = [
   ["usr/games/stockfish", "00628bd9c9855c1b7ff93d7f8d51b413586cdc6336fe637f9a14a61531a05aca"],
   ["usr/games/ethereal-chess", "e25efb002adb12914d1ec5401e3486e64ce9d2728da66d5cf7cc2c28dc39c468"],
+  ["usr/lib/x86_64-linux-gnu/libfathom.so.1", "48f1d7d615bea432be2a83b3fc0e432ea15621b78ccc4208861327d4d3648c0a"],
   ["sf18/package/bin/stockfish-18-lite-single.js", "5243fd9b276cab7dfe3ad1d43ab9ead73568fac76468c614242977a210c4a391"],
   ["sf18/package/bin/stockfish-18-lite-single.wasm", "a8fbc05ec6920b56d7485826dcb02c5ffd2826bcbf751cf973046f237a9096f1"],
   ["sf17/package/src/stockfish-17.1-lite-single-03e3232.js", "1c8265e52fdaef797684b4979b42c5dcfe0350df3e11a87e48e4ec5f86e0ca5c"],
@@ -80,6 +81,7 @@ function fetched(): string {
     const sh = (c: string) => execFileSync("bash", ["-euo", "pipefail", "-c", c], { cwd: dir, stdio: ["ignore", "ignore", "inherit"] });
     sh(`curl -sSf --retry 5 --retry-all-errors -o s.deb ${UBUNTU}s/stockfish/stockfish_16-1build1_amd64.deb && dpkg-deb -x s.deb .`);
     sh(`curl -sSf --retry 5 --retry-all-errors -o e.deb '${UBUNTU}e/ethereal-chess/ethereal-chess_12.00+ds1-1_amd64.deb' && dpkg-deb -x e.deb .`);
+    sh(`curl -sSf --retry 5 --retry-all-errors -o f.deb '${UBUNTU}f/fathom/libfathom1_1.0+git.20190811.97fb5c-1build1_amd64.deb' && dpkg-deb -x f.deb .`);
     for (const [d, v] of [["sf17", "17.1.0"], ["sf18", "18.0.8"]]) sh(`mkdir ${d} && cd ${d} && npm pack stockfish@${v} --silent && tar xzf stockfish-*.tgz --no-same-owner && rm stockfish-*.tgz`);
     // (No tablebases: Ubuntu's Ethereal was built against an older library whose names are gone. TB_LARGEST stays 0, so they're never asked.)
     writeFileSync(dir + "/stub.c", "unsigned TB_LARGEST = 0;\nint tb_init_impl(const char *p) { (void)p; return 1; }\nunsigned tb_probe_wdl_impl() { return 0xFFFFFFFFu; }\nunsigned tb_probe_root_impl() { return 0xFFFFFFFFu; }\n");
@@ -95,6 +97,7 @@ async function one(cmd: string[], go: string, name: string, also: [string, numbe
   const child = spawn(cmd[0]!, cmd.slice(1), { stdio: ["pipe", "pipe", "ignore"], env: { ...process.env, ...env } });
   let on: (l: string) => void = () => undefined;
   let dead: (e: Error) => void = () => undefined;
+  for (const x of [child, child.stdin]) x.on("error", (e: Error) => dead(new Error(`${name}: ${e.message}`)));
   child.on("exit", () => dead(new Error(`${name}: it stopped`)));
   createInterface({ input: child.stdout }).on("line", (l) => on(l));
   const ask = (send: string[], last: RegExp) => new Promise<string[]>((done, fail) => {
@@ -143,13 +146,11 @@ async function shard(step: "choices" | "deep"): Promise<void> {
   // (A try-out reads one range.)
   const mine = all.rows.filter((r) => r[0] === k).filter((r, _, v) => limit === Infinity || r[1] === v[0]![1]);
   const dir = fetched();
-  const recs = await gamesOf(mine, k);
-  console.log(`shard ${k}/${n}: ${recs.size} of ${mine.length} games found, chunks of ${CHUNK}`);
   const s = DEFAULT_SETTINGS;
   const judge = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
   const node = process.execPath;
   const old = [[node, STOCKFISH_FULL_BUILD], [dir + "/usr/games/stockfish"]] as const;
-  const ethereal = await one([dir + "/usr/games/ethereal-chess"], "depth 13", "Ethereal 12", [], 1, { LD_PRELOAD: dir + "/stub.so" });
+  const ethereal = await one([dir + "/usr/games/ethereal-chess"], "depth 13", "Ethereal 12", [], 1, { LD_PRELOAD: dir + "/stub.so", LD_LIBRARY_PATH: dir + "/usr/lib/x86_64-linux-gnu" });
   const engines = step === "choices"
     ? [
         await one([...old[0]], "nodes 1000000", "Stockfish 19 full, 1 million", [["Stockfish 19 full, 300,000", 300_000]]),
@@ -162,6 +163,12 @@ async function shard(step: "choices" | "deep"): Promise<void> {
   const maia = new HumanUciEngine(maiaProcess());
   if (step === "deep" && !(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
   const full = step === "deep" ? await createNodeEngine({ nodes: FAIRPLAY.deep.nodes, hashMb: 128 }, STOCKFISH_FULL_BUILD) : null;
+  // (Every engine answers once before the lookup, which takes 20 minutes: a missing one shows at once.)
+  const start = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+  for (const e of engines) await e.choices(start);
+  console.log(`shard ${k}/${n}: every engine answers`);
+  const recs = await gamesOf(mine, k);
+  console.log(`shard ${k}/${n}: ${recs.size} of ${mine.length} games found, chunks of ${CHUNK}`);
   const took: Record<string, number> = {};
   const timed = async <T>(what: string, f: () => Promise<T>): Promise<T> => { const t = Date.now(); const v = await f(); took[what] = (took[what] ?? 0) + Date.now() - t; return v; };
   let [done, games, failed] = [0, 0, 0];
