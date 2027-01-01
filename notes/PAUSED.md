@@ -1,6 +1,6 @@
 # Paused helpers (Jan 1, 2027, 02:57Z: Eric, "pause all but 2")
 
-Two at a time from here on, what ships soonest first. Bring one back with a message (unarchive first if archived). The two that go on, and the order: filled in at 02:57Z.
+Two at a time from here on, what ships soonest first. Bring one back with a message (unarchive first if archived). **The two that go on:** the tutorial's bars (session_01JuCWRs4DfTaxvaV98xhfij) and the climb (session_01JuCWRtHYNna31GhPyPDvU3), both asked for by Eric tonight.
 **Keys that live only on a helper's machine:** J4's (two sealed batch runs), the Cup helper's (pick 3; GitHub drops its files Jan 4 from 01:35Z), case reader A's and the people helper's. Each sends the director a copy sealed to the exam's public key before 02:45Z.
 
 ## Crowd: session_01JuCWRsxLEWTcmfGWm5e5nJ
@@ -47,6 +47,20 @@ Done (notes/anticheat/sum.md). Waits only for the duel helper's July rerun. Case
 
 ## O3 opening check: session_01JuCWRtc7qDU2HwmiyXSkFC
 Done at 26dbb5434 (claude/opening-check-play, on top of claude/opt-in-checks). When #2005 is in main: merge origin/main once, push, PR (notes/pr-body-opening-check.md, title "The openings: a third extra check to try on the bench"). Eric's three choices: who gets it, the name first or after, what it's called (https://claude.ai/artifact/Pd9TTTq2h4JJzkRTL2Cka1).
+
+## J3 hard finds: session_01JuCWRtJyDEdDYKvyKjH71c
+Finished (claude/anticheat-hard-finds 6ebb280b9, scripts, one test and a note; body notes/pr-body-anticheat-hard-finds.md). Left: merge main once, light PR, when the test machines are free.
+
+## B, quick moves (newer): PR from e4ee58044 on claude/anticheat-beyond-moves, after the full file is in main and merged into it.
+
+## Exam: session_01JuCWRsb82UXtJx5iJxaQgE
+Part 1 works with `make` (claude/case-exam ed29259f). The full handoff is in the director's messages only. Still to do: the crowd part, the decision note, area lines, PR body, review; claude/case-people merges first.
+
+## J8 the checker: session_01JuCWRrKSvs6jwVUJQZR6SA
+Done (notes/anticheat/checked.md, review/anticheat-numbers d459dca48). Next: new accounts are read too high (rating plus 2 deviations) and nobody has tested them; then J5's big run.
+
+## Control Room 2, player tools: session_01JuCWRvnfejwFLtatpKUX5z
+Done at 63e75cabe. When #2004 is in: merge main, suites, push, PR.
 
 ## Ideas: session_01JuCWRsQqeitAY9iJ8E9GAB
 1. Read July (duel helper, `STORED=1 SEAT=flat`, once) and June at 12 games against the rule in the handoff above. If either fails, drop it. If both pass, build it logged only after the duel helper's PR, by the design already sent.
