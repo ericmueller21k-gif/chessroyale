@@ -2,15 +2,18 @@
  * The Squads reading on real people's moves (real.ts judge), beside the same moves priced by Maia (nothing here ships). Engine users are the
  * same people with the full network's first choice in place of some of their moves (another engine's than the judge's).
  *
- *   npx tsx packages/sim/scripts/anticheat-squads/real-read.ts <judged.jsonl>... 
+ *   npx tsx packages/sim/scripts/anticheat-squads/real-read.ts <judged.jsonl>... [--but <a file whose players are left out>]
  */
 import { readFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { SQUADS_LATER, duelExpected, duelHonest, duelMoveRatio, duelOutcome, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
+import { SQUADS_LATER, flatPosition, duelExpected, duelHonest, duelMoveRatio, duelOutcome, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
 import type { RealMove } from "./real.ts";
 
 const rng = mulberry32(77);
-const rows = process.argv.slice(2).flatMap((f) => readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as RealMove));
+const load = (fs: string[]) => fs.flatMap((f) => readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as RealMove));
+const [files, but] = [process.argv.slice(2).filter((f, i, a) => f !== "--but" && a[i - 1] !== "--but"), process.argv[process.argv.indexOf("--but") + 1]!];
+const used = new Set(process.argv.includes("--but") ? load([but]).map((r) => r.p) : []);
+const rows = load(files).filter((r) => !used.has(r.p));
 const by = new Map<number, RealMove[]>();
 for (const r of rows) by.set(r.p, [...(by.get(r.p) ?? []), r]);
 
@@ -61,6 +64,17 @@ for (const [lo, hi] of [[0, 1400], [1400, 1800], [1800, 2200], [2200, 9999]] as 
     const pct = (f: (m: Read, k: number) => number) => [0, 1, 2].map((k) => ((100 * ms.reduce((t, m) => t + f(m, k), 0)) / ms.length).toFixed(0)).join("/");
     console.log(`${lo}-${hi} | ${["one best", "two as good", "hard"][kind]} | ${ms.length} | ${pct((m, k) => (m.outcome === k ? 1 : 0))} | ${pct((m, k) => m.shape[k]!)} | ${pct((m, k) => m.maia[k]!)}`);
   }
+
+// Today's live score on the same moves (fairplay.ts matchSignals, no crowd), 20 counted picks a match: as it is, and without flat positions.
+const scores = (flat: boolean) =>
+  enough.flatMap((p) => {
+    const ms = p.own.filter((m) => m.counted && (flat || !flatPosition(m.fair)));
+    return Array.from({ length: Math.floor(ms.length / 20) }, (_, k) => matchSignals(ms.slice(k * 20, k * 20 + 20).map((m) => m.fair), p.elo).score);
+  });
+for (const flat of [true, false]) {
+  const s = scores(flat);
+  console.log(`${flat ? "\nToday's live score" : "The same without flat positions"}: ${s.length} matches of 20 counted picks; ${s.filter((x) => x >= 3).length} at watch (3), ${s.filter((x) => x >= 8).length} at review (8); highest ${Math.max(...s).toFixed(1)}`);
+}
 
 const SHARES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const shareEvidence = (rs: readonly number[]) => {

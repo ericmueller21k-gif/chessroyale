@@ -22,6 +22,11 @@ describe("Squads' reading", () => {
     expect(t.every((n) => n === 0)).toBe(true);
   });
 
+  it("leaves out flat positions, where every scored move is about as good", () => {
+    expect(squadsTally([pick({ near: 8, gap: 0 }), pick({ near: 5, gap: 0, legal: 5 })]).every((n) => n === 0)).toBe(true);
+    expect(squadsTally([pick({ near: 7, gap: 0 })])[3]).toBe(1);
+  });
+
   it("says nothing on one match or a few picks", () => {
     expect(squadsReading([match(1, 40, {})])).toBeNull();
     expect(squadsReading([match(1, 5, {}), match(2, 5, {})])).toBeNull();
