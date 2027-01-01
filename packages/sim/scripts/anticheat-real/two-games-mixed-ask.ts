@@ -44,26 +44,6 @@ async function screen(cmd: string[], lines: number, nodes: number) {
   };
 }
 
-/** Both engines and our judge: a game's positions asked (each engine's choices, and our judge's score for a choice it has none for). */
-export async function asker() {
-  const s = DEFAULT_SETTINGS;
-  const judge = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
-  const engines = { "Stockfish 19, full network": await screen([process.execPath, STOCKFISH_FULL_BUILD], 3, 60_000), "Stockfish 16, phone": await screen(["/usr/games/stockfish"], 5, 250_000) };
-  return {
-    async ask(plies: readonly { ply: number; fen: string; scored: readonly string[] }[]): Promise<Pick<AskedGame, "at" | "more">> {
-      const asked: Pick<AskedGame, "at" | "more"> = { at: {}, more: {} };
-      for (const x of plies) {
-        const at: Record<string, Choice[]> = (asked.at[x.ply] = {});
-        for (const [name, e] of Object.entries(engines)) at[name] = await e.choices(x.fen);
-        const missing = [...new Set(Object.values(at).flat().map((y) => y[0]))].filter((m) => !x.scored.includes(m));
-        if (missing.length) asked.more[x.ply] = (await judge.scoreMoves(x.fen, missing)).map((y) => [y.move, Math.round(y.expected * 1e4) / 1e4]);
-      }
-      return asked;
-    },
-    close() { judge.close(); for (const e of Object.values(engines)) e.close(); },
-  };
-}
-
 if (process.argv[1]?.endsWith("two-games-mixed-ask.ts")) {
   const [slot, slots] = [Number(process.argv[2]), Number(process.argv[3])];
   type Ply = { ply: number; why?: string; scores?: [string, number][]; more?: [string, number][]; maia?: unknown; at?: unknown };
@@ -73,15 +53,26 @@ if (process.argv[1]?.endsWith("two-games-mixed-ask.ts")) {
   const out = process.env.OUT!;
   const done = new Set(askedGames(out).map((g) => `${g.p}|${g.n}`));
   const mine = rows<Game>("games").filter((g) => g.n < 6 && won.has(`${g.p}|${g.n}`)).filter((g, i) => i % slots === slot && !done.has(`${g.p}|${g.n}`));
-  const both = await asker();
+  const s = DEFAULT_SETTINGS;
+  const judge = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
+  const engines = { "Stockfish 19, full network": await screen([process.execPath, STOCKFISH_FULL_BUILD], 3, 60_000), "Stockfish 16, phone": await screen(["/usr/games/stockfish"], 5, 250_000) };
   for (const [i, g] of mine.entries()) {
     if (existsSync(`${out}/STOP`)) break;
     const fens = duelPositions(g.moves);
     const extra = won.get(`${g.p}|${g.n}`)!;
-    const plies = [...g.plies.filter((y) => !extra.some((z) => z.ply === y.ply)), ...extra].filter((x) => x.scores && x.maia && x.why !== "lost" && x.at);
-    const asked: AskedGame = { p: g.p, n: g.n, ...(await both.ask(plies.map((x) => ({ ply: x.ply, fen: fens[x.ply]!, scored: [...x.scores!, ...(x.more ?? [])].map((y) => y[0]) })))) };
+    const asked: AskedGame = { p: g.p, n: g.n, at: {}, more: {} };
+    for (const x of [...g.plies.filter((y) => !extra.some((z) => z.ply === y.ply)), ...extra]) {
+      if (!x.scores || !x.maia || x.why === "lost" || !x.at) continue;
+      const fen = fens[x.ply]!;
+      const at: Record<string, Choice[]> = (asked.at[x.ply] = {});
+      for (const [name, e] of Object.entries(engines)) at[name] = await e.choices(fen);
+      const have = new Set([...x.scores, ...(x.more ?? [])].map((y) => y[0]));
+      const missing = [...new Set(Object.values(at).flat().map((y) => y[0]))].filter((m) => !have.has(m));
+      if (missing.length) asked.more[x.ply] = (await judge.scoreMoves(fen, missing)).map((y) => [y.move, Math.round(y.expected * 1e4) / 1e4]);
+    }
     appendFileSync(`${out}/ask-${slot}.jsonl`, JSON.stringify(asked) + "\n");
     console.log(`${i + 1} of ${mine.length}`);
   }
-  both.close();
+  judge.close();
+  for (const e of Object.values(engines)) e.close();
 }

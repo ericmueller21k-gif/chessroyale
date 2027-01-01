@@ -5,6 +5,7 @@
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelLevel, duelMoveOdds, duelSkip, poolRead, poolSays, type DuelGameInput, type DuelMove, type DuelSettings } from "@chessroyale/anticheat";
+import type { Choice } from "./two-games-mixed-ask.ts";
 
 export const d = FAIRPLAY.duel;
 const s = FAIRPLAY.anticheat;
@@ -151,9 +152,21 @@ export function likeliest(all: readonly DuelMove[][][]): { near: number; all: Du
 /** The first half of a game's moves, and a game whose player is read 1.5 times too low. */
 export const short = (m: DuelMove[]) => m.slice(0, Math.max(1, Math.ceil(m.length / 2)));
 export const low = (m: DuelMove[]) => m.map((x) => ({ ...x, ...(x.human ? { human: [x.human[0] / 1.5, x.human[1]] } : {}), ...(x.humanPlayed === undefined ? {} : { humanPlayed: x.humanPlayed / 1.5 }) }) as DuelMove);
+/** How a cheater takes an engine's choices. */
+export function habitsOf(rnd: () => number): Record<string, (v: readonly string[]) => string> {
+  const one = <T>(v: readonly T[]): T => v[Math.floor(rnd() * v.length)]!;
+  return {
+    "always the best move": (v) => v[0]!,
+    "any of the top 3": (v) => one(v),
+    "best half the time, else 2nd or 3rd": (v) => (v.length < 2 || rnd() < 0.5 ? v[0]! : one(v.slice(1))),
+    "only the 2nd or 3rd": (v) => (v.length < 2 ? v[0]! : one(v.slice(1))),
+  };
+}
+/** The choices a cheater takes: the first, and those within 100 centipawns of it on the engine's own screen. */
+export const good = (v: readonly Choice[]) => v.filter((x, i) => i === 0 || (Math.abs(v[0]![1]) > 100_000 || Math.abs(x[1]) > 100_000 ? Math.sign(x[1]) === Math.sign(v[0]![1]) && Math.abs(x[1]) > 100_000 && Math.abs(v[0]![1]) > 100_000 : v[0]![1] - x[1] <= 100)).map((x) => x[0]);
 /** What a cheater plays in pool game `n` (0 the first) as its readable move `i`: null is their own move. */
 export type Play = (n: number, i: number) => ((v: readonly string[]) => string) | null;
-/** Every kind of cheater read here (`habits`: two-games-mixed.ts's HABITS). */
+/** Every kind of cheater read here (`habits`: habitsOf). */
 export function kindsOf(habits: Record<string, (v: readonly string[]) => string>, rnd: () => number): [string, Play][] {
   const best = (v: readonly string[]) => v[0]!;
   return [

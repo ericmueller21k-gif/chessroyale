@@ -7,7 +7,8 @@
  */
 import { duelLevel, duelOdds, type DuelMove } from "@chessroyale/anticheat";
 import { FAIRPLAY } from "@chessroyale/core";
-import { askedGames, type Choice } from "./two-games-mixed-ask.ts";
+import { good, habitsOf } from "./release-options.ts";
+import { askedGames } from "./two-games-mixed-ask.ts";
 import { pc } from "./two-games-read.ts";
 import { ALONE, input, kept, lines, won, type Ply, type Score, type Side } from "./two-games-raw.ts";
 
@@ -23,16 +24,9 @@ export const rnd = () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 const one = <T>(v: readonly T[]): T => v[Math.floor(rnd() * v.length)]!;
-export const HABITS: Record<string, (v: readonly string[]) => string> = {
-  "always the best move": (v) => v[0]!,
-  "any of the top 3": (v) => one(v),
-  "best half the time, else 2nd or 3rd": (v) => (v.length < 2 || rnd() < 0.5 ? v[0]! : one(v.slice(1))),
-  "only the 2nd or 3rd": (v) => (v.length < 2 ? v[0]! : one(v.slice(1))),
-};
-/** The choices a cheater takes: the first, and those within 100 centipawns of it on the engine's own screen. */
-export const good = (v: readonly Choice[]) => v.filter((x, i) => i === 0 || (Math.abs(v[0]![1]) > 100_000 || Math.abs(x[1]) > 100_000 ? Math.sign(x[1]) === Math.sign(v[0]![1]) && Math.abs(x[1]) > 100_000 && Math.abs(v[0]![1]) > 100_000 : v[0]![1] - x[1] <= 100)).map((x) => x[0]);
+export const HABITS = habitsOf(rnd);
 
-export type Place = { ply: number; own: string; play: (move: string) => DuelMove | null; choices: Record<string, string[]> };
+type Place = { ply: number; own: string; play: (move: string) => DuelMove | null; choices: Record<string, string[]> };
 const asked = new Map(askedGames(process.env.ASKED!).map((g) => [`${g.p}|${g.n}`, g]));
 export type Person = { level: number; games: Map<number, Place[]> };
 const people = new Map<number, Person>();

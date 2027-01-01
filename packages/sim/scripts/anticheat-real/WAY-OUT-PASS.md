@@ -18,6 +18,16 @@ out when all of these hold:
   before any reading, as `two-games-mixed-ask.ts` does.
 - The script is written, tried on the files already used, and committed before the people are opened.
 
+## Who the 246 are, and what opening them means (written before the read; no number changed)
+- Nobody has set a 1 v 1 number on them. They aren't unread for everything: the exam's helper ran the live rules over all 546 of `choose`.
+- The 300 took the tagged people first. The 246 have 33 tagged strong, 12 new, 2 improvers and nobody prepared or titled. **A pass says little
+  about improvers and prepared players, and mustn't be quoted as covering them.**
+- A person counts with at least 7 of their 12 games inside Maia's range, and the rest are only counted. That leaves about 200, so the likeliest tenth is about 20 people.
+- A cheater is the same person's first six games inside the range, as in the "seen" numbers.
+- Asking the engines and `check` need the positions, but print only progress and counts. The read is the first step that prints a rate.
+- If the read stops before it prints a rate, it may be fixed and run again. After any rate is printed, it may not.
+- The rehearsal is on the 300, who are already used. It shows that the script works, and nothing is tuned on it.
+
 ## Honest people ("seen" is from the 252 already used)
 | Group | Out within | Pass | Seen: b4 | Seen: today |
 |---|---|---|---|---|
