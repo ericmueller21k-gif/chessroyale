@@ -20,7 +20,7 @@ import { duelLevel } from "@chessroyale/anticheat";
 import { unseal } from "../anticheat-real/seal.ts";
 import { KINDS } from "./kinds.ts";
 import type { Played } from "./played.ts";
-import { duelInput, plant, ready, type Kind, type Line } from "./lines.ts";
+import { clocked, duelInput, plant, ready, type Kind, type Line } from "./lines.ts";
 import { GAMES, honest, marks, gain, rows, type Reading, type Sitter, type Upto } from "./score.ts";
 
 /** The player table's row (anticheat-people/plan.ts `table`, one sealed line), what the exam uses of it. */
@@ -89,13 +89,16 @@ export function castOf(people: readonly { p: number; rating: number }[], kinds: 
   return out;
 }
 
+/** A few games can't be read (1 in 60 of the first part): a player with nine in ten of them counts as having them all. */
+const enough = (games: number, g: Upto): boolean => games >= 0.9 * g;
+
 /** Today's rules on a player: reviewed at any point within their first 30, 60 and 90 games (missing: fewer games). */
 export function today(lines: readonly Line[]): Partial<Record<Upto, Reading>> {
   const games = lines.map(duelInput);
   let first = Infinity;
   for (let i = 0; i < games.length && first === Infinity; i++)
     if (duelLevel(games.slice(Math.max(0, i - 40), i + 1), games[i]!.rating, games[i]!.at + 1000).level === "review") first = i;
-  return Object.fromEntries(GAMES.filter((g) => games.length >= g).map((g) => [g, { flag: first < g }]));
+  return Object.fromEntries(GAMES.filter((g) => enough(games.length, g)).map((g) => [g, { flag: first < g }]));
 }
 
 const rowsOf = <T>(file: string): T[] => (file.endsWith(".gz") ? gunzipSync(readFileSync(file)).toString("utf8") : readFileSync(file, "utf8")).split("\n").filter(Boolean).map((l) => JSON.parse(l) as T);
@@ -142,9 +145,9 @@ export async function make(sealed: string, table: string, key: string, out: stri
       games.set(l.p, (games.get(l.p) ?? 0) + 1);
       if (l.plies.some((j) => j.other?.length)) second.add(l.p);
       if (!first.has(l.p) || l.n < first.get(l.p)!.n) first.set(l.p, { ...l, plies: [], moves: [], think: [], clock: [] });
-      raw.put(l.p, [l]);
+      raw.put(l.p, [clocked(l)]);
     }
-  const full = [...second].filter((p) => games.get(p)! >= 30 && !people.get(p)!.marked).sort((a, b) => a - b).map((p) => ({ p, rating: first.get(p)!.rating }));
+  const full = [...second].filter((p) => enough(games.get(p)!, 30) && !people.get(p)!.marked).sort((a, b) => a - b).map((p) => ({ p, rating: first.get(p)!.rating }));
   const bases = castOf(full, kinds, per, rnd);
   const numbers = new Map<string, number>();
   const taken = new Set<number>();

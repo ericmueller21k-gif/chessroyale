@@ -6,7 +6,7 @@ import { mulberry32 } from "@chessroyale/core";
 import { duelLevel } from "@chessroyale/anticheat";
 import { applyMove, legalMoves } from "@chessroyale/chess";
 import { duelMoveFromScores, duelPositions } from "@chessroyale/chess/duel";
-import { counts, duelInput, levelsOf, plant, price, ready, result, rowAt, type Kind, type Line, type Ply, type Row } from "../scripts/case-exam/lines.ts";
+import { clocked, counts, duelInput, levelsOf, plant, price, ready, result, rowAt, type Kind, type Line, type Ply, type Row } from "../scripts/case-exam/lines.ts";
 import { Sealed, makeKeys } from "../scripts/anticheat-real/seal.ts";
 import { KINDS } from "../scripts/case-exam/kinds.ts";
 import { answered, cast, castOf, make, today, type Answer, type Person } from "../scripts/case-exam/run.ts";
@@ -58,6 +58,14 @@ describe("the exam's players", () => {
     const got = plant(lines, never, mulberry32(1));
     expect(got.lines).toEqual(lines);
     expect(got.engine.flat()).toEqual([]);
+  });
+
+  it("halves the clock of a player who gave up their increment, once", () => {
+    const l = { ...career(1)[0]!, tc: "180+2", clock: [180, 180, 89, 178, 85, 170], think: [93_000, 4_000, 6_000, 10_000, 0, 5_000] };
+    const got = clocked(l);
+    expect(got.clock).toEqual([90, 180, 89, 178, 85, 170]);
+    expect(got.think).toEqual([1_000, 4_000, 4_000, 10_000, 0, 5_000]);
+    expect(clocked(got)).toEqual(got);
   });
 
   it("shows no reader the planting engine or the opponent's moves, honest or planted", () => {
@@ -271,7 +279,9 @@ describe("the exam's files", () => {
     const alone = career(30).map((l) => ({ ...l, plies: l.plies.map(({ other: _, ...j }) => j) }));
     const planted = plant(alone, every, mulberry32(4)).lines.map((l, i) => ready(l, 1, i));
     expect(Object.keys(today(lines))).toEqual(["30"]);
-    expect(today(lines.slice(0, 29))).toEqual({});
+    // (A few unreadable games don't cost a player their row.)
+    expect(Object.keys(today(lines.slice(0, 27)))).toEqual(["30"]);
+    expect(today(lines.slice(0, 26))).toEqual({});
     expect(today(planted)[30]!.flag).toBe(true);
   });
 

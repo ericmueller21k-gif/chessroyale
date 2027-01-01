@@ -105,6 +105,22 @@ function replaced(l: Line, fen: string, j: Ply, move: string): Ply | null {
 }
 
 /**
+ * The first part was judged before the clocks allowed for a player who gives up their increment for half the clock (common.ts clocksOf):
+ * their clock starts at half and the increment comes off their times. A line already right is left alone.
+ */
+export function clocked(l: Line): Line {
+  const [base, inc] = l.tc.split("+").map(Number) as [number, number];
+  const [think, clock] = [[...l.think], [...l.clock]];
+  for (const o of [0, 1]) {
+    if (clock[o] !== base || clock[o + 2] === undefined || clock[o + 2]! > 0.55 * base) continue;
+    clock[o] = base / 2;
+    think[o] = Math.max(0, Math.round((base / 2 - clock[o + 2]!) * 1000));
+    for (let i = o + 2; i < think.length; i += 2) think[i] = Math.max(0, think[i]! - inc * 1000);
+  }
+  return { ...l, think, clock };
+}
+
+/**
  * A line as a reader sees it, their `n`-th: only these fields, prices worked out one way for everybody, Maia at the review's level when
  * there is one. Everybody plays three games a day: engine users are planted in the most active players' games, which must not show.
  */
