@@ -25,6 +25,12 @@ test("?change is refused to anyone not an admin", async ({ page }) => {
   await expect(page.locator(".ch-page, iframe")).toHaveCount(0);
 });
 
+test("the service worker doesn't fetch it ahead, so no player's device downloads it", async ({ request }) => {
+  const worker = await (await request.get("/sw.js")).text();
+  expect(worker).toContain("/assets/index-");
+  expect(worker).not.toContain("ChangePage-");
+});
+
 test("draw on a screen, pin a note, type new words, move a thing: all of it is in the request", async ({ page }) => {
   await asAdmin(page);
   await page.goto("/sizes?change&scene=duel-win&size=phone&theme=dark");

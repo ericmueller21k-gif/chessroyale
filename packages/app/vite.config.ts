@@ -187,6 +187,8 @@ function serviceWorker(): Plugin {
         .filter((f) => !LAZY_FILES.test(f) && !f.startsWith("/media/"))
         // Nor the translations (chunkName above).
         .filter((f) => !f.startsWith("/assets/words-"))
+        // Nor "Change a page" (change/ChangePage.tsx, Dec 31): only an admin opens it, so no player's device fetches it.
+        .filter((f) => !f.startsWith("/assets/ChangePage-"))
         // Nor the bosses' music (Nov 11, 1 to 2 MB a piece): fetched after the town's first frame or when its battle needs it
         // (music.ts), then kept in a cache of its own, piece by piece (MUSIC_HASHES below, MUSIC in sw-template.js).
         .filter((f) => !f.startsWith("/music/"))
