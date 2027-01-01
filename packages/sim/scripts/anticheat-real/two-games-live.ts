@@ -6,14 +6,14 @@
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelGameOdds, duelOdds } from "@chessroyale/anticheat";
 import { pc } from "./two-games-read.ts";
-import { hardAt, input, july, pairs, read, runs, tail, users } from "./two-games-raw.ts";
+import { ALONE, hardAt, input, july, pairs, read, runs, tail, users } from "./two-games-raw.ts";
 
 const hard = hardAt(false);
 const o = FAIRPLAY.duel.odds;
 console.log(`The live rule: bar ${o.bars[0]}, past each game's first ${o.late.after}: ${o.late.least}\n\n| Played by | Pairs | Pooled | Noticed after one game |\n|---|---|---|---|`);
 for (const [e, v] of users) {
   const ps = pairs(v.filter((g) => g.n < 2));
-  const firsts = ps.map(([a]) => duelOdds([input(a)]));
+  const firsts = ps.map(([a]) => duelOdds([input(a)], [], ALONE));
   console.log(`| ${e} | ${ps.length} | ${pc(ps.filter((p) => read(p).cross).length, ps.length)} | ${pc(firsts.filter((x) => x.noticed).length, firsts.length)} |`);
 }
 console.log(`\n| Hard honest people | People | Pairs | Pairs pooled | Highest pair | Games noticed |\n|---|---|---|---|---|---|`);
@@ -22,7 +22,7 @@ for (const kind of ["all", ...new Set(hard.map((g) => g.kind))]) {
   const set = hp.filter(([a]) => kind === "all" || a.kind === kind);
   const own = hard.filter((g) => kind === "all" || g.kind === kind);
   const r = set.map(read);
-  console.log(`| ${kind} | ${new Set(own.map((g) => g.who)).size} | ${set.length} | ${r.filter((x) => x.cross).length} | ${Math.max(...r.map((x) => x.run?.evidence ?? -99)).toFixed(1)} | ${pc(own.filter((g) => duelOdds([input(g)]).noticed).length, own.length)} |`);
+  console.log(`| ${kind} | ${new Set(own.map((g) => g.who)).size} | ${set.length} | ${r.filter((x) => x.cross).length} | ${Math.max(...r.map((x) => x.run?.evidence ?? -99)).toFixed(1)} | ${pc(own.filter((g) => duelOdds([input(g)], [], ALONE).noticed).length, own.length)} |`);
 }
 
 // The bars: every honest person here (J4's, July's, and J5's as they played), runs of 2 to 6 games.

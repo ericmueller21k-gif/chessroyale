@@ -192,6 +192,8 @@ export function lastPlaceRule(seats: readonly PlacedSeat[]): (place: number) => 
 /** What one match did to a player's mode rank, for the result screen: RankChange, plus how many opponents counted. */
 export interface ModeChange extends RankChange {
   opponents: number;
+  /** 50 v 50: how many of them stayed (crowdStayed), which decides whether the match is a small one (SMALL_CROWD). */
+  stayed?: number;
 }
 
 /** One player's counted match: their record after it and what changed. */
@@ -251,6 +253,8 @@ export interface CrowdEntrant {
   record: ModeRecord | null;
   /** The party they queued with (null: alone). Party members aren't in each other's field. */
   party: string | null;
+  /** The entrants they share a device with (ids; CROWD_SHARED_DEVICE): not in each other's field either, whichever of the two names it. */
+  shares?: readonly string[];
   /** The match's place (1 is best; equal places allowed). */
   place: number;
   /**
@@ -298,8 +302,15 @@ export function crowdPairScore(me: CrowdEntrant, opp: CrowdEntrant, m: ModeRankR
   return m.placeWeight * place + (1 - m.placeWeight) * score;
 }
 
-/** Whether `o` is in `me`'s 50 v 50 field (crowdField): another real player outside their party. */
-const inCrowdField = (me: CrowdEntrant, o: CrowdEntrant): boolean => o.record !== null && o.id !== me.id && (me.party === null || o.party !== me.party);
+/** Another real player outside `me`'s party. */
+const outsideParty = (me: CrowdEntrant, o: CrowdEntrant): boolean => o.record !== null && o.id !== me.id && (me.party === null || o.party !== me.party);
+/** The two share a device (CROWD_SHARED_DEVICE), whichever of them names it. */
+const shareDevice = (me: CrowdEntrant, o: CrowdEntrant): boolean => !!me.shares?.includes(o.id) || !!o.shares?.includes(me.id);
+/** Whether `o` is in `me`'s 50 v 50 field (crowdField): another real player outside their party, never on a device they share. */
+const inCrowdField = (me: CrowdEntrant, o: CrowdEntrant): boolean => outsideParty(me, o) && !shareDevice(me, o);
+
+/** Who a shared device alone kept out of `me`'s field (ids): what Rank Protection reads from the result later (results.rp_apart). */
+export const crowdApart = (me: CrowdEntrant, entrants: readonly CrowdEntrant[]): string[] => entrants.filter((o) => outsideParty(me, o) && shareDevice(me, o)).map((o) => o.id);
 
 /** The field a real player in a 50 v 50 is measured against: every other real player outside their party, at `now`. */
 export function crowdField(me: CrowdEntrant, entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd, s: RankSettings = modeRankSettings("crowd", m)): FieldOpponent[] {
@@ -307,17 +318,24 @@ export function crowdField(me: CrowdEntrant, entrants: readonly CrowdEntrant[], 
 }
 
 /**
- * Whether a 50 v 50 counts for the ranks of the real players in it: some real player has someone in their field (crowdField). Then it
- * counts for every one of them, since a field is empty only when everyone else is in your own party. The lobby tells the app so
- * (its message's `ranked`: the match menu's cost line), from the same entrants its results are written with (#1263's review, B1).
+ * Whether a 50 v 50 counts for `me`'s rank: they're a real player with someone in their field (crowdField). Each person's own answer: in
+ * one match it can count for two people and not for a third who is in a party with one and shares a device with the other. The lobby
+ * tells each person theirs (its message's `ranked`: the match menu's cost line), from the same entrants its results are written with
+ * (#1263's review, B1).
  */
-export const crowdCounts = (entrants: readonly CrowdEntrant[]): boolean => entrants.some((me) => me.record !== null && entrants.some((o) => inCrowdField(me, o)));
+export const crowdCounts = (me: CrowdEntrant, entrants: readonly CrowdEntrant[]): boolean => me.record !== null && entrants.some((o) => inCrowdField(me, o));
 
 /** A 50 v 50's last-place rule (lastPlaceRule) over its real players: is a real player placed at `place` last? */
 export const crowdIsLast = (entrants: readonly CrowdEntrant[]): ((place: number) => boolean) =>
   lastPlaceRule(entrants.filter((e) => e.record !== null).map((e) => ({ place: e.place, stayed: !e.left })));
 
-/** Whether a 50 v 50 with this many real opponents (the player's field) is a small one, under the daily limit (SMALL_CROWD). */
+/**
+ * How many of a player's real opponents stayed in their match: in it to the end or cut by the rules, and not resigned, away, AFK or kicked
+ * before the player's own match ended. (Someone who left later than that is placed ahead of them: a leaver takes the last place open.)
+ */
+export const crowdStayed = (me: CrowdEntrant, entrants: readonly CrowdEntrant[]): number => entrants.filter((o) => inCrowdField(me, o) && (!o.left || o.place < me.place)).length;
+
+/** Whether a 50 v 50 with this many real opponents who stayed (crowdStayed) is a small one, under the daily limit (SMALL_CROWD). */
 export const isSmallCrowd = (opponents: number, c: typeof SMALL_CROWD = SMALL_CROWD): boolean => opponents < c.opponents;
 
 /**
@@ -330,8 +348,9 @@ export const smallCrowdCapped = (points: number, opponents: number, net: number,
 /** One real player's 50 v 50 change from `record` (their row) against the field, the match's last-place rule given (`net`: crowdRankOf). */
 function crowdRankFor(me: CrowdEntrant, record: ModeRecord, entrants: readonly CrowdEntrant[], now: number, isLast: (place: number) => boolean, m: ModeRankRules, s: RankSettings, net?: number): ModeDone | null {
   const finish = { first: me.place === 1, last: isLast(me.place) };
-  const field = crowdField(me, entrants, now, m, s);
-  return modeMatch(record, field, finish, now, "crowd", { m, s, ...(net === undefined ? {} : { cap: (points) => smallCrowdCapped(points, field.length, net) }) });
+  const stayed = crowdStayed(me, entrants);
+  const done = modeMatch(record, crowdField(me, entrants, now, m, s), finish, now, "crowd", { m, s, ...(net === undefined ? {} : { cap: (points) => smallCrowdCapped(points, stayed, net) }) });
+  return done && { next: done.next, change: { ...done.change, stayed } };
 }
 
 /**

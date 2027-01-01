@@ -4,6 +4,7 @@
  * engine's chance of a move standing where this one stands among the judge's (`odds.fit`), over Maia's chance that a person at the game's
  * level plays this very move. Every move after the book counts, in won positions too; only lost ones, and those with one legal reply, don't.
  * Two to `bars` games in a row past their bar: the pool. One game past `notice`: our program reads their next games first, nothing else.
+ * The same moves are read a second time as somebody's who mixes in the engine's 2nd and 3rd choices (`odds.mix`, its own fit and bars).
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelGameAbove, duelGameAnchored, duelReviewTop, type DuelGameInput, type DuelMove, type DuelSettings } from "./duel-fairplay.ts";
@@ -45,7 +46,7 @@ export function duelGameOdds(g: DuelGameInput, d: DuelSettings = FAIRPLAY.duel):
 }
 
 /** How far their results lift the bar: each point won past what their rating expects over the `results.games` games before the run, past `free`, up to `most`. */
-export function duelOddsLift(before: readonly Pick<DuelGameInput, "score" | "rating" | "opp">[], d: DuelSettings = FAIRPLAY.duel): number {
+export function duelOddsLift(before: readonly DuelResult[], d: DuelSettings = FAIRPLAY.duel): number {
   const r = d.odds.results;
   let over = 0;
   for (const g of before.slice(0, r.games)) if (g.score !== null && g.rating !== null && g.opp !== null) over += g.score - 1 / (1 + 10 ** ((g.opp - g.rating) / 400));
@@ -54,8 +55,8 @@ export function duelOddsLift(before: readonly Pick<DuelGameInput, "score" | "rat
 
 /** What the rule says of a player's newest games. */
 export interface DuelOdds {
-  /** The run furthest past its bar, or the nearest to it (null: no run to read): its odds, those of its later moves, its bar, games and moves. */
-  run: { evidence: number; late: number; bar: number; games: number; moves: number } | null;
+  /** The run furthest past its bar, or the nearest to it (null: no run to read): its odds, those of its later moves, its bar, games and moves. `mix`: the second reading's. */
+  run: { evidence: number; late: number; bar: number; games: number; moves: number; mix?: true } | null;
   /** That run is past its bar and its later moves agree: the pool. */
   cross: boolean;
   /** One of the newest `notice.games` read games is past `notice.bar`: our program reads their next games first. */
@@ -64,12 +65,31 @@ export interface DuelOdds {
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
-/** `games`: newest first, those in the window; `older`: the ones before them, newest first (their results only). */
-export function duelOdds(games: readonly DuelGameInput[], older: readonly DuelGameInput[] = [], d: DuelSettings = FAIRPLAY.duel): DuelOdds {
+/** A game's result, as the lift reads it. */
+export type DuelResult = Pick<DuelGameInput, "score" | "rating" | "opp">;
+
+/**
+ * `games`: newest first, those in the window; `older`: the ones before them, newest first (their results only). `waiting`: when games of
+ * theirs not read yet ended (not settled, or not priced): one breaks a row it stands in, as it may be a person's, until it's read.
+ */
+export function duelOdds(games: readonly DuelGameInput[], older: readonly DuelResult[] = [], d: DuelSettings = FAIRPLAY.duel, waiting: readonly number[] = []): DuelOdds {
+  const best = oddsRead(games, older, d, d.odds.bars, d.odds.notice.bar, waiting);
+  const { fit, bars, notice } = d.odds.mix;
+  const mix = oddsRead(games, older, { ...d, odds: { ...d.odds, fit } } as DuelSettings, bars, notice, waiting);
+  // (The run shown: one that crosses before one that doesn't, then the one further past its own bar, or nearer to it.)
+  const past = (x: DuelOdds) => (x.run ? x.run.evidence - x.run.bar : -Infinity);
+  const shown = mix.run && (mix.cross !== best.cross ? mix.cross : past(mix) > past(best)) ? { ...mix.run, mix: true as const } : best.run;
+  return { run: shown, cross: best.cross || mix.cross, noticed: best.noticed || mix.noticed };
+}
+
+/** One reading of the games (duelOdds): `d.odds.fit`'s, with its own bars for 2 games in a row and more (null: no row of that length), and its own notice. */
+function oddsRead(games: readonly DuelGameInput[], older: readonly DuelResult[], d: DuelSettings, bars: readonly (number | null)[], notice: number, waiting: readonly number[]): DuelOdds {
   const o = d.odds;
   const all = [...games, ...older];
   // (A game it doesn't read, a short one or one past the range, is passed over: it never breaks a row.)
+  const unread = new Set(waiting);
   const read = games.flatMap((g, at) => {
+    if (unread.has(g.at)) return [];
     const x = duelGameOdds(g, d);
     return x ? [{ ...x, at }] : [];
   });
@@ -77,18 +97,20 @@ export function duelOdds(games: readonly DuelGameInput[], older: readonly DuelGa
   let cross = false;
   for (let i = 0; i < read.length; i++) {
     let [evidence, late, moves, lateMoves] = [0, 0, 0, 0];
-    for (let n = 1; n <= o.bars.length + 1 && i + n <= read.length; n++) {
+    for (let n = 1; n <= bars.length + 1 && i + n <= read.length; n++) {
       const g = read[i + n - 1]!;
+      if (waiting.some((t) => t > games[g.at]!.at && t < games[read[i]!.at]!.at)) break;
       evidence += g.evidence;
       late += g.late;
       moves += g.moves;
       lateMoves += g.lateMoves;
-      if (n < 2) continue;
-      const bar = o.bars[n - 2]! + duelOddsLift(all.slice(g.at + 1), d);
+      const base = bars[n - 2];
+      if (base === undefined || base === null) continue;
+      const bar = base + duelOddsLift(all.slice(g.at + 1), d);
       const hit = evidence >= bar && lateMoves > 0 && late >= o.late.least;
       if ((hit && !cross) || (hit === cross && (!run || evidence - bar > run.evidence - run.bar))) run = { evidence: round2(evidence), late: round2(late), bar: round2(bar), games: n, moves };
       cross ||= hit;
     }
   }
-  return { run, cross, noticed: read.slice(0, o.notice.games).some((g) => g.evidence >= o.notice.bar) };
+  return { run, cross, noticed: read.slice(0, o.notice.games).some((g) => g.evidence >= notice) };
 }

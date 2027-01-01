@@ -7,7 +7,7 @@
 import { locale, num, t } from "../i18n/index.ts";
 import { rich } from "../i18n/rich.ts";
 import { rankShown } from "../rank-words.ts";
-import { Fit } from "../components/Fit.tsx";
+import { Fit, useFitLines } from "../components/Fit.tsx";
 import { PageLoading } from "../components/PageLoading.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -20,6 +20,7 @@ import {
   type CupList,
   type CupPage,
   type CupPast,
+  type CupPayout,
   type CupPlayer,
   type CupStandingRow,
   type CupSummary,
@@ -699,46 +700,52 @@ function rules(ev: CupSummary): string[] {
   ];
 }
 
-/** The prize table: 1st with the gold pile and the chest; at the end, the winners' names and where each payout is. */
-function Prizes({ page }: { page: CupPage }) {
-  if (page.payouts)
-    return (
-      <ol class="ev-prizes">
-        {page.payouts.map((p) => (
-          <li key={p.uid} class={`ev-prize p${Math.min(p.place, 9)}`}>
-            <CashPile place={p.place} />
-            <span class="ev-prize-place">{ordinal(p.place)}</span>
-            <span class="ev-prize-who">{p.name}</span>
+/** The end's prize table: the winners' names, each in smaller letters before it's ever cut, and where each payout is. */
+function Payouts({ page, payouts }: { page: CupPage; payouts: CupPayout[] }) {
+  const list = useRef<HTMLOListElement>(null);
+  useFitLines(list, payouts.map((p) => p.name).join("\n"), 8);
+  return (
+    <ol class="ev-prizes" ref={list}>
+      {payouts.map((p) => (
+        <li key={p.uid} class={`ev-prize p${Math.min(p.place, 9)}`}>
+          <CashPile place={p.place} />
+          <span class="ev-prize-place">{ordinal(p.place)}</span>
+          <span class="ev-prize-who" data-fit="1">{p.name}</span>
+          <span class="ev-prize-coins">
+            <Coin />
+            {num(p.coins)}
+          </span>
+          {p.chest && (
+            <span class="ev-prize-chest">
+              <SecretChest size={24} />
+            </span>
+          )}
+          <span class={`ev-paid ${p.status}`}>
+            <Fit k={p.status === "paid" ? "events.paid" : p.status === "void" ? "events.void" : "events.checking"} />
+          </span>
+        </li>
+      ))}
+      {/* (A computer keeps every place of the table in its place at the end: the unpaid ones greyed.) */}
+      {page.event.prizes.slice(payouts.length).map((c, k) => {
+        const place = payouts.length + k + 1;
+        return (
+          <li key={`pad${place}`} class={`ev-prize ev-pad unpaid p${Math.min(place, 9)}`}>
+            <CashPile place={place} />
+            <span class="ev-prize-place">{ordinal(place)}</span>
             <span class="ev-prize-coins">
               <Coin />
-              {num(p.coins)}
-            </span>
-            {p.chest && (
-              <span class="ev-prize-chest">
-                <SecretChest size={24} />
-              </span>
-            )}
-            <span class={`ev-paid ${p.status}`}>
-              <Fit k={p.status === "paid" ? "events.paid" : p.status === "void" ? "events.void" : "events.checking"} />
+              {num(c)}
             </span>
           </li>
-        ))}
-        {/* (A computer keeps every place of the table in its place at the end: the unpaid ones greyed.) */}
-        {page.event.prizes.slice(page.payouts.length).map((c, k) => {
-          const place = page.payouts!.length + k + 1;
-          return (
-            <li key={`pad${place}`} class={`ev-prize ev-pad unpaid p${Math.min(place, 9)}`}>
-              <CashPile place={place} />
-              <span class="ev-prize-place">{ordinal(place)}</span>
-              <span class="ev-prize-coins">
-                <Coin />
-                {num(c)}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-    );
+        );
+      })}
+    </ol>
+  );
+}
+
+/** The prize table: 1st with the gold pile and the chest; at the end, the winners (Payouts). */
+function Prizes({ page }: { page: CupPage }) {
+  if (page.payouts) return <Payouts page={page} payouts={page.payouts} />;
   return (
     <ol class="ev-prizes">
       {page.event.prizes.map((c, i) => (

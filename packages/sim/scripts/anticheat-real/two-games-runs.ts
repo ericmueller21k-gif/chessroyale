@@ -8,16 +8,18 @@
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelGameOdds, duelOdds } from "@chessroyale/anticheat";
 import { pc } from "./two-games-read.ts";
-import { hardAt, input, july, tail, users, type Side } from "./two-games-raw.ts";
+import { ALONE, hardAt, input, july, tail, users, type Side } from "./two-games-raw.ts";
 
 const o = FAIRPLAY.duel.odds;
+/** FIT=<JSON>: another fit in the rule's place (two-games-second.ts prints one). */
+const READ = { ...ALONE, odds: { ...o, ...(process.env.FIT ? { fit: JSON.parse(process.env.FIT) } : {}) } } as unknown as typeof FAIRPLAY.duel;
 const BARS = (process.env.BARS?.split(",").map(Number) ?? o.bars) as readonly number[];
 const LENGTHS = BARS.map((_, i) => i + 2);
 type Odds = [all: number, late: number];
 let seed = 11;
 const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 const by = (v: readonly Side[]) => { const m = new Map<string, Side[]>(); for (const g of v) (m.get(g.who) ?? m.set(g.who, []).get(g.who)!).push(g); return m; };
-const oddsOf = (g: Side): Odds | null => { const x = duelGameOdds(input(g)); return x && [x.evidence, x.late]; };
+const oddsOf = (g: Side): Odds | null => { const x = duelGameOdds(input(g), READ); return x && [x.evidence, x.late]; };
 
 /** A person's games to draw from: at the level they're read at, and (for a switch) at their true one, with the gap between. */
 interface Person { kind: string; games: { low: Odds; right: Odds; gap: number }[] }
@@ -72,8 +74,8 @@ for (const kind of ["all but the switch", ...new Set(people.map((p) => p.kind))]
   console.log(`| ${kind} | ${ps.length} | ${a.map((x) => x.toFixed(1)).join(" | ")} | ${more(a)} | ${b[0]!.toFixed(1)} / ${more(b)} |`);
 }
 console.log(`\n| An engine on every move | People | ${["2", "3", "4", "5", "6"].map((k) => `Pooled by game ${k}`).join(" | ")} | By game 6, two games in a row alone |\n|---|---|${"---|".repeat(6)}`);
-const d = { ...FAIRPLAY.duel, odds: { ...o, bars: [...BARS] } } as unknown as typeof FAIRPLAY.duel;
-const two = { ...FAIRPLAY.duel, odds: { ...o, bars: [BARS[0]!] } } as unknown as typeof FAIRPLAY.duel;
+const d = { ...READ, odds: { ...READ.odds, bars: [...BARS] } } as unknown as typeof FAIRPLAY.duel;
+const two = { ...READ, odds: { ...READ.odds, bars: [BARS[0]!] } } as unknown as typeof FAIRPLAY.duel;
 for (const [e, v] of users) {
   if (e === "as they played" || e === "Stockfish 16, deep") continue;
   const ps = [...by(v).values()].map((x) => x.sort((a, b) => a.n - b.n)).filter((x) => x.length >= 6 && x[5]!.n === 5);

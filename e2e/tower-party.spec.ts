@@ -432,11 +432,12 @@ async function wordsClear(page: Page, at: string, mates: number) {
   await expect(page.locator(".gk-bubble:not(.leaving)").first()).toBeVisible({ timeout: 5000 });
   for (let i = 0; i < 6; i++) {
     const covered = await page.evaluate(() => {
+      // (Half a pixel is a touch, as the game's own `hits` counts it: a slow teammate's Kick, 8 px taller, came 0.14 px under his words, Jan 1.)
       // (From half its opacity, as the Hidden Boss's watch counts a pop-in: its first step, 6 px low, is all but unseen.)
       const e = document.querySelector(".gk-bubble:not(.leaving)");
       const b = e && Number(getComputedStyle(e).opacity) > 0.5 ? e.getBoundingClientRect() : null;
       const by = [...document.querySelectorAll(".dk-mate-art, .dk-mate-state")].map((e) => e.getBoundingClientRect()).filter((m) => m.width > 0);
-      return { mates: by.length, over: b ? by.filter((m) => b.left < m.right && m.left < b.right && b.top < m.bottom && m.top < b.bottom).map((m) => `${Math.round(b.bottom)} over ${Math.round(m.top)}`) : [], seen: !!b };
+      return { mates: by.length, over: b ? by.filter((m) => b.left < m.right - 0.5 && m.left < b.right - 0.5 && b.top < m.bottom - 0.5 && m.top < b.bottom - 0.5).map((m) => `${Math.round(b.bottom)} over ${Math.round(m.top)}`) : [], seen: !!b };
     });
     expect(covered.mates).toBeGreaterThanOrEqual(mates);
     expect(covered.over, `${at}: teammates under the ninja's words`).toEqual([]);

@@ -14,7 +14,11 @@ const DAY = 86_400_000;
 
 /** The events this file's tests made: cancelled after each test, pass or fail (a live one would be every other test's current event). */
 const ownEvents: string[] = [];
+/** The real weeks' events a test made as the cron would: gone again after it, as no other test's server has any. (Jan 1: they stayed, and the
+ * languages guard, on the same machine for once, measured home and the Weekly Cup's page with an event coming.) */
+const ownWeeks: string[] = [];
 test.afterEach(async ({ page }) => {
+  for (const id of ownWeeks.splice(0)) await localSql(page, `DELETE FROM events WHERE id = '${id}'`).catch(() => {});
   for (const id of ownEvents.splice(0)) await localSql(page, `UPDATE events SET status = 'cancelled' WHERE id = '${id}'`).catch(() => {});
 });
 
@@ -110,6 +114,29 @@ test("a small Weekly Cup: sign up, pulled into your game, a win by forfeit, Home
 
 });
 
+test("a finished event's prizes: each winner's whole name shows in its box, a long one in smaller letters, beside the chest and the coins", async ({ page }) => {
+  await page.goto("/?nolanding&noevents&debug");
+  const now = Date.now();
+  const id = eventId();
+  ownEvents.push(id);
+  await localSql(page, `INSERT OR REPLACE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${id}', 'weekly', ${now - DAY}, 'done', ${now})`);
+  const winners = [["Wolfgang Amadeus", 24_000], ["Player2", 12_000], ["Maximiliana Knig", 6_000]] as const;
+  for (const [i, [name, coins]] of winners.entries()) {
+    await rival(page, id, i, now);
+    await localSql(page, `UPDATE users SET name = '${name}' WHERE id = 'e2ecup${id.replace(/\W/g, "")}${i}'`);
+    await localSql(page, `UPDATE event_entries SET name = '${name}' WHERE event_id = '${id}' AND user_id = 'e2ecup${id.replace(/\W/g, "")}${i}'`);
+    await localSql(page, `INSERT INTO event_payouts (event_id, user_id, place, coins, chest, status) VALUES ('${id}', 'e2ecup${id.replace(/\W/g, "")}${i}', ${i + 1}, ${coins}, ${i ? 0 : 1}, 'checked')`);
+  }
+  await page.goto(`/events/${id}?nolanding&noevents&debug`);
+  const names = page.locator(".ev-prize-who");
+  await expect(names).toHaveText(winners.map(([name]) => name));
+  await expect.poll(() => names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([]);
+  // (The chest beside 1st's coins, never over them.)
+  const box = async (at: string) => (await page.locator(at).first().boundingBox())!;
+  const [coins, chest] = [await box(".ev-prize.p1 .ev-prize-coins"), await box(".ev-prize.p1 .ev-prize-chest")];
+  expect(chest.x).toBeGreaterThanOrEqual(coins.x + coins.width - 0.5);
+});
+
 test("Unregister asks first; registered but missed check-in: Join now while the event runs, greyed with its line once round 3 begins (review M3, S5)", async ({ page }) => {
   await page.goto("/?nolanding&noevents&debug");
   const me = await asSignedIn(page, "cuplate");
@@ -189,8 +216,10 @@ test("the pop-up opens by itself on a signed-in account's first home visit of th
   await page.goto("/?nolanding");
   await asSignedIn(page, "cuppop");
   // (This week's and next week's events are the cron's to make, never a read's (the audit's issue 7): made here as the cron would.)
-  for (const start of [startOnOrAfter(Date.now() - 12 * 3_600_000), startOnOrAfter(startOnOrAfter(Date.now() - 12 * 3_600_000) + 1)])
+  for (const start of [startOnOrAfter(Date.now() - 12 * 3_600_000), startOnOrAfter(startOnOrAfter(Date.now() - 12 * 3_600_000) + 1)]) {
+    ownWeeks.push(cupId(start));
     await localSql(page, `INSERT OR IGNORE INTO events (id, kind, starts_at, status, updated_at) VALUES ('${cupId(start)}', 'weekly', ${start}, 'scheduled', ${Date.now()})`);
+  }
   // (A new account can't enter (too new, no rated games): the server's own answer, so the pop-up waits. Then the same answer with no
   // refusal, as an account that can enter gets.)
   let canEnter = false;

@@ -57,8 +57,8 @@ describe("the lock's bars", () => {
     expect(L.above.review.start).toBe(d.above.review.start * s.lockTimes);
     expect(L.above.deep.start).toBe(d.above.deep.start * s.lockTimes);
     expect([L.levels.watch, L.second.watch, L.above.watch, L.above.review.step, L.fast.minCounted]).toEqual([d.levels.watch, d.second.watch, d.above.watch, d.above.review.step, d.fast.minCounted]);
-    // (At 1 times: today's settings, but for the slow total, which the lock doesn't read.)
-    expect(duelLockSettings(1)).toEqual({ ...d, slow: { ...d.slow, games: d.windowGames } });
+    // (At 1 times: today's settings, but for the slow total and the odds over games in a row, which the lock doesn't read.)
+    expect(duelLockSettings(1)).toEqual({ ...d, slow: { ...d.slow, games: d.windowGames }, odds: { ...d.odds, bars: [], mix: { ...d.odds.mix, bars: [] } } });
   });
 });
 

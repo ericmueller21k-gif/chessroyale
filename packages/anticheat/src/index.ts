@@ -6,6 +6,8 @@ export * from "./duel-odds.ts";
 export * from "./quick-moves.ts";
 export * from "./adapters.ts";
 export * from "./decide.ts";
+export * from "./pairs.ts";
 export * from "./full-file.ts";
+export * from "./fitted-readers.ts";
 export * from "./plain-answers.ts";
 export * from "./room-record.ts";

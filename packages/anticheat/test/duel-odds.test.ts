@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
-import { ODDS_REASON, duelGameOdds, duelLevel, duelMoveOdds, duelOdds, duelOddsLift, type DuelGameInput, type DuelMove } from "../src/index.ts";
+import { ODDS_REASON, duelGameOdds, duelLevel, duelLockSettings, duelMoveOdds, poolRead, duelOdds, duelOddsLift, type DuelGameInput, type DuelMove } from "../src/index.ts";
 
 /** The odds over games in a row (duel-odds.ts; Eric, Jan 1, 2027: an engine on every move, two games running, goes to the pool before the third). */
 const O = FAIRPLAY.duel.odds;
@@ -62,6 +62,25 @@ describe("games in a row", () => {
     expect(duelGameOdds(past)).toBeNull();
     expect(duelOdds([game(0, many(12)), short, past, game(3, many(12))]).cross).toBe(true);
   });
+  it("a game not read yet breaks the row it stands in, until it's read; one after it or before it doesn't", () => {
+    const g = [game(0, many(12)), game(2, many(12))];
+    expect(duelOdds(g).cross).toBe(true);
+    expect(duelOdds(g, [], undefined, [game(1, []).at]).cross).toBe(false);
+    expect(duelOdds(g, [], undefined, [game(3, []).at, NOW + 1]).cross).toBe(true);
+    // (Half priced: in the list and waiting both. Its moves don't count yet, and it breaks the row.)
+    const half = [game(0, many(12)), game(1, many(4)), game(2, many(12))];
+    expect(duelOdds(half, [], undefined, [half[1]!.at]).cross).toBe(false);
+    expect(duelOdds(half).cross).toBe(true);
+    const v = duelLevel(g, 1500, NOW, undefined, { waiting: [game(1, []).at], before: [] });
+    expect(v.signals.odds.cross).toBe(false);
+  });
+  it("never locks a pooled player, one bar or two: a rating too low for them stays too low in the pool", () => {
+    const pool = Array.from({ length: 12 }, (_, n) => game(n, many(12)));
+    expect(duelOdds(pool, [], duelLockSettings()).cross).toBe(false);
+    const two = pool.slice(0, 2);
+    expect(duelLevel(two, 1500, NOW).level).toBe("review");
+    expect(poolRead(two, 1500, NOW, { again: false, locked: false, mode: "1v1" }).action).toBe("none");
+  });
   it("an anchored game is read at the top of their rating: unread until priced there", () => {
     const anchored = { level: 1500, rating: 1700, top: 1820, topAbove: false };
     expect(duelGameOdds(game(0, many(12), anchored))).toBeNull();
@@ -76,6 +95,53 @@ describe("games in a row", () => {
   });
 });
 
+describe("somebody who mixes in the engine's 2nd and 3rd choices (the second reading, `mix`)", () => {
+  /** The engine's first, second and third choices in turn, each one a person at the level plays 15 times in 100. */
+  const mixed = (n: number, over: Partial<DuelMove> = {}) => Array.from({ length: n }, (_, i) => first(10 + 2 * i, { rank: 1 + (i % 3), place: i % 3, loss: i % 3, humanPlayed: 0.15, ...over }));
+  const alone = { ...FAIRPLAY.duel, odds: { ...O, mix: { ...O.mix, bars: [], notice: 999 } } } as unknown as typeof FAIRPLAY.duel;
+  it("noticed after one game and in the pool after two, which the first reading doesn't see", () => {
+    const two = [game(0, mixed(12)), game(1, mixed(12))];
+    expect(duelOdds(two.slice(1))).toMatchObject({ cross: false, noticed: true });
+    expect(duelOdds(two)).toMatchObject({ cross: true, run: { games: 2, bar: O.mix.bars[0], mix: true } });
+    expect(duelOdds(two, [], alone).cross).toBe(false);
+    const v = duelLevel(two, 1500, NOW);
+    expect(v.level).toBe("review");
+    expect(v.reasons[0]).toMatch(/^1 v 1: an engine's moves over 2 games in a row.*mixing in its 2nd and 3rd choices/);
+  });
+  it("is noticed by the second reading alone where the first doesn't: a game of 2nd and 3rd choices", () => {
+    const g = [game(0, Array.from({ length: 12 }, (_, i) => first(10 + 2 * i, { rank: 2 + (i % 2), place: 1 + (i % 2), loss: 1 + (i % 2), humanPlayed: 0.1 })))];
+    expect(duelOdds(g, [], alone).noticed).toBe(false);
+    expect(duelOdds(g)).toMatchObject({ cross: false, noticed: true });
+  });
+  it("leaves the first reading as it was for somebody on the best move every time", () => {
+    const two = [game(0, many(12)), game(1, many(12))];
+    const r = duelOdds(two);
+    expect(r).toEqual(duelOdds(two, [], alone));
+    expect(r.run!.mix).toBeUndefined();
+  });
+  it("the same moves, when people at the level play them often, never pool: three good choices anybody finds", () => {
+    const easy = Array.from({ length: 6 }, (_, n) => game(n, mixed(16, { humanPlayed: 0.35 })));
+    expect(duelOdds(easy)).toMatchObject({ cross: false, noticed: false });
+  });
+  it("a length with no bar is passed over, a waiting game breaks its row, results lift it, and it never locks", () => {
+    const six = Array.from({ length: 3 }, (_, n) => game(n, mixed(8, { humanPlayed: 0.12 })));
+    expect(O.mix.bars[1]).toBeNull();
+    expect(duelOdds(six).run?.games).not.toBe(3);
+    const two = [game(0, mixed(12)), game(2, mixed(12))];
+    expect(duelOdds(two, [], undefined, [game(1, []).at]).cross).toBe(false);
+    expect(duelOdds(two, Array.from({ length: 10 }, (_, i) => game(3 + i, [], { score: 1 })))).toMatchObject({ cross: false, run: { bar: O.mix.bars[0]! + O.results.most } });
+    expect(duelOdds(two, [], duelLockSettings()).cross).toBe(false);
+  });
+});
+
+it("where another check reviews them too, its line comes first: the digest counts the players this rule alone moved", () => {
+  const sure = Array.from({ length: 6 }, (_, n) => game(n, many(14, { human: [0.03, 0.1], humanPlayed: 0.03, gap: 10 })));
+  const v = duelLevel(sure, 1500, NOW);
+  expect(v).toMatchObject({ level: "review", signals: { odds: { cross: true } } });
+  expect(v.reasons[0]!.startsWith(ODDS_REASON)).toBe(false);
+  expect(v.reasons.some((r) => r.startsWith(ODDS_REASON))).toBe(true);
+});
+
 describe("results lift the bar (a player whose one rating is still too low for them)", () => {
   const wins = (n: number, k: number) => Array.from({ length: k }, (_, i) => game(n + i, plain(12), { score: 1 }));
   it("by the points won past what the rating expects before those games, at most `most`", () => {
@@ -85,9 +151,15 @@ describe("results lift the bar (a player whose one rating is still too low for t
     expect(duelOddsLift(wins(2, 30))).toBe(O.results.most);
   });
   it("the games being read never count, so a cheater's own wins don't help them", () => {
-    const cheat = [game(0, many(12), { score: 1 }), game(1, many(12), { score: 1 })];
-    expect(duelOdds(cheat).run!.bar).toBe(O.bars[0]);
+    // (Six wins at 1,500 each: counted for the run itself, they'd lift its bar by more than `free`.)
+    const weak = Array.from({ length: 6 }, (_, n) => game(n, many(10, { humanPlayed: 0.45 }), { score: 1 }));
+    const run = duelOdds(weak).run!;
+    expect(run.games).toBe(6);
+    expect(run.bar).toBe(O.bars[4]);
+    const cheat = weak.slice(0, 2);
     expect(duelOdds(cheat, wins(2, 10)).run!.bar).toBe(O.bars[0]! + O.results.most);
+    // (Results from before the case's last decision lift it too.)
+    expect(duelLevel(cheat, 1500, NOW, undefined, { waiting: [], before: wins(2, 10) }).signals.odds.run!.bar).toBe(O.bars[0]! + O.results.most);
   });
 });
 

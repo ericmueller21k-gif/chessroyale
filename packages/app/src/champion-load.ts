@@ -35,10 +35,13 @@ const loading = new Map<ChampionId, Promise<void>>();
 /** The one no battle waits for any more: his file failed twice, or took too long. */
 let gaveUp: ChampionId | null = null;
 
-/** Those whose file has failed: asked for by another address from then on, as an older browser never asks for the same one again (stale.ts `afresh`). */
+/**
+ * Those whose file has failed: asked for by another address from then on, as an older browser never asks for the same one again (stale.ts
+ * `afresh`). `quiet`: failing there too never loads the page again. The God King stands in, and the Boss Battle screen stays as it is (Jan 1).
+ */
 const failed = new Set<ChampionId>();
 const bring = async (id: Exclude<ChampionId, "god-king">): Promise<unknown> => {
-  const file = await (failed.has(id) ? afresh((names) => names.champions?.[id]) : FILES[id].preload());
+  const file = await (failed.has(id) ? afresh((names) => names.champions?.[id], { quiet: true }) : FILES[id].preload());
   if (!file) failed.add(id);
   return file;
 };

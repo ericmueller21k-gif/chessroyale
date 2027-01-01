@@ -140,8 +140,8 @@ export async function serverBuild(mine = MINE, ms = APP_CACHE.staleCheckMs): Pro
  * A file that didn't load, asked for by another address, its name from version.json: an older browser, Safari too, keeps a failed file until
  * the page loads again, so asking for the same one again never got it (Dec 24). Null: no answer, it fails again, or another build's
  * (its files could be other than this page's: a deploy is `chunkFailed`'s to answer). One that fails counts as any failed chunk
- * (`chunkFailed`: the page may load again), unless `quiet`: a 1 v 1's champions, asked for in the middle of a game (champion-load.ts), whose
- * failure is nobody's but its caller's. `again` false: by its own address, for one not asked for yet.
+ * (`chunkFailed`: the page may load again), unless `quiet`: a champion's (champion-load.ts), whose failure is nobody's but its caller's: the God
+ * King stands in, and a 1 v 1 goes on without. `again` false: by its own address, for one not asked for yet.
  */
 export async function afresh<M>(file: (names: { english?: Record<string, string>; champions?: Record<string, string> }) => string | undefined, { again = true, quiet = false } = {}): Promise<M | null> {
   try {

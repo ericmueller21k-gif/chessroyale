@@ -40,7 +40,7 @@ import { mooIconSprite, type MooIconId } from "./characters/moo-icons.ts";
 import { renderFrame } from "./characters/sprite.ts";
 import { play, type SoundName } from "./sound.ts";
 import { pacedPage, pacedTyped, type PacedLine } from "./paced-line.ts";
-import { awayFigure, coversMore, nowhere, overChat, overHard, pageEdges, placeBubble, placeSize, stillFits, wordsHead, type Box, type Place, type Search } from "./speech-place.ts";
+import { BUBBLE_DIP, awayFigure, coversMore, nowhere, overChat, overHard, pageEdges, placeBubble, placeSize, stillFits, wordsHead, type Box, type Place, type Search } from "./speech-place.ts";
 
 /** How much a line matters: only a critical line cuts in on another (and any line on chatter); the rest wait their turn. */
 export const CHATTER = -1;
@@ -490,7 +490,7 @@ interface Placing {
 }
 /** A placed box's style: its offsets in its parent, its tail's place along its edge, and a narrower width if it was given one. */
 function placedStyle(p: Place & { x: number; y: number }): Record<string, string> {
-  return { left: `${p.x}px`, top: `${p.y}px`, right: "auto", bottom: "auto", translate: "none", "--tail-at": `${p.at}px`, ...placeSize(p) };
+  return { left: `${p.x}px`, top: `${p.y}px`, right: "auto", bottom: "auto", translate: "none", "--tail-at": `${p.at}px`, "--pop-dip": `${p.dip ?? BUBBLE_DIP}px`, ...placeSize(p) };
 }
 /** What `look` finds with the box `e` in the stylesheet's own size, its last place's (`placeSize`) taken off for the look. */
 function ownSize<T>(e: HTMLElement, look: () => T): T {

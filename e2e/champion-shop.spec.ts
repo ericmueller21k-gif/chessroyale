@@ -812,6 +812,10 @@ test("the champion you wear on a slow connection (Dec 24): the first figure a ba
   const inBattle = () => expect(page.locator(".boss-dock .god-king").first()).toBeVisible({ timeout: 60_000 });
   const files = /\/assets\/champion-ninja[^/]*\.js/;
   let asked = 0;
+  // (The page's own loads: his file failing never loads it again. It did, on a busy machine still on the Boss Battle screen at the second failure,
+  // and the battle just begun went with it: Jan 1.)
+  let loads = 0;
+  page.on("request", (r) => void (r.isNavigationRequest() && r.frame() === page.mainFrame() && loads++));
   // (4 s from the tap on START, and inside the 10 s a battle waits, however slow the machine.)
   await page.route(files, async (r) => (asked++, await Promise.race([tapped.then(() => wait(4000)), wait(8000)]), r.continue()));
   await page.goto("/?debug&laststand=0&boss=gingerbread&clock=60");
@@ -832,6 +836,7 @@ test("the champion you wear on a slow connection (Dec 24): the first figure a ba
   // (It would come now. He's in this battle, so he stays.)
   failing = false;
   await page.waitForTimeout(1000);
+  expect(loads, "the page loaded for the two battles alone").toBe(2);
   expect(await seen()).toEqual(["god-king"]);
   const back = page.waitForResponse((r) => files.test(r.url()) && r.ok(), { timeout: 30_000 });
   await page.getByRole("button", { name: "Match options" }).click();

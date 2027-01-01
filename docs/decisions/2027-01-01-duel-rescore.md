@@ -11,7 +11,8 @@
 
 **Calls made**
 - Nothing waits for it: not the game, rank points, or the two-game rule (the director's call).
-- A corrected game counts once it's priced again. A decision already taken stands until the normal release.
+- A corrected game counts once it's priced again: it can notice a player, or take back a notice. A player already moved stays moved until the
+  normal release.
 - The drawn moves come last in our program's list. If it's away, they wait for it until the game's moves are cleared.
 - The devices' numbers stay on the game's row until then. The app is never told what was drawn.
 - Nothing is drawn in a game with a move nobody scored, or with a player nobody checks.

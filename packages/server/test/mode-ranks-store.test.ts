@@ -125,7 +125,7 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
     // (#1263's review, B1: the server's own rule, core crowdCounts over the entrants its results are written with.)
     const seat = { rating: 1600, rd: 80, lastAt: null };
     /** A 50 v 50 (`auto`: matchmade) with `people` seated (a matchmade party's members by its pass; `read`: their record kept), to its start. */
-    const lobbyWith = (people: { read: boolean; pass?: string }[], auto = true) => {
+    const lobbyWith = (people: { read: boolean; pass?: string; shares?: string[] }[], auto = true) => {
       let now = T0;
       const inbox = new Map<string, { t: string; ranked?: true }[]>();
       const send = (id: string, m: { t: string }) => inbox.set(id, [...(inbox.get(id) ?? []), m]);
@@ -134,7 +134,7 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
       for (const pass of new Set(people.flatMap((p) => p.pass ?? []))) core.reserveParty(people.filter((p) => p.pass === pass).length, pass, 50_000);
       people.forEach((p, i) => {
         core.connect(undefined, `P${i + 1}`, "phone", false, 1500, undefined, `u${i + 1}`, null, null, false, p.pass ? { pass: p.pass } : {});
-        if (p.read) core.keepModeSeat(`p${i + 1}`, seat);
+        if (p.read) core.keepModeSeat(`p${i + 1}`, { ...seat, ...(p.shares ? { shares: p.shares } : {}) });
       });
       if (!auto) core.message("p1", { t: "start" });
       for (let i = 0; i < 40 && core.record.phase === "lobby"; i++) {
@@ -153,6 +153,12 @@ describe("whether it's recorded: the setting, test servers and the kill switch",
     // One real player outside the party: it counts for everyone in it.
     const one = lobbyWith([{ read: true, pass: "PASS" }, { read: true, pass: "PASS" }, { read: true }]);
     expect([one("p1"), one("p2"), one("p3")]).toEqual([true, true, true]);
+    // Each person's own answer (the review of Jan 1, F1): someone whose only others are their party and an account on their device, or two
+    // accounts each on a device of theirs, has nobody; nor does someone with no record. The others have each other.
+    const both = lobbyWith([{ read: true, pass: "PASS", shares: ["u3"] }, { read: true, pass: "PASS" }, { read: true, shares: ["u1"] }, { read: false }]);
+    expect(["p1", "p2", "p3", "p4"].map(both)).toEqual([undefined, true, true, undefined]);
+    const two = lobbyWith([{ read: true, shares: ["u2", "u3"] }, { read: true, shares: ["u1"] }, { read: true, shares: ["u1"] }]);
+    expect(["p1", "p2", "p3"].map(two)).toEqual([undefined, true, true]);
     // A private lobby never counts, whoever is in it.
     expect(lobbyWith([{ read: true }, { read: true }], false)("p1")).toBeUndefined();
   });
@@ -178,6 +184,24 @@ describe("while the lobby fills (Dec 30: the queue's word)", () => {
     expect([told("p1"), told("p2"), told("p3")]).toEqual([true, true, true]);
     core.leave("p3");
     expect([told("p1"), told("p2")]).toEqual([undefined, undefined]);
+  });
+
+  it("a record read tells only those whose own answer it changes", () => {
+    const seat = { rating: 1600, rd: 80, lastAt: null };
+    const sent: [string, true | undefined][] = [];
+    const core = new LobbyCore(newLobbyRecord("ABCDE", T0, { mode: "crowd" } as LobbyRecord["overrides"]), { now: () => T0, send: (id, m) => void (m.t === "lobby" && sent.push([id, (m as { ranked?: true }).ranked])) }, library, mulberry32(7), { ...DEFAULT_SETTINGS, ...modeSettings("crowd", { augments: false }) });
+    core.setAuto(T0 + 60_000);
+    const read = (i: number, shares?: string[]) => {
+      core.connect(undefined, `P${i}`, "phone", false, 1500, undefined, `u${i}`, null, null, false, {});
+      sent.length = 0;
+      core.keepModeSeat(`p${i}`, { ...seat, ...(shares ? { shares } : {}) });
+      return [...sent];
+    };
+    expect(read(1)).toEqual([]);
+    // (On one device with the first: still nobody for either.)
+    expect(read(2, ["u1"])).toEqual([]);
+    expect(read(3)).toEqual([["p1", true], ["p2", true], ["p3", true]]);
+    expect(read(4)).toEqual([["p4", true]]);
   });
 });
 
@@ -356,6 +380,22 @@ describe("small 50 v 50s' daily limit (SMALL_CROWD)", () => {
     expect(await given(sql, me)).toBe(big + small.change.points!);
   });
 
+  it("10 opponents, one of them gone before the end: a small match, and the line says so; a row from before the count reads as it did", async () => {
+    const { sql, me } = await start();
+    const quit = (k: number, at: number) => recordCrowdResult(sql, me, result(codes[k]!, 1), at, at - MIN, work(field(1, opponents).map((e) => (e.place === opponents + 1 ? { ...e, left: true } : e))));
+    for (let k = 0; k < 3; k++) await quit(k, T0 + k * MIN);
+    expect(await given(sql, me)).toBe(pointsPerDay);
+    expect((await gameRankOf(sql, me, codes[2], T0 - MIN, T0 + HOUR))!.limited).toBe(true);
+    // (Rank Protection's own number is all ten, as before.)
+    expect(await sql.all("SELECT DISTINCT rp_opponents, rp_stayed FROM results WHERE user_id = ?", me)).toEqual([{ rp_opponents: opponents, rp_stayed: opponents - 1 }]);
+    // Nobody gone: a big match, whatever the small ones gave, and no line.
+    expect((await play(sql, me, 3, T0 + 5 * MIN, opponents))!.change.points).toBeGreaterThan(0);
+    expect((await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
+    // Rows written before the count was kept: all their opponents, so these ten are big matches and use none of the limit.
+    await sql.run("UPDATE results SET rp_stayed = NULL WHERE user_id = ?", me);
+    expect((await play(sql, me, 4, T0 + 6 * MIN))!.change.points).toBeGreaterThan(0);
+  });
+
   it("a loss counts in full at the limit, and makes room for what it took", async () => {
     const { sql, me } = await start();
     for (let k = 0; k < 3; k++) await play(sql, me, k, T0 + k * MIN);
@@ -377,7 +417,7 @@ describe("small 50 v 50s' daily limit (SMALL_CROWD)", () => {
     expect(before).toBeLessThan(pointsPerDay);
     const at = T0 + 2 * MIN;
     // (The other lands whole at each point of this one's try: after its own row is read, and after the day's points are.)
-    for (const [i, cut] of [(q: string) => q.includes("FROM users u LEFT JOIN ranked_1v1"), (q: string) => q.includes("rp_opponents <")].entries()) {
+    for (const [i, cut] of [(q: string) => q.includes("FROM users u LEFT JOIN ranked_1v1"), (q: string) => q.includes("rp_opponents) <")].entries()) {
       const w = await start();
       await play(w.sql, w.me, 0, T0);
       await play(w.sql, w.me, 1, T0 + MIN, SMALL, 4);

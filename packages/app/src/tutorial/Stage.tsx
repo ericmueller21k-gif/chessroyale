@@ -136,8 +136,6 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
 const REST_MS = 100;
 /** The scene's box and light wait this long before they go, so a step that says its next line at once keeps them on the screen. */
 const LINGER_MS = 90;
-/** The longest the fifth part's end card waits for the server to say the Welcome Chest is there (ms). */
-const CARD_WAIT_MS = 2500;
 /** The glow's line, drawn outside its box (tutorial.css: 3 px), and a px of dark past it. */
 const GLOW_LINE = 4;
 /** How dark all but what's lit goes, and how much of that dark a board is spared (its pieces can still be read). */
@@ -307,7 +305,7 @@ function Running({ part, you, at, after, back }: { part: AnyPart; you: OpeningPa
     if (!done) return;
     if (part.plainEnd) return after ? setEnd("card") : closeTutorial();
     let live = true;
-    const late = () => new Promise<null>((r) => setTimeout(r, CARD_WAIT_MS, null));
+    const late = () => new Promise<null>((r) => setTimeout(r, TUTORIAL.cardWaitMs, null));
     void (async () => {
       if (!skipped && !at) await Promise.race([tutorialFinished(part.id), late()]);
       // (Its code didn't load: the card too.)

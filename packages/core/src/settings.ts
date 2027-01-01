@@ -4054,6 +4054,11 @@ export const TUTORIAL = {
    * after the first. False: no crates, and the walk comes after the Welcome Chest.
    */
   crates: true as boolean,
+  /**
+   * A finished part waits this long at most for the server to have the finish, and then for its crate's code (ms). No answer in time: its end card
+   * comes up, and the crate (or the Welcome Chest) waits on the list.
+   */
+  cardWaitMs: 2_500,
   /** The narrator's one type speed (ms a letter). */
   typeMs: 26,
   /** The music under a tutorial, as a share of its normal level, so the narrator is clearly heard over it (about 8 dB over the tower's theme). */
@@ -5512,10 +5517,17 @@ export const MODE_RANKS = {
 /**
  * Small 50 v 50s' daily limit on rank points (Eric, Dec 31: "that's fine"; docs/decisions/2026-12-31-small-50v50-limit.md; core
  * smallCrowdCapped, server mode-ranks.ts smallCrowdNet): every match stays ranked, but a player nets at most `pointsPerDay` rank points in
- * `windowHours` from all their 50 v 50s with fewer than `opponents` real opponents together. Losses count in full, and the hidden rating
- * moves as ever. 1 v 1's twin: RANKED_1V1.newAccounts.pointsPerDay.
+ * `windowHours` from all their 50 v 50s with fewer than `opponents` real opponents together, counted at the end of the match (core
+ * crowdStayed). Losses count in full, and the hidden rating moves as ever. 1 v 1's twin: RANKED_1V1.newAccounts.pointsPerDay.
  */
 export const SMALL_CROWD = { opponents: 10, pointsPerDay: 40, windowHours: 24 };
+
+/**
+ * Two accounts that both played from one device in the last `days` don't count as each other's opponents in 50 v 50's rank (Dec 31;
+ * docs/decisions/2026-12-31-shared-device-50v50.md; server mode-ranks.ts sharedDeviceAccounts), as two in one party don't. Both are still
+ * ranked against everyone else. `read`: the most accounts read for one player.
+ */
+export const CROWD_SHARED_DEVICE = { days: 30, read: 100 };
 
 /**
  * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
@@ -8149,14 +8161,37 @@ export const FAIRPLAY = {
     shownDays: 7,
   },
   /**
-   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): every stored game of one player read by every
+   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): one player's stored games read by every
    * check, for a person to look at; nothing acts on it. Made when `reporters` different people reported them for cheating within `reportDays`
    * (each within the limits above), when their case reaches review or the pool, when their 1 v 1 games reach watch, or by an admin's
    * button. One file a player. The 15-minute schedule builds
    * `perRun` at a time; one still waiting for a check or the deep check is built again every `againHours`, for `againDays` after it was
    * asked for. It reads the newest `games` 1 v 1 games and as many crowd matches, and goes `keepDays` after that with no open case.
    */
-  file: { reporters: 2, reportDays: 30, perRun: 3, againHours: 12, againDays: 14, games: 100, keepDays: 30 },
+  file: {
+    reporters: 2,
+    reportDays: 30,
+    perRun: 3,
+    againHours: 12,
+    againDays: 14,
+    games: 100,
+    keepDays: 30,
+    /** Its 1 v 1 checks leave out each game's first judged moves, where people play what they prepared. */
+    skipMoves: 4,
+    /** The two checks on trial below read each game from this move on, by the game's own count, so that prepared openings count less. */
+    fromMove: 15,
+    /**
+     * A person's chances refitted on real people, for two checks on trial (anticheat fitted-readers.ts): the weights of near the engine's
+     * best and of good or better (a constant first), over 7 facts about a move, each less its mean (`mu`) and over its spread (`sigma`).
+     * Fitted on 236 honest public players of August 2026 (Lichess open database, CC0), 3,236 games, 32,490 counted moves.
+     */
+    fits: {
+      near: [-0.26719, 2.0271, -0.0072659, 0.0097816, -0.055821, 0.10119, 0.0018383, -0.015048],
+      ok: [1.1636, 0.0095875, 2.1145, -0.019249, -0.08636, 0.1903, 0.025562, -0.0027274],
+      mu: [-0.33917, 1.0455, 0.30836, 0.47479, 0.19142, 0.80851, 0.1951],
+      sigma: [2.1827, 2.2045, 0.43277, 0.49937, 0.29047, 0.9341, 0.2681],
+    },
+  },
   /**
    * The room record (Jan 1, 2027; packages/anticheat room-record.ts): how hard a crowd position was, by what everybody else in the room
    * picked and their ratings, then a player's picks against it over their newest `matches` matches. At `watch` it opens a watch, and it can
@@ -8459,6 +8494,9 @@ export const FAIRPLAY = {
      *     at most `most`: a strong blitz player whose one rating is still too low. The games being read never count toward it.
      *   - `notice`: one of their newest `games` at `bar` or more (1 honest game in 200): our program reads their next games first, and a
      *     search right after one waits up to `holdMs` for its answer. Nothing else happens to them.
+     *   - `mix`: the same moves read a second time, for somebody who mixes in the engine's 2nd and 3rd choices: its own `fit`, `bars` (null:
+     *     no row of that length) and `notice`, and everything else as above. Past either reading's bar is the pool. Both together were set
+     *     to move about 4 honest players in 1,000 by mistake over 100 games.
      */
     odds: {
       fit: [
@@ -8480,6 +8518,20 @@ export const FAIRPLAY = {
       late: { after: 8, least: 1.5 },
       results: { games: 10, free: 1, step: 2, most: 5 },
       notice: { bar: 0.5, games: 2, holdMs: 30_000 },
+      mix: {
+        fit: [
+          [0.2735, 0.2665, 0.1939, 0.0869, 0.023],
+          [0.2883, 0.2933, 0.1903, 0.0738, 0.0201],
+          [0.3272, 0.2974, 0.1784, 0.0674, 0.0155],
+          [0.5838, 0.2175, 0.0968, 0.0338, 0.0086],
+          [0.3786, 0.2304, 0.1262, 0.0567, 0.0378],
+          [0.4885, 0.244, 0.1195, 0.0463, 0.0138],
+          [0.522, 0.2393, 0.1219, 0.0327, 0.0129],
+          [0.8887, 0.065, 0.0221, 0.0069, 0.0026],
+        ] as readonly (readonly number[])[],
+        bars: [11, null, 14.5, null, 12] as readonly (number | null)[],
+        notice: 1,
+      },
     },
     /**
      * Past Maia's range (rating plus 2 settled deviations past `human.levelMax`, about 2380; Eric, Dec 1: "we can't claim that we're good
@@ -8637,6 +8689,17 @@ export const FAIRPLAY = {
         rapid: { mean: [0.147, 2.921, -0.086, 0.586, 0.112, 0.562, 1.193], sd: [0.136, 4.507, 0.163, 0.159, 0.096, 0.253, 0.305] },
       } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
     },
+    /**
+     * One-sided pairs (Dec 31; anticheat pairs.ts; reports/one-sided-pairs.md): two accounts with `minGames` rated games against each other in
+     * the last `days`, one of them scoring `bar` standard deviations or more above what the two ratings said before each game, and
+     * `minShare` of the points or more (without it, a coach who lets a much weaker pupil win a game in ten was listed up to 97% of the
+     * time). Shown on the review page's pairs tab and nothing more: no case, no level. `shown`: the most pairs it lists; `read`: the
+     * most it weighs. `many`: one account that gains from several (Jan 1): `accounts` others or more, each with `minGames` games against
+     * it and it `bar` standard deviations or more above and `minShare` of the points, so games given away in small parts by many show too;
+     * and they're `ofRegulars` or more of all the accounts it has `minGames` games with, or luck alone lists whoever plays hundreds of people.
+     * `many.read`: the most pairs this list weighs, apart from `read`, or longer pairs would crowd its short ones out.
+     */
+    pairs: { days: 30, minGames: 15, bar: 3, minShare: 0.7, shown: 100, read: 1000, many: { accounts: 3, minGames: 7, bar: 2, ofRegulars: 0.1, read: 5000 } },
   },
 } as const;
 
@@ -10005,6 +10068,14 @@ export const WEEKLY_CUP = {
    *  goes to a person; 1st always goes to a person. */
   checkTop: 12,
   holdHours: 72,
+  /**
+   * What 999 in 1,000 clean players of real games stay under, for each read of a winner's Cup games on the sign-off card (fairplay-duel.ts
+   * cupReading; reports/anticheat-real.md, "Random clean players' highest"): their strongest game and strongest run in 30 games, a pair of
+   * games in a row, the 2nd and 3rd choices, and how far under its bar the read above Maia's range stays. A Cup is 7 games, so honest
+   * winners stay lower still. A reading past one is marked "just under the bar" for the person signing off; it holds nothing. Measure them
+   * again when the 1 v 1 check's evidence changes. `row`: the two-game rule's (duel.odds), the highest of 9,264 honest pairs of games.
+   */
+  honest: { one: 6.9, two: 5.3, run: 10.7, second: 5.8, aboveUnder: 5.4, row: 7.4 },
   /** The secret chest (Eric, Dec 3: one random ride; the director: one the winner doesn't own yet, if any; normal colors; never
    *  tradeable; one per account ever). Its crate id on the ride's `items` row. */
   chestCrate: "weekly-chest",

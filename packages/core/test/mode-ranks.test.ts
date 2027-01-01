@@ -4,10 +4,12 @@ import type { PerMoveWindow } from "../src/match.ts";
 import { expectedScore, glickoUpdate, ladderRating, placeLadder, rankView } from "../src/ranked.ts";
 import { mulberry32 } from "../src/rng.ts";
 import {
+  crowdApart, crowdCounts,
   crowdField,
   crowdIsLast,
   crowdPairScore,
   crowdRankOf,
+  crowdStayed,
   crowdRanks,
   fieldUpdate,
   leaverBotSkill,
@@ -324,7 +326,8 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
     const stayed = crowdRanks(lobby.map((e) => (e.id === "gone" ? { ...e, left: false, perMoveAt: [] } : e)), NOW).get("gone")!;
     expect(gone.change.points!).toBeLessThan(0);
     expect(gone).toEqual(stayed);
-    expect(modeMatch(lobby[9]!.record!, crowdField(lobby[9]!, lobby, NOW), { first: false }, NOW, "crowd")).toEqual(gone);
+    const plain = modeMatch(lobby[9]!.record!, crowdField(lobby[9]!, lobby, NOW), { first: false }, NOW, "crowd")!;
+    expect({ ...plain, change: { ...plain.change, stayed: 9 } }).toEqual(gone);
     expect([crowdIsLast(lobby)(9), crowdIsLast(lobby)(10), crowdIsLast(lobby)(8)]).toEqual([true, true, false]);
   });
 
@@ -587,6 +590,51 @@ describe("mode ranks: one player's change, their own row fresh (the write)", () 
     expect(mine.next.games).toBe(22);
     expect(mine).toEqual(crowdRanks(lobby.map((e) => (e.id === "b" ? { ...e, record: fresh } : e)), NOW).get("b"));
     expect(mine).not.toEqual(all.get("b"));
+  });
+
+  it("50 v 50: the real opponents who stayed are those in the match or cut by the rules when yours ended; who left after that counts", () => {
+    const me = seat("me", 21, settled(1500), { party: "x" });
+    const others = [
+      seat("winner", 1, settled(1500)),
+      seat("cut", 30, settled(1500)),
+      seat("unplaced", 0, settled(1500)),
+      seat("leftBefore", 30.5, settled(1500), { left: true }),
+      seat("leftLater", 20.5, settled(1500), { left: true }),
+      seat("mine", 2, settled(1500), { party: "x" }),
+      seat("bot", 3, null),
+    ];
+    expect(crowdStayed(me, [me, ...others])).toBe(4);
+    const { change } = crowdRankOf("me", settled(1500), [me, ...others], NOW)!;
+    expect([change.opponents, change.stayed]).toEqual([5, 4]);
+    // (Ten opponents, one gone: a small match, its gain within the limit and measured against all ten as before.)
+    const ten = (left: boolean) => [seat("me", 1, settled(1500)), ...Array.from({ length: SMALL_CROWD.opponents }, (_, i) => seat(`o${i}`, i + 2, settled(1500), { left: left && i === 0 }))];
+    const [full, small] = [false, true].map((left) => crowdRankOf("me", settled(1500), ten(left), NOW, MODE_RANKS.crowd, SMALL_CROWD.pointsPerDay - 1)!);
+    expect(full!.change.points).toBeGreaterThan(1);
+    expect(small!.change).toMatchObject({ points: 1, opponents: SMALL_CROWD.opponents, stayed: SMALL_CROWD.opponents - 1 });
+    expect(small!.next.rating).toBe(full!.next.rating);
+  });
+
+  it("50 v 50: two who share a device aren't in each other's field, whichever of them names it, and both still are in everyone else's", () => {
+    const lobby = (shares: Partial<Record<string, string[]>>) => ["a", "b", "c"].map((id, i) => seat(id, i + 1, settled(1500), shares[id] ? { shares: shares[id] } : {}));
+    for (const shares of [{ a: ["b"] }, { b: ["a"] }, { a: ["b"], b: ["a"] }]) {
+      const all = crowdRanks(lobby(shares), NOW);
+      expect([...all].map(([id, d]) => [id, d.change.opponents])).toEqual([["a", 1], ["b", 1], ["c", 2]]);
+    }
+    expect([...crowdRanks(lobby({}), NOW).values()].map((d) => d.change.opponents)).toEqual([2, 2, 2]);
+    // (Only the two of them: nobody to compare with, as a party alone.)
+    const two = lobby({ a: ["b"] }).slice(0, 2);
+    expect(two.map((e) => crowdCounts(e, two))).toEqual([false, false]);
+    expect(crowdRanks(two, NOW).size).toBe(0);
+    // Whom the device kept out, from both sides; never a party mate, who is out already.
+    expect(two.map((e) => crowdApart(e, two))).toEqual([["b"], ["a"]]);
+    const mates = two.map((e) => ({ ...e, party: "x" }));
+    expect(mates.map((e) => crowdApart(e, mates))).toEqual([[], []]);
+  });
+
+  it("50 v 50: whether it counts is each person's own answer: someone in a party with one and on a device with the other has nobody, and those two have each other", () => {
+    const all = [seat("a", 1, settled(1500), { party: "x", shares: ["c"] }), seat("b", 2, settled(1500), { party: "x" }), seat("c", 3, settled(1500)), seat("bot", 4, null)];
+    expect(all.map((e) => crowdCounts(e, all))).toEqual([false, true, true, false]);
+    expect([...crowdRanks(all, NOW).keys()]).toEqual(["b", "c"]);
   });
 
   it("50 v 50's daily limit: a gain against fewer than SMALL_CROWD.opponents is cut to what's left, a loss and a bigger match never; the hidden rating as ever", () => {
