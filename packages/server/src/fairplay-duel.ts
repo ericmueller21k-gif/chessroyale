@@ -1645,11 +1645,15 @@ export async function duelEvidence(sql: Sql, userId: string, now: number): Promi
  */
 export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userId: string): Promise<"waiting" | "read" | { unread: number }> {
   if (!gameIds.length) return "read";
-  const rows = await sql.all<GameRow & { fair_at: number | null }>(`SELECT ${GAME_COLS}, fair_at FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(gameIds));
+  // (The lock read with them: a query of its own for each winner takes from the scheduled run's share of D1's.)
+  const rows = await sql.all<GameRow & { fair_at: number | null; locked: number }>(
+    `SELECT ${GAME_COLS}, fair_at, EXISTS (SELECT 1 FROM anticheat_pool WHERE user_id = ?2 AND locked_at IS NOT NULL) AS locked FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?1))`,
+    JSON.stringify(gameIds),
+    userId,
+  );
   // (A game whose record isn't written yet is waited for like one that hasn't settled.)
   let waiting = new Set(gameIds).size - rows.length;
   let unread = 0;
-  const locked = (await sql.first("SELECT 1 FROM anticheat_pool WHERE user_id = ? AND locked_at IS NOT NULL", userId)) !== null;
   for (const row of rows) {
     const c: Color = row.white_id === userId ? "w" : "b";
     if (row.white_id !== userId && row.black_id !== userId) continue;
@@ -1659,7 +1663,7 @@ export async function eventDeepCheck(sql: Sql, gameIds: readonly string[], userI
       continue;
     }
     if (s?.dm) continue;
-    if (!s?.done || locked) {
+    if (!s?.done || row.locked) {
       unread++;
       // (Asked for again if they're freed: the dropped request would read as nothing to read.)
       if (s?.cup) await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(checked, '$.${c}.cup') WHERE id = ?`, row.id);

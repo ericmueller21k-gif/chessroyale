@@ -43,9 +43,8 @@ and someone on only the 2nd or 3rd in 37%, 69% and 87%, on the same people.
 ## Its limits
 
 - **Mixed choices** (until the second reading is in), **weak or old engines, and an engine on a few moves a game** are caught much less often.
-- **Short, one-sided games say little.** Once a game is decided its moves stop counting for the lock and the way out, which leaves 1 to 3 a
-  game. So the way out takes time: in simulated pool games 22 of 97 honest players were out within 10, 35 of 86 within 20 (when a person looks)
-  and 65 of 72 within 40.
+- **Short, one-sided games say little:** 1 to 3 moves each for the lock and the way out. So getting out takes time: in simulated pool games 22 of
+  97 honest players were out within 10 games, 35 of 86 within 20 (when a person looks) and 65 of 72 within 40.
 - **An honest player can be noticed** after about 1 game in 150. It costs them at most the longer search.
 - **The Weekly Cup** pairs moved players with everyone, and a friend can see that a moved player is missing from the leaderboard.
 
