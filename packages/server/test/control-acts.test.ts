@@ -579,9 +579,9 @@ describe("only what we gave comes back out", () => {
           return rows as never;
         },
       };
-      await undoAct(late, you, gift, { request: tap(), why: "by mistake", look: look.look }, T0 + 3);
+      expect(await undoAct(late, you, gift, { request: tap(), why: "by mistake", look: look.look }, T0 + 3)).toMatchObject({ ok: false });
+      expect((await coinSplit(sql, ann)).coins).toBe(after ? 300 : 400);
     }
-    expect((await coinSplit(sql, ann)).coins).toBe(300);
   });
   it("spent and earned between the look and the undo: it's asked again, and takes none of the earned ones", async () => {
     const { sql, ann } = await world();
