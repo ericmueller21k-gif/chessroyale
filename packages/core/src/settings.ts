@@ -8149,14 +8149,35 @@ export const FAIRPLAY = {
     shownDays: 7,
   },
   /**
-   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): every stored game of one player read by every
+   * The full file (Jan 1, 2027; server fairplay-file.ts, packages/anticheat full-file.ts): one player's stored games read by every
    * check, for a person to look at; nothing acts on it. Made when `reporters` different people reported them for cheating within `reportDays`
    * (each within the limits above), when their case reaches review or the pool, when their 1 v 1 games reach watch, or by an admin's
    * button. One file a player. The 15-minute schedule builds
    * `perRun` at a time; one still waiting for a check or the deep check is built again every `againHours`, for `againDays` after it was
    * asked for. It reads the newest `games` 1 v 1 games and as many crowd matches, and goes `keepDays` after that with no open case.
    */
-  file: { reporters: 2, reportDays: 30, perRun: 3, againHours: 12, againDays: 14, games: 100, keepDays: 30 },
+  file: {
+    reporters: 2,
+    reportDays: 30,
+    perRun: 3,
+    againHours: 12,
+    againDays: 14,
+    games: 100,
+    keepDays: 30,
+    /** Its 1 v 1 checks leave out each game's first judged moves, where people play what they prepared. */
+    skipMoves: 4,
+    /**
+     * A person's chances refitted on real people, for two checks on trial (anticheat fitted-readers.ts): the weights of near the engine's
+     * best and of good or better (a constant first), over 7 facts about a move, each less its mean (`mu`) and over its spread (`sigma`).
+     * Fitted on 236 honest public players of August 2026 (Lichess open database, CC0), 3,236 games, 32,490 counted moves.
+     */
+    fits: {
+      near: [-0.26719, 2.0271, -0.0072659, 0.0097816, -0.055821, 0.10119, 0.0018383, -0.015048],
+      ok: [1.1636, 0.0095875, 2.1145, -0.019249, -0.08636, 0.1903, 0.025562, -0.0027274],
+      mu: [-0.33917, 1.0455, 0.30836, 0.47479, 0.19142, 0.80851, 0.1951],
+      sigma: [2.1827, 2.2045, 0.43277, 0.49937, 0.29047, 0.9341, 0.2681],
+    },
+  },
   /**
    * The room record (Jan 1, 2027; packages/anticheat room-record.ts): how hard a crowd position was, by what everybody else in the room
    * picked and their ratings, then a player's picks against it over their newest `matches` matches. At `watch` it opens a watch, and it can

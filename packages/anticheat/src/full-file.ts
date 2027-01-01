@@ -5,61 +5,15 @@
  * **To add a Reader,** write it (PlayerGames in, a Reading or null out) and add one line to READERS. `trial: true` until it's proven.
  */
 import { FAIRPLAY } from "@chessroyale/core";
-import { duelGameAbove, duelGameAnchored, duelGameLevel, duelRatios, duelReviewRatios, duelReviewTop, duelSecondRatio, duelSkip, type DuelGameInput } from "./duel-fairplay.ts";
+import { duelGameAnchored, duelGameLevel, duelRatios, duelReviewRatios, duelReviewTop, duelSecondRatio, duelSkip, type DuelGameInput } from "./duel-fairplay.ts";
 import { roomReader } from "./room-record.ts";
-import { averageLine, reviewAverage, type FairMove, type FairSummary } from "./fairplay.ts";
+import { averageLine, reviewAverage } from "./fairplay.ts";
+import { everyMove, hardMoves } from "./fitted-readers.ts";
 import { plainAnswers } from "./plain-answers.ts";
+import { deepest, inRange, round2, shareEvidence, type CrowdGame, type PlayerGames, type Reader, type Reading } from "./reading.ts";
 
-/** What one way of looking says about one player. */
-export interface Reading {
-  name: string;
-  /** The natural log of how much likelier these games are from an engine user than from an honest player of that level (3: 20 to 1; below 0 speaks for them). */
-  evidence: number;
-  games: number;
-  moves: number;
-  /** When the first and the last game it read ended. */
-  from: number;
-  to: number;
-  /** One plain sentence for the reviewer. */
-  said: string;
-}
-/** Null: not enough to say anything. */
-export type Reader = (games: PlayerGames) => Reading | null;
+export * from "./reading.ts";
 
-/** One stored match of a crowd mode (50 v 50, Squads, raids): its summary, and its picks while they're kept. */
-export interface CrowdGame {
-  at: number;
-  mode: string;
-  summary: FairSummary;
-  moves: readonly FairMove[] | null;
-  /** The deep check still means to read it. */
-  deepWait: boolean;
-}
-
-/** All that's stored of one player's games, each list newest first. */
-export interface PlayerGames {
-  /** Ranked 1 v 1 and the Weekly Cup's: checked games, and what was kept of cleared ones (`kept`). */
-  duel: readonly DuelGameInput[];
-  crowd: readonly CrowdGame[];
-  /** 1 v 1 games not read yet: not settled, or some moves of theirs not priced. */
-  duelWaiting: number;
-}
-
-/** The shares of moves (or matches) an engine user may use it on: each as likely as the next. */
-const SHARES = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
-
-/**
- * The evidence of some moves, each given as a ratio (how much likelier an engine user is to play it than the person): the average, over the
- * shares of moves they might use it on, of how much likelier all of them are. Unlike the live check's best-fitting share (mixtureFit), it
- * goes below 0 when the moves are a person's, and an honest player's comes out 20 to 1 or more at most once in 20 if the ratios are right.
- */
-export function shareEvidence(ratios: readonly number[]): number {
-  const logs = SHARES.map((p) => ratios.reduce((t, r) => t + Math.log(1 + p * (r - 1)), 0));
-  const top = Math.max(...logs);
-  return round2(top + Math.log(logs.reduce((t, x) => t + Math.exp(x - top), 0) / logs.length));
-}
-
-const round2 = (x: number) => Math.round(x * 100) / 100;
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** "1 game of 1 v 1" ("1 1 v 1 game" can't be read). */
 const duels = (n: number) => count(n, "game of 1 v 1", "games of 1 v 1");
@@ -76,14 +30,14 @@ const span = (games: readonly { at: number }[]) => ({ from: Math.min(...games.ma
 
 // ---------------- Today's checks as Readers ----------------
 
-/** A 1 v 1 game on the numbers the live check reads: the deep check's where it read the game. */
-const deepest = (g: DuelGameInput) => (g.deep?.length ? { ...g, moves: g.deep, deepRead: true } : { ...g, deepRead: false });
-/** Whether a game is read against a person within Maia's range, as a review reads it: past it the numbers say "engine" of any strong player. */
-const inRange = (g: DuelGameInput) => !!g.kept || !(duelGameAbove(g) || duelReviewTop(g)?.above);
-/** A game's moves as a review reads them (an anchored game at the top of their rating; a cleared one from what was kept). */
-function duelWeights(g: DuelGameInput): number[] {
-  if (g.kept) return (g.kept.r ?? g.kept.a).flat();
+/** A game on the numbers the live check reads, from its judged move `skipMoves` + 1 on. None of a cleared game's: what's kept isn't in order. */
+const laterMoves = (g: DuelGameInput) => {
   const read = deepest(g);
+  return { ...read, moves: g.kept ? [] : read.moves.filter((m) => duelSkip(m) === null).slice(FAIRPLAY.file.skipMoves) };
+};
+/** Those moves as a review reads them (an anchored game at the top of their rating). */
+function duelWeights(g: DuelGameInput): number[] {
+  const read = laterMoves(g);
   return (duelGameAnchored(read) ? duelReviewRatios(read) : duelRatios(read)).filter((r) => !r.above).map((r) => r.ratio);
 }
 type Weighed = { g: DuelGameInput; weights: number[] };
@@ -96,8 +50,7 @@ const split = (games: readonly DuelGameInput[]) => {
 /** Enough to say something: three games with moves, and as many moves as the live check asks of one. */
 const enough = (xs: readonly Weighed[]) => xs.length >= FAIRPLAY.duel.minGames && xs.reduce((t, x) => t + x.weights.length, 0) >= FAIRPLAY.duel.fast.minCounted;
 const levelsOf = (xs: readonly Weighed[]): string => {
-  const ls = xs.filter((x) => !x.g.kept).map((x) => duelReviewTop(x.g)?.level ?? duelGameLevel(x.g));
-  if (!ls.length) return "the level of each game";
+  const ls = xs.map((x) => duelReviewTop(x.g)?.level ?? duelGameLevel(x.g));
   const [lo, hi] = [Math.round(Math.min(...ls)), Math.round(Math.max(...ls))];
   return lo === hi ? `a person at ${lo}` : `a person at ${lo} to ${hi}`;
 };
@@ -108,7 +61,7 @@ const duelLevels: Reader = ({ duel }) => {
   if (!enough(xs)) return null;
   const weights = xs.flatMap((x) => x.weights);
   const evidence = shareEvidence(weights);
-  return { name: "1 v 1, every move", evidence, games: xs.length, moves: weights.length, ...span(xs.map((x) => x.g)), said: `In their newest ${duels(xs.length)}, ${count(weights.length, "move")} measured against ${levelsOf(xs)} are ${inWords(evidence)}.` };
+  return { name: "1 v 1, against their level", evidence, games: xs.length, moves: weights.length, ...span(xs.map((x) => x.g)), said: `In their newest ${duels(xs.length)}, ${count(weights.length, "move")} measured against ${levelsOf(xs)} are ${inWords(evidence)}.` };
 };
 
 /** The older games, as the slow total adds them up: less its step a game, which never takes the evidence below 0. */
@@ -124,10 +77,9 @@ const duelSlow: Reader = ({ duel }) => {
 /** The same newest games against a player who takes the engine's 2nd or 3rd choice. */
 const duelSecond: Reader = ({ duel }) => {
   const xs = weigh(split(duel).window, (g) => {
-    const read = deepest(g);
+    const read = laterMoves(g);
     const top = duelReviewTop(read);
     return read.moves
-      .filter((m) => duelSkip(m) === null)
       .map((m) => (top ? (m.humanTop ? duelSecondRatio({ ...m, human: m.humanTop }, top.level) : null) : duelSecondRatio(m, duelGameLevel(read))))
       .filter((r): r is number => r !== null);
   });
@@ -180,17 +132,23 @@ export const READERS: readonly { read: Reader; of: ReadsOf; trial?: true }[] = [
   { read: crowdScores, of: { mode: "crowd" } },
   { read: duelPlain, of: { mode: "1 v 1", part: "plain answers" }, trial: true },
   { read: roomReader, of: { mode: "crowd" } },
+  { read: hardMoves(FAIRPLAY.file.fits), of: { mode: "1 v 1" }, trial: true },
+  { read: everyMove(FAIRPLAY.file.fits), of: { mode: "1 v 1" }, trial: true },
 ];
 
 export type FiledReading = Reading & { of: ReadsOf };
 
-const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+/** Readings of the same games in one: the average of how much likelier each says (not of their logs, which would halve a strong one beside a weak one). */
+const mean = (xs: readonly number[]) => {
+  const top = Math.max(...xs);
+  return top + Math.log(xs.reduce((t, x) => t + Math.exp(x - top), 0) / xs.length);
+};
 
 /**
  * The readings added up: readings of the same games are averaged, readings of different games added. Within a mode, the parts' averages are
  * added, and that total is averaged with each reading of all the mode's games; then the modes are added. An average never counts one thing
- * twice, whatever the overlap: if each reading is right about honest players, so is their average. It can hide a strong reading beside a
- * weak one. The adding-up lane (claude/anticheat-sum) measures the real overlap; its sum replaces this function.
+ * twice, whatever the overlap: if each reading is right about honest players, so is their average. The adding-up lane tested it on public
+ * games (claude/anticheat-sum): as good as fitted weights, and not shown to find more than the best single reading.
  */
 export function addUp(readings: readonly Pick<FiledReading, "of" | "evidence">[]): number {
   let sum = 0;
@@ -229,7 +187,8 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
   const deepWait = duel.filter((g) => g.deepWait).length + crowd.filter((g) => g.deepWait).length;
   const past = duel.filter((g) => !inRange(g)).length;
   // (No weight for any of their moves: too short, none that counts, or an anchored game with no prices at the top of their rating.)
-  const silent = duel.filter((g) => inRange(g) && !duelWeights(g).length).length;
+  const silent = duel.filter((g) => !g.kept && inRange(g) && !duelWeights(g).length).length;
+  const gone = duel.filter((g) => g.kept).length;
   const isShort = (g: CrowdGame) => g.summary.counted < FAIRPLAY.levels.reviewCounted;
   const cleared = crowd.filter((g) => !g.moves && !isShort(g)).length;
   const short = crowd.filter(isShort).length;
@@ -240,7 +199,8 @@ export function fullFile(games: PlayerGames, readers: typeof READERS = READERS):
     ...(duelWaiting ? [`${duels(duelWaiting)} still waiting for some of ${duelWaiting === 1 ? "its" : "their"} numbers.`] : []),
     ...(deepWait ? [`${count(deepWait, "game")} still waiting for the deep check.`] : []),
     ...(past ? [`${duels(past)} left out: past ${FAIRPLAY.duel.human.levelMax} these checks read any strong player as an engine.`] : []),
-    ...(silent ? [`${duels(silent)} left out: no counted move, or none priced yet at the level a review reads.`] : []),
+    ...(silent ? [`${duels(silent)} left out: no counted move past the first ${FAIRPLAY.file.skipMoves}, or none priced yet at the level a review reads.`] : []),
+    ...(gone ? [`${duels(gone)} left out: cleared, so their moves are deleted.`] : []),
     ...(cleared ? [`${count(cleared, "crowd match", "crowd matches")} read from ${cleared === 1 ? "its" : "their"} summary: the moves are deleted.`] : []),
     ...(short ? [`${count(short, "crowd match", "crowd matches")} left out: fewer than ${FAIRPLAY.levels.reviewCounted} counted moves.`] : []),
   ];

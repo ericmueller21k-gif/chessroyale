@@ -72,26 +72,27 @@ describe("the evidence of some moves", () => {
 describe("the full file", () => {
   it("an engine user's games read high in both modes, a person's below 0", () => {
     const cheat = fullFile(games({ duel: list(12, (k) => duel(k, 1)), crowd: list(5, (k) => match(k, true)) }));
-    expect(evidence(cheat, "1 v 1, every move")).toBeGreaterThan(20);
+    expect(evidence(cheat, "1 v 1, against their level")).toBeGreaterThan(20);
     expect(evidence(cheat, "Crowd, match scores")).toBeGreaterThan(5);
     expect(cheat.sum).toBeGreaterThan(20);
     const person = fullFile(games({ duel: list(12, (k) => duel(k, 0)), crowd: list(5, (k) => match(k, false)) }));
-    expect(evidence(person, "1 v 1, every move")).toBeLessThan(0);
+    expect(evidence(person, "1 v 1, against their level")).toBeLessThan(0);
     expect(evidence(person, "Crowd, match scores")).toBeLessThan(0);
     expect(person.sum).toBeLessThan(0);
   });
 
-  it("the newest games and the older ones are read apart, no game by both; a cleared game from what was kept", () => {
+  it("the newest games and the older ones are read apart, no game by both; a cleared game is left out and said so", () => {
     const w = FAIRPLAY.duel.windowGames;
     const old = list(8, (k) => duel(w + k, 1));
     const f = fullFile(games({ duel: [...list(w, (k) => duel(k, 0)), ...old] }));
-    const [newest, older] = ["1 v 1, every move", "1 v 1, older games"].map((n) => f.readings.find((r) => r.name === n)!);
+    const [newest, older] = ["1 v 1, against their level", "1 v 1, older games"].map((n) => f.readings.find((r) => r.name === n)!);
     expect([newest!.games, older!.games]).toEqual([w, 8]);
     expect(newest!.from).toBeGreaterThan(older!.to);
     expect(newest!.evidence).toBeLessThan(0);
     expect(older!.evidence).toBeGreaterThan(20);
     const cleared = fullFile(games({ duel: [...list(w, (k) => duel(k, 0)), ...old.map((g) => ({ ...g, moves: [], kept: duelKeep(g) }))] }));
-    expect(evidence(cleared, "1 v 1, older games")).toBeCloseTo(older!.evidence, 0);
+    expect(evidence(cleared, "1 v 1, older games")).toBeUndefined();
+    expect(cleared.missing).toContain("8 games of 1 v 1 left out: cleared, so their moves are deleted.");
   });
 
   it("a game past Maia's range is left out and said so: strong is not an engine", () => {
@@ -101,18 +102,24 @@ describe("the full file", () => {
     expect(f.missing.join(" ")).toContain(`6 games of 1 v 1 left out: past ${FAIRPLAY.duel.human.levelMax}`);
   });
 
+  it("a game's first 4 judged moves never count: a person who prepared them reads the same", () => {
+    const own = list(8, (k) => duel(k, 0));
+    const prepared = own.map((g) => ({ ...g, moves: g.moves.map((m, i) => (i < 4 ? move(m.ply, 0, [0.06, 0.24]) : m)) }));
+    expect(fullFile(games({ duel: prepared })).readings).toEqual(fullFile(games({ duel: own })).readings);
+  });
+
   it("games that give no reading are said so: an improver's, not priced yet at the top of their rating", () => {
     const climbing = { level: 1500, top: 1620 };
     const f = fullFile(games({ duel: list(6, (k) => duel(k, 1, climbing)) }));
     expect(f.readings).toEqual([]);
-    expect(f.missing).toContain("6 games of 1 v 1 left out: no counted move, or none priced yet at the level a review reads.");
+    expect(f.missing).toContain("6 games of 1 v 1 left out: no counted move past the first 4, or none priced yet at the level a review reads.");
     const priced = list(6, (k) => duel(k, 1, climbing)).map((g) => ({ ...g, moves: g.moves.map((m) => ({ ...m, humanTop: [0.5, 0.3] as const })) }));
-    expect(evidence(fullFile(games({ duel: priced })), "1 v 1, every move")).toBeLessThan(evidence(fullFile(games({ duel: list(6, (k) => duel(k, 1)) })), "1 v 1, every move")!);
+    expect(evidence(fullFile(games({ duel: priced })), "1 v 1, against their level")).toBeLessThan(evidence(fullFile(games({ duel: list(6, (k) => duel(k, 1)) })), "1 v 1, against their level")!);
   });
 
   it("the deep check's numbers stand where it read a game", () => {
     const f = fullFile(games({ duel: list(6, (k) => duel(k, 1, { deep: duel(k, 0).moves })) }));
-    expect(evidence(f, "1 v 1, every move")).toBeLessThan(0);
+    expect(evidence(f, "1 v 1, against their level")).toBeLessThan(0);
     expect(f.games.deep).toBe(6);
   });
 
@@ -147,7 +154,9 @@ describe("the full file", () => {
     const older = { mode: "1 v 1", part: "older" } as const;
     const all = { mode: "1 v 1" } as const;
     const crowd = { mode: "crowd" } as const;
-    expect(addUp([{ of: newest, evidence: 4 }, { of: newest, evidence: 2 }, { of: older, evidence: 1 }, { of: crowd, evidence: -1 }])).toBe(3);
+    // (An average of how much likelier, 30 to 1 and 2 to 1 being 16 to 1: a weak reading beside a strong one takes at most the log of their number.)
+    expect(addUp([{ of: newest, evidence: Math.log(30) }, { of: newest, evidence: Math.log(2) }, { of: older, evidence: 1 }, { of: crowd, evidence: -1 }])).toBeCloseTo(Math.log(16), 2);
+    expect(addUp([{ of: newest, evidence: 10 }, { of: newest, evidence: -50 }])).toBeCloseTo(10 - Math.log(2), 2);
     expect(addUp([{ of: newest, evidence: 4 }, { of: newest, evidence: 4 }])).toBe(4);
     expect(addUp([{ of: newest, evidence: 4 }, { of: older, evidence: 2 }, { of: all, evidence: 6 }])).toBe(6);
     expect(addUp([{ of: all, evidence: 3 }])).toBe(3);

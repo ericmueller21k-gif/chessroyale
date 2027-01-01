@@ -466,7 +466,7 @@ describe("a flag from the games, for a person", () => {
     }
     await s.play(line(40), T0 + 90 * MIN);
     const [ann, bob] = [(await fileNow(s.sql, s.ann.id, T0 + 100 * MIN))!, (await fileNow(s.sql, s.bob.id, T0 + 100 * MIN))!];
-    const every = (f: typeof ann) => f.readings.find((r) => r.name === "1 v 1, every move")!;
+    const every = (f: typeof ann) => f.readings.find((r) => r.name === "1 v 1, against their level")!;
     expect(every(ann).evidence).toBeGreaterThan(10);
     expect(every(ann).said).toMatch(/^In their newest \d games of 1 v 1, \d+ moves measured against a person at \d+( to \d+)? are more than 1,000 times likelier from an engine user/);
     expect(every(bob).evidence).toBeLessThan(3);
