@@ -11,15 +11,16 @@
  */
 import { STILL_POOLED } from "./fairplay-pool.ts";
 import { ADMIN, ALERTS, CHAT_MOD, FAIRPLAY, RANKED_1V1, controlLabel, duelControl, isTowerItem, towerItem } from "@chessroyale/core";
-import { atBanBar, atReview, averageLine, crowdRate, looksHuman, nearBest, skipReason, duelLevel, playerLevel, reviewAverage, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
+import { ROOM_LINE, atBanBar, atReview, averageLine, crowdRate, looksHuman, nearBest, skipReason, duelLevel, inWords, playerLevel, reviewAverage, type DuelReason, type DuelVerdict, type FairMove, type FairSummary, type ReleaseInput } from "@chessroyale/anticheat";
 import { toSan, type ChatBlock } from "@chessroyale/chess";
 import { DELETED_NAME, d1Sql, ensureSchema, randomToken, sha256, userFromToken, type Sql, type User } from "./accounts.ts";
 import { bossBattles, bossFlagCounts, bossFlagList, bossFlagOf, clearBossFlag, weighPlayer, type BossBattleRow, type BossFlag } from "./fairplay-bosses.ts";
 import { clausHoldOf, holdOf, releaseClausHold, releaseHold, voidClausHold, voidHold, type ClausHold } from "./santa-match.ts";
 import { GOLDEN_PRESENT } from "./snowman-quest.ts";
 import { SESSION_COOKIE, readCookie, type AccountEnv } from "./api.ts";
-import { LINK_LIVE, OLDER_REVIEW, PLACE_LINE, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
+import { ROOM_ONLY, LINK_LIVE, OLDER_REVIEW, PLACE_LINE, caseOf, decide, decideAppeal, purgeEvidence, type Appeal, type Case, type CaseMailer } from "./fairplay.ts";
 import { deepCheckRun, type DeepSearch } from "./fairplay-deep.ts";
+import { fileNow, fileOf, type StoredFile } from "./fairplay-file.ts";
 import { checkDuelGames, duelDigestLine, duelEvidence, duelFlagList, duelRelevel, type DuelEvidence, type DuelRead } from "./fairplay-duel.ts";
 import { chatModDetail, decideChat, type ChatLogRow } from "./chat-mod.ts";
 import { parseHeld, type HeldLine, type Where } from "./chat-report.ts";
@@ -197,7 +198,7 @@ export async function openCases(sql: Sql, now: number, status: (typeof LISTS)[nu
   const long = LONG_POOLED("c", longCutoff(now));
   const where =
     status === "open"
-      ? `(c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open'))${opts.reviewer ? ` AND NOT ${LINK_LIVE("c", now)} AND NOT ${OLDER_REVIEW("c")}` : ""}`
+      ? `(c.status IN ('review', 'watch') OR c.user_id IN (SELECT user_id FROM fairplay_appeals WHERE status = 'open'))${opts.reviewer ? ` AND NOT ${LINK_LIVE("c", now)} AND NOT ${OLDER_REVIEW("c")} AND NOT ${ROOM_ONLY("c", now)}` : ""}`
       : status === "all"
         ? "1 = 1"
         : "c.status = ?";
@@ -838,6 +839,10 @@ export async function handleAdmin(
       // Their 1 v 1 level now (fairplay-duel.ts duelRelevel): from their checked games, acted on as detection would.
       const r = await duelRelevel(sql, m[1]!, now);
       note = !r ? "No 1 v 1 level for this account." : `1 v 1 level: ${r.verdict.level}${r.held ? " (kept while a game's prices are pending)" : ""} (evidence ${r.verdict.score})${r.acted !== "none" ? `; the case raised to ${r.acted}` : ""}.`;
+    } else if (action === "file") {
+      // The full file (fairplay-file.ts): every check on every stored game, built now. It changes nothing else.
+      const f = await fileNow(sql, m[1]!, now);
+      note = f ? `Full file built: ${f.readings.length} ${f.readings.length === 1 ? "reading" : "readings"}.` : "No file: the account is gone, or it's a resident.";
     } else if (action === "deep") {
       // The deep re-check of this player's matches now, whatever the hour (within the day's budget), on the engine server.
       const d = deepSearch ? await deepCheckRun(sql, deepSearch, now, { all: true, userId: m[1]!, mail, perRun: 60 }) : null;
@@ -860,7 +865,7 @@ export async function handleAdmin(
     const d = await caseDetail(sql, cm[1]!, { email: true, lines: true });
     const bosses = d ? { flag: await bossFlagOf(sql, cm[1]!), battles: await bossBattles(sql, cm[1]!, 0, BOSS_PAGE_BATTLES) } : null;
     // (Download and Erase for a closed or banned account, as on the Payments tab: payments-admin.ts dataActions.)
-    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!, await dataActions(sql, cm[1]!, "fairplay"), await clausHoldOf(sql, cm[1]!), await holdOf(GOLDEN_PRESENT, sql, cm[1]!)), "fairplay") : notFound();
+    return d ? adminPage("Fair play", casePage(d, url.searchParams.get("note"), await chatModDetail(sql, cm[1]!, now), bosses!, await dataActions(sql, cm[1]!, "fairplay"), await clausHoldOf(sql, cm[1]!), await holdOf(GOLDEN_PRESENT, sql, cm[1]!), now, await fileOf(sql, cm[1]!)), "fairplay") : notFound();
   }
   // The engine pool's download, a file a page (?after=<userId>): pooled players, the evidence and how they do in the pool (JSON, no emails).
   if (url.pathname === "/admin/fairplay/pool.json") {
@@ -1353,8 +1358,8 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
       atReview(read, lv)
         ? `${averageLine(read, lv)}, ${timesBar(read.avg, lv.reviewAverage, "review")}`
         : one >= lv.watch
-          ? `${recent.length === 1 ? "one match" : `the strongest of ${recent.length}`} scored ${one}, ${timesBar(one, lv.watch, "watch")}`
-          : "";
+          ? `${recent.length === 1 ? "one match" : `the strongest of ${recent.length}`} scored ${one}, ${timesBar(one, lv.watch, "watch")}${verdict.reasons.filter((r) => r.startsWith(ROOM_LINE)).map((r) => `; ${r}`).join("")}`
+          : verdict.reasons.filter((r) => r.startsWith(ROOM_LINE)).join("; ");
     said.push(`Matches: ${line}${verdict.level === "ban" ? `${line ? "; " : ""}past the engine pool's bar (${verdict.reasons.join("; ")})` : ""}.`);
   }
   if (flag?.status === "flagged") said.push(flag.numbers ? `Boss battles: won ${flag.numbers.wins} of ${flag.numbers.battles}, where an honest player their strength expects about ${flag.numbers.expected}.` : "Boss battles: flagged.");
@@ -1369,7 +1374,23 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
   return said.join(" ");
 }
 
-export function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = "", claus: ClausHold | null = null, present: ClausHold | null = null, now = Date.now()): string {
+/** The full file (fairplay-file.ts): what every check says of the games stored, for a person to weigh; nothing acts on it. */
+export function fileCard(s: StoredFile | null): string {
+  const button = `<form class="row" method="post"><button name="action" value="file">${s?.file ? "Build it again now" : "Build the full file now"}</button></form>`;
+  const intro = `<h2>The full file</h2><p class="muted">Every check, read over the newest ${FAIRPLAY.file.games} games of 1 v 1 and the newest ${FAIRPLAY.file.games} crowd matches. It's for you to weigh: nothing acts on it. An honest player who prepares their openings can read high here, and how far the checks overlap isn't measured yet.</p>`;
+  if (!s) return `${intro}<div class="card">No file. One is made when ${FAIRPLAY.file.reporters} different people report a player for cheating, when their case reaches review or the pool, or when their 1 v 1 games reach watch.${button}</div>`;
+  const f = s.file;
+  if (!f) return `${intro}<div class="card">Asked for ${when(s.askedAt)}: ${esc(s.why)}. ${s.triedAt ? "The last try failed." : `It waits its turn: every 15 minutes, up to ${FAIRPLAY.file.perRun} files are built.`}${button}</div>`;
+  const n = (x: number, one: string, many: string) => `${x} ${x === 1 ? one : many}`;
+  const rows = f.readings.map((r) => `<tr><td>${esc(r.name)}</td><td><b>${r.evidence}</b></td><td class="wrap">${esc(r.said)}</td><td>${when(r.from).slice(0, 10)} to ${when(r.to).slice(0, 10)}</td></tr>`).join("");
+  return `${intro}<div class="card"><b>All together: ${f.sum}</b>${f.readings.length ? ` (${esc(inWords(f.sum))})` : ""} · built ${when(s.builtAt)} · ${esc(s.why)}${s.askedAt > (s.builtAt ?? 0) ? " · asked for again since" : ""}${(s.triedAt ?? 0) > (s.builtAt ?? 0) ? ` · a try ${when(s.triedAt)} failed` : ""}
+<br>${n(f.games.duel, "game of 1 v 1", "games of 1 v 1")} and ${n(f.games.crowd, "crowd match", "crowd matches")} in it. Of those whose moves are still kept, the deep check has read ${f.games.deep}.
+${rows ? `<div class="scroll"><table><tr><th>Check</th><th>Evidence</th><th>What it says</th><th>Games from</th></tr>${rows}</table></div>` : ""}
+${f.missing.length ? `<p><b>Missing:</b> ${f.missing.map(esc).join(" ")}</p>` : ""}
+<p class="muted">Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added.</p>${button}</div>`;
+}
+
+export function casePage(d: CaseDetail, note: string | null, chat: { block: ChatBlock | null; nameHeld: number | null; log: ChatLogRow[] }, bosses: { flag: BossFlag | null; battles: BossBattleRow[] } = { flag: null, battles: [] }, data = "", claus: ClausHold | null = null, present: ClausHold | null = null, now = Date.now(), file: StoredFile | null = null): string {
   const c = d.case;
   const openAppeal = d.appeals.find((a) => a.status === "open");
   // (Each question says what the button does to this player as their case stands.)
@@ -1417,6 +1438,7 @@ ${note ? `<div class="card">${esc(note)}</div>` : ""}
 <div class="card sum">${esc(caseLine(d, bosses.flag, [claus, present].some((h) => h?.status === "held"), now))} <a href="#decide">Decide</a></div>
 <div class="card">Status: <b class="${esc(c?.status ?? "")}">${esc(c?.status ?? "no case")}</b> ${c ? `· updated ${when(c.updated_at)}${c.decided_by ? ` · last decided by ${esc(c.decided_by)}` : ""}${(c.reason ?? "").length > LONG_REASON ? `<details><summary>The full reason</summary>${esc(c.reason)}</details>` : `<br>${esc(c.reason)}`}` : ""}</div>
 ${pointsBackCard(d.pointsBack)}
+${d.player.joinedAt === null ? "" : fileCard(file)}
 ${d.matches.length ? matches + duels : duels + matches}
 ${bossCard(d.player.id, name, bosses)}
 <h2>Reports (${d.reports.length})</h2>${d.reports.length ? `<p class="muted">A cheating report opens nothing by itself: it asks for the deep check, and only the games decide.</p><div class="card scroll"><table><tr><th>When</th><th>Reason</th><th>Match</th><th>By</th></tr>${d.reports

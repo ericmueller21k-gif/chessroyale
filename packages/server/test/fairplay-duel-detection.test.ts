@@ -5,8 +5,9 @@ import { START_FEN, applyMove, legalMoves, type JudgeReport } from "@chessroyale
 import { duelJudgePlies, duelJudgeVersion, duelPositions } from "@chessroyale/chess/duel";
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { caseDetail, caseLine, casePage, fairPlayDigest, handleAdmin, longPooled, poolPlayers } from "../src/admin.ts";
-import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, reportPlayer, setCase } from "../src/fairplay.ts";
+import { LINKED, RELEASE_WATCH, caseOf, decide, eligibleForRanked, raiseCase, reportPlayer, roomOnly, setCase } from "../src/fairplay.ts";
 import { DEEP_SCAN, acceptJudging, checkDuelGames, duelDigestLine, duelEvidence, eventDeepCheck, duelFlagList, duelRelevel, duelRun, duelVerdict, endStaleWaits, judgeAsks, judgeRequest, residentDeep, residentHuman, residentJudging, residentsDeepList, residentsHumanList, residentsJudgeList } from "../src/fairplay-duel.ts";
+import { fileNow } from "../src/fairplay-file.ts";
 import { retireResidents } from "../src/residents.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -453,6 +454,23 @@ describe("a flag from the games, for a person", () => {
     expect(page.duel).toMatchObject({ level: "review" });
     // The case page's first line, in plain words (Dec 23).
     expect(caseLine(page, null, false, T0 + 90 * MIN)).toMatch(/^1 v 1: moves an engine plays and people rarely do, (in one of|over) \d+ games, [\d.]+ times the review bar of \d+\.$/);
+  });
+
+  it("the full file reads the same checked games (Jan 1): the engine user's far above 0, their opponent's not; one not checked yet is missing", async () => {
+    // (Reviewed, not pooled: a locked player's games aren't scored.)
+    using _ = enforcement("review");
+    const s = await setup();
+    for (let k = 0; k < 5; k++) {
+      await agreed(s, line(10 + k), T0 + k * 10 * MIN);
+      await price(s.sql, { w: RARE, b: PLAIN }, T0 + k * 10 * MIN + 2 * MIN);
+    }
+    await s.play(line(40), T0 + 90 * MIN);
+    const [ann, bob] = [(await fileNow(s.sql, s.ann.id, T0 + 100 * MIN))!, (await fileNow(s.sql, s.bob.id, T0 + 100 * MIN))!];
+    const every = (f: typeof ann) => f.readings.find((r) => r.name === "1 v 1, every move")!;
+    expect(every(ann).evidence).toBeGreaterThan(10);
+    expect(every(ann).said).toMatch(/^In their newest \d games of 1 v 1, \d+ moves measured against a person at \d+( to \d+)? are more than 1,000 times likelier from an engine user/);
+    expect(every(bob).evidence).toBeLessThan(3);
+    expect(ann.missing).toContain("1 game of 1 v 1 still waiting for some of its numbers.");
   });
 
   it("the case page's 1 v 1 level: one line open, the numbers folded without the case's reason again, and the games that were read before the ones that weren't", async () => {
@@ -907,6 +925,32 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
     expect((await row(s.sql, id))!.server_wait).toBe(1);
   });
 
+  it("a watch by the room record alone asks for no deep check in 1 v 1; one by anything else does", async () => {
+    const s = await setup();
+    await s.sql.run("UPDATE ranked_1v1 SET games = 200");
+    await setCase(s.sql, s.ann.id, "watch", "detection", "the room record: 108 moves of 12 matches read 9 on an engine's best move, 9 with its 2nd and 3rd", T0);
+    const quiet = await agreed(s, line(103), T0 + MIN, { w: human, b: human });
+    expect((await side(s.sql, quiet, "w")).want).not.toBe("the player is at watch");
+    await raiseCase(s.sql, s.ann.id, "watch", "judges", "judge strikes in match X:1: a failed audit", T0 + 2 * MIN);
+    const asked = await agreed(s, line(104), T0 + 10 * MIN, { w: human, b: human });
+    expect((await side(s.sql, asked, "w")).want).toBe("the player is at watch");
+  });
+
+  for (const before of [false, true])
+    it(`1 v 1 reaching watch is written on the case ${before ? "already at watch by the room record alone" : "with none open"}`, async () => {
+      const s = await setup();
+      await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, last_at) VALUES (?, 2450, 60, 40, 20, 20, 0, ?)", s.ann.id, T0 - MIN);
+      if (before) await setCase(s.sql, s.ann.id, "watch", "detection", "the room record: 108 moves of 12 matches read 9 on an engine's best move, 9 with its 2nd and 3rd", T0 - MIN);
+      await agreed(s, line(140), T0);
+      await price(s.sql, { w: [0.4, 0.3], b: PLAIN }, T0 + 2 * MIN);
+      const r = (await duelRelevel(s.sql, s.ann.id, T0 + 3 * MIN))!;
+      await duelRelevel(s.sql, s.ann.id, T0 + 4 * MIN);
+      const log = await s.sql.all<{ action: string; reason: string }>("SELECT action, reason FROM fairplay_log WHERE user_id = ? ORDER BY id", s.ann.id);
+      expect(r.verdict.level).toBe("watch");
+      expect(await roomOnly(s.sql, s.ann.id, T0 + 5 * MIN)).toBe(false);
+      expect(log.filter((l) => !l.reason.startsWith("the room record")).length).toBe(1);
+    });
+
   it("a side it can't read is marked and waits behind its tier; after failTries it stops waiting", async () => {
     const s = await setup();
     const id = await agreed(s, line(120), T0);
@@ -1035,6 +1079,23 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
       expect([(await side(s.sql, s.a, "w")).t, (await side(s.sql, s.a, "b")).want]).toEqual([1, undefined]);
       expect(await listed(s.sql, later)).toEqual([`${s.a}:w`]);
     }, 60_000);
+
+    it("a watch by the room record alone moves no waiting game up and keeps none waiting; a watch by anything else on that case does both", async () => {
+      const room = "the room record: 108 moves of 12 matches read 9 on an engine's best move, 9 with its 2nd and 3rd";
+      const s = await world();
+      await setCase(s.sql, s.ann.id, "watch", "detection", room, T0);
+      expect((await side(s.sql, s.a, "w")).t).toBe(2);
+      expect(await listed(s.sql, T0 + 200 * MIN)).not.toContain(`${s.a}:w`);
+      const later = T0 + FAIRPLAY.duel.deep.waitDays * 1440 * MIN + 200 * MIN;
+      await endStaleWaits(s.sql, later);
+      expect((await side(s.sql, s.a, "w")).want).toBeUndefined();
+      const t = await world();
+      await setCase(t.sql, t.ann.id, "watch", "detection", room, T0);
+      await raiseCase(t.sql, t.ann.id, "watch", "judges", "judge strikes in match X:1: a failed audit", T0 + MIN);
+      expect((await side(t.sql, t.a, "w")).t).toBe(1);
+      await endStaleWaits(t.sql, later);
+      expect(await listed(t.sql, later)).toEqual([`${t.a}:w`]);
+    }, 60_000);
   });
 
   it("N2 (the #1127 review): the case page's press sends 1 v 1 games to the deep check with no engine server configured", async () => {
@@ -1131,6 +1192,80 @@ describe("the human-move check (v2): the level and our program's prices", () => 
     expect(await residentHuman(s.sql, { game: id, side: "b", level: bs.level, prices: Object.fromEntries(bs.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]])) }, T0 + 2 * MIN)).toEqual({ ok: true, done: true });
     expect((await residentsHumanList(s.sql, 20)).sides).toEqual([]);
     expect(await wait(s.sql, id)).toBe(0);
+  });
+
+  /** Both players settled at a rating before they play. */
+  const settledAt = async (s: Awaited<ReturnType<typeof setup>>, rating: number) => {
+    for (const u of [s.ann, s.bob]) await s.sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder) VALUES (?, ?, 60, 12, 0, 0, 0, 500)", u.id, rating);
+  };
+
+  it("logged only (Jan 1): quick moves are marked with the lower level, their chances there are kept beside the prices, and nothing waits for them or changes with them", async () => {
+    const s = await setup();
+    await settledAt(s, 2200);
+    const moves = line(710);
+    const id = await agreed(s, moves, T0);
+    const { sides } = await residentsHumanList(s.sql, 20);
+    const ws = sides.find((x) => x.side === "w")!;
+    // (Every move of these games took 3 s.)
+    expect(ws.low).toBe(ws.level - FAIRPLAY.duel.quick.below);
+    const clocks = duelClocks(300_000, 0, moves.map(() => 3000));
+    expect(ws.plies.some((p) => p.quick)).toBe(true);
+    for (const p of ws.plies) expect(!!p.quick, `ply ${p.ply}`).toBe(clocks[p.ply]! > FAIRPLAY.duel.quick.leftMs);
+    const prices = Object.fromEntries(ws.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]]));
+    const [a, b2, c] = ws.plies.map((p) => String(p.ply)) as [string, string, string];
+    const quick = { [a]: 0.61237, [b2]: 0, [c]: 1.5, "999": 0.2 };
+    expect(await residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices, quick, low: ws.low }, T0 + 2 * MIN)).toEqual({ ok: true, done: false });
+    const w = await side(s.sql, id, "w");
+    // (No probability, and a ply that isn't theirs: left out.)
+    expect(w.q).toEqual({ L: ws.level, low: ws.low, v: { [a]: 0.6124, [b2]: 0 } });
+    expect(Object.keys(w.h.v)).toHaveLength(ws.plies.length);
+    const bs = sides.find((x) => x.side === "b")!;
+    const posted = (x: unknown) => residentHuman(s.sql, { game: id, side: "b", level: bs.level, prices: Object.fromEntries(bs.plies.map((p) => [p.ply, [0.5, 0.3, 0.5]])), quick: x, low: bs.low }, T0 + 2 * MIN);
+    expect(await posted("nonsense")).toEqual({ ok: true, done: true });
+    expect(await side(s.sql, id, "b")).not.toHaveProperty("q");
+    expect(await wait(s.sql, id)).toBe(0);
+  });
+
+  it("chances asked at another lower level (the setting changed between) are never kept under the new one", async () => {
+    const s = await setup();
+    await settledAt(s, 2200);
+    const id = await agreed(s, line(710), T0);
+    const ws = (await residentsHumanList(s.sql, 20)).sides.find((x) => x.side === "w")!;
+    const [a, b2, c] = ws.plies.map((p) => String(p.ply)) as [string, string, string];
+    const posted = (ply: string, p: number, low: number | undefined, at: number) => residentHuman(s.sql, { game: id, side: "w", level: ws.level, prices: { [ply]: [0.5, 0.3, 0.5] }, quick: { [ply]: p }, low }, T0 + at * MIN);
+    await posted(a, 0.6, ws.low, 2);
+    const quick = FAIRPLAY.duel.quick as { below: number };
+    const was = quick.below;
+    try {
+      quick.below = was - 200;
+      // (Asked before the change, posted after it: left out, its price kept.)
+      await posted(b2, 0.3, ws.low, 3);
+      expect((await side(s.sql, id, "w")).q).toEqual({ L: ws.level, low: ws.low, v: { [a]: 0.6 } });
+      await posted(c, 0.2, ws.level - quick.below, 4);
+      const w = await side(s.sql, id, "w");
+      expect(w.q).toEqual({ L: ws.level, low: ws.level - quick.below, v: { [c]: 0.2 } });
+      expect(Object.keys(w.h.v)).toEqual([a, b2, c]);
+    } finally {
+      quick.below = was;
+    }
+  });
+
+  it("a side whose lower level is past Maia's range, or a new account's, is listed as before", async () => {
+    const fresh = await setup();
+    await agreed(fresh, line(710), T0);
+    const news = (await residentsHumanList(fresh.sql, 20)).sides;
+    expect(news.map((x) => x.level)).toEqual([2200, 2200]);
+    for (const x of news) expect(x.low === undefined && !x.plies.some((p) => p.quick)).toBe(true);
+    const s = await setup();
+    await settledAt(s, 1300);
+    await agreed(s, line(710), T0);
+    const { sides } = await residentsHumanList(s.sql, 20);
+    expect(sides.length).toBe(2);
+    for (const x of sides) {
+      expect(x.level).toBeLessThan(FAIRPLAY.duel.human.levelMin + FAIRPLAY.duel.quick.below);
+      expect(x).not.toHaveProperty("low");
+      expect(x.plies.some((p) => p.quick)).toBe(false);
+    }
   });
 
   it("S1, N3: a game waiting for its prices holds the level; a side the program fails to price lets go of it at once, with a note for a person", async () => {

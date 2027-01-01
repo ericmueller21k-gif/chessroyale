@@ -60,10 +60,11 @@ const STEPS: readonly DuelStep[] = [
   { id: "taken", say: say("taken"), light: "duel-your-taken", before: at("bxd5") },
   { id: "decline", say: say("offer", "decline"), only: "duel-decline", before: at("bc5"), after: at("declined") },
   ...yourMove("mate", "mate", "f3f7", "declined", async (d) => (d.show("mate"), d.pause(300))),
-  { id: "won", say: say("won"), light: "end-head", before: at("mate") },
-  { id: "points", say: say("points", "stronger"), light: ["end-earned", "end-plate"], before: at("mate") },
-  { id: "placements", say: say("placements", "practice"), light: "end-plate", before: at("mate") },
-  { id: "leave", say: say("leave", "done"), before: at("mate") },
+  // (The points count and the bar fills as he talks about them, in the light: Eric, Jan 1.)
+  { id: "won", say: say("won"), light: "end-head", before: (d) => d.ended("wait") },
+  { id: "points", say: say("points", "stronger"), light: ["end-earned", "end-plate"], before: (d) => d.ended("play") },
+  { id: "placements", say: say("placements", "practice"), light: "end-plate", before: (d) => d.ended("end") },
+  { id: "leave", say: say("leave", "done"), before: (d) => d.ended("end") },
 ];
 
 export const DUEL_STEPS: readonly DuelStep[] = STEPS.map((s) => ({ ...s, vars: (d) => d.vars }));

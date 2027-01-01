@@ -51,6 +51,7 @@ import { residentsHostTick, type ResidentsHostEnv } from "./residents-host.ts";
 import { handleFriendBots } from "./friend-bots.ts";
 import { asksTestSwitches, lobbyOptions } from "./lobby-options.ts";
 import { deepCheckRun } from "./fairplay-deep.ts";
+import { filesRun } from "./fairplay-file.ts";
 import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
 import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
@@ -295,6 +296,12 @@ export default {
       // that ended on Dec 31 are read again (fairplay.ts).
       await step("fairplay-reports", (sql) => placeWaiting(sql, Date.now()));
       await step("fairplay-old-cases", (sql) => letGoOld(sql, Date.now()));
+      // Fair play's full files (fairplay-file.ts): every check on the stored games of a player two people reported, sent to review or the pool, or
+      // at 1 v 1's watch, for a person to look at. Bounded by its own limits; nothing acts on them.
+      await step("fairplay-files", async (sql) => {
+        const r = await filesRun(sql, Date.now(), failed("fairplay-files"));
+        if (r.built) console.log(`fair play full files: ${r.built} built`);
+      });
       // Fair play's deep re-check of flagged players' moves on the engine server (cases in review at once, the rest off-peak).
       const mail = secrets && caseMailer(secrets);
       await step("fairplay-deep", async (sql) => {
