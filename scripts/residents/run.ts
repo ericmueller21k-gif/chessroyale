@@ -262,7 +262,7 @@ async function beat(last = false): Promise<void> {
     // (Fair play's 1 v 1 check of games against people: judge.ts.)
     judged: { games: judgeStats.games, plies: judgeStats.plies, msPerPly: judgeStats.plies ? Math.round(judgeStats.ms / judgeStats.plies) : null },
     // (The human-move check's pricing: human.ts.)
-    priced: { sides: humanStats.sides, plies: humanStats.plies, msPerPly: humanStats.plies ? Math.round(humanStats.ms / humanStats.plies) : null },
+    priced: { sides: humanStats.sides, plies: humanStats.plies, msPerPly: humanStats.plies ? Math.round(humanStats.ms / humanStats.plies) : null, quickLost: humanStats.quickLost },
     // (The deep check: deep-check.ts.)
     deepRead: { sides: deepStats.sides, plies: deepStats.plies, msPerPly: deepStats.plies ? Math.round(deepStats.ms / deepStats.plies) : null },
     // (The judges' checks replayed after the day's were spent: replay.ts.)

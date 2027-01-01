@@ -21,7 +21,7 @@
  * FAIRPLAY.enforcement lets detection: a watch, or a review.
  */
 import { FAIRPLAY, RANKED_1V1, duelControl, ratingForLoss } from "@chessroyale/core";
-import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelKeep, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, poolRead, type DuelGameInput, type DuelKept, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
+import { duelAnchor, duelClocks, duelDeepOrder, duelDeepTier, duelFullTop, duelGameLevel, duelGameSignals, duelKeep, duelLevel, duelMixture, duelMoveRatio, duelReviewRatios, duelReviewTop, duelSkip, duelSpeedOf, isQuick, poolRead, quickKnown, quickLow, type DuelGameInput, type DuelKept, type DuelLevel, type DuelMove, type DuelSource, type DuelVerdict } from "@chessroyale/anticheat";
 import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
@@ -83,6 +83,11 @@ interface Stored {
   /** Maia's chances for the side's moves at `L` (our residents' program's), and when it last failed to price them (`hf`: listed last). */
   h?: Prices;
   hf?: number;
+  /**
+   * Logged beside `h`, read by no live check (Jan 1, 2027): by ply, Maia's chance of each quick move at the lower level `low`, for a side
+   * read at `L` (DuelMove's `humanLow`). Nothing waits for it: a side without it is priced.
+   */
+  q?: { L: number; low: number; v: Record<string, number> };
   /**
    * A game anchored below the top of their rating (core duelGameAnchored, set as it settles): the level a review reads it at (core
    * duelReviewTop: the top of their rating), `Thi` when that's past Maia's range, and Maia's chances there for the devices' moves (`ht`)
@@ -160,6 +165,12 @@ function priced(m: DuelMove, prices: Prices | undefined, level: number | undefin
   return { ...m, ...(v ? { human: [v[0], v[1]] as const, humanPlayed: v[2] } : {}), ...(t ? { humanTop: [t[0], t[1]] as const } : {}) };
 }
 
+/** A quick move with its logged chance at the lower level (when the side was read at `level`). */
+function withLow(m: DuelMove, q: Stored["q"], level: number | undefined): DuelMove {
+  const v = q && q.L === level ? q.v[String(m.ply)] : undefined;
+  return v === undefined ? m : { ...m, humanLow: v };
+}
+
 /**
  * A side's stored moves read back: none before `from`, the first ply that can count (duelCountFrom: a side stored before theory was left
  * out keeps no theory move).
@@ -177,7 +188,7 @@ function readCheck(s: Stored | undefined, moves: readonly string[], times: reado
   const list = s.m
     ? unpackAll(s.m, moves, times, away, from)
         .filter((m) => !alone.has(m.ply))
-        .map((m) => priced(m, s.h, s.L, s.ht, s.T))
+        .map((m) => withLow(priced(m, s.h, s.L, s.ht, s.T), s.q, s.L))
     : (s.moves ?? []).filter((m) => m.ply >= from).map((m) => ({ ply: m.ply, move: m.move, best: m.best, loss: m.loss, rank: m.rank, bestExp: 0.5, gap: null, near: 1, legal: 2, thinkMs: m.thinkMs }));
   const deep = s.dm ? unpackAll(s.dm, moves, times, away, from).map((m) => priced(m, s.dh, s.L, s.dht, s.T)) : undefined;
   return {
@@ -224,6 +235,7 @@ function inputOf(row: Pick<GameRow, "id" | "white_id" | "black_id" | "result" | 
     ...(mine?.L !== undefined ? { above: mine.hi === 1 } : {}),
     // (An anchored game's review level, where its `humanTop` were priced: Fable's point 5.)
     ...(mine?.T !== undefined ? { top: mine.T, topAbove: mine.Thi === 1 } : {}),
+    ...(mine?.q && mine.q.L === mine.L ? { low: mine.q.low } : {}),
     // (A pool game: read from their record when pooled, the #1157 review's S2.)
     ...(mine?.R ? { record: { r: mine.R[0], rd: mine.R[1] } } : {}),
   };
@@ -570,14 +582,16 @@ export async function residentJudging(sql: Sql, body: unknown, now: number): Pro
 /**
  * One side's moves for our residents' program to price: Maia's chances at `level` (its opponent read at the same level) for each ply's
  * scored moves. `best`: in a ply whose judge's top moves are all sound (core duelFullTop), the judge's best move's expected score, so the
- * program can score Maia's likely moves the judge didn't against it (`human.scoreChance`; Fable's point 7).
+ * program can score Maia's likely moves the judge didn't against it (`human.scoreChance`; Fable's point 7). `quick`: a quick move, whose
+ * chance the program asks at `low` too (logged only: FAIRPLAY.duel.quick; never at a review level).
  */
 export interface HumanAsk {
   game: string;
   side: Color;
   moves: string[];
   level: number;
-  plies: { ply: number; near: string[]; good: string[]; best?: number }[];
+  plies: { ply: number; near: string[]; good: string[]; best?: number; quick?: 1 }[];
+  low?: number;
 }
 
 /**
@@ -628,11 +642,31 @@ export async function residentsHumanList(sql: Sql, limit = 3, slot: { k: number;
       // (Its level's prices, then an anchored side's at its review level: Fable's point 5.)
       for (const top of [false, true]) {
         const plies = unpriced(checks[c], top);
-        if (plies.length) sides.push({ game: r.id, side: c, moves: splitMoves(r), level: top ? checks[c]!.T! : checks[c]!.L!, plies, order: checks[c]!.hf !== undefined ? 3 : 1, at: r.ended_at });
+        if (plies.length) sides.push({ game: r.id, side: c, moves: splitMoves(r), level: top ? checks[c]!.T! : checks[c]!.L!, ...(top ? { plies } : withQuick(r, c, checks[c]!, plies)), order: checks[c]!.hf !== undefined ? 3 : 1, at: r.ended_at });
       }
     }
   }
   return { sides: sides.sort((a, b) => a.order - b.order || a.at - b.at).slice(0, want).map(({ order: _o, at: _a, ...x }) => x) };
+}
+
+/** A side's list with its quick moves marked and the level to ask them at (none: the lower level is past Maia's range, or theirs isn't known yet). */
+function withQuick(r: GameRow, c: Color, s: Stored, plies: HumanAsk["plies"]): Pick<HumanAsk, "plies" | "low"> {
+  const low = quickLow(s.L!);
+  if (low === null || !quickKnown(s.L, parseJson<Pre>(r.pre)?.[c]?.r)) return { plies };
+  const ctl = duelControl(r.control);
+  const times = splitTimes(r);
+  const clocks = duelClocks(ctl.baseSeconds * 1000, ctl.incrementSeconds * 1000, times);
+  const legal = new Map(s.m!.map((p) => [p[0], p[7]]));
+  const marked = plies.map((p) => (isQuick({ thinkMs: times[p.ply] ?? 0, clockMs: clocks[p.ply], legal: legal.get(p.ply) ?? 0 }) ? { ...p, quick: 1 as const } : p));
+  return marked.some((p) => p.quick) ? { plies: marked, low } : { plies };
+}
+
+/** The quick moves' chances at the lower level as posted, for the plies `want`ed; anything but a probability is left out. */
+function quickOf(raw: unknown, want: ReadonlySet<number>, was: Record<string, number>): Record<string, number> {
+  const v = { ...was };
+  if (!raw || typeof raw !== "object") return v;
+  for (const [key, x] of Object.entries(raw)) if (want.has(Number(key)) && typeof x === "number" && x >= 0 && x <= 1) v[key] = Math.round(x * 10_000) / 10_000;
+  return v;
 }
 
 /** Maia's chances as posted, each a probability and near + good at most 1, for the plies `want`ed. */
@@ -653,10 +687,11 @@ function pricesOf(raw: unknown, want: ReadonlySet<number>, was: Prices["v"] = {}
  * played] } }`): Maia's chances at the side's level, kept on the side (`h`), or at an anchored side's review level (`T`, kept as `ht`:
  * Fable's point 5); any other is refused (the side's level moved on). With nothing
  * left to price the game leaves the list; the player's level is worked out again (one game can be enough: the fast path). `failed: true`:
- * the program couldn't price it (marked, and listed after everything else until it can: the v2 review's S4).
+ * the program couldn't price it (marked, and listed after everything else until it can: the v2 review's S4). `quick` beside the prices:
+ * the quick moves' chances at the lower level `low`, kept for later reading (`q`); their absence or faults change nothing else.
  */
 export async function residentHuman(sql: Sql, body: unknown, now: number): Promise<{ ok: true; done: boolean } | { ok: false; status: number; message: string }> {
-  const b = body as { game?: unknown; side?: unknown; level?: unknown; prices?: unknown; failed?: unknown } | null;
+  const b = body as { game?: unknown; side?: unknown; level?: unknown; prices?: unknown; quick?: unknown; low?: unknown; failed?: unknown } | null;
   const failed = b?.failed === true;
   if (!b || typeof b.game !== "string" || (b.side !== "w" && b.side !== "b") || typeof b.level !== "number" || (!failed && (!b.prices || typeof b.prices !== "object"))) return { ok: false, status: 400, message: "Bad request" };
   const c = b.side as Color;
@@ -676,8 +711,14 @@ export async function residentHuman(sql: Sql, body: unknown, now: number): Promi
     return { ok: true, done: false };
   }
   const was = top ? s.ht : s.h;
-  const v = pricesOf(b.prices, new Set(unpriced(s, top).map((p) => p.ply)), was?.L === b.level ? was.v : {});
-  await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(json_set(checked, '$.${c}.${top ? "ht" : "h"}', json(?)), '$.${c}.hf') WHERE id = ?`, JSON.stringify({ L: b.level, v }), row.id);
+  const want = new Set(unpriced(s, top).map((p) => p.ply));
+  const v = pricesOf(b.prices, want, was?.L === b.level ? was.v : {});
+  // (In the same write, so the two can't part; none, no key.)
+  const low = top ? null : quickLow(b.level);
+  // (Only chances asked at the level they're kept under: the setting may have changed since they were asked, or since the last post.)
+  const lows = low === null || b.low !== low ? {} : quickOf(b.quick, want, s.q?.L === b.level && s.q.low === low ? s.q.v : {});
+  const q = Object.keys(lows).length ? { L: b.level, low, v: lows } : null;
+  await sql.run(`UPDATE ranked_1v1_games SET checked = json_remove(json_set(checked, '$.${c}.${top ? "ht" : "h"}', json(?)${q ? `, '$.${c}.q', json(?)` : ""}), '$.${c}.hf') WHERE id = ?`, JSON.stringify({ L: b.level, v }), ...(q ? [JSON.stringify(q)] : []), row.id);
   const fresh = await sql.first<{ checked: string | null }>("SELECT checked FROM ranked_1v1_games WHERE id = ?", row.id);
   const wait = humanWaitOf(parseJson<Checks>(fresh?.checked ?? null) ?? {});
   await sql.run("UPDATE ranked_1v1_games SET human_wait = ? WHERE id = ?", wait, row.id);

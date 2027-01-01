@@ -20,7 +20,8 @@
  *   GET  /api/admin/residents/human?limit=N[&slot=K&slots=N] → fair play's 1 v 1 human-move check: ranked games' sides whose moves the
  *                                               program hasn't priced with Maia yet (residentsHumanList)
  *   POST /api/admin/residents/human {game, side, level, prices} → Maia's chances for those moves (residentHuman); `failed: true`
- *                                               in place of the prices when it couldn't price them (the side is listed last)
+ *                                               in place of the prices when it couldn't price them (the side is listed last); `quick`
+ *                                               and `low` beside them: her chances of the quick moves at the lower level (logged only)
  *   GET  /api/admin/residents/deep?limit=N[&slot=K&slots=N] → fair play's 1 v 1 deep check: the sides waiting, in its order
  *                                               (residentsDeepList)
  *   POST /api/admin/residents/deep {game, side, level, scores, prices} → the full network's scores of each ply's group and Maia's chances

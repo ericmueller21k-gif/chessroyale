@@ -15,8 +15,16 @@ export interface HumanAsk {
   side: "w" | "b";
   moves: string[];
   level: number;
-  plies: { ply: number; near: string[]; good: string[]; best?: number }[];
+  /** (`quick`: the move was made fast, so Maia's chance of it is asked at the lower level `low` too: human.ts quickSide. Logged only.) */
+  plies: { ply: number; near: string[]; good: string[]; best?: number; quick?: 1 }[];
+  low?: number;
 }
+
+/**
+ * Logged only (no live check reads it; docs/decisions/2027-01-01-quick-move-prices.md): Maia's chance of each quick move at the ask's lower
+ * level, by ply.
+ */
+export type QuickPrices = Record<string, number>;
 
 /** The judge's engine (the build the devices run, at the game's budget): it scores the moves Maia would play that the judge didn't. */
 export type JudgeScorer = { scoreMoves(fen: string, moves: readonly string[]): Promise<MoveScore[]> };

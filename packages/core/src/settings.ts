@@ -8425,6 +8425,14 @@ export const FAIRPLAY = {
      */
     deep: { group: 8, realChance: 0.05, candidates: 25, upsetGap: 300, newGames: 10, riseGames: 10, riseGap: 300, failTries: 3, waitDays: 3, priceEvery: 10, inRange: "replace" as "replace" | "higher" },
     /**
+     * The quick moves (Jan 1, 2027, logged only: nothing live reads them; docs/decisions/2027-01-01-quick-move-prices.md): a move made
+     * within `maxMs` with more than `leftMs` on the clock is taken as the player's own, and Maia's chance of it is asked at `below` under
+     * the side's level too, where that's still within her range (`human.levelMin`) and the level is at most `over` above their rating (a new
+     * account is read at the top of a wide range, far above an honest beginner: nothing to compare with). The reading (anticheat duelQuick) needs `least` of them
+     * in `games` games; the program gives a side's questions `limitMs` in all, then posts its prices with those answered; `people`: how much honest people of one level differ in it beyond luck, `move`: how much one move varies.
+     */
+    quick: { maxMs: 3000, leftMs: 60_000, below: 800, over: 200, limitMs: 5000, least: 12, games: 2, people: 0.062, move: 0.52 },
+    /**
      * An engine's 2nd or 3rd choice (Dec 2, real games; anticheat duelSecondChances): the judge's 2nd and 3rd best moves' outcomes, half each,
      * `mix` of the chances (the rest the person's); a watch from `watch` evidence over the window, a review from `review` over its games
      * not anchored (with `minGames` solid games of them; an anchored game counts toward the watch only, as the main check's: the #1155
