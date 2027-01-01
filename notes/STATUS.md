@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 10:12Z. J7's Squads is finished** (claude/anticheat-squads 08f08c643, main a71dc203c in it): `levels.squadsHold` false, logged only (reviews on 20% engine users would go 13 to 9 of 92; honest 9 to 5). Body notes/pr-body-anticheat-squads.md, reviewer's data notes/patches/squads-review/. After the stamp: merge main, fresh reviewer, PR full-e2e.
+
 - **Jan 1, 10:08Z. A second reading for cheaters who mix looks strong** (1 v 1 helper; before the joint honest limit, half the 114 people unseen by the fit), with it, game 2/4/6, Stockfish 19: any of the top 3 44/75/93; best half 50/79/94; only 2nd or 3rd 36/68/88; always best 69/90/97. Both together up to about 6 per 1,000 honest over 100 games, so the bars go up to 3 to 4. Then frozen, priced, read once on 300 of People's 546.
   - Reader A stopped until after the stamp: claude/case-reader 8f5355690, "tight" kept (1 of 30 tagged players over in both versions). Known limit for its page: honest players who follow prepared lines on 60% / 40% of moves to move 20 in every game read as engine users 52 / 88 of 100 times; nothing may move or lock a player on that reader alone. Exam helper: "a real 2200's loss" counts; stops after its note and body.
 
