@@ -3,7 +3,7 @@ Fair play: the join review's three findings, and three more checks on trial in t
 Follows #2015.
 
 **Live rules (the review's findings, all older than #2015)**
-- **Pool matches nobody had read.** When 1 v 1 releases a player from the pool, their crowd matches from the pool that still wait for the deep check now count once they're read. Before, they never did. Matches already read don't count a second time. The ids are kept in `anticheat_events`, in the same kind of line the crowd's look writes. No new table or column.
+- **Pool matches nobody had read.** When 1 v 1 releases a player from the pool, their crowd matches from the pool that still wait for the deep check now count once they're read. Before, they never did. Matches already read don't count a second time. The ids are kept in `anticheat_events`, in the same kind of line the crowd's look writes. No new table or column. If this deploy is undone, the older code counts already read pool matches again for players released in between (from reading the code, not run).
 - **1 v 1's "back to none" line is no evidence.** It kept a room-only watch from being one for up to 30 days longer, so that watch could hold a prize.
 - **The pool's look** no longer works out the room record it never used (100 to 260 ms a player, by the review's measure).
 
@@ -27,7 +27,7 @@ New: `fitted-readers.test.ts`; the pool match read after the release, and the on
 
 **Tests:** typecheck and every unit test of `packages/server` (4,252), `packages/app` (5,704, 4 skipped), `packages/core` and `packages/anticheat` (924 together) and `packages/sim` (23) pass on tree 77819d303. Each new check of the live rules fails without its fix. `packages/chess`'s own tests and the e2e suite haven't run on it: the PR runs both.
 
-**Lane:** full (`full-e2e`): fair play, live rules. Needs its own review. Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`.
+**Lane:** full (`full-e2e`): fair play, live rules. Independent review: ship, nothing to fix first (`reports/review-full-file-follow-up.md` on `review/anticheat-join`). Docs: `docs/areas/fairplay.md`, `docs/decisions/2027-01-01-full-file.md`.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 

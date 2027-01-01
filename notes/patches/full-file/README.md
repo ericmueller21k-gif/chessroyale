@@ -4,7 +4,7 @@ Saved Jan 1, 2027, 04:35Z. Nothing here is for merging. How the work stands: `no
 
 **The join** (#2015): `JOIN.md`.
 
-**The follow-up** is `follow-up/`, five commits on `7d6b959e0` (#2015's head): `git am notes/patches/full-file/follow-up/*.patch` gives the tree `77819d3035e720464aa119a868af4f79cf4d012e`. PR body: `notes/pr-body-full-file-readers.md`. The fifth changes live rules; the other four only what the file logs. It needs its own review. It goes on `claude/anticheat-full-file` once #2015 has merged. The three patches one folder up are an older copy of the first three, on `f181a54d0`.
+**The follow-up** is `follow-up/`, five commits on `7d6b959e0` (#2015's head): `git am notes/patches/full-file/follow-up/*.patch` gives the tree `77819d3035e720464aa119a868af4f79cf4d012e`. PR body: `notes/pr-body-full-file-readers.md`. The fifth changes live rules; the other four only what the file logs. Reviewed: ship. It goes on `claude/anticheat-full-file` once #2015 has merged. The three patches one folder up are an older copy of the first three, on `f181a54d0`.
 
 **Files here**
 | File | What it does |
