@@ -22,6 +22,7 @@
  *
  *   ANTICHEAT_MONTH=2026-08 [FRESH=1] [CHECKS=1] npx tsx packages/sim/scripts/anticheat-ideas/read.ts [maxGames=24]
  */
+import { gameRatios, whichMove } from "./reading.ts";
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
 import { duelHumanClasses, duelLevel, duelMoveRatio, duelOutcome, duelSecondRatio, duelSkip, mixtureFit, type DuelMove } from "@chessroyale/anticheat";
@@ -430,6 +431,18 @@ const frozen = process.env.FROZEN ? (JSON.parse(readFileSync(process.env.FROZEN,
 const M = frozen ? ([modelOf(frozen.raw), modelOf(frozen.raw)] as const) : ([modelOf(fitRaw(readable.filter((p) => p.half === 1))), modelOf(fitRaw(readable.filter((p) => p.half === 0)))] as const);
 console.log(`${people.length} clean players (${people.filter((p) => p.set === "I").length} improvers), ${people.reduce((t, p) => t + p.games.length, 0)} games, median ${median(people.map((p) => p.games.length))} a player; ${people.reduce((t, p) => t + p.games.flat().length, 0)} counted moves`);
 
+if (process.env.CHECKS) {
+  // (reading.ts says the same as this file, move by move.)
+  let most = 0;
+  let n = 0;
+  for (const pl of people) for (const g of pl.games) {
+    const Mx = M[pl.half];
+    const f = { near: Mx.raw.plain.near, ok: Mx.raw.plain.ok, seat: Mx.raw.seat };
+    const pure = gameRatios(f, { level: g[0]?.s.level ?? 0, moves: g.map((p) => ({ m: p.real, which: whichMove(f.seat, p.real, p.order, (mv) => maiaChance(p.maia, mv, p.real.legal)) })) }, GUARD);
+    g.forEach((p, i) => (n++, (most = Math.max(most, Math.abs(Math.log(pure[i]!.r / ratioOf("refit+move after", Mx, p, p.real).r))))));
+  }
+  console.log(`reading.ts against this file: ${n} moves, at most ${most.toExponential(1)} apart in log ratio`);
+}
 if (process.env.MOVES_OUT) {
   // (share.ts's input: each counted move as numbers, the player's own and the same position with the second engine's best; no name, no move.)
   const side = (m: DuelMove, M1: Model, p: Pos) => [duelOutcome(m), +M1.within(p, m).toFixed(4), +today(p, m).ratio.toFixed(4)];
@@ -550,7 +563,7 @@ const HOW = ["today's bars", "today's bars, guard", "equal tail", "equal 1%", "f
 const pickHalf = (v: number[], half: 0 | 1) => v.filter((_, i) => people[i]!.half === half);
 function barsFor(r: Res, how: (typeof HOW)[number], from: 0 | 1): { one: number; run: number } {
   if (how === "frozen bars") return frozen!.bars[r.name]!;
-  if (how.startsWith("today's bars") || (how === "equal tail" && r === base)) return { one: D.fast.one, run: D.levels.review };
+  if (how.startsWith("today's bars") || (how === "equal tail" && r === base)) return { one: r === base ? D.fast.one : Number(process.env.BAR_ONE ?? D.fast.one), run: D.levels.review };
   if (how === "equal 1%") return { one: quantile(pickHalf(r.one, from), 0.995), run: quantile(pickHalf(r.run, from), 0.995) };
   const t = (k: "one" | "run", bar: number) => tail(pickHalf(r[k], from)).bar(tail(pickHalf(base[k], from)).share(bar));
   return { one: t("one", D.fast.one), run: t("run", D.levels.review) };
