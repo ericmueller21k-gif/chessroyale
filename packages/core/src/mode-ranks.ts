@@ -1,5 +1,5 @@
 import type { PerMoveWindow } from "./match.ts";
-import { MODE_RANKS, RANKED_1V1, botSkillForRating } from "./settings.ts";
+import { MODE_RANKS, RANKED_1V1, SMALL_CROWD, botSkillForRating } from "./settings.ts";
 import {
   GLICKO_Q,
   type RankView,
@@ -202,7 +202,8 @@ export type ModeDone = { next: ModeRecord; change: ModeChange };
  * with their result against each (the opponents as read at join), how it ended for them, the match's end time, and (Squads) the
  * rating their expected results come from. Null when the field is empty: no other real player to compare with, so nothing changes
  * and it isn't a placement match. In placements nothing shows until the last of them places the player from the hidden rating;
- * after them, the match's rank points, never below Wood 5 0. A match written after a later one never moves `lastAt` back.
+ * after them, the match's rank points (through `cap`, a daily limit's), never below Wood 5 0. A match written after a later one never
+ * moves `lastAt` back.
  */
 export function modeMatch(
   me: ModeRecord,
@@ -210,7 +211,7 @@ export function modeMatch(
   finish: Finish,
   now: number,
   mode: RankMode,
-  opts: { as?: HiddenRating; m?: ModeRankRules; s?: RankSettings } = {},
+  opts: { as?: HiddenRating; m?: ModeRankRules; s?: RankSettings; cap?: (points: number) => number } = {},
 ): ModeDone | null {
   if (field.length === 0) return null;
   const m = opts.m ?? MODE_RANKS[mode];
@@ -231,7 +232,8 @@ export function modeMatch(
     }
   } else {
     // (Never below Wood 5 0: the points are the ladder's real change, so what's stored, shown and given back is what moved.)
-    points = Math.max(modePoints(result, expected, field.length, hidden.rating, ladder, finish, m, s), 0 - ladder);
+    const raw = modePoints(result, expected, field.length, hidden.rating, ladder, finish, m, s);
+    points = Math.max(opts.cap ? opts.cap(raw) : raw, 0 - ladder);
     ladder += points;
   }
   const peak = ladder === null ? me.peak : Math.max(me.peak ?? 0, ladder);
@@ -315,10 +317,21 @@ export const crowdCounts = (entrants: readonly CrowdEntrant[]): boolean => entra
 export const crowdIsLast = (entrants: readonly CrowdEntrant[]): ((place: number) => boolean) =>
   lastPlaceRule(entrants.filter((e) => e.record !== null).map((e) => ({ place: e.place, stayed: !e.left })));
 
-/** One real player's 50 v 50 change from `record` (their row) against the field, the match's last-place rule given. */
-function crowdRankFor(me: CrowdEntrant, record: ModeRecord, entrants: readonly CrowdEntrant[], now: number, isLast: (place: number) => boolean, m: ModeRankRules, s: RankSettings): ModeDone | null {
+/** Whether a 50 v 50 with this many real opponents (the player's field) is a small one, under the daily limit (SMALL_CROWD). */
+export const isSmallCrowd = (opponents: number, c: typeof SMALL_CROWD = SMALL_CROWD): boolean => opponents < c.opponents;
+
+/**
+ * A small 50 v 50's rank points within the daily limit: a gain at most what's left of SMALL_CROWD.pointsPerDay after `net`, what the
+ * player's small matches moved in the window, losses taken off (as 1 v 1's newCapped). A loss, or a bigger match's points, as they are.
+ */
+export const smallCrowdCapped = (points: number, opponents: number, net: number, c: typeof SMALL_CROWD = SMALL_CROWD): number =>
+  points > 0 && isSmallCrowd(opponents, c) ? Math.min(points, Math.max(0, c.pointsPerDay - net)) : points;
+
+/** One real player's 50 v 50 change from `record` (their row) against the field, the match's last-place rule given (`net`: crowdRankOf). */
+function crowdRankFor(me: CrowdEntrant, record: ModeRecord, entrants: readonly CrowdEntrant[], now: number, isLast: (place: number) => boolean, m: ModeRankRules, s: RankSettings, net?: number): ModeDone | null {
   const finish = { first: me.place === 1, last: isLast(me.place) };
-  return modeMatch(record, crowdField(me, entrants, now, m, s), finish, now, "crowd", { m, s });
+  const field = crowdField(me, entrants, now, m, s);
+  return modeMatch(record, field, finish, now, "crowd", { m, s, ...(net === undefined ? {} : { cap: (points) => smallCrowdCapped(points, field.length, net) }) });
 }
 
 /**
@@ -340,12 +353,13 @@ export function crowdRanks(entrants: readonly CrowdEntrant[], now: number, m: Mo
 /**
  * One player's 50 v 50 change for the write (docs/ideas/mode-ranks.md 3): `fresh` is their own row as read at write time, in place
  * of the join snapshot's; everyone else as in `entrants`. Works out that player only; with `fresh` the snapshot's row it equals
- * crowdRanks's entry. Null: not a real player in this match, or nobody to compare with.
+ * crowdRanks's entry. Null: not a real player in this match, or nobody to compare with. `net`: what their small matches moved in the
+ * window, for the daily limit (smallCrowdCapped; left out: no limit).
  */
-export function crowdRankOf(id: string, fresh: ModeRecord, entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd): ModeDone | null {
+export function crowdRankOf(id: string, fresh: ModeRecord, entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd, net?: number): ModeDone | null {
   const me = entrants.find((e) => e.id === id);
   if (!me || me.record === null) return null;
-  return crowdRankFor(me, fresh, entrants, now, crowdIsLast(entrants), m, modeRankSettings("crowd", m));
+  return crowdRankFor(me, fresh, entrants, now, crowdIsLast(entrants), m, modeRankSettings("crowd", m), net);
 }
 
 // ---------------- Squads ----------------
@@ -501,6 +515,8 @@ export interface ModeRankResult {
   counted: boolean;
   rp: number | null;
   rank: RankView;
+  /** A small 50 v 50 that reached the daily limit on rank points (SMALL_CROWD): `rp` is what it gave within it. */
+  limited?: true;
   /** The result is in and its rank still to come (Squads: written once its place can be compared with every other squad's). */
   waiting?: true;
 }

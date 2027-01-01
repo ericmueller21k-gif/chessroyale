@@ -168,6 +168,7 @@
   "results.rankSame": "{rank} (sem mudança)",
   "results.noChangeSquads": "Rank igual: só havia times de bots",
   "results.noChangePlayers": "Rank igual: sem outros jogadores",
+  "results.smallLimit": "Você atingiu o limite diário de RP em partidas pequenas.",
   "results.placedAt": "Rank definido: {rank}",
   "results.squadLeaveCosts": "Sair conta como o pior lugar em que seu time ainda pode terminar e custa mais {n} RP.",
   "results.squadLeaveRecord": "Sair conta como o pior lugar em que seu time ainda pode terminar e vai para o seu histórico.",

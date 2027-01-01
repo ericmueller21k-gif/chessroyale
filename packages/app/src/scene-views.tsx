@@ -697,7 +697,7 @@ function TowerPartyScene() {
 /** `unscored`: no device could score some of its moves, so it pays as a solo game (Results' UNSCORED_LINE; the review of #1508). */
 /** `left`: you resigned, or were removed for being away, before the end: last of 100, a bot in your seat, no podium. `out`: you were cut
  *  at move 26, 23rd, and skipped to your result (a game on your device). */
-function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: boolean; left?: "resigned" | "afk" | "out" }) {
+function CrowdScene({ ranked, limited, unscored, left }: { ranked: boolean; limited?: boolean; unscored?: boolean; left?: "resigned" | "afk" | "out" }) {
   const [match] = useState(() => {
     const settings = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings;
     const total = 100;
@@ -736,7 +736,8 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
       },
       standings,
     );
-    const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp: 18, rank: goldRank(18) } : null;
+    const rp = limited ? Number(new URLSearchParams(location.search).get("rp") ?? 4) : 18;
+    const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp, rank: goldRank(rp), ...(limited ? { limited: true as const } : {}) } : null;
     // (`&none=few`, a reason with no XP: its line in the box, for the sheets.)
     const none = new URLSearchParams(location.search).get("none");
     sceneGame(m, isXpNone(none) ? { ...xpGrant(1240, [], none), coins: { play: 0, bonus: 0, parts: [], step: null, today: { play: 96, bonus: 30 }, none } } : sampleXp(true), rank);
@@ -1136,6 +1137,11 @@ export const VIEWS: Record<string, () => VNode> = {
   crowdRanked: () => (
     <GameFrame nav={NO_NAV}>
       <CrowdScene ranked />
+    </GameFrame>
+  ),
+  crowdLimited: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked limited />
     </GameFrame>
   ),
   crowdUnranked: () => (
