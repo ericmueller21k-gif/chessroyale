@@ -704,13 +704,14 @@ test("kicked from a party, and invited back after it (Dec 30: neither said a wor
   await expect(clerk.locator(".tw-seat:not(.free)")).toHaveCount(1);
 });
 
-for (const [moves, how, asked, told] of [
+for (const [moves, how, asked, told, unanswered] of [
   [0, "away", /Leaving is free before your 2nd move/, "You were away too long, so you left the floor."],
   [2, "away", /it costs a life/, "You were away too long, so you left the floor and lost a life."],
   [0, "kicked", /Leaving is free before your 2nd move/, "You were removed from the party."],
   [2, "kicked", /it costs a life/, "You were kicked and lost a life."],
+  [0, "kicked", /Leaving is free before your 2nd move/, "You were removed from the party.", true],
 ] as const)
-  test(`a party's floor left after ${moves} moves, ${how} (Dec 30: Resign said a loss at once, and away too long said nothing in the tower; Dec 31: a kick never said the life it cost): Resign says what it costs, and so does the note back in the tower @phone-only`, async ({ browser }) => {
+  test(`a party's floor left after ${moves} moves, ${how} (Dec 30: Resign said a loss at once, and away too long said nothing in the tower; Dec 31: a kick never said the life it cost): Resign says what it costs, and so does the note back in the tower${unanswered ? ", your climb's read never answered too" : " @phone-only"}`, async ({ browser }) => {
     test.setTimeout(180_000);
     let gone: () => void = () => undefined;
     const { page, start } = await atClerk(browser, "Ann Away", true, (p) =>
@@ -740,11 +741,12 @@ for (const [moves, how, asked, told] of [
       const said = ((window as any).__said = new Set<string>());
       new MutationObserver(() => { const e = document.querySelector(".hb-note-text"); if (e) said.add(e.textContent!); }).observe(document.body, { childList: true, subtree: true, characterData: true });
     });
+    if (unanswered) await page.route((u) => u.pathname === "/api/tower", () => undefined);
     gone();
     await expect(page.getByText(told, { exact: true })).toBeVisible({ timeout: 40_000 });
     await expect(page).toHaveURL(/\/town/);
     expect(await page.evaluate(() => [...(window as any).__said])).toEqual([told]);
-    if (how !== "kicked") return;
+    if (how !== "kicked" || unanswered) return;
     // (As many rows as without the life, in each language at each key size.)
     const words = ["en", "es", "pt-BR", "fr", "de", "ru"].map((l) => JSON.parse(readFileSync(new URL(`../packages/app/src/i18n/notices/${l}.json`, import.meta.url), "utf8")));
     for (const { width, height } of KEY_SIZES) {

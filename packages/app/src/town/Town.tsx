@@ -496,6 +496,12 @@ export function TownScreen({
   const [note, setNote] = useState<string | null>(null);
   // (Kicked from a tower party's floor: "You were removed from the party." waits till your climb says whether it cost a life, and says it.)
   const [kicked, setKicked] = useState<"asking" | "free" | "life" | null>(() => (tower && "party" in tower && tower.party.kicked ? "asking" : null));
+  // (No answer in 8 s: the plain line, and it stays the plain one.)
+  useEffect(() => {
+    if (kicked !== "asking") return;
+    const id = setTimeout(() => setKicked("free"), 8000);
+    return () => clearTimeout(id);
+  }, [kicked]);
   /** "Cancel your game request?" before leaving his room with your request in: where you were going. */
   const [asking, setAsking] = useState(false);
   const cancelGo = useRef<(() => void) | null>(null);
@@ -983,7 +989,7 @@ export function TownScreen({
     if (roomMusicOn("tower")) roomMusicLoad(homeTheme("tower"));
     const back: TowerBackTo = "play" in b ? await towerBackSolo(b.play) : "party" in b ? await towerBackParty(b.party) : { lobby: true, error: null, floor: 1, mode: "out", lives: 0 };
     const { floor } = back;
-    if ("party" in b && b.party.kicked) setKicked(back.life ? "life" : "free");
+    if ("party" in b && b.party.kicked) setKicked((k) => (k === "asking" ? (back.life ? "life" : "free") : k));
     // (The climb is over: the lobby, by the clerk, never the floor room with its elevator shut.)
     const ended = !back.lobby && back.mode === "out";
     const lobby = back.lobby || ended;
