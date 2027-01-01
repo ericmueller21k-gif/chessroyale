@@ -6,6 +6,7 @@
  * settled (`minRd`). No people in line: at launch the line is mostly residents. Prints the middle gap, the median, 90th percentile and share past
  * `fewPlayersSeconds` (the queue's "Expanding the search") for each rating. Seconds to run: `npx tsx scripts/residents/spread-estimate.ts`.
  */
+import { writeFileSync } from "node:fs";
 import { RANKED_1V1, RESIDENTS, mulberry32, pairUp } from "@chessroyale/core";
 import { lineBandOf, nextInLine, profilesFor } from "./profiles.ts";
 
@@ -25,7 +26,7 @@ const rd = RANKED_1V1.rating.minRd;
 interface R { id: string; rating: number; zone: string; state: "home" | "want" | "line" | "game"; until: number; at: number }
 
 /** One trial: a pooled ticket at `rating` joins after the warm-up; its wait (s), or Infinity past `capS`, and the resident's rating less its own. */
-function trial(rating: number, seed: number, capS = 300): { wait: number; gap: number } {
+function trial(rating: number, seed: number, capS = 300): { wait: number; gap: number; off: number } {
   const rng = mulberry32(seed);
   const online = [...profiles].sort(() => rng() - 0.5).slice(0, RESIDENTS.targetOnline);
   const rs: R[] = online.map((p) => ({ id: p.name, rating: p.rating, zone: p.zone, state: "home", until: rng() * 600, at: 0 }));
@@ -49,7 +50,7 @@ function trial(rating: number, seed: number, capS = 300): { wait: number; gap: n
     const entries = rs.filter((r) => r.state === "line").map((r) => ({ id: r.id, uid: r.id, rating: r.rating, rd, games: undefined, device: null, at: r.at * 1000, pool: false, resident: true }));
     if (pooled) entries.push({ id: "pooled", uid: "pooled", rating, rd, games: undefined, device: null, at: pooled.at * 1000, pool: true, resident: false });
     for (const [a, b] of pairUp(entries, t * 1000, RANKED_1V1, (a, b) => poolMayMeet(a, b) && residentMayJoin({ ...a, more }, { ...b, more }, t * 1000), residentTakes)) {
-      if (a.id === "pooled" || b.id === "pooled") return { wait: t - warm, gap: Math.abs(a.rating - b.rating) };
+      if (a.id === "pooled" || b.id === "pooled") return { wait: t - warm, gap: Math.abs(a.rating - b.rating), off: (a.id === "pooled" ? b : a).rating - rating };
       for (const e of [a, b]) {
         const r = rs.find((x) => x.id === e.id)!;
         const [lo, hi] = GAME_S[r.zone]!;
@@ -58,18 +59,22 @@ function trial(rating: number, seed: number, capS = 300): { wait: number; gap: n
       }
     }
   }
-  return { wait: Infinity, gap: Infinity };
+  return { wait: Infinity, gap: Infinity, off: NaN };
 }
 
 const trials = Number(process.argv[2] ?? 400);
 console.log(`ratings: ${JSON.stringify(RESIDENTS.ratings)}; bands: ${JSON.stringify(q.bands)}; maxWaiting ${q.maxWaiting}; ${trials} trials each`);
 const top = profiles.map((p) => p.rating).sort((a, b) => a - b);
 console.log(`residents: min ${top[0]}, median ${top[top.length >> 1]}, max ${top[top.length - 1]}; at 2000+: ${top.filter((r) => r >= 2000).length}, 2300+: ${top.filter((r) => r >= 2300).length}, 2500+: ${top.filter((r) => r >= 2500).length}`);
-for (const rating of [1000, 1200, 1500, 2000, 2300, 2600, 2800]) {
+// (OUT=<file>: each rating's residents met, as their rating less the player's: packages/sim/scripts/anticheat-real/way-out-gaps.ts.)
+const met: Record<number, number[]> = {};
+for (const rating of process.env.AT?.split(",").map(Number) ?? [1000, 1200, 1500, 2000, 2300, 2600, 2800]) {
   const got = Array.from({ length: trials }, (_, i) => trial(rating, i * 7919 + rating));
+  met[rating] = got.map((g) => g.off).filter(Number.isFinite);
   const w = got.map((g) => g.wait).sort((a, b) => a - b);
   const gaps = got.map((g) => g.gap).sort((a, b) => a - b);
   const pct = (p: number) => { const v = w[Math.min(w.length - 1, Math.floor(p * w.length))]!; return v === Infinity ? "never (5 min)" : `${v} s`; };
   const past = w.filter((v) => v > RANKED_1V1.fewPlayersSeconds).length / w.length;
   console.log(`  pooled at ${rating}: middle gap ${gaps[gaps.length >> 1]}, median ${pct(0.5)}, 90th ${pct(0.9)}, past ${RANKED_1V1.fewPlayersSeconds} s ${Math.round(past * 100)}%`);
 }
+if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(met));

@@ -11,7 +11,9 @@
  *   SHARD=0/1 GAMES=2 npx tsx packages/sim/scripts/duel-short-games.ts            # one shard (a quick try)
  *   SHORT_MERGE=<dir> npx tsx packages/sim/scripts/duel-short-games.ts            # every shard-*.json under <dir> -> reports/duel-short-games.md
  *
- * MONTH (default 2026-10), GAMES (default 20 a shard).
+ * MONTH (default 2026-10), GAMES (default 20 a shard). GAPS=0,100,200,300,400: only games whose two ratings are about that far apart (within
+ * 25), as many of each (GAMES / 5), both players rated 1000 to 2400, to OUT (a folder): what an uneven game leaves to read
+ * (anticheat-real/way-out-gaps.ts).
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -30,12 +32,15 @@ const MONTH = process.env.MONTH ?? "2026-10";
 const URL_ = `https://database.lichess.org/standard/lichess_db_standard_rated_${MONTH}.pgn.zst`;
 const GAMES = Number(process.env.GAMES ?? 20);
 const MIN = BEFORE.release.minCounted;
+const GAPS = process.env.GAPS?.split(",").map(Number) ?? null;
 const PRE_NODES = 12_000;
 const PRE_DECIDED = 0.995;
 
 /** One side as judged. */
 interface SideRow {
   elo: number;
+  /** The other player's rating. */
+  opp?: number;
   tc: string;
   /** The game's plies, how it ended ("Normal": mate or resignation; "Time forfeit"), and the side's score. */
   plies: number;
@@ -122,17 +127,28 @@ const scoreOf = (result: string, side: 0 | 1) => (result === "1/2-1/2" ? 0.5 : (
 async function shard(i: number, n: number): Promise<void> {
   const size = Number(/content-length:\s*(\d+)/i.exec(curl(["-I", URL_]))?.[1]);
   if (!size) throw new Error(`no size for ${URL_}`);
-  const dir = join(root, "reports/duel-short-games");
+  const dir = process.env.OUT ?? join(root, "reports/duel-short-games");
   mkdirSync(dir, { recursive: true });
   const tmp = join(root, `.short-${i}.zst`);
   // (Spread over the month: shard i reads at i/n of the file, so the games come from every day of it.)
   const from = Math.floor((size * i) / n);
   const picked: { h: Record<string, string>; moves: string[] }[] = [];
+  const left = new Map(GAPS?.map((g) => [g, Math.round(GAMES / GAPS.length)]));
+  /** The gap (GAPS) this game stands for and that still needs games, or null. */
+  const gapFor = (h: Record<string, string>): number | null => {
+    const [w, b] = [Number(h.WhiteElo), Number(h.BlackElo)];
+    if (Math.min(w, b) < 1000 || Math.max(w, b) > 2400) return null;
+    return GAPS!.find((g) => Math.abs(Math.abs(w - b) - g) <= 25 && left.get(g)! > 0) ?? null;
+  };
   for (const g of games(slice(from, 10 * 1024 * 1024, tmp))) {
     if (picked.length >= GAMES) break;
     if (!wanted(g.h)) continue;
+    const gap = GAPS ? gapFor(g.h) : null;
+    if (GAPS && gap === null) continue;
     const moves = uciOf(g.movetext);
-    if (moves && moves.length > 0) picked.push({ h: g.h, moves });
+    if (!moves?.length) continue;
+    picked.push({ h: g.h, moves });
+    if (gap !== null) left.set(gap, left.get(gap)! - 1);
   }
   const s = DEFAULT_SETTINGS;
   const engine = await createNodeEngine({ nodes: s.engineNodes, hashMb: s.engineHashMb });
@@ -162,7 +178,7 @@ async function shard(i: number, n: number): Promise<void> {
         if (reason === "decided") decided++;
         if (reason === null) counted++;
       }
-      rows.push({ elo: Number(side === 0 ? h.WhiteElo : h.BlackElo), tc: h.TimeControl!, plies: moves.length, how: h.Termination ?? "?", score: scoreOf(h.Result!, side), judged, decided, counted });
+      rows.push({ elo: Number(side === 0 ? h.WhiteElo : h.BlackElo), opp: Number(side === 0 ? h.BlackElo : h.WhiteElo), tc: h.TimeControl!, plies: moves.length, how: h.Termination ?? "?", score: scoreOf(h.Result!, side), judged, decided, counted });
     }
     console.log(`shard ${i}/${n}: ${rows.length / 2} games in ${Math.round((Date.now() - t0) / 1000)} s`);
   }
