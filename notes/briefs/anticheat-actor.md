@@ -89,3 +89,17 @@ gonna make a mistake. … I think we should try to experiment and build somethin
 5. **Then a try-out Eric can play himself** against a practice bot, admins only, off for everybody else, never touching rank. Say what it needs from the 1 v 1 code before you start it.
 Numbers come from helper B: how much an honest player's moves get worse with 2, 3 and 5 seconds, against their own slower moves, by rating, and how many such moments tell a 1400 from a 2200.
 One bad rush is never proof.
+
+### Helper D, Eric's stronger version: play back the last moves (Jan 1 2027, ~00:30Z)
+**Eric, shortened:** "Someone who's locked into the game … it should move the game back a random number of moves … between 3 and 5 … and make you play both sides in order, what was played, to get to the
+live version, and you have a short amount of time to do it. … Honest players are going to know right away: 'yeah, I played bishop e4' … the other guy's going to have to keep clicking, moving back … maybe we release it
+saying that it's experimental … maybe you could take my idea and make it a little stronger. … I feel like both people have it on."
+
+Both clocks stop; the board goes back 3 to 5 moves; each player plays the real moves again for both sides, alone, quickly; then the game goes on from where it was. The game itself isn't changed.
+- **What must be hidden while it runs:** the move list, last-move marks, captured pieces, the chat's moves, anything that gives the answer. What happens on a wrong move (shown and played for you?), when time runs out, with takebacks by drag, promotions, castling.
+- **The stronger version to weigh:** the playback leads straight into one or two fast moves in the live game. Somebody who stepped another board back has to bring it forward again first.
+- **Who it misses, plainly:** somebody who cheats but pays attention; somebody copying by hand has made every move once too, so memory alone may not tell them apart: the time may.
+- **Honest people who'd fail:** beginners, a distraction, moves played fast or by premove. How much is fair at each rating can't be read from public games: it needs real people's tries. So the try-out should record (on the device, for Eric and testers) right or
+  wrong and the time per move.
+- Side by side with the fast moves and the quick question: which one is the least bother for an honest player and the hardest for somebody copying moves? Draw the best one or two, this one surely.
+- The mode is called experimental on the switch.
