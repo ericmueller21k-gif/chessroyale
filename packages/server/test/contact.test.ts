@@ -5,7 +5,8 @@ import { accountDownload, deleteAccount } from "../src/account-data.ts";
 import { createGuest, createSession, ensureSchema, getUser, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { OLD_TRY, answerDraft, contactById, freshCheck, handleContact, markSpam, pruneContact, saveContact, sendAnswer } from "../src/contact.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
-import { raiseCase, recordFairPlay } from "../src/fairplay.ts";
+import { notePooled } from "../src/fairplay-pool.ts";
+import { raiseCase, recordFairPlay, setCase } from "../src/fairplay.ts";
 import { NEED_SOURCES, needsDigest, needsYou } from "../src/needs.ts";
 import { handleNeedsAdmin } from "../src/needs-admin.ts";
 import { memoryDb } from "./memory-db.ts";
@@ -364,6 +365,16 @@ describe("Needs you", () => {
     expect(html).toContain("1 day late");
     expect(html).toContain("answer first");
     expect(await needsDigest(w.sql, w.now)).toBe("**Needs you:** 7 waiting, 1 late, the oldest for 4 days.");
+  });
+
+  it("a pooled player here for their 20 games, before the 14 days: waiting since the 20th, due a week later, and the line says the games (Jan 1, 2027)", async () => {
+    const w = await world();
+    const p = await w.player("busy");
+    const [since, noted] = [w.now - 3 * DAY, w.now - DAY];
+    await setCase(w.sql, p.id, "pool", "detection", "1 v 1: a test", since, null, "1v1");
+    await notePooled(w.sql, p.id, since, FAIRPLAY.anticheat.release.personAfterGames, noted);
+    const { items } = await needsYou(w.sql, w.now);
+    expect(items).toMatchObject([{ kind: "pooled players", title: `In the engine pool ${FAIRPLAY.anticheat.release.personAfterGames} games: decide`, at: noted, due: noted + NEEDS.dueDays.pooled * DAY }]);
   });
 
   it("chat reports: one line a player with how many wait, due in 2 days, never the words; a person's decision takes it off", async () => {
