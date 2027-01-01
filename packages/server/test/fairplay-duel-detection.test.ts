@@ -1251,13 +1251,13 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
 
     describe("the Weekly Cup's card reads the rule as the live check does", () => {
       const O = FAIRPLAY.duel.odds;
-      /** Ann's ten games before the Cup, a person's moves, all won or all lost; then her `n` Cup games, an engine's moves, each played with chance `person` by a person. `skip`: one of them left unpriced. */
-      async function cup(how: "won" | "lost", person: number, n = 2, skip?: number) {
+      /** Ann's ten games before the Cup, a person's moves, all won or all lost; then her `n` Cup games, an engine's moves, each played with chance `person` by a person. `skip`: one of them left unpriced, or not settled. */
+      async function cup(how: "won" | "lost", person: number, n = 2, skip?: number, settled = true) {
         const s = await setup();
         for (let k = 0; k < O.results.games; k++) await agreed(s, line(40 + k), T0 + k * 10 * MIN, { w: human, b: human });
         await price(s.sql, { w: PLAIN, b: PLAIN }, T0 + 100 * MIN);
         const ids: string[] = [];
-        for (let k = 0; k < n; k++) ids.push(await agreed(s, line(10 + k), T0 + (110 + k * 10) * MIN));
+        for (let k = 0; k < n; k++) ids.push(await (k === skip && !settled ? s.play : (m: string[], at: number) => agreed(s, m, at))(line(10 + k), T0 + (110 + k * 10) * MIN));
         // (Evenly matched in every game, so ten wins are five points past what her rating expects. Only the results differ between the two.)
         await s.sql.run("UPDATE ranked_1v1_games SET result = ? WHERE ended_at < ?", how === "won" ? "1-0" : "0-1", T0 + 105 * MIN);
         await s.sql.run("UPDATE ranked_1v1_games SET pre = ?", JSON.stringify({ w: { r: 1500, rd: 60, g: 20 }, b: { r: 1500, rd: 60, g: 20 } }));
@@ -1287,9 +1287,12 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
         expect([won.live.cross, won.row, won.card.mark === "over"]).toEqual([false, undefined, false]);
       });
 
-      it("a Cup game still waiting for its prices breaks the row on the card too", async () => {
-        const { live, row } = await cup("lost", 0.2, 3, 1);
-        expect([live.cross, row]).toEqual([false, undefined]);
+      it("a Cup game not read yet breaks the row on the card too, whether it waits for its prices or hasn't settled", async () => {
+        for (const settled of [true, false]) {
+          const { live, row } = await cup("lost", 0.2, 3, 1, settled);
+          expect([live.cross, row], settled ? "not priced" : "not settled").toEqual([false, undefined]);
+        }
+        expect((await cup("lost", 0.2, 3)).row).toMatchObject({ bar: O.bars[1] });
       });
     });
 
