@@ -1,9 +1,28 @@
 # Squads' own evidence (J7)
 
-**Handoff (Jan 1, 05:30Z).** Branch `claude/anticheat-squads` at 231768165: the Squads reading alone, nothing live.
+**Handoff (Jan 1, 07:00Z).** Branch `claude/anticheat-squads` at db8943405: the Squads reading alone, nothing live.
 1. **The flat-position change is held and its code is off the branch** (director, 05:19Z). At the same honest rate it finds about as many engine users as a higher watch bar. My first figures (11 of 207 honest matches to 1 of 161) refilled each match to 20 picks and never made that comparison. The code, if it's ever wanted: commit e60571269. The script: `real-flat.ts`.
 2. **The Squads reading** is built and tested (below), with its own flat-position rule. Its wiring patch goes on once J1's join is in `main`.
-3. **Going now:** a watch bar just over 3 for 50 v 50 and Squads, on people this lane hasn't used.
+3. **The watch bar just over 3 is measured** (next section) and ready as a one-number patch: `notes/patches/watch-just-over-3/`, made on main at de5ce48e4. Not on a branch yet; the director decides.
+
+## A watch bar just over 3 (Jan 1)
+On people this lane never used, with the bar fixed before looking. % of matches on watch, today → just over 3; in brackets, % of people ever on watch.
+| | 50 v 50: 100 drawn people, 978 matches | 50 v 50: 284 hardest honest, 1,663 matches | Squads: the 100, 634 matches | Squads: the 284, 946 matches |
+|---|---|---|---|---|
+| Honest | 6.1→4.9 (42→34) | 4.3→3.2 (22→17) | 13.2→10.7 (54→44) | 11.9→9.6 (30→24) |
+| Honest, 4 prepared a game | 10.6→10.1 (70→68) | 10.4→9.5 (49→44) | 21.9→18.8 (79→71) | 24.2→21.6 (57→51) |
+| Engine every pick | 54.3→54.1 (100→100) | 56.5→55.7 (99→99) | 81.2→80.3 (100→100) | 90.8→89.7 (99→99) |
+| 50% | 18.9→17.9 (82→78) | 20.0→18.5 (73→69) | 35.8→31.1 (93→86) | 39.0→34.6 (73→68) |
+| 30% | 12.3→10.8 (69→63) | 10.8→9.0 (51→43) | 23.0→19.7 (77→69) | 23.4→19.7 (53→45) |
+| Run of 6 | 15.3→13.6 (84→78) | 14.8→13.3 (63→58) | 25.2→22.2 (84→76) | 29.4→24.9 (65→55) |
+- **It holds in 50 v 50, at about half the size I first gave** (4.4 to 2% or less on 72 people). It removes a fifth to a quarter of honest matches from watch. The price is light engine users: about as many of them leave watch as honest people do.
+- **Why it's still worth it:** a score of exactly 3 is nearly always the jump alone, and it's about as common in honest matches (1.1 to 1.2%) as with an engine on 30% of picks (1.5 to 1.8%). It says almost nothing.
+- **In Squads it's a plain trade,** not a gain: a fifth of honest matches leave watch, and 11 to 16% of the matches with an engine on half or 30% of picks leave too. Squads needs its own reading more than a new bar.
+- **Who reaches a review barely changes** in any row (1 person in 100 at most).
+- **Found on the way:** with no room to compare with, today's bars take 14 of 92 honest people to review in Squads over 29 games (about 19 matches), before the deep check. In 50 v 50 it's 1 of 92.
+- Limits: no deep check and no times; the room is played by Maia; an engine user is the same person with another engine's first choice put in. Games are 1 v 1 from Lichess: 10 a person for the 100, 6 for the 284.
+- The number is shared: it also moves when Santa's and the Snowman's prizes are held, and boss battles weren't measured. 1 v 1 has its own bars.
+- People: the people lane's part 1 and J4's honest-edge people (284 of 292 once games past Maia's range are out). Script: `real-watch.ts`.
 
 ## Flat positions, before and after (Jan 1)
 Real people (Lichess, March 2016), the same picks scored both ways at today's bars; the engine's moves are planted; no deep check. 20 picks a match in Squads, 12 in 50 v 50, where 49 others are played by Maia. % of matches on watch, in brackets % of people at review within those 3 to 5 matches.

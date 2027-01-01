@@ -1,0 +1,50 @@
+From 2748bc421d0542143b6c22eb4276d18eaece2b7c Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 06:59:53 +0000
+Subject: [PATCH] Fair play: a match goes on watch from just over 3
+
+One strong match with no other sign scores exactly 3, and that says almost nothing.
+
+Claude-Session: https://claude.ai/code/session_01JuCWRvtTuRd7fBUxBhuFAt
+---
+ docs/decisions/2027-01-01-watch-just-over-3.md | 13 +++++++++++++
+ packages/core/src/settings.ts                  |  3 ++-
+ 2 files changed, 15 insertions(+), 1 deletion(-)
+ create mode 100644 docs/decisions/2027-01-01-watch-just-over-3.md
+
+diff --git a/docs/decisions/2027-01-01-watch-just-over-3.md b/docs/decisions/2027-01-01-watch-just-over-3.md
+new file mode 100644
+index 000000000..2d20499f3
+--- /dev/null
++++ b/docs/decisions/2027-01-01-watch-just-over-3.md
+@@ -0,0 +1,13 @@
++# A match goes on watch from just over 3 (Jan 1, 2027)
++
++`FAIRPLAY.levels.watch` goes from 3 to 3.01, for every mode but 1 v 1, which has its own bars.
++
++**Why.** Playing far above their rating can add 3 points at most (`score.jumpMax`), which is exactly the old bar. So one strong match with no other sign put a person on watch. On 384 real people not used to choose
++this, a score of exactly 3 came up in 1.1 to 1.2% of honest 50 v 50 matches and in 1.5 to 1.8% of matches with an engine on 30% of picks: it says almost nothing.
++
++**What changes.** In 50 v 50, honest matches on watch go from 6.1 to 4.9% (100 people) and from 4.3 to 3.2% (284 people chosen to be hard). Matches with an engine on every pick stay at 54 to 56%. Who reaches a review barely moves.
++Light engine users lose some too: on 30% of picks, 12.3 to 10.8% and 10.8 to 9.0%. The deep check still reads every match from 2 (`deep.queueScore`).
++
++**Also moved by this number.** The Santa and Snowman prizes are held at the watch bar, and a review needs two matches at it. Boss battles weren't measured.
++
++The measuring: `packages/sim/scripts/anticheat-squads/real-watch.ts` on `claude/anticheat-squads`; the whole table: `notes/anticheat/squads.md` on `claude/director-notes`.
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index 9cc875b07..e87235705 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -8269,7 +8269,8 @@ export const FAIRPLAY = {
+   levels: {
+     windowDays: 30,
+     windowMatches: 10,
+-    watch: 3,
++    /** Just over `score.jumpMax` (3), so a match strength far above their rating, with no other sign, doesn't reach it (docs/decisions/2027-01-01-watch-just-over-3.md). */
++    watch: 3.01,
+     /**
+      * Review: the average score of the newest `windowMatches` matches with `reviewCounted` counted moves or more each (one left at once says
+      * nothing), counted over `reviewOver` matches at least, at `reviewAverage` or more, and `reviewMatches` of them or more at the
+-- 
+2.43.0
+
