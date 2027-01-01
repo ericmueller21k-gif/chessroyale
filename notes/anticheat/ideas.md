@@ -27,7 +27,8 @@ People: Lichess open database, August 2026 (CC0), marked players left out. **The
 - Simulated users keep their honest rating. A real one climbs: with that allowed for, hard moves find 55% of 20% users at 25 games, not 67% (1 of 62 honest over).
 - Gains at today's bars mean nothing by themselves: compare at an equal honest rate, on people the idea never saw.
 - My 24 honest deep-check games were the ones the devices read highest out of 200, so they can't show how the two checks go together.
-- The live check doesn't store which good move was played. The price row needs one more number a move, from our residents' program.
+- Which good move was played follows from what the live check already stores, so nothing new has to be kept.
+- 0 of 62 honest people over still allows about 1 in 20 (95%). Showing under 1 in 100 takes about 300 people with 25 or more games and nobody over; under 1 in 1,000 takes about 3,000.
 
 ## Not covered
 Players past Maia's range, players back after a break, one player at two speeds, improvers over 25 games (I have 2), and engine users who copy a person's choice of moves. 0 over among 62 people still allows about 1 in 20; among the July and August people together, about 1 in 600 were over, which can't confirm the live rate of 0.6 in 1,000.
@@ -35,5 +36,7 @@ Players past Maia's range, players back after a break, one player at two speeds,
 ## Papers
 Abstracts read: [Chess Signatures of Play](https://arxiv.org/abs/2606.18544), [How Much Can a Few Engine Moves Help?](https://arxiv.org/abs/2601.05386), [Temporal Conditioning for Human Behavioral Cloning in Chess](https://arxiv.org/abs/2611.33106), [Learning Models of Individual Behavior in Chess](https://arxiv.org/abs/2008.10086), [Maia](https://arxiv.org/abs/2006.01855), [Maia-2](https://arxiv.org/abs/2409.20553), [Allie](https://arxiv.org/abs/2410.03893), [anytime-valid inference](https://arxiv.org/abs/2210.01948).
 Seen only as search results: Regan's slides ([FIDE congress](https://cse.buffalo.edu/faculty/regan/Talks/FIDE84CongressTalkNoPauses.pdf), [2024](https://cse.buffalo.edu/~regan/Talks/NorthwesternMay2024np.pdf)), [think time over 12 million games](https://cocosci.princeton.edu/papers/RussekThinking2025.pdf).
+
+**Changed (01:40Z):** about half the gain came from knowing the planted engine's habits. A simpler version that uses only stored fields (40% users 174 → 441 per 1,000, 30% 46 → 143, honest as today) gets one run each on July's and June's unseen people, rule fixed beforehand. If it fails either, nothing is built.
 
 **Decided (director, Jan 1, 01:09Z):** only the pair goes ahead (`refit+move after` with the guard at 4), with a one-game bar of 9, logged first, full lane (the price row gains one number a move). `refit+move late` alone failed its own written rule on July and is dropped.
