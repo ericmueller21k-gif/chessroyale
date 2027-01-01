@@ -46,7 +46,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     has; a game the deep check gave up on counts on the devices' numbers, and the player is read again as it gives up. The newest `release.read` (60) pool games since the pooling are read, however
     old (the delta review's D1). Or the newest `release.long.games` (10) deep-checked games of `long.minCounted` (12) counted moves or more, below
     watch together, whatever the sums say (the rule before Jan 2027; here a game the deep check gave up on is passed over). Nothing is decided while a game waits for prices or the deep check,
-    or has ended and isn't settled (at most `release.settleHours`, 48: the schedule settles it by 24 h and reads the player again).
+    or has ended and isn't settled (`release.settleHours`, 48 for each game: the schedule settles it by 24 h and reads the player again).
     `release.odds` (**off** until its one test on unread people passes: `anticheat-real/WAY-OUT-PASS.md`): or the two-game rule's reading of
     them (`poolOdds`: won positions too), 4 games, 15 counted moves, 7 to 1, no game leaning to an engine or
     with a number missing (`unread`); in practice 5 games at the least. Known limit: five short
