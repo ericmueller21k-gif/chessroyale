@@ -38,3 +38,27 @@ Branch `claude/case-reader`. Code: `packages/anticheat/src/case-reader/` (the re
 Part 1: 100 unmarked learn players, up to 30 games each, 323 counted moves a player. Hand-set numbers, nothing fitted. No engine users yet, so nothing here says it catches anyone, and 100 players are too few for an honest rate.
 - **Maia alone holds up as the person.** Over 32,291 moves, mistakes seen / expected: 31.5% / 33.4%. At hard moments (a mistake expected 60 to 90% of the time) people err about 3 points less than it says, so the gap found in today's rule isn't in this reader. Furthest off for strong players (2400+: 22.2% / 26.9%) and the prepared tag (22.9% / 26.7%).
 - **Evidence on honest players** (log odds, highest of 100): plain sum 8.9, the full reader 0.9. Prepared tag 7.5 against 0.0 (only 4 players); strong 8.9 against 0.8 (16 players). The plain sum's false alarms come from strong players; averaging over strength removes them. The full reader halves its log odds (trust 0.5) and the plain sum doesn't, so part of the difference is scale. The fair comparison is how many it catches at the same honest count, and that needs the planted players.
+
+## First comparison on planted engine users (Jan 1, 02:35Z; claude/case-reader 03e0816c4)
+Learn players, 30 games each, hand-set numbers, nothing fitted. 32 users a kind, all built from the same 32 real people. Each version's bar sits at its own highest honest player (0 of 100 over); today's rules as they stand (0 of 97).
+
+| Engine on | Today | Plain sum | Strength only | Full reader |
+|---|---|---|---|---|
+| every move | 32 | 32 | 32 | 31 |
+| hard moments | 28 | 32 | 32 | 32 |
+| where their own move is a mistake | 29 | 32 | 32 | 31 |
+| 2nd or 3rd choice | 24 | 32 | 25 | 32 |
+| 40% of moves | 11 | 31 | 32 | 29 |
+| 30% | 4 | 31 | 31 | 24 |
+| 20% | 1 | 20 | 27 | 25 |
+| 10% | 0 | 9 | 15 | 11 |
+| every move, 1 game in 3 | 27 | 30 | 32 | 32 |
+| every move, 1 game in 10 | 11 | 7 | 21 | 21 |
+| runs, most games | 6 | 30 | 28 | 26 |
+| runs, some games | 2 | 10 | 21 | 20 |
+| all twelve | 46% | 77% | 85% | 82% |
+
+- **Don't quote the gain over today's.** The bars are set on the same 100 people they're scored on, which fits anything up to about 30 honest in 1,000; today's rate is 0.6. It needs choose, then the exam.
+- The full reader doesn't beat "strength only" (the person's strength averaged from the moves, an engine on every move or on some). Its extra stories mostly help their own kind.
+- Preparation still matters: with the first 2, 4 or 6 counted moves of every game made the judge's best, honest players over at 30 games are 0 / 0 / 0 of 100 with the preparation story, 82 / 100 / 100 without it, and 99 / 100 / 100 on the plain sum (the story's best case). Its cost: 30% users over 10 games fall from 23 to 17 of 32.
+- Asking Maia's two other levels only for the top 10% of honest first readings lost none of the caught users (same sample: promising, not proven).

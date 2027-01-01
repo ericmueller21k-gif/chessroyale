@@ -62,6 +62,21 @@ Done (notes/anticheat/checked.md, review/anticheat-numbers d459dca48). Next: new
 ## Control Room 2, player tools: session_01JuCWRvnfejwFLtatpKUX5z
 Done at 63e75cabe. When #2004 is in: merge main, suites, push, PR.
 
+## A, the actor: session_01JuCWRtvUtPAo7R7XRwxhrQ
+Done at claude/anticheat-actor 6c845fc07; page notes/anticheat/actor.md, command for its runner batch in the same message as its handoff (not to be started). Next: bars from the people helper's learn set, the 3 people past the 1 in 1,000 bar, then 25 games. About 1,310 judged games are only on its machine (2 h to make again).
+
+## People: session_01JuCWRshoMrTsGtJPryYBTB
+**Choose is on hold; I start it once Eric's two tutorial updates are through:**
+`git fetch origin claude/case-people-plans; git worktree add --detach /tmp/people-go FETCH_HEAD; cd /tmp/people-go && bash packages/sim/data/anticheat-real-batch/people-go.sh c1 8 learn` (should print "c1 on 8 runners at 11197e78335038953002ceaf282480b34c4f6bd6", then the run id; DRY=1 tries it). 546 people, 2.5 to 3.5 h. Then send the run id to People, reader A, Modes and the exam helper. Never `k1 8 kept` before the crowd helper confirms its key.
+
+## Judges: session_01JuCWRtWVkafY8ikhuYHd1q
+Complete at claude/anticheat-judges 8e33f47c52bfa3d14ca39823f5e5854602a20d9b (13,454 tests pass; typecheck clean; no e2e). Next: its reviewer (session_01JuCWRuN23Er7GRf3rRc2ox) reads the fixes and, for the first time, the host's own run before a strike (adds a D1 column); then the PR, full-e2e. Later: the rest of the native run (901 to 904), three small follow-ups (message only), the 1 v 1 re-score's patch. The engine host needs 2 vCPU before 1,000 daily players.
+
+## Case reader A: session_01JuCWRtzK5BdM6e4Jjv9TRF
+Pushed at claude/case-reader 03e0816c4; 18 tests pass. First comparison is in notes/anticheat/case-reader-a.md. Next: make preparation cost less; keep the extra stories only if they pay on choose; fit.ts split by `base`; choose.ts for trust and the bar. No fit before choose lands. Its made files can be made again until Jan 4, 01:30Z.
+
+## J1: a third small patch, notes/patches/full-file-newest-25.patch, on top of full-file-from-move-15.patch (tree 86b7659f32913a2d82097f1b0de3f0d1623b0288).
+
 ## Ideas: session_01JuCWRsQqeitAY9iJ8E9GAB
 1. Read July (duel helper, `STORED=1 SEAT=flat`, once) and June at 12 games against the rule in the handoff above. If either fails, drop it. If both pass, build it logged only after the duel helper's PR, by the design already sent.
 2. Before it ever counts for anything: price the 340 as if their rating deviation were 200. The checker found that reading somebody 400 too high raises the "which move" part (highest honest game 2.8 → 7.0 against a bar of 9; 38 people). New accounts are read that way, and nobody has tested them. Needs Maia only, no judging; about 52,000 positions at roughly 80 ms, so a good hour on one core.
