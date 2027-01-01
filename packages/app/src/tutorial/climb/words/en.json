@@ -1,12 +1,11 @@
 {
   "tutorial.climb.every": "This player uses an engine on every move.",
-  "tutorial.climb.acted": "By game {game}, our system has noticed and we've acted on the account.",
+  "tutorial.climb.acted": "After about {games} games, our system notices and we act on the account.",
   "tutorial.climb.result": "Winning or losing is never counted as a sign of cheating.",
-  "tutorial.climb.some": "This player is more careful and only cheats on some moves.",
-  "tutorial.climb.odd": "One odd game like this isn't enough to act on, because honest players have great games too.",
-  "tutorial.climb.own": "They played this game on their own, but the earlier games still count.",
+  "tutorial.climb.some": "This player is more careful and uses an engine on about half their moves.",
+  "tutorial.climb.quiet": "None of their first {games} games looks odd on its own, so we don't act yet.",
   "tutorial.climb.deeper": "Once a player stands out, our server runs a deeper check on their games.",
-  "tutorial.climb.enough": "By game {game}, there's enough to act.",
+  "tutorial.climb.enough": "After about {games} games, there's enough to act.",
   "tutorial.climb.full": "Enough to act",
   "tutorial.climb.from": "An example from our own tests."
 }

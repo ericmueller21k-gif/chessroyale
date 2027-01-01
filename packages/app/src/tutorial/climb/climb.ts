@@ -3,7 +3,7 @@ import { ClimbView } from "./Climb.tsx";
 
 /**
  * A cheater climbs a column of boards, one a game (the 1 v 1 tutorial's picture of how soon our system acts; Eric, Jan 1). Two climbs over the
- * same steps: one player with an engine on every move, then one who uses it on some. Not wired in yet: `/?tutorial=climb`, the admins' switch.
+ * same steps: one player with an engine on every move, then one who uses it on about half. Not wired in yet: `/?tutorial=climb`, the admins' switch.
  */
 export interface ClimbGame {
   /** This game alone looks like an engine's (the board's mark). */
@@ -13,32 +13,30 @@ export interface ClimbGame {
 }
 export interface ClimbRun {
   id: "open" | "careful";
-  /** The last is the game the system acts on. */
+  /** Up to the game the system acts on: a real run that ends on its kind of player's middle number, so the words can count its boards. */
   games: readonly ClimbGame[];
-  /** The game after which they stand out, so the deeper check runs, and one they played on their own (indexes; null: not shown). */
+  /** The game after which they stand out, so the deeper check runs (an index; null: not shown). */
   standsOut: number | null;
-  own: number | null;
 }
 
-// PLACEHOLDERS: made-up runs that only set the layout. The middle player of each of our own two tests goes here, game by game.
-const game = (found: number, odd = true): ClimbGame => ({ odd, found });
+// PROVISIONAL: how many games and which were odd are from our own tests, still to be confirmed. `found` is made up until its real numbers come.
+const game = (found: number, odd = false): ClimbGame => ({ odd, found });
 export const RUNS: Record<ClimbRun["id"], ClimbRun> = {
-  open: { id: "open", games: [game(0.36), game(0.7), game(1)], standsOut: null, own: null },
+  open: { id: "open", games: [game(0.5, true), game(0.5), game(1, true)], standsOut: null },
   careful: {
     id: "careful",
-    games: [game(0.12), game(0.16, false), game(0.29), game(0.29, false), game(0.42), game(0.47, false), game(0.6), game(0.74), game(0.88), game(1)],
-    standsOut: 7,
-    own: 3,
+    games: [0, 0.08, 0.15, 0.2, 0.2, 0.26, 0.31, 0.38, 0.45, 0.5].map((f) => game(f)).concat(game(0.7, true), game(0.85, true), game(1)),
+    standsOut: 10,
   },
 };
-/** PLACEHOLDER: a real number goes in the words only once it's measured. */
-const BLANK = "N";
+/** The careful player's games before they stand out, if none of them was odd (0: one was, so that isn't said). */
+const QUIET = RUNS.careful.games.slice(0, RUNS.careful.standsOut ?? 0).some((g) => g.odd) ? 0 : (RUNS.careful.standsOut ?? 0);
 /** The steps drawn, the same for both climbs. */
 export const BOARDS = Math.max(...Object.values(RUNS).map((r) => r.games.length));
 
-/** A hop, and the moment on a board before the next (ms). */
-export const HOP_MS = 420;
-const REST_MS = 230;
+/** A hop, and the moment on a board before the next (ms); shorter on the way through many games. */
+const PACE = { hop: 420, rest: 230 };
+const QUICK = { hop: 280, rest: 90 };
 
 export class ClimbDemo {
   run: ClimbRun = RUNS.open;
@@ -49,6 +47,8 @@ export class ClimbDemo {
   acted = false;
   /** The deeper check goes over his games, up to this one (-1: not yet); each game after it is checked as it ends. */
   deep = -1;
+  /** How long this hop takes (ms). */
+  hop = PACE.hop;
 
   constructor(readonly ctx: TutorialContext) {}
 
@@ -66,11 +66,13 @@ export class ClimbDemo {
 
   /** Up to a board, one hop a game. */
   async climb(to: number) {
+    const { hop, rest } = to - this.at > 4 ? QUICK : PACE;
+    this.hop = hop;
     while (this.at < to) {
       this.set({ at: this.at + 1 });
-      await this.ctx.wait(this.ctx.reduced ? 0 : HOP_MS);
+      await this.ctx.wait(this.ctx.reduced ? 0 : hop);
       this.set({ over: this.at });
-      await this.ctx.wait(REST_MS);
+      await this.ctx.wait(rest);
     }
   }
 
@@ -91,12 +93,12 @@ const say = (...names: string[]) => names.map((n) => `tutorial.climb.${n}`);
 type ClimbStep = Step<ClimbDemo>;
 const STEPS: readonly ClimbStep[] = [
   { id: "climb-every", say: say("every"), before: (d) => d.start(RUNS.open) },
-  { id: "climb-acted", say: say("acted", "result"), before: (d) => d.act() },
-  { id: "climb-some", say: say("some", "odd"), skipAhead: true, before: (d) => d.start(RUNS.careful) },
-  { id: "climb-own", say: say("own"), when: () => RUNS.careful.own !== null, before: (d) => d.climb(RUNS.careful.own ?? 0) },
+  { id: "climb-acted", say: say("acted", "result"), vars: () => ({ games: RUNS.open.games.length }), before: (d) => d.act() },
+  { id: "climb-some", say: say("some"), skipAhead: true, before: (d) => d.start(RUNS.careful) },
+  { id: "climb-quiet", say: say("quiet"), vars: () => ({ games: QUIET }), when: () => QUIET > 1, before: (d) => d.climb(QUIET - 1) },
   { id: "climb-deeper", say: say("deeper"), when: () => RUNS.careful.standsOut !== null, before: async (d) => (await d.climb(RUNS.careful.standsOut ?? 0), d.check()) },
-  { id: "climb-enough", say: say("enough"), before: (d) => d.act() },
+  { id: "climb-enough", say: say("enough"), vars: () => ({ games: RUNS.careful.games.length }), before: (d) => d.act() },
 ];
-export const CLIMB_STEPS: readonly ClimbStep[] = STEPS.map((s) => ({ ...s, clear: ["climb"], under: "climb-spot", vars: () => ({ game: BLANK }) }));
+export const CLIMB_STEPS: readonly ClimbStep[] = STEPS.map((s) => ({ ...s, clear: ["climb"], under: "climb-spot" }));
 
 export const part: TutorialPart<ClimbDemo> = { id: "climb", words: ["climb"], plainEnd: true, open: (ctx) => new ClimbDemo(ctx), steps: CLIMB_STEPS, View: ClimbView };

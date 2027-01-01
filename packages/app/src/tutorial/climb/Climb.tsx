@@ -3,7 +3,7 @@ import { FrontFrame } from "../../components/FrontMenu.tsx";
 import { PAWN_PATH } from "../../components/Items.tsx";
 import { useMedia } from "../../components/QuickChat.tsx";
 import { tt } from "../words.ts";
-import { BOARDS, HOP_MS, type ClimbDemo } from "./climb.ts";
+import { BOARDS, type ClimbDemo } from "./climb.ts";
 import { NO_NAV } from "../duel/View.tsx";
 import "./climb.css";
 
@@ -55,7 +55,7 @@ function ClimbPage({ demo: d }: { demo: ClimbDemo }) {
         { transform: `translate(${dx * 0.42}px, ${-step! * 0.25}px)`, offset: 0.55, easing: "cubic-bezier(0.5, 0, 0.8, 0.6)" },
         { transform: "none" },
       ],
-      { duration: HOP_MS },
+      { duration: d.hop },
     );
   }, [run, at]);
   const found = over < 0 ? 0 : run.games[over]!.found;
