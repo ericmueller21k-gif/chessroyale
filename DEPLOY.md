@@ -168,6 +168,30 @@ Without this, Pay goes to Stripe's own page, as it always did (`docs/areas/payme
    (https://dashboard.stripe.com/settings/payment_method_domains), in live mode → **Add a new domain** → `hunchess.com` → **Save and continue**;
    again for `www.hunchess.com` if it shows the game. Stripe says a domain added in live mode is added to its sandboxes too.
 
+## The Control Room (Eric's; free)
+
+It's shut until these are done, in this order (`docs/areas/control-room.md`).
+
+**Before the PR that opens it:**
+
+1. **Two-step sign-in** on your Cloudflare account and on the email you use for it: Cloudflare → your profile → **Authentication**. Save the
+   backup codes somewhere that isn't your phone.
+2. Zero Trust → **Access** → **Applications** → **Add an application** → **Self-hosted**. Name: `HunChess control`. Address:
+   `control.hunchess.com`, no path. Session: **12 hours**. Policy: **Allow**, include **Emails**, yours alone. Save.
+3. Open it again and copy its **Application Audience (AUD) Tag** to Claude.
+
+Claude then opens a PR that sets `CONTROL_HOST` and `CONTROL_ACCESS_AUD` and adds the address to `routes` in `wrangler.jsonc`.
+
+**After that PR is live:**
+
+4. Make a code of 20 characters or more (a password manager's will do). Cloudflare → **Workers & Pages** → `chessroyale` → **Settings** →
+   **Variables and Secrets** → **Add**: type **Secret**, name `CONTROL_SETUP_CODE`. Deploy.
+5. On your iPhone, open `control.hunchess.com`, sign in to Cloudflare, type the code and tap **Set up this device**.
+6. On your computer, open the same address, press **Sign in** and scan the code with your phone. Then open **Devices** and add the computer.
+7. Delete the secret `CONTROL_SETUP_CODE`.
+
+**Lost every device:** steps 4 to 7 again with a new code. It removes the old devices.
+
 ## The admin pages behind Cloudflare Access after launch (Eric's; free)
 
 Today Cloudflare Access (Zero Trust) guards the whole site. At launch, when it comes off the rest of the site, keep it on the admin pages
