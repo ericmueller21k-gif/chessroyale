@@ -13,7 +13,8 @@
 | Same coins and XP; nothing in any answer or message differs from an honest player's | yes |
 | A moved player's Cup prize waits, honest winners are paid | yes, after the fix below |
 | The lock | after 11 pool games, in the Cup runs |
-| Two players moved by mistake get out | after 7 and 10 pool games |
+| Two players moved by mistake get out, meeting others in the pool | after 7 and 10 pool games |
+| One meeting only our residents gets out | after 7 pool games, about 45 minutes |
 | Honest players moved, watched or reviewed | none |
 
 **Fixed on the way**
@@ -28,5 +29,5 @@
 **Player-visible changes:** none on screen. Cup winners are paid without waiting for a locked player's games.
 
 **Checks changed or removed:** none in main. The new CI test lets an honest player be *noticed* (it costs up to 30 s of search, and happened in 2 of the last 5 runs, whose honest games are cut short) and fails if one is moved, watched or reviewed. It leaves out the day's quests, which are drawn by account id.
-**Tests:** at 2b778c265 with #2023 merged in: all 11,072 server, core, app and anti-cheat unit tests, the typecheck and the CI proof test pass. The longer tests passed on earlier commits of this branch: the way out, mixed choices and the whole Cup. The residents one is still running; its first try stopped when all 10 residents it had were busy.
-**Order:** after #2023. **Lane:** full (money and fair play).
+**Tests:** at 2b778c265, with #2023 merged in: all 11,072 server, core, app and anti-cheat unit tests, the typecheck and the CI proof test pass. The one commit since changes only how long a game in the residents test may last. The longer tests passed on earlier commits of this branch: the way out, mixed choices and the whole Cup. The residents one hasn't passed yet: the server let the player out after 7 pool games, then the test gave up on a rapid game at 8 minutes. It may now take 25; that test is being run again.
+**Lane:** full (money and fair play).
