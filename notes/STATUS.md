@@ -17,6 +17,7 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, 01:55Z.** The crowd watch's fixes are at e67d0006f (also the live half of the freeze), last look by session_01JuCWRuHGYcX3q13VUKkrSU. PR body: notification 930a5650-e132-5272-a407-a31caf8fa7f7, with "about 5 ms at 12 picks a match and about 18 ms at 60".
 - **Jan 1, 01:55Z.** Opening check, the other side (O2, done, page notes/anticheat/opening-check-weaker.md): popular openings add up slowly (half of 1400s after 9 positions, 1800s after 20); own lines are much stronger; the time limit carries it (5 s a move); the name shown first helps somebody copying, so the bench gets a switch and Eric decides. O3 plays on the bench already: claude/opening-check-play 5de4337d4, now being changed to these rules.
   - Control Room part 3: the gap is closed, part3.patch on stills/control-draw at 686ab2d38 (the server keeps the commit Eric saw). For each approved request: `page-request.mjs check <n>` right before merging, merge exactly that sha, then `live <n> --sha <merge commit>`.
   - For part 1 when it's back: RequestFull has `head`, and "Put it live" sends it (on a 409 show the words and load again, never send a new head by itself); RequestLine's `what` can be "changed".

@@ -33,4 +33,8 @@ What it is: how hard a position was, measured by the others in the room and thei
 
 **Next:** correct the baseline for how real people play late in the game, using 2014 and 2015, then one test on a third month with people who have 30 or more games.
 
+**Corrected (Jan 1, 01:50Z), on real people's games redrawn to 30 matches:** the record's watch reaches 7.5% of them on 2015 and 5.8% on 2014, today's one-match rule 29.9% and 31.9%. So never quote "1 on watch of 173" alone. A watch costs the player nothing. The pool rule holds 2.6% of real people on 2015 against 1.2% of simulated ones, and 3.3% against 0.9% on 2014: one more reason nobody is pooled by it.
+
+A pick counts only with at least 9 others in the room, so small 50 v 50s aren't covered by the room record. That changes none of the numbers here.
+
 **Decided (director, Jan 1, 01:02Z):** the record is built for watch and as evidence beside a case; today's pool rule stays; no pooling by the record alone before real players on our site read clean; the way out is measured with today's rule, then built.
