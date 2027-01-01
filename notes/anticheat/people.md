@@ -2,6 +2,20 @@
 
 Newest first. Counts only: never a name, a game link or which random number belongs to whom. Code: `packages/sim/scripts/anticheat-people/` (`find.ts` finds, `plan.ts` chooses, `score.ts` judges).
 
+## Jan 1, 01:07Z: part 1 is on GitHub's runners
+- **Drawn:** 113,182 players kept from the month, 46,388 of them with 30 or more games. 5,982 drawn and looked up on Lichess on Jan 1; the marked, closed and missing ones are out of the honest sets.
+- **Honest people by set:** learn about 1,018, choose about 921, exam up to 3,646 (a few fewer as used players are taken out).
+- **Choose is smaller for everyone else: 671 people.** 250 drawn at random are kept for one clean test of the 50 v 50 rule (the director's yes, Jan 1), sealed to the crowd helper's key alone and scored only once their frozen rule is pushed. The set `kept` in `plan.ts`: no other part or table includes them. 546 of the 671 come in the plain part, the other 125 in the mixed part.
+- **Marked players** come in one mixed part per set, with 125 honest ones, so a plan on GitHub never says who is marked. Their numbers go by message only.
+- **"Prepared" now means the top 1%** by how often they repeat an opening for 16 plies (7% or more of their games). At the top 5% it meant only 3% of games.
+- **Part 1:** 100 learn players x 30 games, run 53063231357, sent 00:36Z. Its first runner started at 00:57Z. Measured here beforehand, with nothing else running: about 13 s a side per process (182 sides).
+- **Order after it:** choose, the rest of learn, the kept 250, first exam, last exam, extra rows, 60 and 90 games.
+
+### A fault in the shared Lichess reader (`anticheat-real/scan.ts`): a draw offer drops a move
+- A move with a draw offer has two comments in a row (`{ Black offers draw } { [%clk ...] }`). The `MOVE` pattern allows one, so that move is skipped and the rest of the game no longer fits.
+- Here it hit 1 side of 182. It comes out as `error: "moves"`, not scored wrongly. A draw offer on a game's last move only loses that move. Any lane using this reader loses the same games.
+- Not changed now: the drawn games are checked against what the reader gave. **For the next fresh draw:** allow other comments before the clock's, `(?:\{ [^}]* \} )*?` in front of `\{ (?:\[%eval`, with a test.
+
 ## Dec 31, 23:30Z: set up, nothing judged at size yet
 - **Source:** Lichess's open database, June 2026 (CC0): old enough that most of its marks have landed, and a month no earlier run read. The month's scan runs in the helper's box, no GitHub machines.
 - **Who can be drawn:** players outside the eighth of names every earlier Lichess run drew from (May, July, August), and none on the ideas helper's list of used players. Kept: a sixteenth of all players by a hash, and everyone seen at 2400 or more. 30 or more games of 24+ plies in the month.

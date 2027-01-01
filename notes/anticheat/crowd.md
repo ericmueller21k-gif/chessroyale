@@ -1,30 +1,36 @@
 # Crowd modes: the room record (claude/anticheat-crowd)
-What it is: how hard a position was, measured by the others in the room and their ratings; then how well "a person of some strength" explains a player's picks against "an engine on some of them", added over the newest 30 matches. A prototype in `packages/sim/scripts/crowd-*.ts`; nothing live. Simulated unless it says real; people are Maia at mixed strengths, the engine isn't ours (it plays our best move about 80% of the time).
+What it is: how hard a position was, measured by the others in the room and their ratings; then how well "a person of some strength" explains a player's picks against "an engine on some of them", added over the newest 30 matches. A prototype in `packages/sim/scripts/crowd-*.ts`; nothing live. Simulated unless it says real; people are Maia at mixed strengths, and the engine isn't ours (it plays our best move about 80% of the time).
 
-**Dec 31, 23:30, prepared players: solved in the sim, alive.** The pool also needs the picks from move 15 on to say it by themselves. Bars set on other players, then run fresh. Per 1,000 within 30 matches, today's pool -> the record's:
-- Honest, 15 kinds, 5,850 players: 0 -> 0 (95%: under 0.7). On watch: 1.5.
-- 8 prepared moves in every match: 8 / 15 / 946 -> 8 / 0 / 8 (held-out positions / 10 people in the room / first bank, 130 each). 10 moves: 100 / 131 / 1,000 -> 0 / 8 / 15.
-- Real people, 100, about 7 games each: 0 pooled, 0 on watch (rules out only more than about 37 per 1,000). Bars were partly chosen on them; a second set is being scored.
-- Real people play the engine's best move past known theory about as often as expected at moves 5 to 10 (2,067 moves at moves 5 to 8: +0.5 points, give or take 2), so deep preparation in every game looks rare.
+**Jan 1, 01:05: good for watch and as evidence; NOT ready to pool anybody by itself.** Simulated honest players pass, but real people read more engine-like than simulated ones.
 
-**Pooled within 3 / 5 / 10 / 30 matches, %, 100 of each** (held-out positions; first bank)
-- Every move: today 21/46/83/100; 55/92/100/100. Record 75/90/100/100; 46/66/94/100.
-- Half the moves at 1500: today 0/0/0/2; 2/2/2/4. Record 5/15/32/97; 7/10/32/82.
-- 30% at 1500: today 0. Record 1/2/9/60; 0/1/13/44. 20%: today 0 to 1 by 30. Record 13; 12 by 30.
-- A run of 4 engine moves a match, 1500: today 0. Record 1/15/32/89; 1/3/5/14. On watch by 10 matches: 81; 56.
-- A run of 6: today 0/3/6/30; 1/2/3/6. Record 18/49/77/100; 3/7/9/28. On watch by 10: 99; 81.
-- Real people with an engine on every move, about 7 games: today 78, record 97 of 100. Half: 4 -> 23. 30%: 0 -> 3.
-Weak: on the first bank the record is SLOWER than today for every-move users (66 against 92% by match 5), because few picks there come after move 15. Runs early in a match look like preparation and mostly reach only the watch list. With 10 real people in a room everything part-time is far slower.
+**The rule tested** (fixed in 5e561cc73 before the 2015 people were read): today's pool level with the picks from move 15 on leaning the same way, or the record over its bar with those picks saying it by themselves.
 
-**Way out, 60 matches from the first pooling.** Not final: the runs were cut off by a time limit, so some engine kinds are missing, 9 to 40 of each kind here. (a) matches with engine help against honest rooms, (b) matches an honest player spends in the pool, average (middle).
-- Today (one look, then a person): (b) 44 (60) first bank, 60 (60) held-out. (a) 20% users 1; 30% and up 0.
-- One look a match, 12 to 1 for a person: (b) 13 to 16 (11 to 13). (a) 20%: 10 to 14; 30%: 0; 40% and up 0.
-- Two steps (4.5 to 1 with 25 moves; second stay 33 to 1 with 60 moves; then a person): (b) 8 to 10 (7 to 8). (a) 20%: 22 to 31; 30%: 2 to 6; 40%: 0.5; half or more 0.
-- Quicker first step (2.7 to 1 with 20 moves): (b) 6 to 7 (5 to 6). (a) 20%: 31; 30%: 6; 40%: 1 to 2.
-- Whoever stops cheating is out as fast as an honest player. Of 1,020 honest stays (without prepared players), none came back.
-Needs human-like players in the pool's rooms (Maia residents do).
+**Real people**
+- 2015: 173 people, 5 to 10 games each (middle 7), 9,502 counted moves. Pooled 0, on watch 1; today: review 1, pool 0. That only rules out more than about 17 in 1,000, over 7 games.
+- Real against simulated at the same rating, in 30-match careers redrawn from each person's own games (exaggerates luck for both), % pooled: 2015 3.5 against 1.1, gap 2.3 points (0.8 to 4.2); 2014 (100 people) 3.1 against 1.0, gap 2.1 (0.3 to 4.4). Today's pool on the same careers: 0.4 and 0.0; today's review: 2.1 and 2.5.
+- At 2100 and up in 2015 (39 people): 5.7 against 1.7.
+- One redraw of the rooms moved the number between 2.3 and 4.0, so always average several.
+- Past known theory, real people play the engine's best move about as often as expected at moves 5 to 8 (2014: +0.5 points, give or take 2). Later in the game they play it 3 to 6 points more often than Maia at their rating: the likely cause of the gap.
 
-**Dead:** pairs who agree more than their strength explains (friends on a call look the same). A position's shape alone, without the room: honest people need far higher bars. The deep check's best move alone: another engine plays it 70 to 85% of the time, the best of either check 84 to 91%. Bars from simulated people only.
-**Alive, not run:** evidence added across modes (20% users 58 -> 100% in one early test, 60 of a kind or fewer).
+**Simulated, 2015 positions**, pooled within 3 / 5 / 10 / 30 matches, %, 200 of each, today -> the rule
+- Honest, 6,000: 0 -> 1 (95%: under 0.9 per 1,000). On watch 14.
+- Every move: 15/39/78/100 -> 73/96/100/100.
+- Half the moves at 1500: 0/1/1/6 -> 3/11/32/97. 30%: 0 -> 0/2/6/48. 20%: 0 -> 0/0/0/16.
+- A run of 4 engine moves a match: 0/0/0/2 -> 4/10/32/90. A run of 6: 0/2/4/20 -> 16/43/80/100.
+- On watch by 10 / 30: half 76/100, 30% 36/88, 20% 12/48, run of 4 74/100.
+- Engine agreement at about 72%: every move 45/86/97/100, 30% 1/2/4/22. With 10 real people in the room: every move 50/78/98/100, 30% 0/0/0/12.
+- On the first bank, people who choose among the engine's lines are found more slowly than today (61 against 85% by 10 matches); watch has 83 to 85% of them by then.
+- Prepared in every match, 2 / 4 / 6 / 8 / 10 moves, pooled of 1,000 within 30: today 0/0/2/5/86 -> 0/1/1/1/4. First bank: 0/0/113/967/1,000 -> 0/1/10/26/35.
 
-**The lane's view:** use the record for watch and as extra evidence first; for the pool it isn't better than today on every-move users in short matches. The 2015 real people decide next.
+**Where the later picks start:** move 11 or 13 finds early runs sooner, and pools more of whoever prepares past it. On real people both gave 4.0% against 3.5 from move 15: no clear difference.
+
+**Way out** (simulated, 60 matches from the first pooling): a look after every pool match, one automatic release, then a person. Honest players spend about 10 matches in the pool, today 45 to 60. A second automatic release mostly helped people who stop only while pooled. Needs human-like players in the pool's rooms.
+
+**Cost:** every match checked, 3 crowd matches a player a day: $0.11 a day at 1,000 daily players with 50 real people a room, $0.57 with 10; ten times that at 10,000. Starting the check only when the free readings say about 2.7 to 1 lowers it, with catches within about 5 points.
+
+**Dead:** pairs who agree more than their strength explains (friends on a call look the same). A position's shape alone, without the room. The deep check's best move alone: another engine plays it 70 to 85% of the time. Raising the bar for 2nd and 3rd choices did not close the real-people gap.
+**Alive:** evidence added across modes (20% users 58 -> 100%, small simulated test). A higher bar on best moves only, as a reason for a person's look: 2.0 and 1.4% of real careers, near today's review, but noticed on these same people.
+
+**Next:** correct the baseline for how real people play late in the game, using 2014 and 2015, then one test on a third month with people who have 30 or more games.
+
+**Decided (director, Jan 1, 01:02Z):** the record is built for watch and as evidence beside a case; today's pool rule stays; no pooling by the record alone before real players on our site read clean; the way out is measured with today's rule, then built.

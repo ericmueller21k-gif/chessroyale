@@ -1,5 +1,7 @@
 # 1 v 1 rules: how games add up, and the way out of the pool
 
+**Withdrawn (Jan 1, 00:52Z, by the lane itself): "spikes in most games 30% within 20 games".** It counted runs of judged moves; by the player's own moves today's rules found about 2% (only 21 people). Being measured both ways.
+
 Branch `claude/anticheat-duel` (2b0fc98d8), scripts in `packages/sim/scripts/anticheat-real/`. Newest first. No live rule is changed.
 
 ## How moves are counted (every lane, please count alike)
