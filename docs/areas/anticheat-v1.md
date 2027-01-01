@@ -9,7 +9,7 @@ What happens to someone who uses an engine in ranked 1 v 1. Each step was seen o
    that rating is to play each move.
 2. **Noticed.** One game that looks like an engine's changes nothing for the player. Our program reads their next games first, and their next
    search can take up to 30 seconds longer.
-3. **Moved.** Two games in a row past the bar (or 3 to 6 past theirs) put them in the silent pool, usually before their third game.
+3. **Moved.** Two games in a row past the bar (or 3 to 6 past theirs) put them in the silent pool, as early as before their third game.
 4. **In the pool** they meet only other moved players and our practice players. Public leaderboards leave them out, and their own copy still shows
    them. XP and coins stay the same.
 5. **The prize hold.** A moved player's Weekly Cup prize waits while the others are paid. Until all are paid every winner reads "Checking".
@@ -26,23 +26,23 @@ you" lists them); anyone moved by a person, or moved again within 90 days of a r
 
 ## The numbers
 
-On 114 real people's games with an engine's moves put in, by the two-game rule (`packages/sim/scripts/anticheat-real/`):
+On 114 real people's games with an engine's moves put in (the first row is fairplay.md's, by the first reading alone; the rest is
+`packages/sim/scripts/anticheat-real/two-games-mixed.txt`, Stockfish 19, by both):
 
 | They play | Noticed after 1 | Moved by game 2 | By game 4 | By game 6 |
 |---|---|---|---|---|
 | The best move every time, our judge's engine | 95% | 89% | 98% | 99% |
-| The best move every time, Stockfish 19 | 86% | 68% | 90% | 96% |
-| Any of the top 3, either Stockfish | 58 to 60% | 20 to 25% | 47 to 53% | 66 to 73% |
-| Only the 2nd or 3rd choice, either Stockfish | 31 to 33% | 4% | 11 to 17% | 20 to 29% |
+| The best move every time | 87% | 68% | 90% | 97% |
+| The best move half the time, else the 2nd or 3rd | 78% | 44% | 74% | 90% |
+| Any of the top 3 | 76% | 40% | 71% | 88% |
+| Only the 2nd or 3rd choice | 71% | 38% | 70% | 87% |
 
-The bar allows at most 1 honest pair of games in 50,000, and as many again for the longer runs. The older 1 v 1 checks run beside it.
-
-**A second reading for mixed choices (not in main yet)** moves someone on any of the top 3 in 39% by game 2, 70% by game 4 and 88% by game 6,
-and someone on only the 2nd or 3rd in 37%, 69% and 87%, on the same people.
+Each game is read twice: once for someone who always plays the best move, and once for someone who mixes in the 2nd and 3rd. Past either bar they're
+moved. Together the two move about 4 honest people in 1,000 by mistake over 100 games each. The older 1 v 1 checks run beside them.
 
 ## Its limits
 
-- **Mixed choices** (until the second reading is in), **weak or old engines, and an engine on a few moves a game** are caught much less often.
+- **Weak or old engines, and an engine on a few moves a game,** are caught much less often. Someone who mixes choices is seldom locked.
 - **Short, one-sided games say little:** 1 to 3 moves each for the lock and the way out. So getting out takes time: in simulated pool games 22 of
   97 honest players were out within 10 games, 35 of 86 within 20 (when a person looks) and 65 of 72 within 40.
 - **An honest player can be noticed** after about 1 game in 150. It costs them at most the longer search.
