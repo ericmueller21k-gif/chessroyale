@@ -35,6 +35,7 @@ const SPEECH = new Set(["Say", "Line"]);
 const TEXTS: Readonly<Record<string, readonly string[]>> = {
   // The name and its two halves.
   "components/FrontDoor.tsx": ["Hun", "Chess"],
+  "components/WalkPictures.tsx": ["Hun", "Chess"],
   "components/Trade.tsx": ["HunChess"],
   // Lines that only hold a width: never seen.
   "components/Ticket.tsx": ["XP EARNED"],

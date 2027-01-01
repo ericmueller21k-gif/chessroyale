@@ -6,6 +6,8 @@ export interface Presence {
   online: boolean;
   busy: boolean;
   doing?: Activity;
+  /** In Chess Town: the square they're on (live-hub.ts, from the town's beats). */
+  at?: { c: number; r: number };
 }
 import type { LiveMatchBoard } from "./lobby.ts";
 

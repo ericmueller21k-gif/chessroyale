@@ -1,12 +1,10 @@
 import { t, type Key } from "./i18n/index.ts";
-import { WELCOME_GIFT } from "@chessroyale/core";
 
 /**
  * The first-time walkthrough's words and order, as pure data (no UI, no storage in here).
  *
- * Slides run in this order: PLAY, the three RANKED modes, the rest of the home spots, the Handbook, "Play anywhere" (no spot),
- * then the crates slide with the welcome progress (the 5-game and 25-game Welcome Crates), which is the last slide: only it has
- * the OK button and the "Don't show me this again" box.
+ * Slides run in this order: PLAY, the three RANKED modes, the rest of the home spots, then two cards in the middle of the screen, each with
+ * its picture (Eric, Jan 1): the Handbook and "Play anywhere", the last: only it has the OK button and the "Don't show me this again" box.
  */
 
 export interface TutorialSpot {
@@ -43,46 +41,20 @@ export const TUTORIAL_SPOTS: readonly TutorialSpot[] = [
   spot("settings", "tutorials.tour.settings", "tutorials.tour.settingsAbout"),
 ];
 
-export const TUTORIAL_HANDBOOK_SLIDE = spot("handbook", "tutorials.tour.handbook", "tutorials.tour.handbookAbout");
+/** The Handbook's card. It lights what opens the Handbook: a computer's menu item, a phone's Settings button (`where`). */
+export const handbookWords = (where: "menu" | "settings") => ({
+  title: t("tutorials.tour.handbook"),
+  body: t(where === "menu" ? "tutorials.tour.handbookMenu" : "tutorials.tour.handbookAbout"),
+});
 
-/** The no-spot slide: the game runs in a browser, and the app can also go on the home screen (the install card). */
-export const TUTORIAL_ANYWHERE_SLIDE = spot("anywhere", "tutorials.tour.anywhere", "tutorials.tour.anywhereAbout");
+/** The last card: the game runs in a browser, on a phone and a computer. */
+export const anywhereWords = () => ({ title: t("tutorials.tour.anywhere"), body: t("tutorials.tour.anywhereAbout") });
 
-/** The Welcome Crates' stored keys (the first given on your first visit, the second at 25 games): the crates slide shows both, as the Crates tab does. */
-export const TUTORIAL_CRATE_GOALS: readonly number[] = WELCOME_GIFT.milestones;
-
-export interface TutorialCrateBar {
-  goal: number;
-  /** Games played so far, capped at the goal. */
-  done: number;
-  /** 0 to 1, for the bar's width. */
-  fraction: number;
-  reached: boolean;
-}
-
-/** The welcome crate bars for a games count (never negative, never above the goal). */
-export function crateBars(games: number, goals: readonly number[] = TUTORIAL_CRATE_GOALS): TutorialCrateBar[] {
-  const played = Number.isFinite(games) ? Math.max(0, Math.floor(games)) : 0;
-  return goals.map((goal) => {
-    const done = Math.min(played, goal);
-    return { goal, done, fraction: goal > 0 ? done / goal : 0, reached: played >= goal };
-  });
-}
-
-/** Every slide in order, with the crates slide last. */
-export type TutorialSlide =
-  | { kind: "spot"; spot: TutorialSpot }
-  | { kind: "handbook" }
-  | { kind: "anywhere" }
-  | { kind: "crates" };
+/** Every slide in order, with Play anywhere last. */
+export type TutorialSlide = { kind: "spot"; spot: TutorialSpot } | { kind: "handbook" } | { kind: "anywhere" };
 
 export function tutorialSlides(): TutorialSlide[] {
-  return [
-    ...TUTORIAL_SPOTS.map((spot) => ({ kind: "spot" as const, spot })),
-    { kind: "handbook" as const },
-    { kind: "anywhere" as const },
-    { kind: "crates" as const },
-  ];
+  return [...TUTORIAL_SPOTS.map((spot) => ({ kind: "spot" as const, spot })), { kind: "handbook" as const }, { kind: "anywhere" as const }];
 }
 
 /** The storage key for "Don't show this tutorial again". Read and written in try/catch by the caller. */
@@ -98,11 +70,10 @@ export function tourRequested(search: string): boolean {
   return new URLSearchParams(search).get("tour") === "1";
 }
 
-/** The `data-tour` spot a slide lights up: its own spot, the shop on the crates slide, none on the Handbook or Play anywhere. */
-export function slideSpotId(slide: TutorialSlide): TutorialSpot["id"] | null {
-  if (slide.kind === "spot") return slide.spot.id;
-  if (slide.kind === "crates") return "shop";
-  return null;
+/** The `data-tour` spots a slide can light, the first one on screen winning: its own; the Handbook's menu item or, on a phone, Settings. */
+export function slideSpotIds(slide: TutorialSlide): string[] {
+  if (slide.kind === "spot") return [slide.spot.id];
+  return slide.kind === "handbook" ? ["handbook", "settings"] : [];
 }
 
 /**
@@ -111,19 +82,4 @@ export function slideSpotId(slide: TutorialSlide): TutorialSpot["id"] | null {
  */
 export function shouldSaveSeen(dontShowAgain: boolean): boolean {
   return dontShowAgain;
-}
-
-/** The crate rows on the last slide: each Welcome Crate's goal, with its label. */
-export const TUTORIAL_CRATE_LABEL = (goal: number) => t("tutorials.tour.games", { n: goal });
-
-/**
- * The last slide's two Welcome Crates (Nov 27): the first is given on the first visit and opens at level 5, so its bar is your level
- * ("Level 5", "2 of 5"); the second's is your games toward 25 ("25 games"). A guest has neither (they come with an account): empty bars
- * and "Sign in" (review of #1012, N5).
- */
-export function tutorialCrateRows(level: number, games: number, signedIn = true): (TutorialCrateBar & { label: string; progress: string })[] {
-  const open = WELCOME_GIFT.openLevel;
-  const second = WELCOME_GIFT.milestones[1];
-  const row = (bar: TutorialCrateBar, label: string) => (signedIn ? { ...bar, label, progress: t("tutorials.tour.of", { n: bar.done, max: bar.goal }) } : { ...bar, done: 0, fraction: 0, label, progress: t("common.signIn") });
-  return [row(crateBars(level, [open])[0]!, t("common.level", { n: open })), row(crateBars(games, [second])[0]!, TUTORIAL_CRATE_LABEL(second))];
 }

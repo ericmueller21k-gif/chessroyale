@@ -27,7 +27,7 @@ const ready = (p: Page) => townReady(p);
 const onlyComputer = () => test.skip(test.info().project.name !== "desktop", "a computer's window: the desktop project");
 
 /** The bar's parts and the box's, measured. */
-const PARTS = { screen: ".town-screen", bar: ".town-bar", back: ".town-back", map: ".tm-toggle", chatBtn: ".tc-mode", quests: '.town-bar [aria-label="Quests"]', shop: '.town-bar [aria-label="Shop & crates"]', friends: ".town-bar .fd-top-friends", gear: '[aria-label="Town settings"]', box: ".town-box", canvas: "canvas.town-canvas", controls: ".town-controls", zoom: ".town-zoom", focus: ".town-recenter", chat: ".town-chat" } as const;
+const PARTS = { screen: ".town-screen", bar: ".town-bar", back: ".town-back", pawn: ".town-pawn", chatBtn: ".tc-mode", quests: '.town-bar [aria-label="Quests"]', shop: '.town-bar [aria-label="Shop & crates"]', friends: ".town-bar .fd-top-friends", gear: '[aria-label="Town settings"]', box: ".town-box", canvas: "canvas.town-canvas", controls: ".town-controls", zoom: ".town-zoom", focus: ".town-recenter", chat: ".town-chat" } as const;
 async function parts(p: Page) {
   // (One read of every box, as the page is now; a part that isn't there is null. Read one by one, each missing part waited the action
   // timeout, 15 s: a computer has no bar, so 45 s a read.)
@@ -75,7 +75,7 @@ for (const [w, h] of [[1280, 800], [1440, 900], [1920, 1080]] as const) {
     await expect(page.getByRole("complementary", { name: "Live" })).toBeVisible();
     await expect(page.getByRole("region", { name: "Global chat" })).toBeVisible();
 
-    // No bar on a computer (Eric's mockup, Nov 7): "TOWN" and the town's tools (the chat icon, the gear and the map, everyone's since Nov 13) centered in the
+    // No bar on a computer (Eric's mockup, Nov 7): "TOWN" and the town's tools (your pawn, the chat icon and the gear, everyone's since Nov 13) centered in the
     // right column's top slot, under it; the world fills the whole box.
     await expect(page.locator(".town-bar")).toHaveCount(0);
     const slot = (await box(page, ".rc-slot"))!;
@@ -277,9 +277,9 @@ test("a phone's bar (Nov 22): back and home's six buttons fit a 320 px phone at 
   const bar = page.locator(".town-bar");
   const boxes = (await bar.locator("button").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }))) as Box[];
   expect(boxes.length, "seven buttons").toBe(7);
-  // (In home's order after back and the map: the chat (its label says its mode), Quests, Shop & crates, Friends (Play with friends), the gear.)
+  // (In home's order after back and your pawn (your inventory): the chat (its label says its mode), Quests, Shop & crates, Friends (Play with friends), the gear.)
   const labels = await bar.locator("button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label") ?? ""));
-  expect([labels[0], labels[1], labels[3], labels[4], labels[6]]).toEqual(["Back", "Map", "Quests", "Shop & crates", "Town settings"]);
+  expect([labels[0], labels[1], labels[3], labels[4], labels[6]]).toEqual(["Back", "Inventory", "Quests", "Shop & crates", "Town settings"]);
   expect(labels[2]).toMatch(/chat/i);
   expect(labels[5]).toMatch(/^Play with friends/);
   for (const [i, b] of boxes.entries()) {
@@ -306,6 +306,11 @@ test("a phone's bar (Nov 22): back and home's six buttons fit a 320 px phone at 
   nearBox(await box(page, '[data-testid="town-layer"]'), [0, 0, 320, 568], 1, "the whole screen");
   await layer.getByRole("button", { name: "Back" }).first().click();
   await same("the shop's Back");
+  // Your pawn: your inventory over the town (Eric, Jan 1), and back in the same spot.
+  await bar.getByRole("button", { name: "Inventory" }).click();
+  await expect(layer.getByRole("tab", { name: "Inventory" })).toHaveAttribute("aria-selected", "true");
+  await layer.getByRole("button", { name: "Back" }).first().click();
+  await same("the inventory's Back");
   // Play with friends (home's sheet): the back gesture closes it, not the town's "Leave Chess Town?".
   await bar.getByRole("button", { name: /^Play with friends/ }).click();
   await expect(layer.getByRole("dialog", { name: "Play with friends" })).toBeVisible();
@@ -315,7 +320,7 @@ test("a phone's bar (Nov 22): back and home's six buttons fit a 320 px phone at 
 });
 
 /**
- * Phones and tablets: the town's boxes, with the frame absent: each is the whole screen, the bar's back button, map, chat icon, Quests, Shop & crates, Friends and
+ * Phones and tablets: the town's boxes, with the frame absent: each is the whole screen, the bar's back button, your pawn, chat icon, Quests, Shop & crates, Friends and
  * gear, the world, the arrow keys over the zoom pair and the focus button (Eric, Nov 4: the pair and the focus button 27 px and 57 px
  * wide, 87 px together with the keys' width, right-aligned: town-arrow-keys-v3), and the chat box. The bar, the world and the chat box
  * are main's (5e70aeed), to the pixel (the bar's buttons since Nov 22: back and home's six, measured then); the controls' boxes are the arrow keys' layout at a touch screen's 44 px (Dec 4: 140 × 142, the same corner; they were 87 × 90). Measured the same way (`devices["iPhone 13"]`
@@ -326,7 +331,7 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
     screen: [0, 0, 390, 844],
     bar: [0, 0, 390, 52],
     back: [18, 3.5, 44, 44],
-    map: [78, 3.5, 44, 44],
+    pawn: [78, 3.5, 44, 44],
     chatBtn: [128, 3.5, 44, 44],
     quests: [178, 3.5, 44, 44],
     shop: [228, 3.5, 44, 44],
@@ -343,7 +348,7 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
     screen: [0, 0, 430, 932],
     bar: [0, 0, 430, 52],
     back: [18, 3.5, 44, 44],
-    map: [98, 3.5, 44, 44],
+    pawn: [98, 3.5, 44, 44],
     chatBtn: [152, 3.5, 44, 44],
     quests: [206, 3.5, 44, 44],
     shop: [260, 3.5, 44, 44],
@@ -360,7 +365,7 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
     screen: [0, 0, 768, 1024],
     bar: [0, 0, 768, 52],
     back: [18, 3.5, 44, 44],
-    map: [436, 3.5, 44, 44],
+    pawn: [436, 3.5, 44, 44],
     chatBtn: [490, 3.5, 44, 44],
     quests: [544, 3.5, 44, 44],
     shop: [598, 3.5, 44, 44],
@@ -377,7 +382,7 @@ const MAIN: Record<string, Record<keyof typeof PARTS, Box>> = {
     screen: [0, 0, 1024, 768],
     bar: [0, 0, 1024, 52],
     back: [18, 3.5, 44, 44],
-    map: [692, 3.5, 44, 44],
+    pawn: [692, 3.5, 44, 44],
     chatBtn: [746, 3.5, 44, 44],
     quests: [800, 3.5, 44, 44],
     shop: [854, 3.5, 44, 44],
@@ -403,7 +408,7 @@ test("phones and tablets: the town's boxes are main's at 390 × 844, 430 × 932,
     await expect(page.locator(".fd-root, .fd-side, .fd-right"), `${size}: no frame`).toHaveCount(0);
     const t = await parts(page);
     for (const k of Object.keys(PARTS) as (keyof typeof PARTS)[]) nearBox(t[k], MAIN[size]![k], 0.6, `${size}: ${k}`);
-    // (Since Nov 22 the bar is back, then home's buttons: the map, the chat, Quests, Shop & crates, Friends and the gear, together at the right.)
+    // (Since Nov 22 the bar is back, then your pawn and home's buttons: the chat, Quests, Shop & crates, Friends and the gear, together at the right.)
     await expect(page.locator(".town-bar h1"), `${size}: the title for screen readers only`).toHaveClass(/town-sr-title/);
     expect(Math.abs(t.gear[0] + t.gear[2] - (w - 18)), `${size}: the gear at the right end`).toBeLessThanOrEqual(1);
     await ctx.close();

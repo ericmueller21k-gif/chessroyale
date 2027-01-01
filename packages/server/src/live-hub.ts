@@ -120,7 +120,11 @@ export class LiveHub extends DurableObject<Env> {
   /** A friends list: who's online, who's in a match and what they're doing (one call per list, however long). */
   async presenceOf(ids: string[]): Promise<Record<string, Presence>> {
     countCall("hub.friends");
-    return this.board.presenceOf(ids.slice(0, FRIENDS.max), Date.now());
+    const now = Date.now();
+    const out: Record<string, Presence> = this.board.presenceOf(ids.slice(0, FRIENDS.max), now);
+    // (In Chess Town: where, for a friend's Visit.)
+    for (const [id, p] of Object.entries(out)) if (p.doing === "town") p.at = this.here.placeOf(id, now);
+    return out;
   }
 
   /** A lobby's report (a change, or its once-a-minute "still running"). */

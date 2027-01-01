@@ -139,6 +139,12 @@ export class TownHere {
     return this.here.has(id);
   }
 
+  /** The square this account's pawn is on now (in a shop: its door's), or undefined: not in the town, or past its limit. */
+  placeOf(id: string, now: number): { c: number; r: number } | undefined {
+    const e = this.here.get(id);
+    return e && !TownHere.past(e, now) ? { c: e.c, r: e.r } : undefined;
+  }
+
   /** Where this account sits in the town now (a park table and its stool, and which town), or null: not there, past its limit, or standing. */
   seatOf(id: string, now: number): (HereSeat & { room: string }) | null {
     const e = this.here.get(id);

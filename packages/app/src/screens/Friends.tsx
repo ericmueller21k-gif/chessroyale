@@ -6,7 +6,7 @@ import { PageLoading } from "../components/PageLoading.tsx";
 import { AccountTrouble, FRIENDS_TROUBLE } from "../components/AccountTrouble.tsx";
 import { FRIENDS, type FriendEntry, type FriendRequestEntry, type PlayerSearchEntry } from "@chessroyale/core";
 import { FdButton, BackButton } from "../components/FrontDoor.tsx";
-import { FriendRow, InviteButton, InviteRow, friendStatus } from "../components/Friends.tsx";
+import { FriendRow, InviteButton, VisitButton, InviteRow, friendStatus } from "../components/Friends.tsx";
 import { PlayerName } from "../components/PlayerName.tsx";
 import { UserIcon } from "../components/PixelIcon.tsx";
 import { answerFriend, cancelFriendRequest, findPlayers, friendsTrouble, inviteMode, loadFriends, keepSearch, keptSearch, noticesSeen, openInvites, unblockPlayer, useFriends } from "../friends.ts";
@@ -115,6 +115,7 @@ export function FriendsScreen({
             <div class="fr-list">
               {online.map((f) => (
                 <FriendRow key={f.id} f={f}>
+                  <VisitButton f={f} onNote={setNote} />
                   <InviteButton uid={f.id} onNote={setNote} greyed />
                 </FriendRow>
               ))}

@@ -1514,17 +1514,17 @@ export function TownScreen({
 
   return (
     <div class={framed ? "town-screen in-frame" : "town-screen"}>
-      {/* On a computer (in the frame) the bar is gone (Eric, Nov 7): the map, chat and settings buttons are in the right column's top slot,
+      {/* On a computer (in the frame) the bar is gone (Eric, Nov 7): your pawn, chat and settings buttons are in the right column's top slot,
           under "TOWN" (FrontMenu.tsx RightPanel), in the town and in its rooms; a room's door card (Go out) and the side menu lead out. */}
       {framed ? (
         <>
           {/* (The page's title stays for screen readers.) */}
           <h1 class="town-sr-title">{inside ? placeName(inside.room.def.home) : t("town.square")}</h1>
-          {slot && createPortal(<TownChatTools map mapDisabled={!!inside} />, slot)}
+          {slot && createPortal(<TownChatTools pages={pages} />, slot)}
         </>
       ) : (
         // A phone's bar (Eric, Nov 22: "I don't think we need the word Chesstown here ... we should be adding more icons ... they should be the
-        // same as the main menu"): back, then the map, the chat, home's Quests, Shop & crates and Friends, and the gear, in home's top bar's
+        // same as the main menu"): back, then your pawn (your inventory, Jan 1), the chat, home's Quests, Shop & crates and Friends, and the gear, in home's top bar's
         // buttons. The title is gone from sight (kept for screen readers). Inside a room too.
         <header class="town-bar">
           {/* (Inside a shop, back takes you out to the town square.) */}
@@ -1536,7 +1536,7 @@ export function TownScreen({
           </button>
           {/* (Inside a shop, the shop's name: "Babur's Circus"; Nov 2.) */}
           <h1 class="town-sr-title">{inside ? placeName(inside.room.def.home) : t("town.square")}</h1>
-          <TownChatTools map mapDisabled={!!inside} pages={pages} />
+          <TownChatTools bar pages={pages} />
         </header>
       )}
       <div class={inside ? "town-box town-inside" : "town-box"} ref={box}>

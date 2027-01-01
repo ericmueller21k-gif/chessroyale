@@ -417,7 +417,7 @@ async function presenceRows(rows: FriendRow[], now: number, presenceOf?: Presenc
       : isFriendBot(r.id)
         ? botPresence(r.id, now)
         : (live?.[r.id] ?? { online: !live && r.last_seen !== null && now - r.last_seen < FRONT_DOOR.onlineWindowMs + CAPACITY.presence.lastSeenWriteMs, busy: false });
-    out[r.id] = { online: p.online, busy: p.online && p.busy, ...(p.online && p.doing ? { doing: p.doing } : {}) };
+    out[r.id] = { online: p.online, busy: p.online && p.busy, ...(p.online && p.doing ? { doing: p.doing } : {}), ...(p.online && p.at ? { at: p.at } : {}) };
   }
   return out;
 }

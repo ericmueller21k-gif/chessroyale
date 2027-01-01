@@ -25,7 +25,7 @@ before the rows are laid (`street.ts lotHere`), so each row fills the place with
   while you walk round it (Eric's frame-rate rule, `docs/rules/eric.md`); a game with a bot loads it when it opens.
 - **Layout.** A slim bar, then the world fills the rest of the screen. **A phone's bar (Nov 22, Eric: "I don't think we need the word
   Chesstown here ... we should be adding more icons ... they should be the same as the main menu, so it's not confusing on mobile"):**
-  the back button, then the map, the chat icon ("The chat log"), home's **Quests, Shop & crates and Friends** and the gear (Town
+  the back button, then your pawn (your inventory, Jan 1: [2027-01-01-town-inventory-button.md](../decisions/2027-01-01-town-inventory-button.md)), the chat icon ("The chat log"), home's **Quests, Shop & crates and Friends** and the gear (Town
   settings), all in home's top bar's buttons (`.fd-icon-btn`, home's outline icons; `PageButtons` in `TownChatTools.tsx`, town.css); the
   title ("Town square", a room's name) for screen readers only. Quests, Shop & crates and Friends (Play with friends' sheet) open over
   the town as page layers (below), never leaving it. Home's sizes: 44 px buttons, 18 px margins, 10 px gaps (6 px below 430 px); seven
@@ -1459,8 +1459,8 @@ The street town was an admin's town only (`STREET_TOWN`, gone Nov 13) until it b
     Colosseum): small at the box's top right (`mapShare` 26% on a phone, `mapShareComputer` 13% in a computer's frame, at most
     `mapMaxPx`), `mapOpacity` 0.7, rounded; under the chat where the chat takes the whole top (a narrow frame). Drawn once a size to its
     picture; each frame your dot is drawn over it on the map's own canvas, only when it moves (`MapDot`, `mapFrame`; Dec 6, round 3:
-    until then an element moved by a transform). The map button (`TownChatTools`) turns it off and on,
-    stored per device (`brc.townMap`, on by default), grayed inside a building. A tap opens it large in the middle (every boss home's
+    until then an element moved by a transform). Town settings' **Map** switch (`TownChatTools`; a button in the bar until Jan 1) turns it off and on,
+    stored per device (`brc.townMap`, on by default). A tap opens it large in the middle (every boss home's
     chip portrait, the park (a small chessboard) and Colosseum icons, your dot, and since Dec 29 each one's name on a small dark plate
     under it, the shop's over it: `town/map-names.ts` breaks a name onto two lines or moves its plate sideways where it would touch
     another plate or face; [2026-12-29-town-map-names.md](../decisions/2026-12-29-town-map-names.md)); a tap anywhere closes it; a tap on the park's

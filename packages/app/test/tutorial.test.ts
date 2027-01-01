@@ -1,27 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
-  TUTORIAL_CRATE_GOALS,
   TUTORIAL_SPOTS,
-  crateBars,
-  tutorialCrateRows,
-  TUTORIAL_ANYWHERE_SLIDE,
+  anywhereWords,
+  handbookWords,
   shouldSaveSeen,
   shouldShowTutorial,
-  slideSpotId,
+  slideSpotIds,
   tourRequested,
   tutorialSlides,
-  TUTORIAL_CRATE_LABEL,
 } from "../src/tutorial.ts";
 
 describe("tutorial slides", () => {
-  it("runs PLAY, then the three modes, then the rest of the home spots, the Handbook, Play anywhere, and the crates slide last", () => {
+  it("runs PLAY, then the three modes, then the rest of the home spots, the Handbook, and Play anywhere last", () => {
     const slides = tutorialSlides();
     expect(slides.map((s) => (s.kind === "spot" ? s.spot.id : s.kind))).toEqual([
       "play", "mode-crowd", "mode-1v1", "mode-squads",
       "chess-town", "boss-battle", "play-with-friends", "shop", "profile", "settings",
-      "handbook", "anywhere", "crates",
+      "handbook", "anywhere",
     ]);
-    expect(slides).toHaveLength(13);
+    expect(slides).toHaveLength(12);
     expect(TUTORIAL_SPOTS).toHaveLength(10);
   });
 
@@ -33,36 +30,10 @@ describe("tutorial slides", () => {
     ]);
   });
 
-  it("has a Play anywhere slide with no spot, after the Handbook", () => {
-    expect(TUTORIAL_ANYWHERE_SLIDE.title).toBe("Play anywhere");
-    expect(TUTORIAL_ANYWHERE_SLIDE.body).toBe(
-      "HunChess runs right from the website, on both computer and phone. No download needed. You can also add it to your home screen.",
-    );
-    const slides = tutorialSlides();
-    expect(slides[slides.length - 2]).toEqual({ kind: "anywhere" });
-    expect(slideSpotId({ kind: "anywhere" })).toBeNull();
-  });
-});
-
-describe("crate progress", () => {
-  it("shows both Welcome Crates, 5 games and 25", () => {
-    expect(TUTORIAL_CRATE_GOALS).toEqual([5, 25]);
-    expect(crateBars(0).map((b) => b.goal)).toEqual([5, 25]);
-  });
-
-  it("counts games, caps at the goal, and marks it reached", () => {
-    expect(crateBars(2)[0]).toEqual({ goal: 5, done: 2, fraction: 0.4, reached: false });
-    expect(crateBars(9)[0]).toEqual({ goal: 5, done: 5, fraction: 1, reached: true });
-  });
-
-  it("treats bad counts as zero", () => {
-    expect(crateBars(-3)[0].done).toBe(0);
-    expect(crateBars(Number.NaN)[0].done).toBe(0);
-  });
-
-  it("shows 7 of 25 once the first crate is earned", () => {
-    const bars = crateBars(7);
-    expect(bars.map((b) => [b.done, b.reached])).toEqual([[5, true], [7, false]]);
+  it("says the Handbook is in the menu on a computer and in Settings on a phone, and that the game plays in the browser", () => {
+    expect(handbookWords("menu").body).toBe("Look up any rule, any time, from the menu.");
+    expect(handbookWords("settings").body).toBe("Look up any rule, any time, from Settings.");
+    expect(anywhereWords()).toEqual({ title: "Play anywhere", body: "HunChess plays right in your browser, on your phone or your computer." });
   });
 });
 
@@ -83,40 +54,17 @@ describe("stored dismissal", () => {
   });
 });
 
-describe("the crates slide and finishing", () => {
-  it("lights up the mode tab on a mode slide, the shop on the crates slide, and nothing on the Handbook slide", () => {
+describe("what a slide lights, and finishing", () => {
+  it("lights the slide's own spot; on the Handbook's card its menu item, or Settings where there's no menu; nothing on Play anywhere's", () => {
     const slides = tutorialSlides();
-    expect(slideSpotId(slides[0])).toBe("play");
-    expect(slideSpotId(slides[1])).toBe("mode-crowd");
-    expect(slideSpotId(slides[10])).toBeNull();
-    expect(slideSpotId(slides[12])).toBe("shop");
+    expect(slideSpotIds(slides[0]!)).toEqual(["play"]);
+    expect(slideSpotIds(slides[1]!)).toEqual(["mode-crowd"]);
+    expect(slideSpotIds(slides[10]!)).toEqual(["handbook", "settings"]);
+    expect(slideSpotIds(slides[11]!)).toEqual([]);
   });
 
   it("saves the flag when the OK's box is ticked (it starts ticked, Dec 3)", () => {
     expect(shouldSaveSeen(true)).toBe(true);
     expect(shouldSaveSeen(false)).toBe(false);
-  });
-
-  it("labels each crate by its goal", () => {
-    expect(TUTORIAL_CRATE_LABEL(5)).toBe("5 games");
-    expect(TUTORIAL_CRATE_LABEL(25)).toBe("25 games");
-  });
-});
-
-describe("the last slide's Welcome Crates (Nov 27)", () => {
-  it("the first is yours and opens at level 5 (its bar your level); the second, 25 games (its bar your games)", () => {
-    expect(tutorialCrateRows(2, 7).map((b) => [b.label, b.done, b.goal, b.reached])).toEqual([
-      ["Level 5", 2, 5, false],
-      ["25 games", 7, 25, false],
-    ]);
-    expect(tutorialCrateRows(9, 30).map((b) => [b.done, b.reached, b.progress])).toEqual([
-      [5, true, "5 of 5"],
-      [25, true, "25 of 25"],
-    ]);
-    // A guest has neither yet: empty bars, "Sign in" (review of #1012, N5).
-    expect(tutorialCrateRows(1, 0, false).map((b) => [b.label, b.fraction, b.progress])).toEqual([
-      ["Level 5", 0, "Sign in"],
-      ["25 games", 0, "Sign in"],
-    ]);
   });
 });

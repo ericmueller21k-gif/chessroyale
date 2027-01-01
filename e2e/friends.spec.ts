@@ -7,7 +7,7 @@ import { plainTag } from "./plain-tag.ts";
  * Friends and invites (docs/decisions/2026-10-15-friends-and-invites.md; the friends page, docs/decisions/2026-11-11-friends-page.md),
  * with two players through the real server: a request from a profile, accepted from the friends page; each sees the other online, with
  * what they're doing; the invites setting (no one, then friends);
- * an invite from the list makes a lobby and shows on the other's home as a toast, and Join puts them in it; a block
+ * Visit puts you beside a friend in Chess Town; an invite from the list makes a lobby and shows on the other's home as a toast, and Join puts them in it; a block
  * ends the friendship, refuses invites and keeps requests from reaching the blocker. FRIENDS_SHOTS=<dir> saves the
  * screenshots Eric reviews (a profile's buttons, the list, a request, the invite toast, the settings).
  */
@@ -16,10 +16,10 @@ const isComputer = () => test.info().project.name === "desktop";
 /** New things for you reach the app with the live line (every 5 s on a front-door page) and a presence batch (5 s). */
 const NEWS = { timeout: 25_000 };
 
-async function player(browser: Browser, name: string): Promise<{ page: Page; id: string }> {
+async function player(browser: Browser, name: string, query = "?nolanding"): Promise<{ page: Page; id: string }> {
   const page = await (await browser.newContext({ ...test.info().project.use })).newPage();
   await named(page, name);
-  await page.goto("/?nolanding");
+  await page.goto(`/${query}`);
   await expect(page.getByRole("button", { name: "PLAY", exact: true })).toBeVisible();
   const id = await page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((p) => p.user.id as string));
   return { page, id };
@@ -162,6 +162,78 @@ test("two players: a request accepted, online in each other's list, the invites 
   await expect(bo.page.locator(".fr-page .fr-row", { hasText: "Ann Friend" })).toContainText("Unblock");
 });
 
+
+test("Visit (Eric, Jan 1: \"you should be able to go to the town they're in\"): greyed until a friend is in Chess Town; then it puts you beside them, from home and from the town itself", async ({ browser }) => {
+  test.setTimeout(3 * 60_000);
+  const room = `visit-${test.info().project.name}-${Date.now().toString(36)}`;
+  const ann = await player(browser, "Ann Visit", `?nolanding&townroom=${room}`);
+  const bo = await player(browser, "Bo Visit");
+  // (Only a signed-in player has a pawn in the town.)
+  await asSignedIn(ann.page, `annvisit${test.info().project.name}`);
+  await asSignedIn(bo.page, `bovisit${test.info().project.name}`);
+  for (const p of [ann, bo]) p.id = await p.page.evaluate(() => fetch("/api/me").then((r) => r.json()).then((x) => x.user.id as string));
+  await ann.page.goto(`/?nolanding&townroom=${room}`);
+  const post = (page: Page, path: string, data: object) => page.evaluate(([p, d]) => fetch(p as string, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(d) }).then((r) => r.status), [path, data] as const);
+  expect(await post(ann.page, "/api/friends/request", { id: bo.id })).toBe(200);
+  expect(await post(bo.page, "/api/friends/answer", { id: ann.id, accept: true })).toBe(200);
+
+  const openList = async () => {
+    if (isComputer()) await ann.page.locator(".rc-friends").click();
+    else await ann.page.locator(".fd-top").getByRole("button", { name: /^Friends/ }).click();
+  };
+  await openList();
+  const row = ann.page.locator(".fr-page .fr-row", { hasText: "Bo Visit" });
+  await expect(row).toContainText("On the home screen", NEWS);
+  const visit = row.getByRole("button", { name: "Visit", exact: true });
+  await expect(visit).toBeDisabled();
+  const greyed = await visit.boundingBox();
+
+  // Bo walks into the town, by the tables far from where you come in: Visit lights in its place.
+  await bo.page.goto(`/town?townroom=${room}&townat=16,24`);
+  await expect(row).toContainText("In Chess Town", { timeout: 60_000 });
+  await expect(visit).toBeEnabled();
+  expectSameBoxes(await visit.boundingBox(), greyed);
+  await shot(ann.page, "visit");
+  type Here = { uid?: string; name: string; c: number; r: number }[];
+  const here = () => ann.page.evaluate(() => (window as unknown as { __townHere?: () => unknown }).__townHere?.() ?? null) as Promise<Here | null>;
+  const beside = async (c: number, r: number) => {
+    await expect
+      .poll(async () => {
+        const you = await ann.page.locator("canvas.town-canvas").getAttribute("data-you").catch(() => null);
+        const [yc, yr] = (you ?? "-9,-9").split(",").map(Number) as [number, number];
+        return Math.max(Math.abs(yc - c), Math.abs(yr - r));
+      }, { timeout: 60_000 })
+      .toBe(1);
+    await expect.poll(async () => JSON.stringify(await here()), { timeout: 30_000 }).toContain("Bo Visit");
+  };
+  await visit.click();
+  await beside(16, 24);
+  await expect(ann.page).toHaveURL(/\/town/);
+
+  // In the town already (a computer's "FRIENDS ›" beside it): Bo somewhere else, and Visit again takes you there.
+  if (isComputer()) {
+    await bo.page.goto(`/town?townroom=${room}&townat=30,28`);
+    await expect(bo.page.locator("canvas.town-canvas")).toHaveAttribute("data-you", "30,28", { timeout: 60_000 });
+    await bo.page.waitForTimeout(1500);
+    await openList();
+    await ann.page.getByRole("alertdialog", { name: "Leave Chess Town?" }).getByRole("button", { name: "Leave", exact: true }).click();
+    await expect(visit).toBeEnabled({ timeout: 25_000 });
+    await visit.click();
+    await beside(30, 28);
+  }
+
+  // Bo gone home since the list last looked: a word, and you stay where you are.
+  await ann.page.goto("/friends?nolanding");
+  await expect(visit).toBeEnabled({ timeout: 25_000 });
+  await ann.page.route("**/api/friends/online", async (route) => {
+    const body = (await (await route.fetch()).json()) as { online: Record<string, { at?: unknown }> };
+    for (const p of Object.values(body.online)) delete p.at;
+    await route.fulfill({ json: body });
+  });
+  await visit.click();
+  await expect(ann.page.locator(".fr-page .fd-error")).toHaveText("Bo Visit isn't in Chess Town anymore.");
+  await expect(ann.page).toHaveURL(/\/friends/);
+});
 
 test("the friends page (Eric, Nov 11): home's Friends opens a page, not a pop-up; a search finds a player by name as you type, nothing moving; their profile's Add Friend; accepted, each sees the other online with what they're doing; Private lobby opens the code sheet", async ({ browser }) => {
   test.setTimeout(3 * 60_000);

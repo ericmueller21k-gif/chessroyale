@@ -4,8 +4,8 @@ import KEY_SIZES from "../packages/app/src/sizes/key-sizes.json" with { type: "j
 import { asSignedIn, pageAccountId, test } from "./helpers.ts";
 
 /**
- * The first-time walkthrough over the home screen (13 slides: PLAY, the three RANKED modes, the rest of the home spots, the
- * Handbook, Play anywhere, then the crates slide last). Each slide lights every visible element with its `data-tour` id: a
+ * The first-time walkthrough over the home screen (12 slides: PLAY, the three RANKED modes, the rest of the home spots, then
+ * two cards in the middle with a picture each, the Handbook and Play anywhere). Each slide lights every visible element with its `data-tour` id: a
  * computer has some of them twice (its side menu and the home screen's button), so those light two. Only the last slide has
  * OK and "Don't show me this again" (ticked from the start, Dec 3); Skip and OK close it for good; taps never go past it. `?tour=1` opens it from the first slide whatever the flag says.
  * With TOUR_STILLS_DIR=<dir> it saves the stills (phone and computer) to that folder.
@@ -28,9 +28,8 @@ const SLIDES: [title: string, desktop: number, phone: number][] = [
   // (Two on a computer since Nov 11: the side menu's Profile and the card's "View profile", Eric's bottom-right link.)
   ["Profile", 2, 1],
   ["Settings", 1, 1],
-  ["HunChess Handbook", 0, 0],
+  ["HunChess Handbook", 1, 1],
   ["Play anywhere", 0, 0],
-  ["Your welcome crates", 1, 1],
 ];
 const LAST = SLIDES.length - 1;
 const STILLS = process.env.TOUR_STILLS_DIR;
@@ -69,9 +68,13 @@ async function expectSlide(page: Page, testInfo: TestInfo, i: number) {
       const cut = lits.every((l) => holes.some((h) => Math.abs(h.x - l.left) <= 1.5 && Math.abs(h.y - l.top) <= 1.5 && Math.abs(h.w - l.width) <= 1.5 && Math.abs(h.h - l.height) <= 1.5));
       const top = spots.length ? Math.min(...spots.map((s) => s.top)) : 0;
       const bottom = spots.length ? Math.max(...spots.map((s) => s.bottom)) : 0;
+      const card = document.querySelector<HTMLElement>(".wt-dock-middle .wt-card")?.getBoundingClientRect();
       const topHalf = spots.length > 0 && (top + bottom) / 2 < innerHeight / 2;
       return {
-        inside, cut, bubbleOk: spots.length === 0 ? true : topHalf
+        inside, cut, bubbleOk: card
+          // (A card: in the middle of the screen, clear of what's lit.)
+          ? Math.abs((b.top + b.bottom) / 2 - innerHeight / 2) <= 1 && spots.every((s) => s.right <= card.left || s.left >= card.right || s.bottom <= card.top || s.top >= card.bottom)
+          : topHalf
           ? Math.abs(innerHeight - b.bottom - 16) <= 1
           : Math.abs(b.top - 16) <= 1,
       };
@@ -81,18 +84,15 @@ async function expectSlide(page: Page, testInfo: TestInfo, i: number) {
 }
 
 // The compact box (Eric, Nov 7: "make it way less wide … a lot less height … measure the space"). Today's heights on main, at the
-// box's own size (1280 × 800 and 390 × 844): 135 px for a spot slide (PLAY, the modes, the Handbook), 167 px for "Play anywhere",
-// 323 px for the crates slide. The limit is half of each. Exception: on a phone the two centered slides' copy is long (the
-// Handbook's 68 characters, "Play anywhere"'s 130), so they run 97 and 115 px there, about 70% of today's; their limits are
-// the measured heights, with a little room. (Cutting the copy would bring them under half: Eric's call.)
+// box's own size (1280 × 800 and 390 × 844): 135 px for a spot slide. The limit is half of it. The two cards (Jan 1) carry a picture each.
 const MAX_HEIGHT = {
-  computer: { spot: 67, handbook: 67, anywhere: 83, crates: 161 },
-  phone: { spot: 67, handbook: 100, anywhere: 120, crates: 161 },
+  computer: { spot: 67, card: 300 },
+  phone: { spot: 67, card: 300 },
 };
 const MAX_WIDTH_DESKTOP = 520;
-const slideKind = (i: number) => (i <= 9 ? "spot" : i === 10 ? "handbook" : i === 11 ? "anywhere" : "crates");
+const slideKind = (i: number) => (i <= 9 ? "spot" : "card");
 
-test("the box is compact: at most half today's height (the phone's two centered slides about 70%), 520 px wide on a computer, no overflow; Tap anywhere sits above it (under it when the box is at the top, Dec 22: it was over the logo), centered, with no glow; the last slide has none", async ({ page }, testInfo) => {
+test("the box is compact: at most half today's height (the two cards with a picture aside), 520 px wide on a computer, no overflow; Tap anywhere sits above it (under it when the box is at the top, Dec 22: it was over the logo), centered, with no glow; the last slide has none", async ({ page }, testInfo) => {
   await page.goto("/");
   const desktop = testInfo.project.name === "desktop";
   for (let i = 0; i <= LAST; i++) {
@@ -129,11 +129,15 @@ test("the box is compact: at most half today's height (the phone's two centered 
     if (i < LAST) {
       // The gold line: outside the box, just above it (under a box at the top), centered over the box, plain text (no glow) in PLAY's gold.
       expect(m.tapText).toBe("Tap anywhere to continue");
-      if (m.atTop) expect(m.tapTop!).toBeGreaterThanOrEqual(m.boxBottom - 0.5);
+      if (slideKind(i) === "card") {
+        // (On a card, in the box: outside it the line lay over home's own words.)
+        expect(m.tapTop!).toBeGreaterThan(m.boxTop);
+        expect(m.tapBottom!).toBeLessThanOrEqual(m.boxBottom);
+      } else if (m.atTop) expect(m.tapTop!).toBeGreaterThanOrEqual(m.boxBottom - 0.5);
       else expect(m.tapBottom!).toBeLessThanOrEqual(m.boxTop + 0.5);
       expect(Math.abs(m.tapCenter! - m.boxCenter)).toBeLessThanOrEqual(2);
       expect(m.tapShadow).toBe("none");
-      expect(m.tapColor).toBe("rgb(242, 193, 78)");
+      expect(m.tapColor).toBe(slideKind(i) === "card" ? "rgb(138, 90, 0)" : "rgb(242, 193, 78)");
     } else {
       expect(m.tapText).toBeNull();
       await expect(dialogOf(page).getByText("Tap anywhere to continue")).toHaveCount(0);
@@ -165,14 +169,6 @@ test("every slide in order lights its elements (a computer lights two where two 
     await tapOn(page);
   }
   await expectSlide(page, testInfo, LAST);
-  await expect(dialogOf(page).getByRole("button", { name: "Go to your inventory" })).toBeVisible();
-  // Both Welcome Crates, each with its picture, its goal and its progress.
-  const crates = dialogOf(page).locator(".wt-crate");
-  await expect(crates).toHaveCount(2);
-  await expect(crates.nth(0)).toContainText("Level 5");
-  await expect(crates.nth(1)).toContainText("25 games");
-  // (A guest has neither yet: review of #1012, N5.)
-  await expect(crates.locator(".wt-progress")).toHaveText(["Sign in", "Sign in"]);
 });
 
 // (Dec 22: on a tablet on its side the light was 128 px too low, so PLAY's words lit Chess Town; upright, up to 23 px off.)
@@ -203,6 +199,21 @@ for (const v of KEY_SIZES)
             return Math.max(off([...document.querySelectorAll(".wt-spot")].map(edges)), off([...document.querySelectorAll(".wt-hole")].map(hole)));
           }), { message: `slide ${i + 1}, ${SLIDES[i]![0]}`, timeout: 3000 })
         .toBeLessThanOrEqual(1.5);
+      if (i >= 10) {
+        // The two cards: whole on the screen and clear of what's lit.
+        const card = (await dialogOf(page).locator(".wt-card").boundingBox())!;
+        expect(card.y, `slide ${i + 1}: the card's top`).toBeGreaterThanOrEqual(0);
+        expect(card.y + card.height, `slide ${i + 1}: the card's foot`).toBeLessThanOrEqual(v.height);
+        for (const l of await page.locator(".wt-lit").all()) {
+          const b = (await l.boundingBox())!;
+          expect(b.x + b.width <= card.x || b.x >= card.x + card.width || b.y + b.height <= card.y || b.y >= card.y + card.height, `slide ${i + 1}: clear of the card`).toBe(true);
+        }
+        if (STILLS) {
+          mkdirSync(STILLS, { recursive: true });
+          await page.waitForTimeout(400);
+          await page.screenshot({ path: `${STILLS}/${v.width}x${v.height}-${i + 1}.png` });
+        }
+      }
       if (i < LAST) await tapOn(page);
     }
     await ctx.close();
@@ -278,15 +289,6 @@ test("Settings' Show the walkthrough again starts it over", async ({ page }) => 
   await expect(dialogOf(page).getByRole("heading", { level: 2 })).toHaveText("PLAY");
 });
 
-test("Go to your inventory closes it and opens the shop's Crates tab with the Welcome Crates", async ({ page }, testInfo) => {
-  await page.goto("/");
-  await toLastSlide(page, testInfo);
-  await dialogOf(page).getByRole("button", { name: "Go to your inventory" }).click();
-  await expect(dialogOf(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/\/shop\?crates$/);
-  await expect(page.getByText(/Welcome Crate 1/).first()).toBeVisible();
-});
-
 test.describe("one overlay at a time (Eric, Dec 8: the walkthrough and Daily Quests opened together)", () => {
   test.use({ questsSeen: false });
 
@@ -340,11 +342,11 @@ test.describe("one overlay at a time (Eric, Dec 8: the walkthrough and Daily Que
   });
 });
 
-test("stills: PLAY, a mode, Play anywhere and the last slide", async ({ page }, testInfo) => {
+test("stills: PLAY, a mode and the two cards", async ({ page }, testInfo) => {
   test.skip(!STILLS, "stills only (TOUR_STILLS_DIR=<folder>)");
   mkdirSync(STILLS!, { recursive: true });
   await page.goto("/");
-  const shots: [number, string][] = [[0, "play"], [1, "mode-50v50"], [11, "play-anywhere"], [LAST, "last-ok"]];
+  const shots: [number, string][] = [[0, "play"], [1, "mode-50v50"], [10, "handbook"], [LAST, "play-anywhere"]];
   for (const [i, name] of shots) {
     while (true) {
       const n = await dialogOf(page).locator(".wt-count").textContent();

@@ -326,13 +326,11 @@ for (const [w, h] of [
     await expect(page.locator(".town-bar")).toHaveCount(0);
     seen.town = await spots(page);
     await shot("computer-town");
-    // The tools work: the map turns off and on, the chat's mode moves on, Town settings opens and closes.
-    const map = slot.getByRole("button", { name: "Map" });
-    const shown = (await map.getAttribute("aria-pressed"))!;
-    await map.click();
-    await expect(map).toHaveAttribute("aria-pressed", shown === "true" ? "false" : "true");
-    await map.click();
-    await expect(map).toHaveAttribute("aria-pressed", shown);
+    // The tools work: your pawn opens your inventory over the town, the chat's mode moves on, Town settings opens and closes.
+    await slot.getByRole("button", { name: "Inventory" }).click();
+    await expect(page.getByTestId("town-layer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("town-layer")).toHaveCount(0);
     const mode = slot.locator(".tc-mode");
     const was = (await mode.getAttribute("data-mode"))!;
     await mode.click();
@@ -344,10 +342,10 @@ for (const [w, h] of [
     await expect(sheet.getByRole("radio").first()).toHaveAttribute("aria-checked", "true");
     await sheet.getByRole("button", { name: "Close" }).click();
     await expect(sheet).toBeHidden();
-    // A room: the same column, TOWN in the slot, the map greyed (it's the town's).
+    // A room: the same column, TOWN in the slot, and your inventory there too.
     await goIntoCircus(page);
     await expect(slot.getByRole("heading", { name: "TOWN" })).toBeVisible();
-    await expect(slot.getByRole("button", { name: "Map" })).toBeDisabled();
+    await expect(slot.getByRole("button", { name: "Inventory" })).toBeEnabled();
     seen.room = await spots(page);
     await shot("computer-room");
     // Every screen: the column's box, FRIENDS, GLOBAL CHAT and the band, to the tenth of a pixel; the slot is one height.

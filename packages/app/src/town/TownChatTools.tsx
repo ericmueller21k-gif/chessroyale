@@ -15,9 +15,11 @@ import { t, told } from "../i18n/index.ts";
 import { CHAT_BACKGROUND_LABEL, CHAT_MODES, CHAT_MODE_CHOICE, CHAT_MODE_LABEL, chatBackground, chatMode, nextChatMode, onChatBackground, onChatMode, setChatBackground, setChatMode, type ChatMode } from "./chat.ts";
 import { NAMES_CHOICE, NAMES_LABEL, NAMES_MODES, namesMode, namesNote, onNamesMode, setNamesMode, type NamesMode } from "./tags.ts";
 import { mapOn, onMapOn, setMapOn } from "./minimap.ts";
-import { FriendsIcon, GearIcon as HomeGearIcon, ShopIcon } from "../components/FrontDoor.tsx";
+import { DressedPawn, FriendsIcon, GearIcon as HomeGearIcon, ShopIcon } from "../components/FrontDoor.tsx";
 import { QuestsBarIcon, QuestsDot } from "../components/QuestsOverlay.tsx";
 import { questsForYou } from "../quests.ts";
+import { account } from "../account.ts";
+import { useAccount } from "../screens/Profile.tsx";
 import { friendsBadge, useFriends } from "../friends.ts";
 import "./town-chat.css";
 
@@ -73,14 +75,10 @@ function ChatIcon({ mode }: { mode: ChatMode }) {
   );
 }
 
-/**
- * The map button (the street town, Nov 5; Eric: "Another icon [with our other icons] … click it, it turns it off"): a folded map, lit (green)
- * while the minimap shows, gray while it's off; a tap turns it. Remembered per device (minimap.ts), on by default. Grayed inside a building
- * (the map is the town's), never hidden.
- */
-function MapIcon({ on }: { on: boolean }) {
+/** The dungeon's map button: a folded map. (The town's turns off in Town settings since Jan 1.) */
+function MapIcon() {
   return (
-    <svg class={`tm-btn-icon${on ? " lit" : ""}`} viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+    <svg class="tm-btn-icon lit" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
       <path class="tm-btn-sheet" d="M3 6.2 8.6 4l6.8 2.4L21 4.3v13.5l-5.6 2.2-6.8-2.4L3 19.7z" />
       <path class="tm-btn-fold" d="M8.6 4v13.6M15.4 6.4V20" />
       <circle class="tm-btn-dot" cx="12" cy="11.6" r="1.9" />
@@ -90,6 +88,8 @@ function MapIcon({ on }: { on: boolean }) {
 
 /** A phone's town bar's pages (Nov 22): each opens over the town (App.tsx's town layer). */
 export interface TownPages {
+  /** Your inventory: the first button, in the town and its buildings, on every device (Eric, Jan 1: "change equipment without leaving the town"). */
+  inventory: () => void;
   quests: () => void;
   shop: () => void;
   friends: () => void;
@@ -132,7 +132,7 @@ export function DungeonTools({ onMap, mapDisabled }: { onMap: () => void; mapDis
   return (
     <div class="town-tools">
       <button type="button" class="town-tool tm-toggle" aria-label={t("dungeon.mapOfDungeon")} title={t("dungeon.openMap")} disabled={mapDisabled} onClick={onMap}>
-        <MapIcon on />
+        <MapIcon />
       </button>
       <button type="button" class="town-tool tc-mode" aria-label={t("dungeon.townChat")} title={t("dungeon.townChatThere")} disabled>
         <ChatIcon mode="off" />
@@ -144,25 +144,26 @@ export function DungeonTools({ onMap, mapDisabled }: { onMap: () => void; mapDis
   );
 }
 
-export function TownChatTools({ map = false, mapDisabled = false, pages }: { map?: boolean; mapDisabled?: boolean; pages?: TownPages }) {
+/** `bar`: a phone's bar, in home's buttons and with home's Quests, Shop & crates and Friends. */
+export function TownChatTools({ bar = false, pages }: { bar?: boolean; pages?: TownPages }) {
   const mode = useChatMode();
+  useAccount();
   const [open, setOpen] = useState(false);
-  const [mapShown, setMapShown] = useState(mapOn);
-  useLayoutEffect(() => onMapOn(() => setMapShown(mapOn())), []);
+  const btn = `town-tool${bar ? " fd-icon-btn" : ""}`;
   return (
     <div class="town-tools">
-      {map && (
-        <button type="button" class={`town-tool tm-toggle${pages ? " fd-icon-btn" : ""}`} aria-label={t("town.map")} aria-pressed={mapShown} title={mapShown ? t("town.hideMap") : t("town.showMap")} disabled={mapDisabled} onClick={() => setMapOn(!mapShown)}>
-          <MapIcon on={mapShown} />
+      {pages && (
+        <button type="button" class={`${btn} town-pawn`} aria-label={t("menu.inventory")} title={t("menu.inventory")} onClick={pages.inventory}>
+          <DressedPawn size="ring" look={account().profile?.locker?.look} own />
         </button>
       )}
-      <button type="button" class={`town-tool tc-mode${pages ? " fd-icon-btn" : ""}`} data-mode={mode} aria-label={told("town", CHAT_MODE_LABEL[mode])} title={told("town", CHAT_MODE_LABEL[mode])} onClick={() => setChatMode(nextChatMode(mode))}>
+      <button type="button" class={`${btn} tc-mode`} data-mode={mode} aria-label={told("town", CHAT_MODE_LABEL[mode])} title={told("town", CHAT_MODE_LABEL[mode])} onClick={() => setChatMode(nextChatMode(mode))}>
         <ChatIcon mode={mode} />
       </button>
-      {pages && <PageButtons pages={pages} />}
+      {bar && pages && <PageButtons pages={pages} />}
       {/* (A phone's bar: home's gear, as its other buttons are home's.) */}
-      <button type="button" class={`town-tool${pages ? " fd-icon-btn" : ""}`} aria-label={t("town.settings")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        {pages ? <HomeGearIcon /> : <GearIcon size={22} />}
+      <button type="button" class={btn} aria-label={t("town.settings")} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        {bar ? <HomeGearIcon /> : <GearIcon size={22} />}
       </button>
       {/* (Over everything: on a computer the tools sit in the right column's slot, so the sheet goes to the page's top.) */}
       {open && createPortal(<Settings mode={mode} onClose={() => setOpen(false)} />, document.body)}
@@ -174,6 +175,8 @@ export function TownChatTools({ map = false, mapDisabled = false, pages }: { map
 function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
   const background = useChatBackground();
   const names = useNamesMode();
+  const [map, setMap] = useState(mapOn);
+  useLayoutEffect(() => onMapOn(() => setMap(mapOn())), []);
   // (A layout effect: an Escape pressed straight after the open is heard.)
   useLayoutEffect(() => {
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -206,6 +209,15 @@ function Settings({ mode, onClose }: { mode: ChatMode; onClose: () => void }) {
             <span class="mm-item-label">{told("town", CHAT_BACKGROUND_LABEL)}</span>
             <span class={`mm-switch${background ? " on" : ""}`} aria-hidden="true">
               {t(background ? "town.on" : "town.modeOff")}
+            </span>
+          </button>
+        </div>
+        {/* The small map in the corner (its button was in the bar until Jan 1). */}
+        <div class="mm-list">
+          <button type="button" class="mm-item" role="switch" aria-checked={map} onClick={() => setMapOn(!map)}>
+            <span class="mm-item-label">{t("town.map")}</span>
+            <span class={`mm-switch${map ? " on" : ""}`} aria-hidden="true">
+              {t(map ? "town.on" : "town.modeOff")}
             </span>
           </button>
         </div>
