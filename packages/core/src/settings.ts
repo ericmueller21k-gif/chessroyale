@@ -6515,6 +6515,25 @@ export const FRIENDS = {
 } as const;
 
 /**
+ * The bench (/bench, admins only; docs/areas/fairplay.md): a volunteer plays the practice bot twice, once on their own and once passing every
+ * move through a second board by hand, and the seconds of each move are kept on their device.
+ */
+export const BENCH = {
+  /** Both games' time control (RANKED_1V1.controls), with no vote: long enough that copying by hand never runs the clock out. */
+  control: "blitz-rapid",
+  /** A game stops once they've made this many moves, so that both fit in about ten minutes. */
+  moves: 25,
+  /** A game left with fewer moves than this isn't kept. */
+  atLeast: 15,
+  /** The numbers are read from this ply on: before it, people play the openings they know. */
+  fromPly: 12,
+  /** A move with no touch of the board in its turn, made within this (ms), was a premove. */
+  premoveMs: 300,
+  /** The last move stays on the board this long before the page comes back (ms). */
+  holdMs: 1_200,
+} as const;
+
+/**
  * Ranked 1 v 1's test ladder (Eric, Dec 11: "I just want to be able to queue 1v1, bots sit and join ... a button that just says like
  * win ... I want to like climb the ladder, see how everything feels"; server/src/test-ladder.ts, docs/decisions/2026-12-12-test-ladder.md):
  * an admin who switched it on for their own account (Settings, "Testing") meets the server's own bot in ranked 1 v 1, and may end a game

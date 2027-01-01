@@ -1,0 +1,69 @@
+/* The bench (/bench, admins only): one page of two columns, one under the other on a phone. */
+.bn {
+  text-align: center;
+}
+.bn p,
+.bn h2 {
+  margin: 0;
+}
+.bn h2 {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--fd-text);
+}
+.bn-intro {
+  max-width: 62ch;
+  align-self: center;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--fd-sub);
+}
+.bn-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.bn-col,
+.bn-pick,
+.bn-game {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.bn-col {
+  gap: 16px;
+}
+.bn-game {
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--fd-panel);
+}
+.bn-game p {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--fd-sub);
+}
+.bn-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 14px;
+  color: var(--fd-text);
+}
+.bn-table th,
+.bn-table td {
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--fd-line);
+  font-variant-numeric: tabular-nums;
+}
+.bn-table tbody th {
+  font-weight: 400;
+  color: var(--fd-sub);
+}
+.bn-said {
+  min-height: 2.8em;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--fd-sub);
+}
