@@ -668,6 +668,9 @@ Built Oct 15; why it's built this way: `docs/decisions/2026-10-15-error-capture-
   average rating, child beaten, man beaten, phase 2 won, boards won, hearts lost, team won, no result; each rate with its count), then
   the latest 10 fights, tests marked. Added up in SQL over `recluse_fights`' index on `at`: three reads; the sums scan every fight in the window, so rows read grow with it (about twice the fights, plus 10).
 
+- **The contact form and "Needs you"** (Dec 31; [note](../decisions/2026-12-31-contact-form.md)): `/contact` posts to `/api/contact` (`contact.ts`, settings `CONTACT_FORM`, table `contact_messages`); `/admin/needs` (`needs.ts`, `needs-admin.ts`, `NEEDS`) lists what waits for a person, a parent's message first and then the oldest due, and a message opens there with a draft answer.
+  Another part adds its items with one function in `NEED_SOURCES`. The morning digest counts the list. Tests: `server/test/contact.test.ts`, `e2e/contact.spec.ts`.
+
 ### Data and retention
 
 - **Kept:** only what's listed above: an error's message, trimmed stack, version, screen, mode, boss, lobby code, user

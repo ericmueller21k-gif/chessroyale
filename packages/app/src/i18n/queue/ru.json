@@ -73,5 +73,10 @@
   "queue.hidePuzzles": "Убрать задачи",
   "queue.showPuzzles": "Показать задачи",
   "queue.offerPuzzles": "Задачи, пока ждёте? Нажмите здесь.",
+  "queue.solvedGreat": "Отлично!",
+  "queue.solvedNice": "Верно!",
+  "queue.solvedWellDone": "Молодец!",
+  "queue.solvedDone": "Решено!",
+  "queue.solvedBrilliant": "Блестяще!",
   "queue.squads": "Отряды · 8 отрядов × 4"
 }

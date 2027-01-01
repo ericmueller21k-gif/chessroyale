@@ -271,11 +271,15 @@ describe("alerts: chat reports (Dec 3, docs/decisions/2026-12-03-chat-report.md)
     const { sql, posts, check } = await setup();
     const report = (target: string, at: number, reason: string = FAIRPLAY.reports.typedReason) =>
       sql.run("INSERT INTO reports (reporter, target, reason, at, lines) VALUES ('r', ?, ?, ?, ?)", target, reason, at, JSON.stringify({ lines: [{ text: "secret words", at, where: "global" }] }));
+    for (const id of ["t1", "t2", "t3", "t4"]) await sql.run("INSERT INTO users (id, name, created_at, last_seen) VALUES (?, ?, ?, ?)", id, id, NOW, NOW);
     await check(NOW);
     expect(posts).toEqual([]);
-    await report("t1", NOW + 1);
-    await report("t2", NOW + 2, FAIRPLAY.reports.chatReason);
-    await report("t3", NOW + 3, "Cheating");
+    await report("gone", NOW); // (A deleted account's: nobody is left to act on.)
+    await check(NOW + 10 * MIN);
+    expect(posts).toEqual([]);
+    await report("t1", NOW + 10 * MIN + 1);
+    await report("t2", NOW + 10 * MIN + 2, FAIRPLAY.reports.chatReason);
+    await report("t3", NOW + 10 * MIN + 3, "Cheating");
     await check(NOW + 15 * MIN);
     expect(posts.map((p) => p.content)).toEqual([expect.stringContaining("**2 chat reports waiting** for a moderator.")]);
     expect(posts[0]!.content).toContain("/admin/fairplay>");

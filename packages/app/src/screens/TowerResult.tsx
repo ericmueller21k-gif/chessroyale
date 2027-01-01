@@ -187,7 +187,8 @@ function partyEnd(match: GameView, left: boolean): TowerEndView {
   // (Whose climb it saves: everyone's copy, or a host's solo climb (Dec 4).)
   const tp = match.towerParty!;
   const saved = tp.mine === "solo" ? t("tower.savedYours") : tp.mine === "none" ? (tp.host ? t("tower.savedNamed", { name: tp.host }) : t("tower.savedHost")) : t("tower.savedAll");
-  const sub = !left && !top && lives >= 0 ? nextLine(floor + 1) : saved;
+  // (Not for a leaver: their own leave is what their climb keeps, never the party's result.)
+  const sub = left ? "" : !top && lives >= 0 ? nextLine(floor + 1) : saved;
   // (The party's climb over (Dec 20): its summary as a solo climb's, from the floors the party's strip knows.)
   const over = !left && (top || lives < 0);
   return {
@@ -269,7 +270,7 @@ export function TowerResult({ end, onBack }: { end: TowerEndView; onBack: () => 
   return (
     <div class="tw-result" data-tower-result={end.state} data-tower-party={end.party ? "" : undefined}>
       {end.climb && <TowerClimb climb={end.climb} />}
-      {!end.stack && <p class="tw-result-sub">{end.sub}</p>}
+      {!end.stack && end.sub && <p class="tw-result-sub">{end.sub}</p>}
       <div class="actions">
         <button type="button" class="btn tw-back" data-tut="tower-back" aria-label={t("tower.backLabel")} disabled={end.waiting} onClick={onBack}>
           <span class="tw-back-arrow" aria-hidden="true" />

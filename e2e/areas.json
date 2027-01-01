@@ -1083,6 +1083,10 @@
       "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/internal/**", "packages/app/scripts/internal-handbook.ts"],
       "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts", "e2e/languages.spec.ts", "e2e/languages-match.spec.ts", "e2e/languages-shop.spec.ts", "e2e/languages-coins.spec.ts", "e2e/languages-places.spec.ts"]
     },
+    "the form at /contact and the admins' Needs you (Dec 31)": {
+      "paths": ["packages/app/src/components/ContactForm.tsx", "packages/server/src/contact.ts", "packages/server/src/needs.ts", "packages/server/src/needs-admin.ts"],
+      "specs": ["e2e/contact.spec.ts"]
+    },
     "the landing page, signing up and signing in": {
       "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/server/src/throwaway-emails.ts", "packages/server/src/throwaway-domains.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/src/components/ConfirmEmail.tsx", "packages/app/src/components/PasswordCard.tsx", "packages/app/src/components/ClosedCard.tsx", "packages/app/src/screens/PickName.tsx", "packages/app/src/components/SupportCode.tsx", "packages/app/src/support-code.ts", "packages/server/src/support-code.ts", "packages/app/src/keyboard-room.ts", "packages/server/src/passwords.ts", "packages/server/src/common-passwords.ts", "packages/server/src/names.ts", "packages/server/src/typed-emails.ts", "packages/server/src/code-mail.ts", "packages/server/src/signed-in.ts", "packages/server/src/closings.ts", "packages/app/public/media/**", "packages/app/src/rest-words.ts"],
       "specs": ["e2e/account.spec.ts", "e2e/signup.spec.ts", "e2e/landing.spec.ts"]
@@ -1214,6 +1218,7 @@
         "packages/app/src/components/ChatNotice.tsx",
         "packages/app/src/components/GlobalChat.tsx", "packages/app/src/components/ChatSheet.tsx", "packages/app/src/components/ChatOptIn.tsx", "packages/app/src/chat-emoji.tsx", "packages/app/src/chat-on.ts", "packages/app/src/say-words.ts",
         "packages/server/src/chat-mod.ts",
+        "packages/server/src/chat-reports.ts",
         "packages/server/src/chat-report.ts",
         "packages/server/src/global-chat.ts",
         "packages/server/src/global-chat-api.ts",
