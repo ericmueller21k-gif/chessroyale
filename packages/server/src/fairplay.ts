@@ -917,7 +917,10 @@ const MAY_PLACE = (reporter: string, target: string, now: number): string => {
  */
 export async function placeWaiting(sql: Sql, now: number, limit = 5): Promise<void> {
   const rows = await sql.all<{ id: number; reporter: string; target: string; match: string }>(
-    `SELECT w.id, w.reporter, w.target, w.match FROM reports w WHERE w.reason = 'Cheating' AND w.at > ? AND w.match IS NOT NULL AND ${MAY_PLACE("w.reporter", "w.target", now)} ORDER BY w.at LIMIT ?`,
+    `SELECT w.id, w.reporter, w.target, w.match FROM reports w WHERE w.reason = 'Cheating' AND w.at > ? AND w.match IS NOT NULL
+       AND (EXISTS (SELECT 1 FROM results b WHERE b.user_id = w.target AND b.lobby = w.match AND b.played_at > w.at)
+         OR EXISTS (SELECT 1 FROM ranked_1v1_games g WHERE (g.white_id = w.target OR g.black_id = w.target) AND substr(g.id, 1, 5) = w.match AND g.ended_at > w.at))
+       AND ${MAY_PLACE("w.reporter", "w.target", now)} ORDER BY w.at LIMIT ?`,
     now - FAIRPLAY.reports.placeWaitHours * 3_600_000,
     limit,
   );
