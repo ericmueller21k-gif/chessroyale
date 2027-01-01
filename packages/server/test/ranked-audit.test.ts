@@ -20,7 +20,7 @@ async function signedInUser(sql: Sql, name: string) {
 }
 
 describe("probe 1: an account in review is no rank-point faucet, and strangers' reports can't put it there", () => {
-  it("two throwaways' reports open a watch only; in review, 50 thrown games move both ranks and don't carry a Paragon player to the top tiers", async () => {
+  it("two throwaways' reports open no case; in review, 50 thrown games move both ranks and don't carry a Paragon player to the top tiers", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const friend = (await createGuest(sql, T0, "Friend")).user;
@@ -28,12 +28,12 @@ describe("probe 1: an account in review is no rank-point faucet, and strangers' 
     // The friend: an established 1500 at Paragon V - 25. The other: a 2400 that played like an engine.
     await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 1500, 60, 100, 50, 50, 0, 1225, ?)", friend.id, T0);
     await sql.run("INSERT INTO ranked_1v1 (user_id, rating, rd, games, wins, losses, draws, ladder, last_at) VALUES (?, 2400, 60, 100, 90, 10, 0, 2800, ?)", held.id, T0);
-    // Two throwaway accounts that never played it report it for cheating: kept, a watch, no review.
+    // Two throwaway accounts that never played it report it for cheating: kept, and no case.
     for (const name of ["alt1", "alt2"]) {
       const alt = await signedInUser(sql, name);
       expect(await reportPlayer(sql, alt, held.id, "Cheating", null, T0 + 1)).toMatchObject({ ok: true });
     }
-    expect((await caseOf(sql, held.id))?.status).toBe("watch");
+    expect(await caseOf(sql, held.id)).toBeNull();
     // In review all the same (detection, or a person): its games count as anyone's.
     await setCase(sql, held.id, "review", "detection", "test", T0 + 2);
     // (A day apart, so the same pair's daily limit (RANKED_1V1.pair, issue 3) plays no part: this is the hold's own test.)

@@ -41,7 +41,7 @@ import { lockRefusal, modeRefusal, type ModeRefusal } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
-import { banCheck } from "./fairplay.ts";
+import { banCheck, letGoOld, placeWaiting } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { handleAdmin, isAdmin, playsAsAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
@@ -291,6 +291,10 @@ export default {
         // (A player's weigh that failed: the run went on without them; /admin/ops hears of it.)
         if (r.failed) throw new Error(`boss results guard: ${r.failed} of ${r.players} players' weighs failed`);
       });
+      // Fair play: cheating reports made during a match that has ended since ask for the deep check, and cases that rest only on the rules
+      // that ended on Dec 31 are read again (fairplay.ts).
+      await step("fairplay-reports", (sql) => placeWaiting(sql, Date.now()));
+      await step("fairplay-old-cases", (sql) => letGoOld(sql, Date.now()));
       // Fair play's deep re-check of flagged players' moves on the engine server (cases in review at once, the rest off-peak).
       const mail = secrets && caseMailer(secrets);
       await step("fairplay-deep", async (sql) => {
