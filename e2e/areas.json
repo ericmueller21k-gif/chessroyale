@@ -202,6 +202,8 @@
     "packages/app/crate-open-preview.html",
     "packages/app/banner-sheet.html",
     "packages/app/src/dev/**",
+    "packages/app/src/control/**",
+    "packages/app/vite.control.config.ts",
     "packages/maia-worker/LICENSE",
     "packages/maia-worker/licenses/**",
     "packages/maia-worker/scripts/convert.py",

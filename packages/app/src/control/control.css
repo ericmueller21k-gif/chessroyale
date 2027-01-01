@@ -1,0 +1,21 @@
+/* The Control Room's own page over the game's styles (its colors, fonts and item art): an ordinary page that scrolls, not a game screen. */
+html,
+body,
+#app {
+  position: static;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: auto;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+}
+body {
+  background: var(--bg);
+}
+.cr {
+  padding: 16px;
+  color: var(--text);
+}

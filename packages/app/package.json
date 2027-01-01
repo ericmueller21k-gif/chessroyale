@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:control": "vite --config vite.control.config.ts",
+    "build:control": "vite build --config vite.control.config.ts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
