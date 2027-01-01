@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 10:50Z. #2021 merged** (a22896dcc; 202 passed, 0/0): the tutorial without the fake rook move. Main's whole run on a71dc203c (the two-game rule): 5,209 passed, 0 failed, 1 retry, bench.spec:26 phone. Its cause: the bench kept the game 1.2 s after the last move even when that move's line delay wasn't in. Fixed and proved with a slow answer (`notes/patches/bench-last-delay.patch`, 6 of 6): goes on my branch once #2020 is merged. The climb (4 clashes with main now) waits for the second reading, whose numbers it shows.
+
 - **Jan 1, 10:33Z.** #2020: the reviewer says SHIP; two rare leftovers go into the second reading's PR. **Signing off Saturday's Cup before that lands:** if a winner missed a round and played ranked between two Cup games, the card's "over the bar" can be wrong (it holds nothing by itself).
 
 - **Jan 1, 10:30Z. The second reading (cheaters who mix) is frozen:** claude/anticheat-duel 32c1933b5, pass mark in writing (none of the 300 pooled in 12 games; its own risk at most 2 per 1,000 over 100 games). Both together, by game 2/4/6, Stockfish 19: any of the top 3 39/70/88; best half 43/73/90; only 2nd or 3rd 37/69/87; always best unchanged. Honest 3.7 to 4.2 per 1,000 over 100 games (live rule alone 3.1); opening experts 10.1. The 300 read at about 10:45Z, then review, then PR.
