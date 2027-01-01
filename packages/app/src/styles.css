@@ -6502,10 +6502,11 @@ body:has(.gk-command) > .dk-plus {
 :root.tablet-across .bc-bubble.fit1 {
   font: 600 calc(11px * var(--across, 1)) / 1.25 system-ui, sans-serif;
 }
+/* (`--pop-dip`: less right above a party's teammate, speech-place.ts `dip`.) */
 @keyframes gk-bubble-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(var(--pop-dip, 6px));
   }
 }
 
