@@ -87,8 +87,9 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   Rework knows its writes went in by its own line in `event_log` (`rework`, its token). **Once prizes are paid** nothing is taken back: the struck
   player's goes void (never listed as a winner or Paid; the coins stay with them until the take-back follow-up), and **whoever moves up is
   owed the difference** in coins, and 1st's chest (`paid_coins`, `paid_chest`, `dueOf`). A person signs it off, after every other prize is
-  settled; it's one op for each account and event, ever (`event:<event>:<ledger id>:up`), so a second move up pays no more. When the struck
-  player was already paid, the card and the confirm name both players and the extra coins (`paidTwice`). Undo puts the struck player's prize
+  settled; its op names what it brings them to (`event:<event>:<ledger id>:up:<coins>:<chest>`), so each is paid once. When the struck
+  player was already paid, the card and the confirm name both players and the extra coins (`paidTwice`); whenever the event would pay more
+  than its prizes, they give both totals. Undo puts the struck player's prize
   back; one cleared after the sign-off gets their place's prize through the checks and a sign-off of its own.
 - **The secret chest.** 1st place wins one chest per account, ever (`event_chests`, keyed by account; a second win pays the coins only).
   It holds one ride drawn at random from the rides the winner doesn't own yet (any ride if they own them all), in its normal colors (never
@@ -217,7 +218,7 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   `round_at`, a result written only once, a prize paid only while held), so two wakes or a restart never double anything.
 - Nothing is paid before a person signs the event off, and the sign-off waits for fair play's checks of every prize (or their 72
   hours). A winner with an open case is paid only by a press of their own. The sign-off pays only the prizes on the card the person read. A paid prize is never taken back, and only a
-  player who moves up is paid more, once. A prize needs a game played over the board
+  player who moves up is paid more. A prize needs a game played over the board
   and more than 0 points.
 - Never pay a struck player: the condition is inside every statement that pays or gives a prize, never only in the code that reads first.
   Anything worked out from a read and written later is guarded on what it read (the finish's and rework's `version`).
