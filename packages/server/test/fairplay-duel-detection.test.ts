@@ -1254,25 +1254,6 @@ describe("the deep check on our residents' host (Dec 1, simplified; the #1126 re
       expect(await run()).toMatchObject({ bar: O.bars[0] });
     });
 
-    it("a Cup winner's sign-off card reads the rule as it runs live: wins from before the Cup lift its bar, and a Cup game not read yet breaks a row", async () => {
-      const over = async (s: Awaited<ReturnType<typeof setup>>, cup: string[]) => (await cupReading(s.sql, cup, s.ann.id)).reads.find((r) => r.what === "an engine's moves, games in a row");
-      const O = FAIRPLAY.duel.odds;
-      for (const wins of [0, 8]) {
-        const s = await setup();
-        for (let k = 0; k < wins; k++) await agreed(s, line(40 + k), T0 + k * 10 * MIN, { w: human, b: human });
-        const now = T0 + 100 * MIN;
-        const cup = [await agreed(s, line(10), now), await agreed(s, line(11), now + 10 * MIN)];
-        await s.sql.run("UPDATE ranked_1v1_games SET pre = ?", JSON.stringify({ w: { r: 1500, rd: 60, g: 20 }, b: { r: 1500, rd: 60, g: 20 } }));
-        await priceLike(s.sql, now + 30 * MIN);
-        expect((await over(s, cup))?.bar, `${wins} wins before`).toBe(O.bars[0]! + (wins ? O.results.most : 0));
-      }
-      const s = await setup();
-      const cup = [await agreed(s, line(10), T0), await s.play(line(11), T0 + 10 * MIN), await agreed(s, line(12), T0 + 20 * MIN)];
-      await priceLike(s.sql, T0 + 22 * MIN);
-      expect(await over(s, cup)).toBeUndefined();
-      expect(await over(s, [cup[0]!, cup[2]!])).toBeDefined();
-    });
-
     it("a number a device posted before an update, kept with fewer entries, is never called a lie", async () => {
       for (const old of [true, false]) {
         const s = await setup();

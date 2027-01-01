@@ -1693,7 +1693,7 @@ export interface CupReading {
  * `near`: they reach a watch, or read past what 999 in 1,000 honest players do (WEEKLY_CUP.honest). It changes nothing: no case, no hold.
  */
 export async function cupReading(sql: Sql, gameIds: readonly string[], userId: string): Promise<CupReading> {
-  const rows = await sql.all<GameRow & { kept: string | null; fair_at: number | null }>(`SELECT ${GAME_COLS}, kept, fair_at FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?1)) AND (white_id = ?2 OR black_id = ?2)`, JSON.stringify(gameIds), userId);
+  const rows = await sql.all<GameRow & { kept: string | null }>(`SELECT ${GAME_COLS}, kept FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?1)) AND (white_id = ?2 OR black_id = ?2)`, JSON.stringify(gameIds), userId);
   const inputs = rows
     .map((row) => {
       const c: Color = row.white_id === userId ? "w" : "b";
@@ -1703,14 +1703,7 @@ export async function cupReading(sql: Sql, gameIds: readonly string[], userId: s
   const D = FAIRPLAY.duel;
   const honest = WEEKLY_CUP.honest;
   // (Read as of the last game, so a card opened weeks later reads the same.)
-  // (The two-game rule as it runs live: their results from before the Cup lift its bar, and a Cup game not read yet breaks a row.)
-  const unread = rows.filter((r) => {
-    const s = (parseJson<Checks>(r.checked) ?? {})[r.white_id === userId ? "w" : "b"];
-    return r.kept === null && (r.fair_at === null || (unpriced(s).length > 0 && s!.hf === undefined));
-  });
-  const first = Math.min(...rows.map((r) => r.ended_at)) - 1;
-  const around = { waiting: unread.map((r) => r.ended_at), before: rows.length ? (await duelAround(sql, userId, first, first)).before : [] };
-  const v = duelLevel(inputs, null, Math.max(0, ...inputs.map((g) => g.at)), D, around);
+  const v = duelLevel(inputs, null, Math.max(0, ...inputs.map((g) => g.at)), D);
   const s = v.signals;
   const reads: CupRead[] = [
     ...(s.fast ? [{ what: s.fast.games === 1 ? ("one game" as const) : ("two games in a row" as const), evidence: s.fast.evidence, bar: s.fast.bar, honest: s.fast.games === 1 ? honest.one : honest.two }] : []),
