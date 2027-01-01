@@ -188,6 +188,8 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
   // player's listed games added to etchings, wherever those copies are now, in the same write; again, it takes nothing more (the review
   // of #1441, L3, the director's call).
   const open = (c: CaseStatus | undefined) => c === "banned" || c === "review" || c === "pool";
+  // (Nobody reads a banned player's next games first: the two-game rule's note goes. Jan 1, 2027.)
+  if (status === "banned") writes.push(stmt("DELETE FROM fairplay_duel_noticed WHERE user_id = ?", userId));
   if (status === "banned") writes.push(...(by.startsWith("admin:") ? listOwed(userId, now) : []), ...voidEtchings(userId));
   else if (open(left) && !open(status)) writes.push(forgetOwed(userId));
   writes.push(caseLine(userId, status, by, why, now));

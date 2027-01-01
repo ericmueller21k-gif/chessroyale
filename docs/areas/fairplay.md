@@ -482,7 +482,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
       theory but lost and forced ones, won positions too, is priced: an engine's chance of a move at that place in the judge's list over a
       person's chance of that move (Maia's). Two games in a row past `odds.bars[0]`, or 3 to 6 past theirs, are a review, so the silent pool,
       if the moves past each game's first 8 agree (`late`: an opening learned at home). Winning more than their rating expects in the ten games
-      before the run raises the bar, at most by 5 (`results`), so nobody's own cheated wins count for them. One game past `notice.bar`: **noticed**
+      before the run raises the bar, at most by 5 (`results`; results from before the case's last decision count here alone, the pool's never), so
+      nobody's own cheated wins count for them. A game not settled or priced yet breaks a row until it's read (`duelAround`). It never locks a
+      pooled player (`duelLockSettings`): a rating too low for someone stays too low there. It does hold up their release. One game past `notice.bar`: **noticed**
       (`fairplay_duel_noticed`): our program reads their next games first, as each ends, and their next search meets nobody for up to
       30 s while it does (`noticedHold`, the ticket's `holdUntil`), with nothing shown. Table: games where every move is the engine's, on 114
       people's real positions. The fit has met these engines; fitted without it, each was caught about as often (Stockfish 19: 69%).
