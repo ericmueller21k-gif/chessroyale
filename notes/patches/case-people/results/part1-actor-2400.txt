@@ -1,0 +1,11 @@
+set 2400: 16 real players (0 + 16), 455 games, 7481 counted moves, 4081 read; they give away 4.6 points a move
+person fit: Maia's chance to the 0.95, 0.000 a point; Maia's chance to the 0.95, 0.000 a point; time's spread 0.813 -> 0.767; 0.813 -> 0.767; matched set loss 10; mended share 0.50/0.50/0.50
+read with fits and bars from 60 other players (first 8 judged moves of a game left out); plain: without `weaker`, which needs moves priced at 1600 too
+| Games | Who | Careers, players | plain: past 1 in 100 | past 1 in 1,000 | all: past 1 in 100 | past 1 in 1,000 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 5 | real players | 85, 16 | 0 (0.0%), 0 players | 0 (0.0%), 0 players | - | - |
+| 5 | the most uneven quarter | 22, 4 | 0 (0.0%), 0 players | 0 (0.0%), 0 players | - | - |
+| 5 | the most solid quarter | 20, 4 | 0 (0.0%), 0 players | 0 (0.0%), 0 players | - | - |
+| 10 | real players | 38, 16 | 0 (0.0%), 0 players | 0 (0.0%), 0 players | - | - |
+| 10 | the most uneven quarter | 10, 4 | 0 (0.0%), 0 players | 0 (0.0%), 0 players | - | - |
+| 10 | the most solid quarter | 9, 4 | 0 (0.0%), 0 players | 0 (0.0%), 0 players | - | - |
