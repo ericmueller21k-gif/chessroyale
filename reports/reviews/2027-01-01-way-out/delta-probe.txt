@@ -1,0 +1,74 @@
+
+  for (const on of [false, true]) {
+    const withOdds = async (f: () => Promise<void>) => {
+      const o = FAIRPLAY.anticheat.release.odds as { on: boolean };
+      const was = o.on;
+      o.on = on;
+      try { await f(); } finally { o.on = was; }
+    };
+    const clean8 = async () => {
+      const s = await pooled(T0, null);
+      for (let k = 0; k < 8; k++) await poolGame(s, 40 + k, T0 + (k + 1) * 10 * MIN, "human");
+      await s.sql.run("UPDATE anticheat_pool SET mode = '1v1'");
+      return s;
+    };
+    const status = async (s: Awaited<ReturnType<typeof setup>>) => (await caseOf(s.sql, s.ann.id))?.status;
+    it(`DELTA a sitting of six games, each settled 35 minutes after it ended (odds.on ${on})`, () => withOdds(async () => {
+      const s = await clean8();
+      const t = T0 + 100 * MIN;
+      const games: { id: string; moves: string[]; end: number }[] = [];
+      let out = "never";
+      for (let m = 0; m <= 120 && out === "never"; m += 5) {
+        const now = t + m * MIN;
+        if (m % 10 === 0 && m < 60) { const moves = line(2100 + m); games.push({ id: await s.play(moves, now), moves, end: now }); }
+        const g = games.find((x) => now - x.end === 35 * MIN);
+        if (g) {
+          const r = reports(g.moves, { w: human, b: human });
+          await post(s.sql, s.ann, g.id, r, now); await post(s.sql, s.bob, g.id, r, now);
+          await price(s.sql, { w: PLAIN, b: PLAIN }, now + MIN); await deep(s.sql, human, PLAIN, now + 2 * MIN, "w");
+        }
+        if ((await status(s)) !== "pool") out = `${m} minutes after the first game ended`;
+      }
+      console.log(`DELTA on ${on}: sitting, last game ended at 50: out ${out}`);
+    }));
+    it(`DELTA one game a day, nobody's numbers, the schedule settles each at 24 hours (odds.on ${on})`, () => withOdds(async () => {
+      for (const gap of [30, 20]) {
+        const s = await clean8();
+        const t = T0 + 100 * MIN;
+        let out = "never in 6 days";
+        let next = 0;
+        for (let m = 0; m <= 6 * 24 * 60; m += 15) {
+          const now = t + m * MIN;
+          if (m === next * gap * 60) { await s.play(line(2200 + next), now); next++; }
+          await duelRun(s.sql, now);
+          if ((await status(s)) !== "pool") { out = `${(m / 60).toFixed(1)} h`; break; }
+        }
+        console.log(`DELTA on ${on}: a game every ${gap} h, each settled empty at 24 h: out ${out}`);
+      }
+    }));
+    it(`DELTA an engine's game settled with no numbers at 24 hours, our program's come after (odds.on ${on})`, () => withOdds(async () => {
+      const s = await clean8();
+      const at = T0 + 100 * MIN;
+      const moves = line(2070);
+      const id = await s.play(moves, at);
+      await duelRelevel(s.sql, s.ann.id, at + MIN);
+      const before = await status(s);
+      const due = at + 24 * 60 * MIN + MIN;
+      await duelRun(s.sql, due);
+      const settled = await status(s);
+      const list = (await residentsJudgeList(s.sql, 20, due + MIN)).games.filter((g) => g.game === id);
+      if (list.length) await residentJudging(s.sql, { game: id, reports: Object.fromEntries(Object.entries(reports(moves, { w: () => engine, b: human })).filter(([p]) => list[0]!.plies.includes(Number(p)))), version: { engine: "x" } }, due + 2 * MIN);
+      await price(s.sql, { w: RARE, b: PLAIN }, due + 3 * MIN);
+      const v = await duelVerdict(s.sql, s.ann.id, due + 5 * MIN);
+      console.log(`DELTA on ${on}: empty engine game: before ${before}; settled empty ${settled}; late plies asked ${list[0]?.plies.length ?? 0}; then ${await status(s)}, level ${v?.level} over ${v?.signals.games} games`);
+    }));
+    it(`DELTA a game that never settles, then one more game at 3 days (odds.on ${on})`, () => withOdds(async () => {
+      const s = await clean8();
+      const at = T0 + 100 * MIN;
+      await s.play(line(2070), at);
+      await duelRelevel(s.sql, s.ann.id, at + MIN);
+      const held = await status(s);
+      await poolGame(s, 60, at + 3 * 24 * 60 * MIN, "human");
+      console.log(`DELTA on ${on}: never settles: ${held}; after their next game at 3 days ${await status(s)}`);
+    }));
+  }
