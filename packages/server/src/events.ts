@@ -694,6 +694,8 @@ const signedOff = (ev: Pick<EventRow, "status" | "signed_off_at">) => ev.status 
 /** The player isn't disqualified: part of every statement that pays or gives a prize, so a strike landing at any moment wins (the review's M1). */
 const NOT_STRUCK = "NOT EXISTS (SELECT 1 FROM event_entries WHERE event_id = ? AND user_id = ? AND struck = 1)";
 
+export const prizeCount = (n: number): string => `${n} prize${n === 1 ? "" : "s"}`;
+
 const prizesLeft = (sql: Sql, eventId: string) =>
   sql.all<WaitingRow>(`SELECT p.*, ${WAITS_SQL} AS waits FROM event_payouts p WHERE p.event_id = ? AND p.status IN ('held', 'checked') ORDER BY p.place`, eventId);
 
@@ -742,7 +744,7 @@ export async function signOff(sql: Sql, eventId: string, by: string, now: number
   if (seen !== undefined && seen !== cardOf(all)) return { ok: false, message: PRIZES_CHANGED, paid: 0 };
   const rows = all.filter((r) => !r.waits);
   if (all.length && !rows.length) return { ok: false, message: "Every prize left waits for fair play.", paid: 0 };
-  await logEvent(sql, eventId, by, "sign off", `${rows.length} prizes, ${rows.reduce((a, r) => a + r.coins, 0)} coins${rows.length < all.length ? `; ${all.length - rows.length} waiting for fair play` : ""}`, now);
+  await logEvent(sql, eventId, by, "sign off", `${prizeCount(rows.length)}, ${rows.reduce((a, r) => a + r.coins, 0)} coins${rows.length < all.length ? `; ${all.length - rows.length} waiting for fair play` : ""}`, now);
   let paid = 0;
   for (const p of rows) {
     try {
@@ -754,7 +756,7 @@ export async function signOff(sql: Sql, eventId: string, by: string, now: number
   const left = await prizesLeft(sql, eventId);
   const unpaid = left.filter((r) => !r.waits).length;
   if (unpaid) return { ok: false, message: `${unpaid} of the prizes weren't paid. Look at their notes and sign off again.`, paid };
-  if (left.length) return { ok: true, message: `Paid ${paid} prizes. ${left.length} still wait${left.length === 1 ? "s" : ""} for fair play, so the event stays here.`, paid };
+  if (left.length) return { ok: true, message: `Paid ${prizeCount(paid)}. ${left.length} still wait${left.length === 1 ? "s" : ""} for fair play, so the event stays here.`, paid };
   if (!(await finishPaid(sql, eventId, now))) return { ok: false, message: PRIZES_CHANGED, paid };
   return { ok: true, paid };
 }

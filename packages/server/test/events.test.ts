@@ -1076,7 +1076,7 @@ describe("the review of #1202: never pay a struck player, pay what the person sa
     const { sql, d1, x } = await reopened();
     const html = await adminPage(sql, d1);
     const form = html.match(new RegExp(`<form[^>]*action="/admin/events/${ID}/signoff"[^>]*>`))![0];
-    expect(form).toContain("pay 1 prizes (24,000 coins)");
+    expect(form).toContain("pay 1 prize (24,000 coins)");
     expect(html.match(/name="prizes" value="([^"]*)"/)![1]).toBe(`${x}:24000:1`);
   });
 

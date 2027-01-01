@@ -25,7 +25,7 @@ import type { Sql } from "./accounts.ts";
 import { health } from "./health.ts";
 import { fairPlayDigest } from "./admin.ts";
 import { ERASE_FAILED_OP } from "./account-data.ts";
-import { BOARD_STUCK, STEP_FAILED, awaitingSignOff } from "./events.ts";
+import { BOARD_STUCK, STEP_FAILED, awaitingSignOff, prizeCount } from "./events.ts";
 import { replayDrops, replayQueue } from "./judge-replays.ts";
 
 const HOUR = 3_600_000;
@@ -321,7 +321,7 @@ export async function checkAlerts(env: AlertEnvFull, sql: Sql, now: number, opts
   const waiting = await awaitingSignOff(sql).catch(() => null);
   if (waiting) {
     for (const ev of waiting.filter((w) => !cup.waiting.includes(w.id))) {
-      const text = `🏆 **The Weekly Cup ${ev.id} is waiting for sign-off:** ${ev.left} prizes, ${ev.coins.toLocaleString("en-US")} coins.${ev.waiting ? ` Fair play still holds ${ev.waiting} of them.` : ""} No prize is paid until a person signs it off. <${new URL(ALERTS.opsPage).origin}/admin/events>`;
+      const text = `🏆 **The Weekly Cup ${ev.id} is waiting for sign-off:** ${prizeCount(ev.left)}, ${ev.coins.toLocaleString("en-US")} coins.${ev.waiting ? ` Fair play still holds ${ev.waiting} of them.` : ""} No prize is paid until a person signs it off. <${new URL(ALERTS.opsPage).origin}/admin/events>`;
       if (await send(`signoff:${ev.id}`, quiet(text))) cup.waiting.push(ev.id);
     }
     cup.waiting = cup.waiting.filter((id) => waiting.some((w) => w.id === id));
@@ -469,7 +469,7 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
     `**Live now:** ${h.live ? `${h.live.online} online, ${h.live.players} in lobbies` : "no answer from the live hub"}. **D1:** ${h.d1.ok ? `ok (${h.d1.ms} ms)` : "failing"}. **Deployed:** ${plain(h.deploy.version, 20)}.`,
     ...(fair ? [fair] : []),
     ...(chatWaiting ? [`💬 ${chatReportsLine(chatWaiting)} <${new URL(ALERTS.opsPage).origin}/admin/fairplay>`] : []),
-    ...(cupWaiting.length ? [`**Weekly Cup:** waiting for sign-off: ${cupWaiting.map((e) => `${e.id} (over since ${central(e.ended_at ?? e.starts_at, { weekday: "short", hour: "numeric", minute: "2-digit" })} Central; ${e.left} prizes left${e.waiting ? `, ${e.waiting} held by fair play` : ""})`).join(", ")}. No prize is paid until a person signs it off. <${new URL(ALERTS.opsPage).origin}/admin/events>`] : []),
+    ...(cupWaiting.length ? [`**Weekly Cup:** waiting for sign-off: ${cupWaiting.map((e) => `${e.id} (over since ${central(e.ended_at ?? e.starts_at, { weekday: "short", hour: "numeric", minute: "2-digit" })} Central; ${prizeCount(e.left)} left${e.waiting ? `, ${e.waiting} held by fair play` : ""})`).join(", ")}. No prize is paid until a person signs it off. <${new URL(ALERTS.opsPage).origin}/admin/events>`] : []),
     ...(stuck?.n ? [`**Closed accounts:** ${stuck.n} past their days not erased yet: the scheduled erase failed, and it's tried again after the others due. The errors are on the ops page; each account's page has the mark. <${new URL(ALERTS.opsPage).origin}/admin/payments>`] : []),
     `**Engine server:** ${h.engine.on ? "on" : "off"}, ${h.engine.searches} of ${h.engine.cap} searches today${h.engine.lastFail && now - h.engine.lastFail.at < DAY ? `, last failure ${clock(h.engine.lastFail.at)}` : ""}${h.engine.recluse.noResults || h.engine.recluse.noResultsYesterday ? `; the Hidden Boss's fights with no result (UTC days): yesterday ${h.engine.recluse.noResultsYesterday}, today so far ${h.engine.recluse.noResults}` : ""}. **Fair play's re-checks:** ${h.fairplay.searches} of ${h.fairplay.cap}.`,
     replaysLine(replays, dropped.reduce((t, d) => t + d.n, 0)),

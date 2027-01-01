@@ -41,6 +41,7 @@ import {
   type EventRow,
   type PayoutRow,
   type WaitingRow,
+  prizeCount,
 } from "./events.ts";
 import { cupReading, type CupReading } from "./fairplay-duel.ts";
 import { isPaused } from "./kill-switches.ts";
@@ -369,7 +370,7 @@ async function adminRoute(request: Request, env: Env, url: URL, sql: Sql, me: Us
   <p>Games: ${g.boards} boards, ${g.played} played over the board, ${g.forfeits} forfeits (${g.doubleForfeits} with neither player there), ${g.noAnswer ? `${g.noAnswer} lost by both because the game never answered, ` : ""}${g.admin} set by a person; ${g.byes} byes.${g.plies ? ` Played games' length: shortest ${g.plies.shortest} plies, median ${g.plies.median}, ${g.plies.under20} under 20.` : ""}</p>
   ${f.prizes.length ? `<div class="scroll"><table><tr><th>Place</th><th>Player</th><th>Coins</th><th>Chest</th><th>Checks</th><th>Account</th><th>Games (plies)</th><th>Cup games read</th><th>Shared devices</th><th></th></tr>${rows}</table></div><p class="muted">${READING_NOTE}</p>` : '<p class="muted">No prizes: no player in a paid place finished a played game with more than 0 points.</p>'}
   ${struckList(ev.id, f.struck)}
-  <form class="row" method="post" action="/admin/events/${esc(ev.id)}/signoff" data-confirm="Sign off ${esc(ev.id)} and pay ${toPay.length} prizes (${coins(toPay.reduce((a, p) => a + p.coins, 0))} coins) now?${waiting ? ` ${waiting} more wait for fair play. If one of those players is disqualified later, the prizes paid now stay as they are.` : ""}"><input type="hidden" name="prizes" value="${esc(cardOf(toPay))}"><button class="clear"${f.ready && (toPay.length || !waiting) ? "" : " disabled"}>${waiting ? "Sign off and pay the ready prizes" : "Sign off and pay all"}</button>${f.ready ? (waiting ? ` <span class="muted">${toPay.length} ready, ${waiting} waiting for fair play.</span>` : "") : ' <span class="muted">Fair play\'s checks are still running.</span>'}</form></div>`;
+  <form class="row" method="post" action="/admin/events/${esc(ev.id)}/signoff" data-confirm="Sign off ${esc(ev.id)} and pay ${prizeCount(toPay.length)} (${coins(toPay.reduce((a, p) => a + p.coins, 0))} coins) now?${waiting ? ` ${waiting} more ${waiting === 1 ? "waits" : "wait"} for fair play. If one of those players is disqualified later, the prizes paid now stay as they are.` : ""}"><input type="hidden" name="prizes" value="${esc(cardOf(toPay))}"><button class="clear"${f.ready && (toPay.length || !waiting) ? "" : " disabled"}>${waiting ? "Sign off and pay the ready prizes" : "Sign off and pay all"}</button>${f.ready ? (waiting ? ` <span class="muted">${toPay.length} ready, ${waiting} waiting for fair play.</span>` : "") : ' <span class="muted">Fair play\'s checks are still running.</span>'}</form></div>`;
       }),
     )
   ).join("");
