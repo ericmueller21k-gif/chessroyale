@@ -1,0 +1,91 @@
+
+ RUN  v2.1.9 /home/user/chessroyale
+
+(node:3675) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:3674) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:3681) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | packages/server/test/probes/review-who.test.ts > who gets a file > LIMIT: reports past a reporter's places (5 a week) never count later
+LIMIT files on day 0,1,6,8,10: [ 5, 5, 5, 5, 5 ]
+
+stdout | packages/server/test/probes/review-who.test.ts > who gets a file > GUEST: a guest's report that doesn't count hides no signed-in reporter on the same device
+GUEST files: 1
+
+stdout | packages/server/test/probes/review-duel.test.ts > a settled game whose prices are still coming > UNPRICED: isn't said to wait for its first check
+UNPRICED games not checked: 0 stored: { duel: 5, crowd: 0, deep: 0 } missing: [
+  'No crowd matches.',
+  '1 game of 1 v 1 still waiting for some of its numbers.',
+  '5 games still waiting for the deep check.',
+  '1 game of 1 v 1 left out: no counted move, or none priced yet at the level a review reads.'
+]
+
+stdout | packages/server/test/probes/review-duel.test.ts > a settled game whose prices are still coming > DEEP: a cleared game the deep check read still counts as read
+DEEP before clearing, after: 1 0 function
+
+ ❯ packages/server/test/probes/review-duel.test.ts (2 tests | 1 failed) 850ms
+   ✓ a settled game whose prices are still coming > UNPRICED: isn't said to wait for its first check 843ms
+   × a settled game whose prices are still coming > DEEP: a cleared game the deep check read still counts as read 6ms
+     → expected +0 to be 1 // Object.is equality
+stdout | packages/server/test/probes/review-who.test.ts > who gets a file > FAILED: a rebuild that fails keeps the day its file was really built
+FAILED builtAt moved by (days): 0 file kept: true
+
+ ✓ packages/server/test/probes/review-who.test.ts (5 tests) 1225ms
+   ✓ cost > SCAN: old cheating reports cost the run nothing 750ms
+stdout | packages/server/test/probes/review-who.test.ts > cost > SCAN: old cheating reports cost the run nothing
+SCAN ms a run with 0, 50k, 200k cheating reports older than 30 days: 0.7 0.7 0.7
+
+stdout | packages/server/test/probes/review-page.test.ts > words
+== no games
+ All together: 0 · built 2027-01-01 00:00 · an admin asked 0 games of 1 v 1 and 0 crowd matches in it. Of those whose moves are still kept, the deep check has read 0. Missing: No checked 1 v 1 games. No crowd matches. Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added. 
+== one crowd match
+ All together: 0 · built 2027-01-01 00:00 · an admin asked 0 games of 1 v 1 and 1 crowd match in it. Of those whose moves are still kept, the deep check has read 0. Missing: No checked 1 v 1 games. Too little in their crowd matches for any check to say anything. Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added. 
+== one crowd match, short and cleared
+ All together: 0 · built 2027-01-01 00:00 · an admin asked 0 games of 1 v 1 and 1 crowd match in it. Of those whose moves are still kept, the deep check has read 0. Missing: No checked 1 v 1 games. Too little in their crowd matches for any check to say anything. 1 crowd match left out: fewer than 4 counted moves. Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added. 
+== crowd only, 5 honest
+ All together: -2.11 (about 8 times likelier from an honest player of that level than from an engine user) · built 2027-01-01 00:00 · an admin asked 0 games of 1 v 1 and 5 crowd matches in it. Of those whose moves are still kept, the deep check has read 0. Check Evidence What it says Games from Crowd, match scores -2.11 Their 5 crowd matches are about 8 times likelier from an honest player of that level than from an engine user. The newest 5 matches averaged 0 (a review starts at 3.5). 2026-12-28 to 2027-01-01 Missing: No checked 1 v 1 games. 5 crowd matches read from their summary: the moves are deleted. Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added. 
+== crowd only, 5 engine
+ All together: 55.79 (more than 1,000 times likelier from an engine user than from an honest player of that level) · built 2027-01-01 00:00 · an admin asked 0 games of 1 v 1 and 5 crowd matches in it. Of those whose moves are still kept, the deep check has read 0. Check Evidence What it says Games from Crowd, match scores 55.79 Their 5 crowd matches are more than 1,000 times likelier from an engine user than from an honest player of that level. The newest 5 matches averaged 20.11 (a review starts at 3.5). 2026-12-28 to 2027-01-01 Missing: No checked 1 v 1 games. Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added. 
+== 5 crowd + 2 kept 1v1
+ All together: -2.11 (about 8 times likelier from an honest player of that level than from an engine user) · built 2027-01-01 00:00 · an admin asked 2 games of 1 v 1 and 5 crowd matches in it. Of those whose moves are still kept, the deep check has read 0. Check Evidence What it says Games from Crowd, match scores -2.11 Their 5 crowd matches are about 8 times likelier from an honest player of that level than from an engine user. The newest 5 matches averaged 0 (a review starts at 3.5). 2026-12-28 to 2027-01-01 Missing: Too little in their 1 v 1 games for any check to say anything. Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added. 
+== 8 kept 1 v 1 only
+ All together: -2.7 (about 15 times likelier from an honest player of that level than from an engine user) · built 2027-01-01 00:00 · an admin asked 8 games of 1 v 1 and 0 crowd matches in it. Of those whose moves are still kept, the deep check has read 0. Check Evidence What it says Games from 1 v 1, older games -2.7 In 8 games of 1 v 1 from longer ago, 64 moves are about 15 times likelier from an honest player of that level than from an engine user, after the allowance made for a long run of games. 2026-11-24 to 2026-12-01 Missing: No crowd matches. Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added. 
+== 100 crowd (the cap)
+ All together: -12.84 (more than 1,000 times likelier from an honest player of that level than from an engine user) · built 2027-01-01 00:00 · an admin asked 0 games of 1 v 1 and 100 crowd matches in it. Of those whose moves are still kept, the deep check has read 0. Check Evidence What it says Games from Crowd, match scores -12.84 Their 100 crowd matches are more than 1,000 times likelier from an honest player of that level than from an engine user. The newest 10 matches averaged 0 (a review starts at 3.5). 2026-09-24 to 2027-01-01 Missing: No checked 1 v 1 games. 100 crowd matches read from their summary: the moves are deleted. Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added. 
+== waiting one
+ All together: -1.6 (about 5 times likelier from an honest player of that level than from an engine user) · built 2027-01-01 00:00 · an admin asked 0 games of 1 v 1 and 3 crowd matches in it. Of those whose moves are still kept, the deep check has read 0. Check Evidence What it says Games from Crowd, match scores -1.6 Their 3 crowd matches are about 5 times likelier from an honest player of that level than from an engine user. The newest 3 matches averaged 0, counted over 5 (a review starts at 3.5). 2026-12-30 to 2027-01-01 Missing: No checked 1 v 1 games. 1 game of 1 v 1 still waiting for some of its numbers. Evidence 3 is 20 to 1 for an engine, 0 says nothing, below 0 speaks for them. Checks of the same games are averaged, then different games are added. 
+
+ ✓ packages/server/test/probes/review-page.test.ts (1 test) 12ms
+stdout | packages/server/test/probes/review-old-new.test.ts > old and new rules agree on random reports
+40 histories agree; places given: 625
+
+ ✓ packages/server/test/probes/review-old-new.test.ts (1 test) 12777ms
+   ✓ old and new rules agree on random reports 12776ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  packages/server/test/probes/review-duel.test.ts > a settled game whose prices are still coming > DEEP: a cleared game the deep check read still counts as read
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ packages/server/test/probes/review-duel.test.ts:177:19
+    175|     const later = fullFile({ duel: [{ ...(g as object), moves: [], dee…
+    176|     console.log("DEEP before clearing, after:", now_, later, typeof du…
+    177|     expect(later).toBe(now_);
+       |                   ^
+    178|   });
+    179| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 8 passed (9)
+   Start at  02:00:31
+   Duration  15.76s (transform 2.98s, setup 2.92s, collect 6.23s, tests 14.86s, environment 1ms, prepare 166ms)
+
