@@ -4,7 +4,7 @@
  * differently, learn more in a game than it does now? Simulated players only; nothing here ships or runs live.
  *   - Opponents (all Maia at LEVEL): `usual` draws its move, as our programs do. `examiner` draws a move too, then plays, among its likely
  *     moves (LIKELY or more) about as good as the drawn one, the one with the most to tell about the answer (`telling`). `leaver` also leaves
- *     known theory as soon as a sound move does.
+ *     known theory as soon as a sound move does. `wide` picks among all its moves of 3% or more that lose little, and plays a drawn mistake as it is.
  *   - Players, all rated LEVEL: `person` (Maia), `person+` and `person-` (Maia 200 above and below: people aren't all the checker's Maia),
  *     `prepared` (a person whose first PREP moves past theory are an engine's, while the opponent plays moves people usually play),
  *     `engine` (another engine's best every move), `part` (a 1600 with that engine in hard moments), `sized` (an actor: each move's loss is
@@ -179,11 +179,17 @@ async function run(slot: number, slots: number, games: number): Promise<void> {
             const m = await maia(fen, LEVEL);
             move = draw(m);
             if (opp !== "usual" && ply >= 2) {
-              const near = m.filter((x) => x[1] >= LIKELY || x[0] === move);
+              const near = m.filter((x) => x[1] >= (opp === "wide" ? 0.03 : LIKELY) || x[0] === move);
               const s = pairs(await judge.scoreMovesAt(fen, near.map((x) => x[0]), PLAN_NODES));
               const at = (x: string) => s.find((y) => y[0] === x)?.[1] ?? 0;
               // (About as good as the move it drew: never stronger or weaker than it plays anyway.)
               let like = near.filter((x) => Math.abs(at(x[0]) - at(move)) <= 0.015);
+              if (opp === "wide") {
+                const top = Math.max(...s.map((x) => x[1]));
+                const usual = near.reduce((t, x) => t + x[1] * (top - at(x[0])), 0) / near.reduce((t, x) => t + x[1], 0);
+                // (A drawn mistake is played as it is, so its strength stays its own; else any likely move not much worse than usual.)
+                like = top - at(move) > usual + 0.015 ? near.filter((x) => x[0] === move) : near.filter((x) => top - at(x[0]) <= usual + 0.015);
+              }
               if (opp === "leaver" && isTheory(fen)) {
                 const out = m.filter((x) => x[1] >= 0.02 && !isTheory(applyMove(fen, x[0])));
                 const so = out.length ? pairs(await judge.scoreMovesAt(fen, out.map((x) => x[0]), PLAN_NODES)) : [];
