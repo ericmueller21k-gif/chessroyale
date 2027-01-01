@@ -1,10 +1,11 @@
 /**
  * Two Readers for the full file that need numbers fitted on real people (the ideas lane, Jan 1, 2027): a person's hard moves against their
- * own play on the rest, and every move of all their games together. Both need MIN_GAMES games, and read each from its move
+ * own play on the rest, and every move of their games together. Both read their newest FITTED_GAMES games, each from its move
  * FAIRPLAY.file.fromMove on. The numbers are FAIRPLAY.file.fits. On trial. Pure: no database, no clock.
  * Measured by packages/sim/scripts/anticheat-ideas on claude/anticheat-ideas, over 25 games of 30 honest people the fit never saw: none reads
  * 20 to 1. With 6 moves a game known past theory, 1 of the 30 does on each (16 and 22 when only the first 4 judged moves were left out).
- * With 8, it still breaks: 8 on hard moves and 9 on all games together. Say so beside them wherever they're shown.
+ * With 8, it still breaks: 8 on hard moves and 9 on all moves together. Say so beside them wherever they're shown.
+ * More games aren't read, as that isn't measured: prepared moves add up over a long run, even from move 15 on.
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelGameLevel, duelOutcome, duelSkip, type DuelMove } from "./duel-fairplay.ts";
@@ -14,7 +15,8 @@ const D = FAIRPLAY.duel;
 /** A person's chances refitted on real people (settings `fits`). */
 export type Fits = { readonly [K in "near" | "ok" | "mu" | "sigma"]: readonly number[] };
 
-export const MIN_GAMES = 25;
+/** How many games each reads: with fewer it says nothing. */
+export const FITTED_GAMES = 25;
 /** The first ply read (plies count from 0: White's move 15 is ply 28). */
 const FROM = 2 * (FAIRPLAY.file.fromMove - 1);
 /** A hard position: a person at the level finds a near-best move at most this often. */
@@ -81,10 +83,10 @@ function hardEvidence(v: readonly Nums[]): number {
   const d = ownLevel(v.filter((x) => !isHard(x)));
   return shareEvidence(v.filter(isHard).map((x) => ratioAt(x, d)), SHARES);
 }
-/** Every move of every game. */
+/** Every move of those games. */
 const allEvidence = (v: readonly Nums[]): number => shareEvidence(v.map((x) => ratioAt(x)), SHARES);
 
-/** The games both read: each one's counted and priced moves from FROM on, on the numbers the live check reads. */
+/** The games they can read, newest first: each one's counted and priced moves from FROM on, on the numbers the live check reads. */
 function gamesRead(f: Fits, { duel }: PlayerGames): { at: number; moves: Nums[] }[] {
   return duel
     .filter((g) => !g.kept && inRange(g))
@@ -96,8 +98,8 @@ function gamesRead(f: Fits, { duel }: PlayerGames): { at: number; moves: Nums[] 
 }
 const way = (e: number) => (e >= 1 ? "point toward an engine's help" : e <= -1 ? "point to a person" : "say nothing either way");
 const reader = (f: Fits, name: string, evidence: (v: readonly Nums[]) => number, count: (v: readonly Nums[]) => number, said: (games: number, moves: number, e: number) => string): Reader => (games) => {
-  const read = gamesRead(f, games);
-  if (read.length < MIN_GAMES) return null;
+  const read = gamesRead(f, games).slice(0, FITTED_GAMES);
+  if (read.length < FITTED_GAMES) return null;
   const v = read.flatMap((g) => g.moves);
   const n = count(v);
   if (n < D.fast.minCounted) return null;
@@ -106,7 +108,7 @@ const reader = (f: Fits, name: string, evidence: (v: readonly Nums[]) => number,
 };
 /** Hard positions, against their own play on the rest. */
 export const hardMoves = (f: Fits): Reader =>
-  reader(f, "1 v 1, hard moves", hardEvidence, (v) => v.filter(isHard).length, (games, n, e) => `Over ${games} games, the ${n} moves from move ${FAIRPLAY.file.fromMove} on that few people at their rating find, measured against their own play on the rest, ${way(e)}.`);
-/** Every judged move from there on, of all their games. */
+  reader(f, "1 v 1, hard moves", hardEvidence, (v) => v.filter(isHard).length, (games, n, e) => `Over their newest ${games} games, the ${n} moves from move ${FAIRPLAY.file.fromMove} on that few people at their rating find, measured against their own play on the rest, ${way(e)}.`);
+/** Every judged move from there on. */
 export const everyMove = (f: Fits): Reader =>
-  reader(f, "1 v 1, all games together", allEvidence, (v) => v.length, (games, n, e) => `Over ${games} games, all ${n} judged moves from move ${FAIRPLAY.file.fromMove} on together ${way(e)}.`);
+  reader(f, "1 v 1, newest games together", allEvidence, (v) => v.length, (games, n, e) => `Over their newest ${games} games, all ${n} judged moves from move ${FAIRPLAY.file.fromMove} on together ${way(e)}.`);
