@@ -258,7 +258,15 @@ const dealt = (g: Pos[], rnd: () => number): number[] => {
   return t;
 };
 
-const MODELS = ["today", "refit", "clock", "today+move", "refit+move", "refit+move late", "refit+move capped", "own", "own down", "own hard", "own both", "today+time", "refit+time"] as const;
+/**
+ * GUARD=4: the 1 v 1 lane's guard, beside each row without it: a review stands only when the moves past each game's first GUARD counted ones
+ * say so on their own, GUARD_BAR of evidence over some run of the newest ten games (by the same model, or as an engine's 2nd or 3rd choice).
+ */
+const GUARD = Number(process.env.GUARD ?? 4);
+const GUARD_BAR = Number(process.env.GUARD_BAR ?? Math.log(20));
+const nth = new Map<Pos, number>();
+for (const pl of [...players, ...marked]) for (const g of pl.games) g.forEach((p, i) => nth.set(p, i));
+const MODELS = ["today", "refit", "clock", "today+move", "refit+move", "refit+move late", "refit+move after", "refit+move capped", "own", "own down", "own hard", "own both", "today+time", "refit+time"] as const;
 type ModelName = (typeof MODELS)[number];
 const today = (p: Pos, m: DuelMove) => duelMoveRatio(m, p.s.level);
 /** A move's ratio under a model, and whether it's a critical moment (today's reading for every model, so only the ratio changes). */
@@ -267,6 +275,8 @@ function ratioOf(name: ModelName, M: Model, p: Pos, m: DuelMove): { r: number; c
   let r = t.ratio;
   // (`late`: before this ply, where people play what they prepared, today's reading stands.)
   if (name.endsWith("late") && m.ply < LATE) return { r, crit: t.crit };
+  // (`after`: the same for a game's first GUARD counted moves, the guard's own cut, in place of a ply.)
+  if (name.endsWith("after") && nth.get(p)! < GUARD) return { r, crit: t.crit };
   if (name.startsWith("refit") || name === "clock") {
     const h = M.classes(p, m, name === "clock");
     // The engine user's chances: today's, but never less often near the best than this person.
@@ -388,7 +398,9 @@ const tail = (x: number[]) => {
 
 // ---------------- Engine users planted on these positions, with another engine's own moves ----------------
 
-const KINDS: { name: string; when: (p: Pos, game: number, rnd: () => number) => boolean; pick: (p: Pos, rnd: () => number) => string }[] = [
+/** Spikes: in a share of the games, one run of the player's own moves in a row (counted or not), from a counted move at random. */
+const spike = (share: number, from: number, to: number) => ({ share, from, to });
+const KINDS: { name: string; spike?: ReturnType<typeof spike>; when: (p: Pos, game: number, rnd: () => number) => boolean; pick: (p: Pos, rnd: () => number) => string }[] = [
   { name: "every move", when: () => true, pick: (p) => p.j.other![0]! },
   { name: "40% of moves", when: (_p, _g, r) => r() < 0.4, pick: (p) => p.j.other![0]! },
   { name: "30% of moves", when: (_p, _g, r) => r() < 0.3, pick: (p) => p.j.other![0]! },
@@ -397,11 +409,12 @@ const KINDS: { name: string; when: (p: Pos, game: number, rnd: () => number) => 
   { name: "every move, 1 game in 3", when: (_p, g) => g % 3 === 1, pick: (p) => p.j.other![0]! },
   { name: "60% of moves, 1 game in 3", when: (_p, g, r) => g % 3 === 1 && r() < 0.6, pick: (p) => p.j.other![0]! },
   { name: "every move when behind", when: (p) => p.real.bestExp < 0.45, pick: (p) => p.j.other![0]! },
+  ...([["spikes of 2 to 8 moves, 4 games in 5", spike(0.8, 2, 8)], ["spikes of 2 to 8 moves, half the games", spike(0.5, 2, 8)], ["spikes of 2 to 4, 4 games in 5", spike(0.8, 2, 4)], ["spikes of 5 to 8, 4 games in 5", spike(0.8, 5, 8)]] as const).map(([name, sp]) => ({ name, spike: sp, when: () => false, pick: (p: Pos) => p.j.other![0]! })),
   { name: "its top 3 at random", when: () => true, pick: (p, r) => p.j.other![Math.floor(r() * p.j.other!.length)]! },
 ];
 
 /** Honest people whose first counted moves past theory were prepared with an engine: the judge's best there (as earlier reports planted it). */
-const PREPARED = [2, 4];
+const PREPARED = (process.env.PREPARED ?? "2,4").split(",").map(Number);
 
 const readable = players.filter((p) => p.games.flat().length >= 30);
 if (!CHOICE && !existsSync(DIR + "seen.json")) writeFileSync(DIR + "seen.json", JSON.stringify(readable.map((p) => p.key)));
@@ -515,11 +528,11 @@ const base = results.find((r) => r.name === "today" && r.add === "run")!;
  *     (reading frozen models, both of these come from the players read themselves: `frozen bars` are the ones set beforehand)
  *   - `equal 1%`: the 99.5th percentile of each of the two (about 1 clean career in 100 over either), today's row too: nothing fitted.
  */
-const HOW = ["today's bars", "equal tail", "equal 1%", "frozen bars"] as const;
+const HOW = ["today's bars", "today's bars, guard", "equal tail", "equal 1%", "frozen bars"] as const;
 const pickHalf = (v: number[], half: 0 | 1) => v.filter((_, i) => people[i]!.half === half);
 function barsFor(r: Res, how: (typeof HOW)[number], from: 0 | 1): { one: number; run: number } {
   if (how === "frozen bars") return frozen!.bars[r.name]!;
-  if (how === "today's bars" || (how === "equal tail" && r === base)) return { one: D.fast.one, run: D.levels.review };
+  if (how.startsWith("today's bars") || (how === "equal tail" && r === base)) return { one: D.fast.one, run: D.levels.review };
   if (how === "equal 1%") return { one: quantile(pickHalf(r.one, from), 0.995), run: quantile(pickHalf(r.run, from), 0.995) };
   const t = (k: "one" | "run", bar: number) => tail(pickHalf(r[k], from)).bar(tail(pickHalf(base[k], from)).share(bar));
   return { one: t("one", D.fast.one), run: t("run", D.levels.review) };
@@ -539,8 +552,13 @@ const planted = KINDS.map((k) => plantable.flatMap((pl) => [0, 1].map((draw) => 
   return { pl, draw, games: pl.games.map((g, gi) => {
     // (DEALT=1: a move the engine gave also takes a time that ignores the position. Without it, the person's own time stands.)
     const t = process.env.DEALT ? dealt(g, mulberry32(fnv1a(`${pl.key}|${gi}|${draw}|time`))) : null;
+    let [lo, hi] = [Infinity, -Infinity];
+    if (k.spike && g.length && rnd() < k.spike.share) {
+      lo = g[Math.floor(rnd() * g.length)]!.real.ply;
+      hi = lo + 2 * (k.spike.from + Math.floor(rnd() * (k.spike.to - k.spike.from + 1)) - 1);
+    }
     return g.map((p, i) => {
-      const m = k.when(p, gi, rnd) ? replaced(p.s, p.j, k.pick(p, rnd)) : null;
+      const m = k.when(p, gi, rnd) || (p.real.ply >= lo && p.real.ply <= hi) ? replaced(p.s, p.j, k.pick(p, rnd)) : null;
       return m ? (t ? { ...m, thinkMs: t[i]! } : m) : p.real;
     });
   }) };
@@ -549,14 +567,24 @@ const honest = [
   { name: "clean", games: people.map((pl) => pl.games.map((g) => g.map((p) => p.real))) },
   ...PREPARED.map((n) => ({ name: `prepared ${n}`, games: people.map((pl) => pl.games.map((g) => g.map((p, i) => (i < n ? (replaced(p.s, p.j, p.order[0]!.move) ?? p.real) : p.real)))) })),
 ];
-interface Read { pk: Peak; s2: number[] }
+interface Read { pk: Peak; s2: number[]; later: (k: number) => number }
+const laterOf = (rs: R[][], games: DuelMove[][], level: (g: number) => number) => {
+  const a = rs.map((g) => g.slice(GUARD).map((x) => x.r));
+  const b = games.map((g, i) => g.slice(GUARD).map((m) => duelSecondRatio(m, level(i))).filter((x): x is number => x !== null));
+  return (k: number): number => {
+    let most = 0;
+    for (let n = 1; n <= Math.min(D.windowGames, k + 1); n++) for (const v of [a, b]) most = Math.max(most, mixtureFit(v.slice(k + 1 - n, k + 1).flat()).evidence);
+    return most;
+  };
+};
 for (const r of results) {
   if (KEEP.size && !KEEP.has(r.name)) continue;
   // (Each career's evidence once; the bars are then laid over it.)
-  const read = (pl: Player, games: DuelMove[][]): Read => ({
-    pk: peaks(rowsOf(r.name, M[pl.half], pl, games), r.add),
-    s2: second(games, (g) => pl.games[g]![0]?.s.level ?? D.human.levelMin),
-  });
+  const read = (pl: Player, games: DuelMove[][]): Read => {
+    const rs = rowsOf(r.name, M[pl.half], pl, games);
+    const level = (g: number) => pl.games[g]![0]?.s.level ?? D.human.levelMin;
+    return { pk: peaks(rs, r.add), s2: second(games, level), later: laterOf(rs, games, level) };
+  };
   {
     const at = marked.map((pl) => peaks(rowsOf(r.name, M[pl.half], pl, pl.games.map((g) => g.map((p) => p.real))), r.add));
     const bars = barsFor(r, "equal 1%", frozen ? 1 : 0);
@@ -572,7 +600,7 @@ for (const r of results) {
   for (const how of HOW) {
     if (how === "frozen bars" && (r.add !== "run" || !frozen?.bars[r.name])) continue;
     const bars = ([0, 1] as const).map((h) => barsFor(r, how, frozen ? 1 : ((1 - h) as 0 | 1)));
-    const at = (pl: Player, x: Read) => x.pk.one.findIndex((v, i) => v >= bars[pl.half]!.one || x.pk.run[i]! >= bars[pl.half]!.run || x.s2[i]! >= D.second.review);
+    const at = (pl: Player, x: Read) => x.pk.one.findIndex((v, i) => (v >= bars[pl.half]!.one || x.pk.run[i]! >= bars[pl.half]!.run || x.s2[i]! >= D.second.review) && (!how.endsWith("guard") || x.later(i) >= GUARD_BAR));
     const over = (f: (p: Player) => boolean) => {
       const v = people.map((pl, i) => ({ pl, hit: at(pl, own[0]![i]!) >= 0 })).filter((x) => f(x.pl));
       return `${v.filter((x) => x.hit).length} of ${v.length}`;
