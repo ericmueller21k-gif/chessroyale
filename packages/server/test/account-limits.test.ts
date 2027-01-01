@@ -286,11 +286,11 @@ describe("the Weekly Cup", () => {
   });
 });
 
-describe("every board (nobody else's has a pooled or limited account in it)", () => {
+describe("every board (nobody else's has an account in it that's limited, pooled or in review)", () => {
   it("the three ladders' rows and counts, the places on them and the top tiers', the share of players in Top N%, and the Weekly Cup's past winners", async () => {
     const { sql } = await db();
     const users: User[] = [];
-    for (let i = 0; i < 12; i++) users.push(await player(sql, `P${i}`));
+    for (let i = 0; i < 13; i++) users.push(await player(sql, `P${i}`));
     const top = RANKED_1V1.topFloor + 100;
     for (const [i, u] of users.entries()) {
       await sql.run("UPDATE users SET rating = ? WHERE id = ?", 2000 - 10 * i, u.id);
@@ -307,7 +307,7 @@ describe("every board (nobody else's has a pooled or limited account in it)", ()
         share: (await publicProfile(sql, u.id, NOW))!.topPercent,
       };
     };
-    const third = users[2]!;
+    const fourth = users[3]!;
     // (A cup that ended before the lock, its prizes not signed off yet.)
     const cup = cupId(startOnOrAfter(NOW - 14 * DAY));
     await sql.run("INSERT INTO events (id, kind, starts_at, status, rounds, round, ended_at, updated_at) VALUES (?, 'weekly', ?, 'checking', 3, 3, ?, ?)", cup, NOW - DAY, NOW - DAY / 2, NOW);
@@ -318,16 +318,18 @@ describe("every board (nobody else's has a pooled or limited account in it)", ()
     const winners = async () => (await pastEvents(sql, NOW)).find((e) => e.id === cup)!.top.map((p) => p.name);
     expect(await winners()).toEqual(["P0", "P1", "P2"]);
     expect(await cupRecord(sql, users[0]!.id)).toEqual({ wins: 1, best: 1 });
-    expect(await look(third)).toMatchObject({ totals: [12, 12, 12], places: [3, 3, 3] });
-    // (First and second: one limited, one pooled.)
+    expect(await look(fourth)).toMatchObject({ totals: [13, 13, 13], places: [4, 4, 4] });
+    // (The first three: one limited, one pooled, one in review.)
     await limit(sql, users[0]!.id);
     await pool(sql, users[1]!.id);
-    const after = await look(third);
-    const rest = users.slice(2).map((u) => u.id);
+    await setCase(sql, users[2]!.id, "review", "reports", "3 reports", NOW);
+    const after = await look(fourth);
+    const rest = users.slice(3).map((u) => u.id);
     expect(after.rows).toEqual([rest, rest, rest]);
     expect(after).toMatchObject({ totals: [10, 10, 10], places: [1, 1, 1] });
-    // (Top 1 of 10, where it was 3 of 12.)
+    // (Top 1 of 10, where it was 4 of 13. The three's own counts them in: 1 of 11.)
     expect(after.share).toBe(10);
+    for (const u of users.slice(0, 3)) expect((await look(u)).share).toBe(10);
     await advancePayouts(sql, NOW, async () => "waiting");
     expect(await winners()).not.toContain("P0");
     expect(await cupRecord(sql, users[0]!.id)).toEqual({ wins: 0, best: null });

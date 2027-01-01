@@ -18,7 +18,7 @@ import { grantXp } from "./xp.ts";
 import { rankOf } from "./ranked-schema.ts";
 import { LOBBY_CODE, endRankWait, modeRanksOn, modeRecordOf, modeRefusal, modeSeatOf, recordModeRank, squadsSettled, type ModeSeat } from "./mode-ranks.ts";
 import { grantWelcomeCrate } from "./welcome.ts";
-import { BANNED_MESSAGE, anyPooled, banCheck, caseHolds, recordFairPlay, recordJudgeStrikes, type CaseMailer } from "./fairplay.ts";
+import { BANNED_MESSAGE, anyPooled, banCheck, eligibleForRanked, recordFairPlay, recordJudgeStrikes, type CaseMailer } from "./fairplay.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { isAdmin, seenAsPlayer } from "./admin.ts";
 import { serverJudgeAt } from "./engine.ts";
@@ -1482,9 +1482,9 @@ export async function writeReward(
     const result = { mode: "squads" as const, online: true, placement: r.placement, players: SQUADS.squadCount, teamWon: r.placement === 1, ranked: false, lobby: code, playMs: r.playMs ?? null, moves: r.moves ?? null, xp };
     if (rank) {
       // The Squads rank (PR 4; the review of #1116, S1): the row goes in now, waiting for its rank (rp null), labeled as it should end
-      // ("Ranked" when another squad with a person is there to compare with and fair play doesn't hold it) and marked held as theirs is.
-      const holds = await caseHolds(sql, r.userId);
-      await recordResult(sql, r.userId, { ...result, ranked: countsFor(rank, r) && !holds.ranks, held: holds.results }, at, { since: created }, { pre: [], rp: null, waits: true }, etch);
+      // ("Ranked" when another squad with a person is there to compare with and fair play doesn't hold them) and marked held as theirs is.
+      const held = !(await eligibleForRanked(sql, r.userId));
+      await recordResult(sql, r.userId, { ...result, ranked: countsFor(rank, r) && !held, held }, at, { since: created }, { pre: [], rp: null, waits: true }, etch);
     } else await recordResult(sql, r.userId, result, at, { since: created }, undefined, etch);
     // (A finished game: maybe the Welcome Crate, once ever: welcome.ts.)
     await grantWelcomeCrate(sql, r.userId, now).catch(() => false);
@@ -1510,7 +1510,7 @@ export async function writeRank(sql: Sql, code: string, created: number, r: Squa
   const at = r.queuedAt ?? now;
   const lenient = r.failedAt !== undefined && now - r.failedAt >= MATCH_SAVE.strictMinutes * 60_000;
   try {
-    const held = (await caseHolds(sql, userId)).ranks;
+    const held = !(await eligibleForRanked(sql, userId));
     await recordModeRank(sql, userId, "squads", code, at, created, countsFor(rank, r) && !held, {
       rankOf: (fresh) => squadsRankOfPlayer(r.playerId, fresh, rank.entrants, at),
       leave: rank.leave,

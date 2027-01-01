@@ -631,11 +631,11 @@ describe("the Squads write: the rank in the reward's own batch", () => {
     expect(await plain(lone, ON, bo)).toMatchObject({ row: boBefore, results: [{ rp: null }] });
     expect((await plain(lone)).results).toMatchObject([{ rp: null }]);
     expect(await row(sql, ann.user)).toEqual(before);
-    // In review (Dec 31): the rank moves as anyone's, the row "Ranked", its result held off the online rating.
+    // In review (Dec 31): the rank moves as anyone's, the row "Ranked", its result counted.
     await setCase(sql, ann.user, "review", "admin:test", "a test", T0);
     const reviewed = await plain(lobby(people, DONE, { phase: "results" }));
     expect(reviewed.row!.games).toBe(before!.games + 1);
-    expect(reviewed.results).toMatchObject([{ rp: reviewed.row!.ladder! - before!.ladder!, held: 1 }]);
+    expect(reviewed.results).toMatchObject([{ rp: reviewed.row!.ladder! - before!.ladder!, held: 0 }]);
     expect(reviewed.ranked).toEqual([{ ranked: 1 }]);
     // Banned: the result (held), the rank unmoved.
     await setCase(sql, ann.user, "banned", "admin:test", "a test", T0);

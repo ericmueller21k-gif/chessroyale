@@ -1219,8 +1219,8 @@ const rankOf = (s: string | null | undefined): number => (s === "banned" ? 4 : s
 
 /**
  * A player's 1 v 1 level worked out again (after a check of theirs), kept for the review page while it's watch or review, and acted on
- * as far as FAIRPLAY.enforcement lets detection: a watch, or a review (their online results and rank held: fairplay.ts setCase,
- * eligibleForRanked); "watch" enforcement holds a review to a watch, saying so. Only ever raises a case, and adds no line when it's
+ * as far as FAIRPLAY.enforcement lets detection: a watch, or a review (off the ladders:
+ * ranked-schema.ts LEFT_OUT); "watch" enforcement holds a review to a watch, saying so. Only ever raises a case, and adds no line when it's
  * already there; never a ban, never the engine pool. Null for a resident or an unknown account.
  */
 export async function duelRelevel(sql: Sql, userId: string, now: number): Promise<{ verdict: DuelVerdict; acted: "none" | "watch" | "review" | "pool" | "lock" | "release"; held?: true } | null> {

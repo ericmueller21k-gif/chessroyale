@@ -85,7 +85,7 @@ describe("reports", () => {
     // The third different signed-in account, within the week: review.
     await reportPlayer(sql, c, target.id, "Cheating", "CCCCC", t + 6 * DAY);
     expect((await caseOf(sql, target.id))?.status).toBe("review");
-    expect(await eligibleForRanked(sql, target.id)).toBe(false);
+    expect(await eligibleForRanked(sql, target.id)).toBe(true);
 
     // Outside the week, they don't add up.
     const late = await player(sql, "Late");
@@ -158,26 +158,21 @@ describe("reports", () => {
   });
 });
 
-describe("review holds results off ranking", () => {
-  it("entering review holds the last week's online results; clearing counts them again", async () => {
+describe("a review holds nothing (Dec 31)", () => {
+  it("the online rating and its chart go on as anyone's; what a review held before Dec 31 counts again as the case closes", async () => {
     const { sql } = memoryDb();
     await ensureSchema(sql);
     const p = await player(sql, "Pat");
     const t = 30 * DAY;
-    // An older result (counts), then two recent ones.
     await recordResult(sql, p.id, { mode: "crowd", online: true, placement: 5, players: 100, rating: 1500, ranked: true }, t - 20 * DAY);
     await recordResult(sql, p.id, { mode: "crowd", online: true, placement: 1, players: 100, rating: 2600, ranked: true }, t - DAY);
     await recordResult(sql, p.id, { mode: "crowd", online: true, placement: 1, players: 100, rating: 2700, ranked: true }, t - 1000);
-    expect((await publicProfile(sql, p.id, t))!.rating).toBe(2700);
     await setCase(sql, p.id, "review", "detection", "super-GM strength", t);
-    const held = await publicProfile(sql, p.id, t);
-    expect(held!.rating).toBe(1500);
-    expect(held!.ratingHistory).toEqual([1500]);
-    // Stats still count every match (nothing on the profile says why).
-    expect(held!.crowd.games).toBe(3);
-    // A result recorded while in review is held too.
+    expect(await eligibleForRanked(sql, p.id)).toBe(true);
+    expect(await publicProfile(sql, p.id, t)).toMatchObject({ rating: 2700, ratingHistory: [1500, 2600, 2700] });
+    // (One held, as a review from before Dec 31 left it.)
     await recordResult(sql, p.id, { mode: "crowd", online: true, placement: 1, players: 100, rating: 2800, ranked: true, held: true }, t + 1000);
-    expect((await publicProfile(sql, p.id, t + 2000))!.rating).toBe(1500);
+    expect((await publicProfile(sql, p.id, t + 2000))!.rating).toBe(2700);
     await setCase(sql, p.id, "cleared", "admin:eric", "strong but honest", t + 3000);
     expect((await publicProfile(sql, p.id, t + 4000))!.rating).toBe(2800);
     expect(await eligibleForRanked(sql, p.id)).toBe(true);

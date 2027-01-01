@@ -172,8 +172,8 @@ export const LIMITED = (column: string, from: "lock" | "pool" = FAIRPLAY.antiche
     ? `EXISTS (SELECT 1 FROM fairplay_cases lm WHERE lm.user_id = ${column} AND lm.status = 'pool')`
     : `EXISTS (SELECT 1 FROM anticheat_pool lm WHERE lm.user_id = ${column} AND lm.locked_at IS NOT NULL)`;
 
-/** SQL: the account in `column` isn't in the engine pool (public leaderboards and percentiles leave pooled accounts out). */
-export const NOT_POOLED = (column: string) => `${column} NOT IN (SELECT user_id FROM fairplay_cases WHERE status = 'pool')`;
+/** SQL: the account in `column` isn't in the engine pool or under review (everyone's "Top N%" leaves them out, as the ladders do). */
+export const NOT_SUSPECTED = (column: string) => `${column} NOT IN (SELECT user_id FROM fairplay_cases WHERE status IN ('pool', 'review') AND user_id IS NOT NULL)`;
 
 /** An open appeal's reply when a person lifts its ban with no note for the player (fairplay.ts setCase). */
 export const APPEAL_LIFTED = "A person lifted the ban on your account.";

@@ -113,7 +113,7 @@ describe("the ladder's top", () => {
     const { sql } = await setup();
     const [banned, reviewed, pooled, test, a, resident, b] = await players(sql, [3100, 3050, 3000, 2950, 2900, 2875, 2850]);
     await setCase(sql, banned!, "banned", "admin:x@example.com", "engine", T0);
-    // (Under review, results held: fair play's eligibleForRanked, "not while they're in review or banned"; the director's call, Nov 25.)
+    // (Under review: the director's call, Nov 25.)
     await setCase(sql, reviewed!, "review", "admin:x@example.com", "engine", T0);
     await setCase(sql, pooled!, "pool", "admin:x@example.com", "engine", T0);
     await sql.run("UPDATE users SET test = 1 WHERE id = ?", test);

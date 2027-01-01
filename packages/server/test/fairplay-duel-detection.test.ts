@@ -1517,7 +1517,7 @@ describe("HunChess AntiCheat's silent pool (Dec 2; FAIRPLAY.anticheat; fairplay-
     await poolGame(s, 1, T0 + 10 * MIN, "engine");
     expect((await caseOf(s.sql, s.ann.id))?.status).toBe("review");
     expect(await poolRow(s.sql, s.ann.id)).toBeNull();
-    expect(await eligibleForRanked(s.sql, s.ann.id)).toBe(false);
+    expect(await eligibleForRanked(s.sql, s.ann.id)).toBe(true);
     // (Their level is on the 1 v 1 tab for the person deciding.)
     expect((await duelFlagList(s.sql)).find((f) => f.userId === s.ann.id)).toMatchObject({ level: "review", status: "review" });
   });

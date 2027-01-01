@@ -80,7 +80,7 @@ import { TUTORIAL_SCHEMA, finishedParts, partsWaiting, towerBegun } from "./tuto
 import { ACCOUNT_THERE, BOARD_SLOT, NO_BOARD, LEDGER_SCHEMA, LEDGER_TRIGGERS, applyOp, cond, firstLeg, keyFor, leg, ledgerAccount, newId, opKeys, type Cond, type Leg, type OpKey, type Outcome } from "./ledger.ts";
 import { LIVE_SCHEMA } from "./live.ts";
 import { accountRow, orElse, rankedRow, readTogether, resultSums, wearRows, type ModeSums } from "./reads.ts";
-import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_POOLED, keepIdentities } from "./fairplay-schema.ts";
+import { FAIRPLAY_SCHEMA, IDENTITIES_REKEY, NOT_SUSPECTED, keepIdentities } from "./fairplay-schema.ts";
 import { FAIRPLAY_BOSSES_SCHEMA, NOT_BOSS_FLAGGED } from "./fairplay-bosses.ts";
 import { JUDGE_REPLAYS_SCHEMA } from "./judge-replays-schema.ts";
 import { RECLUSE_STATS_SCHEMA } from "./recluse-stats.ts";
@@ -365,7 +365,7 @@ const COLUMNS: { table: string; column: string; type: string; then?: string[] }[
   // Whether a result counts for ranking (Oct 7, 2026): 1 ranked, 0 not (under 30% real players, solo, practice), NULL from
   // before the rule (counted as before). Ranking is the rating, its chart, "Top N%" and the rank.
   { table: "results", column: "ranked", type: "INTEGER" },
-  // Fair play (Oct 8, 2026): a result held off ranking while its player is in review (1), released when cleared (0 or NULL).
+  // Fair play (Oct 8, 2026): a result held off ranking while its player is banned (1; in review too, before Dec 31), released when cleared (0 or NULL).
   { table: "results", column: "held", type: "INTEGER" },
   // Whether the player had the eval bar on (Oct 10, 2026: Settings can switch it off): 1 on, 0 off, NULL unknown (older
   // results, older apps). To see later who turns it off and how they do.
@@ -567,12 +567,12 @@ const AFTER_COLUMNS = [
 
 /**
  * The latest rating among a user's results that count for ranking (online, ranked or from before the rule, and not
- * held by a fair-play review), in SQL. Never a solo result's: its rating is the browser's word.
+ * held by fair play), in SQL. Never a solo result's: its rating is the browser's word.
  */
 function LATEST_RATING(userId: string) {
   return `(SELECT r.rating FROM results r WHERE r.user_id = ${userId} AND r.online = 1 AND r.rating IS NOT NULL AND (r.ranked IS NULL OR r.ranked = 1) AND (r.held IS NULL OR r.held = 0) ORDER BY r.played_at DESC, r.id DESC LIMIT 1)`;
 }
-/** A result row counts for ranking (online; ranked, or from before the rule; not held by a fair-play review). */
+/** A result row counts for ranking (online; ranked, or from before the rule; not held by fair play). */
 const countsForRanking = (r: { online: number; ranked: number | null; held?: number | null }) => r.online === 1 && r.ranked !== 0 && !r.held;
 
 /** An account's 10 latest results, each with the account's latest rating that counts (LATEST_RATING). */
@@ -1392,7 +1392,7 @@ export interface MatchResult {
   lobby?: string | null;
   /** It counts for ranking (the lobby decides: isRankedMatch). Solo results never do. */
   ranked?: boolean | null;
-  /** Held off ranking: its player is in a fair-play review (or banned). Counted again if they're cleared. */
+  /** Held off ranking: its player is banned. Counted again if the ban is lifted. */
   held?: boolean;
   /** The player had the eval bar on (Settings), as far as their app said. */
   evalBar?: boolean | null;
@@ -1950,7 +1950,7 @@ let ratedKept: Rated | null = null;
 async function ratedPlayers(sql: Sql, now: number): Promise<Rated> {
   if (ratedKept && now >= ratedKept.at && now - ratedKept.at < FRONT_DOOR.percentileKeepMs) return ratedKept;
   const ratings = await sql.all<{ rating: number; n: number }>(
-    `SELECT rating, COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_POOLED("id")} GROUP BY rating`,
+    `SELECT rating, COUNT(*) AS n FROM users WHERE rating IS NOT NULL AND test IS NOT 1 AND closed_at IS NULL AND ${NOT_SUSPECTED("id")} GROUP BY rating`,
   );
   const read = { at: now, total: ratings.reduce((n, r) => n + r.n, 0), ratings };
   ratedKept = read.total >= FRONT_DOOR.percentileKeepFrom ? read : null;
@@ -1977,11 +1977,11 @@ export async function publicProfile(sql: Sql, userId: string, now: number, admin
   const rating = u.rating ?? rows.find((r) => r.rating !== null && countsForRanking(r))?.rating ?? null;
   let top: number | null = null;
   if (rating !== null) {
-    // (The engine pool is left out of everyone's "Top N%": a pooled player's own is worked out among the rest and them, so it looks
-    // as ever: fairplay.ts, NOT_POOLED. Test accounts likewise: test-accounts.ts. Closed accounts too, seen as deleted ones (Dec 2):
+    // (The engine pool and players under review are left out of everyone's "Top N%": their own is worked out among the rest and them, so it
+    // looks as ever: fairplay-schema.ts, NOT_SUSPECTED. Test accounts likewise: test-accounts.ts. Closed accounts too, seen as deleted ones (Dec 2):
     // a closed account has no profile, so its own isn't shown.)
-    const pooled = (await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", userId))?.status === "pool";
-    const self = pooled || u.test === 1 ? 1 : 0;
+    const status = (await sql.first<{ status: string }>("SELECT status FROM fairplay_cases WHERE user_id = ?", userId))?.status;
+    const self = status === "pool" || status === "review" || u.test === 1 ? 1 : 0;
     const all = await ratedPlayers(sql, now);
     const total = all.total + self;
     if (total >= FRONT_DOOR.percentileMinPlayers) {

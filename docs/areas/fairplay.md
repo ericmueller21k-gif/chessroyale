@@ -89,7 +89,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     second one: a wrongly released cheater's alt goes free, and an honest sibling isn't linked twice (deliberate; the delta review's N4). While linked at watch (`LINKED_SQL`) every game is deep-checked first (1 v 1 at tier 0: core
     `duelDeepTier`'s `linked`; every crowd match queued and read at any hour, in full, as a review's) and the crowd's review level pools it
     (mode "crowd": its one look may release it), as 1 v 1's review level pools anyone; its pool line names the pooled account. A case with
-    a live link is a person's, whatever its status (a review from reports too, its results held until a person looks: the delta review's
+    a live link is a person's, whatever its status (a review from reports too: the delta review's
     N2): the reviewer's open list leaves it out (in SQL) and `decide` refuses the reviewer's decision (409); the person's list marks it
     "linked". Nothing on its screen differs. An account deleted while pooled still sends a newer account with its identity straight back to
     the pool, and an older one (a "+tag" account from before the pooling, or an old guest signing up with its email) to review for a person
@@ -210,7 +210,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   they leave (`takeLeftResults`, queued by the Durable Object's `queueResults`, once per lobby: `since`), as everyone's are at the end.
 - **The suspicion score** turns a player's evidence into a level; every threshold is in `FAIRPLAY`.
 - **A case** is one player's file. Its status: **watch** (recorded only), **review** (a person or the automated
-  reviewer decides; meanwhile their online rating is held (`caseHolds`) and the ladders leave them out; rank points, coins and the rest go on as anyone's, Dec 31), **pool** (below), **banned**
+  reviewer decides; meanwhile the ladders leave them out; rating, rank points, coins and the rest go on as anyone's, Dec 31), **pool** (below), **banned**
   (can't sign in at all: below; appeals by email to support@hunchess.com, a person decides; any lifting of a ban decides its open
   appeal with it, overturned, in one batch (`setCase`; its reply the person's note for the player, the appeal's reply or "A person lifted the ban on your account."; an old appeal a guest brought in, its ban lifted before, is overturned alone); their sign-in identities are kept
   hashed so a new account with them is banned too, and a device they played from puts new accounts in review), **cleared** (held
@@ -247,7 +247,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   averaging 3,000 (`levels.poolStrength*`; the judges' numbers alone, so under `enforcement: "ban"` it opens a review, never a ban); Nov 11, [2026-11-11-near-best.md](../decisions/2026-11-11-near-best.md)),
   or a new account with 2 of its first 10 matches at the one-match ban bar (`FAIRPLAY.pool`), quietly: every queue seats them only with pooled players or bots (`mayPlay`, `queueName`'s `engine`), and matchmade
   lobbies turn away the other side's newcomers ("This match has already started."); results not held, their profile as ever, public rankings
-  leave them out (`NOT_POOLED`), evidence kept and deep-checked in full. The review page's `pool` tab (grouped queries, never one a player):
+  leave them out (`NOT_SUSPECTED`, players under review too), evidence kept and deep-checked in full. The review page's `pool` tab (grouped queries, never one a player):
   why, the evidence, how they do there (hints: in-pool engine play first; "crushed" only from 1 v 1 against the pool; a strength drop), Release,
   a JSON download (50 players a file, no emails). **Out** (Nov 30): a person's Release; "Looks human now: Release?" (the tab, the digest) once the newest 10 pooled, each deep-
   checked, average 2,200 or less with no more top-3 or engine-like picks than honest players that strong (`FAIRPLAY.release`), none at the bar, never on a second pooling; any person's decision out of the pool but a ban (`setCase`) starts 30 days of checks at once (`RELEASE_WATCH`) and is a decision, a Watch too, so the pooled matches don't count again.
@@ -313,7 +313,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   summaries and appeals go. A new account with one of its identities is banned again, or goes to review or the pool (`banCheck`).
   A decision by a person or the reviewer since evasion put an account in review or the pool for an owner (a deleted or banned account
   with its identity, a banned account on its device) weighs that owner (`WEIGHED`, in `identityOwner` and the banned-device query), so a
-  Watch holds at the next PLAY instead of a new review holding the results again each time; another owner is weighed afresh, and a
+  Watch holds at the next PLAY instead of a new review each time; another owner is weighed afresh, and a
   clearing still leaves out every row it weighed (#1177's review, S1 a).
   The review page shows it as "Deleted player", and a person can still decide it (the automated reviewer can't: 409).
   Lifting a ban, or deciding a review any way but a ban, forgets that account's identities (not another's), and a deleted account's

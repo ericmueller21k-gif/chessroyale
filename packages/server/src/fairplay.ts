@@ -4,15 +4,15 @@
  *
  * A case is one player's fair-play file. Its status:
  *   - watch: recorded only (their matches' evidence is kept, see FAIRPLAY.evidenceDays);
- *   - review: a person or the automated reviewer decides; meanwhile their online results are held off the online
- *     rating, its chart and "Top N%" (results.held) and the ladders leave them out; their rank points move as anyone's (caseHolds);
+ *   - review: a person or the automated reviewer decides; meanwhile the ladders leave them out, and everything
+ *     they play counts as anyone's (eligibleForRanked);
  *   - banned: no sign-in at all (Eric, Nov 13; docs/decisions/2026-11-13-ban-blocks-sign-in.md): every request with their session, or
  *     from a browser marked banned, gets the ban answer (ban-gate.ts), and signing in to them is refused (signInBan); appeals come by
  *     email and a person decides; their sign-in identities are kept (hashed) so a new account made with them is banned too, and a
  *     device it played from puts new accounts in review;
  *   - pool: the engine pool (FAIRPLAY.pool; docs/decisions/2026-11-10-engine-pool.md): every queue seats them only with other pooled
  *     accounts or bots, and nothing on their screen differs (their results count on their own profile, not held); kept off public
- *     leaderboards (NOT_POOLED), their evidence kept while pooled. Detection puts them there; only a person takes them out (Release);
+ *     leaderboards, their evidence kept while pooled. Detection puts them there; only a person takes them out (Release);
  *   - cleared: decided in their favor; held results count again;
  *   - closed: a watch that saw nothing new for FAIRPLAY.evidenceDays.
  * Every change goes in fairplay_log with who made it and why.
@@ -68,22 +68,15 @@ export const caseOf = (sql: Sql, userId: string) =>
   sql.first<Case>("SELECT user_id, status, reason, opened_at, updated_at, decided_at, decided_by FROM fairplay_cases WHERE user_id = ?", userId);
 
 /**
- * Whether a player's results count for the online rating now: not while they're in review or banned (caseHolds, below). (A pooled player's
- * count, so their own profile looks as ever; public leaderboards leave the pool out with NOT_POOLED.)
+ * Whether a match of theirs counts for the online rating and the 50 v 50 and Squads ranks as it's written: not while they're banned. In
+ * review it counts as anyone's (Eric, Dec 31: "if they're in the gray area, nothing happens with this stuff"), and a pooled player's too, so
+ * their own profile looks as ever; the ladders leave both out (ranked-schema.ts LEFT_OUT).
  */
-export const eligibleForRanked = async (sql: Sql, userId: string): Promise<boolean> => !(await caseHolds(sql, userId)).results;
-
-/**
- * What an account's case holds as a match of theirs is written: `results`, the online rating and its chart (in review or banned; counted
- * again if they're cleared); `ranks`, their 50 v 50 and Squads rank and that mode's hidden rating (banned only: nothing gives a rank point
- * back, so in review they move as anyone's, as 1 v 1's do. Eric, Dec 31: "if they're in the gray area, nothing happens with this stuff").
- */
-export async function caseHolds(sql: Sql, userId: string): Promise<{ results: boolean; ranks: boolean }> {
-  const status = (await caseOf(sql, userId))?.status;
-  return { results: status === "review" || status === "banned", ranks: status === "banned" };
+export async function eligibleForRanked(sql: Sql, userId: string): Promise<boolean> {
+  return (await caseOf(sql, userId))?.status !== "banned";
 }
 
-export { APPEAL_LIFTED, NOT_POOLED } from "./fairplay-schema.ts";
+export { APPEAL_LIFTED } from "./fairplay-schema.ts";
 
 /** Whether any of these accounts is in the engine pool (a Squads party queues in the pool when one of its members is). */
 export async function anyPooled(sql: Sql, userIds: readonly string[]): Promise<boolean> {
@@ -111,9 +104,8 @@ const caseLine = (userId: string, action: string, by: string, reason: string | n
   );
 
 /**
- * Sets a case's status (opening it if there's none), logs it, and holds or releases the player's results: entering
- * review or a ban holds their online results from the last FAIRPLAY.holdBackDays (the matches that put them there);
- * clearing releases everything held. `by`: "detection", "reports", "admin:<email>", "reviewer".
+ * Sets a case's status (opening it if there's none), logs it, and holds or releases the player's results: a ban
+ * holds all their online results (results.held), and lifting it releases them. `by`: "detection", "reports", "admin:<email>", "reviewer".
  *
  * Out of the engine pool any way but a ban (only ever a person's: decide's Release, Clear, Watch or Review):
  * logged as a release ("released from the engine pool: …"), so the closer watch starts (RELEASE_WATCH; the review of #1088, S5, and its
@@ -212,11 +204,9 @@ export async function setCase(sql: Sql, userId: string, status: CaseStatus, by: 
       deepQueued(userId),
     );
   // Banned: every online result is held, and no rating (out of ranking, percentiles and later leaderboards).
-  const held = (c: CaseStatus | undefined) => c === "review" || c === "banned";
+  // (Leaving review releases too: a review opened before Dec 31 held its player's results.)
   if (status === "banned") writes.push(stmt("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1", userId), stmt("UPDATE users SET rating = NULL WHERE id = ?", userId));
-  else if (held(status) && !held(before?.status))
-    writes.push(stmt("UPDATE results SET held = 1 WHERE user_id = ? AND online = 1 AND played_at >= ?", userId, now - FAIRPLAY.holdBackDays * DAY), ratingAgain(userId));
-  else if (held(before?.status) && !held(status)) writes.push(stmt("UPDATE results SET held = 0 WHERE user_id = ? AND held = 1", userId), ratingAgain(userId));
+  else if (before?.status === "banned" || before?.status === "review") writes.push(stmt("UPDATE results SET held = 0 WHERE user_id = ? AND held = 1", userId), ratingAgain(userId));
   if (keeps) {
     // Banned or pooled: their sign-in identities are kept, so a new account made with them is banned too, or (pooled, Fable 1.4) watched
     // as linked (banCheck).

@@ -7757,8 +7757,8 @@ export const CLAW = {
 /**
  * Fair play (the `fairplay` delegate): reports, cases and what each level does. See DECISIONS.md, "Fair play".
  *   - watch: recorded only (the player's moves are kept as evidence);
- *   - review: a person (or the automated reviewer) looks; meanwhile their results are held off ranking (the rating,
- *     its chart, "Top N%", later leaderboards and ranked) until cleared;
+ *   - review: a person (or the automated reviewer) looks; meanwhile the ladders leave them out, and everything
+ *     they play counts as anyone's;
  *   - banned: no online play (solo stays open), with an appeal.
  */
 export const FAIRPLAY = {
@@ -7995,8 +7995,6 @@ export const FAIRPLAY = {
    * (`anticheat.personAfterDays` after the deletion: server fairplay.ts LINK_LIVE).
    */
   deletedKeepDays: 90,
-  /** Entering review holds the player's online results from this many days back (the matches that put them there). */
-  holdBackDays: 7,
   /**
    * The deep re-check (server/fairplay-deep.ts): a flagged player's counted moves searched again on the engine server
    * (native Stockfish, the full network), over every legal move (in groups of at most 8, one search each: the engine's

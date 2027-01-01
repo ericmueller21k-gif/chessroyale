@@ -497,8 +497,8 @@ export function Terms() {
         <li>
           We check online moves for engine help, and an account under review is held off the rankings. While we look into an account,
           matchmaking may pair it with other players we suspect of cheating. If we suspect or find cheating, we can limit an account's
-          matchmaking, rankings, parties and trades without telling its owner first. A banned account can't sign in or play at all.
-          Borderline cases go to a person, and you can appeal a ban at <Mail />.
+          matchmaking, rankings, parties, private games, events and trades without telling its owner first. A banned account can't
+          sign in or play at all. Borderline cases go to a person, and you can appeal a ban at <Mail />.
         </li>
       </ul>
 
