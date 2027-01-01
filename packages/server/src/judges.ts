@@ -2,7 +2,8 @@
  * Many judges, the lobby's side (pure helpers; the flow is in lobby.ts). See DECISIONS.md, "Many judges".
  */
 import { ENGINE_SERVER, type JudgeConfig } from "@chessroyale/core";
-import type { JudgedBoard, JudgeJob, JudgeReport, MoveScore } from "@chessroyale/chess";
+import { jobAllows, legalMoves, type JudgedBoard, type JudgeJob, type JudgeReport, type MoveScore } from "@chessroyale/chess";
+import { fallbackTop } from "./squads-bots.ts";
 
 /** The most moves the engine server searches at once (its 400 past it): ENGINE_SERVER.movesMax. */
 export const ENGINE_MOVES_MAX = ENGINE_SERVER.movesMax;
@@ -33,13 +34,38 @@ export interface JudgeDevice {
    */
   nps: number;
   strikes: number;
+  /**
+   * The judge's build its page runs, as it names it with its speed check (duelJudgeVersion). "": none named, or two in one match (a reload
+   * after a deploy), so which one its numbers came from isn't known.
+   */
+  build?: string;
   /** Jobs it has been given, and answered. */
   jobs: number;
   answered: number;
   /** Its last answer times (ms, a job sent to its answer that held together), at most JUDGES.speedSamples: its measured speed. */
   ms?: number[];
+  /**
+   * Jobs sent to it, still in their window and unanswered, by job id, each with when it was sent (missedWindows takes out the others). A
+   * job lost with its connection isn't kept.
+   */
+  open?: Record<string, number>;
+  /** It let a job's whole window pass, and has answered none in time since. */
+  quiet?: true;
+  /** Windows it let pass this match (jobs sent together are one). */
+  misses?: number;
+  /** The judged round it was last sent a job in (JudgesRecord.rounds). */
+  round?: number;
   /** Why it was struck, for its account's fair-play record (written with the match's results; at most a few). */
   why?: string[];
+}
+
+/** Takes out a device's open jobs whose window (`windowMs`) is over: it's quiet, each window counted once. */
+export function missedWindows(d: JudgeDevice, now: number, windowMs: number): void {
+  const over = Object.entries(d.open ?? {}).filter(([, at]) => now - at >= windowMs);
+  if (!over.length) return;
+  for (const [job] of over) delete d.open![job];
+  d.quiet = true;
+  d.misses = (d.misses ?? 0) + new Set(over.map(([, at]) => at)).size;
 }
 
 /** How a board's scores were settled. */
@@ -74,7 +100,15 @@ export interface JudgeTask {
    * answer alone), or with no server, on a third device's second opinion (two of three decide); since when. While it checks one judge's
    * answer alone ("lone"), the other judge's answer can still settle the job first.
    */
-  server?: { kind: ServerKind; id: string; at: number };
+  server?: {
+    kind: ServerKind;
+    id: string;
+    at: number;
+    /** Moves asked that no device listed (extraMoves): they score, and never blame. */
+    extra?: string[];
+    /** One judge's answer sent at once, as this pair's agreed job is always audited: the listed moves asked. The partner agreeing, it's their audit. */
+    early?: string[];
+  };
   done?: { board: JudgedBoard; how: JudgeHow };
   /** A dispute that went to a third device too (its second opinion decides the blame, not distance from the verdict). */
   refereed?: boolean;
@@ -220,6 +254,8 @@ export interface JudgeCandidate {
   nps: number;
   owner?: string;
   kind?: "computer" | "phone";
+  /** It let a whole window pass (JudgeDevice.quiet, or JUDGES.quietMisses of them): drawn only when no other device is left. */
+  quiet?: true;
 }
 
 const ownerOf = (d: JudgeCandidate) => d.owner ?? d.id;
@@ -238,6 +274,7 @@ const median = (xs: number[]) => {
  * is excluded: two judges that agree are accepted unchecked, so they must be two people (2026-11-10-device-trust.md).
  * Never beside a device it judged with last round (`apart`: each device's partners then) while anyone else can judge, so two
  * accounts are never the same pair job after job (the outside review of Dec 3, issue 2); the excluded devices count as beside it.
+ * A quiet device (JudgeCandidate.quiet) is drawn only once no other is left, last round's partner included.
  * A speed counts at most `maxNps` and `medianCap` times the median of `devices` (a claimed speed buys little in a
  * lobby of phones). Each judge after the first, and the first when `kind` is given (a refill beside a remaining judge),
  * comes from that class (computer with computer) only while the class has `pairClassMin` other owners left, and at least
@@ -263,8 +300,10 @@ export function drawJudges(
   const minOwners = Math.max(cfg.pairClassMin ?? 1, Math.ceil((cfg.pairClassShare ?? 0) * new Set(devices.map(ownerOf)).size));
   let paired = kind !== undefined;
   while (out.length < count && pool.length) {
-    const fresh = pool.filter((d) => !away.has(d.id));
-    const open = fresh.length ? fresh : pool;
+    const answering = pool.filter((d) => !d.quiet);
+    const able = answering.length ? answering : pool;
+    const fresh = able.filter((d) => !away.has(d.id));
+    const open = fresh.length ? fresh : able;
     const same = paired ? open.filter((d) => d.kind === kind) : open;
     const from = same.length && new Set(same.map(ownerOf)).size >= minOwners ? same : open;
     const weights = from.map((d) => judgeWeight(Math.min(d.nps, cap), load.get(d.id) ?? 0, cfg));
@@ -381,6 +420,38 @@ export function groupNodes(nodes: number, groups: number): number {
   return groups <= 1 ? nodes : Math.round((nodes * ENGINE_SERVER.splitSearches) / groups);
 }
 
+/**
+ * The moves a check asks the engine server besides the `listed` ones (JUDGES.checkExtra): the first `n` of the server's own quick look (no
+ * engine: squads-bots.ts fallbackTop) that no device listed and the job allows. Never a move that sets off Sawyer's Saw Swap (`job.swap`):
+ * the server scores it as plain chess has it, which could make it the best wrongly.
+ */
+export function extraMoves(job: JudgeJob, listed: readonly string[], n: number): string[] {
+  const max = Math.min(n, ENGINE_MOVES_MAX - 1);
+  if (max <= 0) return [];
+  const legal = new Set(legalMoves(job.fen));
+  const out: string[] = [];
+  try {
+    for (const { move } of fallbackTop(job.fen, legal.size)) {
+      if (out.length >= max) break;
+      if (legal.has(move) && !listed.includes(move) && !out.includes(move) && jobAllows(job, move) && !job.swap?.[move]) out.push(move);
+    }
+  } catch {
+    // (A position the quick look can't read, a Chess960 one say: the check goes with the listed moves alone.)
+  }
+  return out;
+}
+
+/** The added moves' search: beside the anchor, at ENGINE_SERVER.extraSearch of the request's nodes; null with none to add. */
+export function extraSearch(anchor: string | undefined, extra: readonly string[], nodes: number): { moves: string[]; nodes: number } | null {
+  if (anchor === undefined || !extra.length) return null;
+  return { moves: [anchor, ...extra], nodes: Math.round(nodes * ENGINE_SERVER.extraSearch) };
+}
+
+/** The listed moves' answer with the added search's on its scale (mergeGroups); as it is when that search went unanswered. */
+export function withExtra(anchor: string | undefined, listed: MoveScore[] | null, extra: readonly MoveScore[] | null): MoveScore[] | null {
+  return listed && extra ? mergeGroups(anchor, [listed, extra]) : listed;
+}
+
 /** The engine server's search for the judges and the re-checks: 2M nodes (engine.ts SERVER_RECHECK_NODES). */
 export const SERVER_NODES = 2_000_000;
 
@@ -389,18 +460,19 @@ export function serveNodes(boards: number): number {
   return Math.max(400_000, Math.round(SERVER_NODES / Math.max(1, boards)));
 }
 
-/** One judges' check to replay after the day's checks were spent (lobby.ts verifyAfter; the queue: judge-replays.ts). */
+/** A judges' check for the residents' host: one the day's checks couldn't cover (lobby.ts verifyAfter), or `own` (distant). The queue: judge-replays.ts. */
 export interface JudgeReplay {
   /** The match's id and the job's: "<code>:<lobby created>:<job id>". */
   id: string;
   /**
    * An audit of two devices' agreed numbers (both accounts struck), one device's answer used alone (its account), or two devices' re-check
    * of close calls (both; `board` has those moves alone, as they scored them: lobby.ts replayCheck).
+   * `own`: numbers found far from the engine server's, to be worked out again on the devices' own build before any strike (Jan 1).
    */
-  kind: "audit" | "lone" | "recheck";
+  kind: "audit" | "lone" | "recheck" | "own";
   /** The match, as its own strikes name it (lobby-do.ts writeResult: "<code>:<created>"). */
   match: string;
-  /** The judges' accounts a failed replay strikes. */
+  /** The judges' accounts a failed replay strikes: only those whose pages run this build (lobby.ts accountsOf). */
   accounts: string[];
   fen: string;
   /** The request's moves, the board's best first (the groups' anchor), as the live check would have sent them. */
@@ -408,6 +480,17 @@ export interface JudgeReplay {
   /** The live check's node count (judges.ts serveNodes): split among the groups as the live one is (groupNodes). */
   nodes: number;
   job: JudgeJob;
-  /** The numbers that scored the job: the agreed board, or the lone answer's. */
+  /** The numbers that scored the job: the agreed board, or the lone answer's. `own`: the device's, as it sent them. */
   board: JudgedBoard;
+  /** An audit's or a lone answer's: the device's numbers as it sent them, where `board` may have been re-checked or trimmed since. */
+  sent?: JudgedBoard;
+  /** `own`: what was found, for the account's record if the host's numbers differ. */
+  why?: string;
+}
+
+/** A few moves' scores as a board (a re-check's: no bots, no replies). */
+export function scoresBoard(scores: readonly MoveScore[]): JudgedBoard {
+  const best = scores.reduce((a, b) => (b.expected > a.expected ? b : a));
+  const moves = scores.map((m) => m.move);
+  return { bestMove: best.move, bestExpected: best.expected, expectedAfter: Object.fromEntries(scores.map((m) => [m.move, m.expected])), botPicks: [], botPowerUps: [], replies: {}, mates: {}, rechecked: moves };
 }
