@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 06:10Z.** Main's whole run on 0e25e3803: 2,606 passed, 0 failed, 1 retry (languages guard, Chess Town: a known cause, fixed on claude/test-retries-guards). **Asked Eric at 06:08Z for his OK on those five test fixes** (question 7/c). Spare runs canceled (duel, main 636c8a001): the next merge starts main's run again.
+- J1's follow-up reviewed: SHIP; one line to add (an unread crowd match from before the pooling counts once read), then it goes on its branch after #2015.
+- **Two-game rule:** the 1 v 1 helper's odds lead (64 to 92% of every engine after two games, engines left out of the fit); plain first choice 34 to 88%; the trigger as a condition at most 69%. Open: people who learned openings (14 to 15% of honest pairs at 4 moves past the book). Final bars wait for run 53097383268.
+
 - **Jan 1, 05:47Z. Not engines: SHIP** (5d69dcd06). Its PR opens AFTER #2015 merges: they clash in packages/anticheat/src/index.ts, so the author merges main once, then full-e2e (body notes/pr-body-not-engines.md).
 - J1's follow-up: claude/anticheat-full-file-2, same reviewer as the join.
 - J5: won positions counted, the trigger "10 of 12 first choice" fires in game 1 on 55% of Stockfish 19 users and 0.8% of honest games; "8 of 8 in the top 3" on 61 to 83% of every engine and 20% of honest games. Two-game table still to come.
