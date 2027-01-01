@@ -98,5 +98,5 @@ Rank correlations at 10 games, 334 people. All read judged moves from the 5th on
 ## Limits
 - Engine users are simulated, with one second engine. The ideas helper found that about half of refit's gain on 40% users goes when the engine's habits aren't known beforehand; refit, hard, level-and-share and runs all carry that number.
 - 1 in 100 honest people over is far looser than any live bar. 340 people can't show 1 in 1,000.
-- October is 70 people, of whom 12 were improving, and 20-game rows have engine users on only 17 people (July) and 17 (October).
+- October is 70 people, of whom 12 were improving, and 20-game rows have engine users on only 32 people (July) and 17 (October).
 - The deep check, the crowd's readings and helper B's quick moves aren't in the table: the deep check has too few sides, the crowd's are other people, and quick moves need a weaker person's real times. The actor lane's reading (actor.md) isn't a column either: it's on other people, leaves out 8 judged moves a game, and its 1 in 100 bar let 6 of about 110 new people over at 10 games, so its catches can't be set beside these at an equal honest rate. By its own account they're too high.
