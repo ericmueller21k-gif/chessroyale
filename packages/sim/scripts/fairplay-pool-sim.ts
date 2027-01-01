@@ -151,6 +151,8 @@ interface Player {
   lostToCheats: number;
   /** (RunOpts.stay) Pool games and days in the pool when each rule would first have released them; how many of their pool games were read. */
   stayAt?: Record<string, [games: number, days: number]>;
+  /** (RunOpts.back) Their game at the first watch and the first review, the deep check reading new games only from watch, or their past ones too. */
+  back?: Record<"new" | "past", { watch: number | null; review: number | null; extra: number; reads: Set<Rec> }>;
   maxRestoreGap: number;
   /** At each release or clearing: their rating in the pool minus the rating restored (what the undo took away, signed). */
   restoreDiffs: number[];
@@ -178,6 +180,8 @@ export interface RunOpts {
   stay?: boolean;
   /** Released by this one of STAY_RULES in place of the shipped release (a prototype's comparison). */
   stayRule?: string;
+  /** Nobody is pooled: both orders of the deep check read beside each other on the same games (its past games the newest of the window, as the verdict reads). */
+  back?: boolean;
   /** No pool at all (a review changes nothing about who they play): the counterfactual for ratings. */
   noPool?: boolean;
 }
@@ -497,7 +501,25 @@ export function runPool(lib: PoolLib): void {
         // The verdicts after this round's games.
         for (const p of new Set(pairs.flatMap(([a, b]) => (b ? [a, b] : [a])))) {
           const now = at + 1;
-          if (p.phase === "normal") {
+          if (p.phase === "normal" && o.back) {
+            p.back ??= { new: { watch: null, review: null, extra: 0, reads: new Set() }, past: { watch: null, review: null, extra: 0, reads: new Set() } };
+            for (const how of ["new", "past"] as const) {
+              const order: NonNullable<Player["back"]>["new"] = p.back[how];
+              if (order.review !== null) continue;
+              const newest = p.window.at(-1);
+              if (order.watch !== null && newest) order.reads.add(newest);
+              const level = () => duelLevel(p.window.map((r) => asInput(r, order.reads.has(r))), p.r.rating, now, D).level;
+              let v = level();
+              if (order.watch === null && v !== "none") {
+                order.watch = p.n;
+                if (how === "past" && v === "watch") {
+                  for (const r of p.window.slice(-D.windowGames)) if (r.input.at >= now - D.windowDays * 24 * HOUR) order.reads.add(r), order.extra++;
+                  v = level();
+                }
+              }
+              if (v === "review") order.review = p.n;
+            }
+          } else if (p.phase === "normal") {
             const v = duelLevel(
               p.window.map((r) => asInput(r, r.read)),
               p.r.rating,
@@ -567,6 +589,7 @@ export function runPool(lib: PoolLib): void {
     { ...base, name: "heavy", cheatShare: 0.1 },
     { ...base, name: "nopool", noPool: true },
     ...(process.env.POOL_RUNS?.split(",").includes("stay") ? [{ ...base, name: "stay", stay: true, cheatShare: 0.3 }] : []),
+    ...(process.env.POOL_RUNS?.split(",").includes("back") ? [{ ...base, name: "back", back: true, cheatShare: 0.3 }] : []),
     // (POOL_RULES="<a rule's name>;…": a run each, beside "today", in the same population: engine users 3 in 10, so each kind has enough.)
     ...(process.env.POOL_RULES ? [{ ...base, name: "today", cheatShare: 0.3 }, ...process.env.POOL_RULES.split(";").map((stayRule, i) => ({ ...base, name: `rule${i}`, stayRule, cheatShare: 0.3 }))] : []),
   ];
@@ -615,8 +638,8 @@ export function runPool(lib: PoolLib): void {
 /** A player as the report reads them (no games kept). */
 type Row = Omit<Player, "kind" | "pre" | "window" | "poolGames" | "normalLog" | "snapshot" | "anchorThen"> & { kindName: string; honest: boolean; gamer: string | null; endLevel: number };
 const rowOf = (p: Player): Row => {
-  const { kind, pre: _pre, window: _w, poolGames: _g, normalLog: _l, snapshot: _s, anchorThen: _a, ...rest } = p;
-  return { ...rest, kindName: kind.name, honest: kind.honest, gamer: kind.gamer ?? null, endLevel: kind.level(p.base, p.n) };
+  const { kind, pre: _pre, window: _w, poolGames: _g, normalLog: _l, snapshot: _s, anchorThen: _a, back, ...rest } = p;
+  return { ...rest, ...(back ? { back: { new: { ...back.new, reads: new Set<Rec>() }, past: { ...back.past, reads: new Set<Rec>() } } } : {}), kindName: kind.name, honest: kind.honest, gamer: kind.gamer ?? null, endLevel: kind.level(p.base, p.n) };
 };
 
 // ---------------- Summaries and the report ----------------
