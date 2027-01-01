@@ -47,6 +47,7 @@ import { eventDeepCheck } from "../src/fairplay-duel.ts";
 import { setCase } from "../src/fairplay.ts";
 import { lockPool } from "../src/fairplay-pool.ts";
 import { ledgerMismatches } from "../src/ledger.ts";
+import { needsYou } from "../src/needs.ts";
 import { memoryDb } from "./memory-db.ts";
 
 /**
@@ -1381,6 +1382,18 @@ describe("the review of #1202: never pay a struck player, pay what the person sa
     expect(await of(a)).toEqual({ status: "paid", unread: 0, paid_chest: 1, chest: 1 });
     expect(await of(b)).toMatchObject({ status: "checked", unread: 1 });
     expect(await of(c)).toMatchObject({ status: "held", unread: 0 });
+  });
+
+  it("Needs you: the event reads as prizes waiting for fair play while every prize left waits, and as a sign-off once one is ready", async () => {
+    const { sql, x } = await caseOpen("review");
+    const title = async () => (await needsYou(sql, T + 1)).items.filter((i) => i.kind === "the Weekly Cup").map((i) => i.title);
+    expect(await title()).toEqual(["Weekly Cup: sign off the prizes"]);
+    await signOff(sql, ID, "admin:e@x", T + 1);
+    expect(await title()).toEqual(["Weekly Cup: prizes waiting for fair play"]);
+    await setCase(sql, x, "cleared", "admin:e@x", "clean", T + 2);
+    expect(await title()).toEqual(["Weekly Cup: sign off the prizes"]);
+    await signOff(sql, ID, "admin:e@x", T + 3);
+    expect(await title()).toEqual([]);
   });
 
   it("Pay this prize anyway: pays only the prize and the reason the card showed, once, and the log says who; a struck player never", async () => {

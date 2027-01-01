@@ -100,7 +100,9 @@ export const NEED_SOURCES: Record<string, NeedSource> = {
   "the Weekly Cup": async (sql) =>
     (await awaitingSignOff(sql)).map((e) => {
       const at = e.ended_at ?? e.starts_at;
-      return { kind: "the Weekly Cup", title: "Weekly Cup: sign off the prizes", who: e.id, at, due: at + NEEDS.dueDays.cup * DAY, href: "/admin/events" };
+      // (Nothing to sign off while every prize left waits for its winner's case or games.)
+      const title = e.left && e.waiting === e.left ? "Weekly Cup: prizes waiting for fair play" : "Weekly Cup: sign off the prizes";
+      return { kind: "the Weekly Cup", title, who: e.id, at, due: at + NEEDS.dueDays.cup * DAY, href: "/admin/events" };
     }),
 };
 

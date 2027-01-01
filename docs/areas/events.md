@@ -77,7 +77,8 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   player is never paid:** every statement that pays or gives a prize refuses one, and a sign-off that finds a struck player's prize that
   isn't void works the places out again and asks for that look. The players
   just below the paid places, to 12th (`checkTop`), are asked too, so a disqualification that moves them up finds them read. An event
-  waiting for sign-off gets one alert and a line in each morning digest (alerts.ts).
+  waiting for sign-off gets one alert and a line in each morning digest (alerts.ts). "Needs you" (needs.ts) lists it too, as prizes waiting
+  for fair play while every prize left waits.
 - **Disqualify and Undo** (`disqualify`, `undoDisqualify`), from `/admin/events` or fair play's ban (setCase → `disqualifyBanned`, for
   an event running or not yet signed off). A struck player isn't paired again, leaves the standings, and their games count as forfeit
   wins for their opponents. Before the sign-off the places and prizes are worked out again (nothing is paid yet; a prize won again
