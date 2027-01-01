@@ -1,8 +1,8 @@
 # Hard finds (J3, `claude/anticheat-hard-finds`)
 
-**Handoff (Jan 1, 01:46Z).**
-1. Eric's question: does a steady 20% of engine moves show over many games? **Yes, so far:** about 7 in 10 such users are over the 20-to-1 bar within 50 games, and 3 of 217 honest people are. Simulated users on real people's games.
-2. The honest count that matters is still coming (about 01:55Z): 160 people the rule never saw, and 160 that Lichess has marked since.
+**Handoff (Jan 1, 01:54Z).**
+1. Eric's question: does a steady 20% of engine moves show over many games? **Yes, in this test:** about 7 in 10 such users are over the 20-to-1 bar within 50 games, and 3 of 217 honest people are. Simulated users on real people's games.
+2. **The frozen rule passed on people it never saw.** After 25 games 0 of 160 unmarked people are over, and **38 of 160 real accounts that Lichess has marked since** are.
 3. 100 games a person, for about half the people, at about 02:10Z.
 4. The code is one pure, tested function: `goodMovesEvidence` in `packages/anticheat/src/hard-finds.ts`. Nothing reads it.
 5. Not done: its numbers fitted on our own judge's games. Without that, don't add it to the full file.
@@ -13,6 +13,18 @@ The rule was chosen on the first 217 people at 25 games. It's now frozen and rea
 - A person's chance: Maia's, corrected by a small formula fitted on the first 217 people and 2,000 single games.
 - The reading: an engine on a share of all these moves against a person whose strength may differ from their level by 0.22 in log odds.
 - The bar: evidence 3.0 (20 to 1). It fails if more than 4 of 160 unmarked people are over.
+
+### The result (read 01:52Z)
+| 25 games, bar 3.0 | 160 unmarked | 160 marked since |
+|---|---|---|
+| **The frozen rule, one look at the end** | **0** (95% range 0 to 2.3%) | **38** (24%; 17 to 31%) |
+| The same, read after every game from the 10th | 3 (0.4 to 5.4%) | 42 |
+| From move 15, one look (not frozen) | 2 | 36 |
+| From move 15, after every game (not frozen) | 2 | 40 |
+
+- Marked accounts are marked for any reason, and some cheat rarely or in other games, so 24% is not a catch rate for engine users. 25 of the 38 are past evidence 10, far over the bar.
+- It is the same size of sample with the same rating mix, drawn the same way: people with 30 or more evaluated games in the month.
+- Simulated users on these fresh people, from move 15, after every game: 20% users 46% by 25 games, 25% users 64%. On the first people it was 42% and 62%.
 
 ## Do honest people stay near their level?
 217 real people of every rating. Hard: a person finds a good move there at most 1 time in 5. About 3.4 such positions a game at every rating.
@@ -54,7 +66,7 @@ Memorized engine moves planted past move 10 in every game, 25 games, honest peop
 | move 17 | 1 | 3 | 26% | 48% |
 
 ## What to doubt
-- **The 217 aren't a clean honest count.** The 1-point definition, the spread and the start at move 15 were settled after seeing them. The fresh people decide.
+- **The 217 aren't a clean honest count.** The 1-point definition, the spread and the start at move 15 were settled after seeing them. The fresh people are the count to quote.
 - They have 100 or more evaluated games in a month: people who study their games. Not typical.
 - An unmarked person isn't proven honest.
 - The users are simulated. Each engine move is a chance of agreeing with our judge, measured on 1,400 positions with another network (44 to 87% by how hard the position is).
@@ -63,4 +75,4 @@ Memorized engine moves planted past move 10 in every game, 25 games, honest peop
 ## How it was done
 Lichess's open database, September 2025 (CC0), only games with Lichess's evaluations, names outside every earlier run and the ideas lane's list. Maia's chances alone are nearly right: where she says 2 to 5%, people find it 5% of the time; where she says 10 to 15%, 15%.
 What our live check already stores of a move does almost as well as everything we tried (33% to 35%, 1 honest person over in place of 0): no new data needed.
-**The allowance for a lasting difference isn't shown to help.** Over 50 games, without it, the same 3 honest people are over at a bar of about 5, and 20% users are found about 78% of the time against 72% with it. What it does is keep the number meaning what it says: at 20 to 1, 3 honest people are ever over with it, 7 without.
+**The allowance for a lasting difference: undecided.** With 3 honest people over in each case, from move 15, 20% users found without it and with it: 82% and 72% (first people, 50 games), 47% and 56% (fresh people, 25 games). Too few people to tell. It does keep the number closer to what it says: at 20 to 1, honest people ever over are 7 of 217 without it and 3 with it.
