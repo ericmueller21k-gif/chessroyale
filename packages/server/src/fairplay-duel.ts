@@ -354,6 +354,8 @@ interface Judged {
 }
 // (The whole number, the move's place and its ties too: a device that changed only those would make its opponent's moves look like an engine's.)
 const same = (x: DuelPacked | undefined, y: DuelPacked | undefined) => !!x && !!y && JSON.stringify(x) === JSON.stringify(y);
+/** Whether a device's number is a lie beside our program's. One we packed before an update, with fewer entries (Jan 1), says nothing either way. */
+const lied = (x: DuelPacked | undefined, y: DuelPacked) => !!x && x.length === y.length && !same(x, y);
 
 /**
  * The number that stands for a person's ply, and how: our program's (`ours`: in a game against a resident, the resident's side holds
@@ -815,8 +817,8 @@ export async function settleGame(sql: Sql, id: string, now: number): Promise<boo
         if (own && theirs && j.v?.[c] !== j.v?.[other(c)]) builds++;
         // (A device's number against ours on the same build: two honest answers there are identical, so a difference is a lie.)
         if (got?.how === "ours" && j.v?.r) {
-          if (own && j.v[c] === j.v.r && !same(own, got.packed)) x.own++;
-          if (theirs && j.v[other(c)] === j.v.r && !same(theirs, got.packed)) x.theirs++;
+          if (j.v[c] === j.v.r && lied(own, got.packed)) x.own++;
+          if (j.v[other(c)] === j.v.r && lied(theirs, got.packed)) x.theirs++;
         }
       }
       if (!got) n.missing++;
@@ -1285,7 +1287,7 @@ export async function duelInputs(sql: Sql, userId: string, now: number, since = 
 
 /**
  * What the odds over games in a row read beside a player's games since their case's last decision, `since` (anticheat DuelAround): when the
- * games not settled yet ended, and their last results before that decision, none from the silent pool (the lift alone reads them: a player
+ * games not settled yet ended, and their last results before that decision, none from the silent pool: a pool game's record (`R`), or a locked player's side, never checked (the lift alone reads them: a player
  * let out keeps the rating they had, so how far it's behind them too).
  */
 export async function duelAround(sql: Sql, userId: string, now: number, since: number): Promise<{ waiting: number[]; before: DuelResult[] }> {
@@ -1294,7 +1296,7 @@ export async function duelAround(sql: Sql, userId: string, now: number, since: n
   const rows = await sql.all<Pick<GameRow, "white_id" | "result" | "pre" | "ended_at"> & { waits: number }>(
     `SELECT white_id, result, pre, ended_at, 1 AS waits FROM ranked_1v1_games WHERE ${mine} AND ended_at > ?2 AND ended_at <= ?3 AND fair_at IS NULL AND pre IS NOT NULL
      UNION ALL SELECT * FROM (SELECT white_id, result, pre, ended_at, 0 AS waits FROM ranked_1v1_games WHERE ${mine} AND ended_at <= ?4 AND pre IS NOT NULL
-     AND json_extract(checked, CASE WHEN white_id = ?1 THEN '$.w.R' ELSE '$.b.R' END) IS NULL ORDER BY ended_at DESC LIMIT ?5)`,
+     AND (checked IS NULL OR (json_type(checked, CASE WHEN white_id = ?1 THEN '$.w' ELSE '$.b' END) IS NOT NULL AND json_type(checked, CASE WHEN white_id = ?1 THEN '$.w.R' ELSE '$.b.R' END) IS NULL)) ORDER BY ended_at DESC LIMIT ?5)`,
     userId,
     Math.max(since, now - FAIRPLAY.duel.windowDays * DAY),
     now,
@@ -1691,7 +1693,7 @@ export interface CupReading {
  * `near`: they reach a watch, or read past what 999 in 1,000 honest players do (WEEKLY_CUP.honest). It changes nothing: no case, no hold.
  */
 export async function cupReading(sql: Sql, gameIds: readonly string[], userId: string): Promise<CupReading> {
-  const rows = await sql.all<GameRow & { kept: string | null }>(`SELECT ${GAME_COLS}, kept FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?1)) AND (white_id = ?2 OR black_id = ?2)`, JSON.stringify(gameIds), userId);
+  const rows = await sql.all<GameRow & { kept: string | null; fair_at: number | null }>(`SELECT ${GAME_COLS}, kept, fair_at FROM ranked_1v1_games WHERE id IN (SELECT value FROM json_each(?1)) AND (white_id = ?2 OR black_id = ?2)`, JSON.stringify(gameIds), userId);
   const inputs = rows
     .map((row) => {
       const c: Color = row.white_id === userId ? "w" : "b";
@@ -1701,7 +1703,14 @@ export async function cupReading(sql: Sql, gameIds: readonly string[], userId: s
   const D = FAIRPLAY.duel;
   const honest = WEEKLY_CUP.honest;
   // (Read as of the last game, so a card opened weeks later reads the same.)
-  const v = duelLevel(inputs, null, Math.max(0, ...inputs.map((g) => g.at)), D);
+  // (The two-game rule as it runs live: their results from before the Cup lift its bar, and a Cup game not read yet breaks a row.)
+  const unread = rows.filter((r) => {
+    const s = (parseJson<Checks>(r.checked) ?? {})[r.white_id === userId ? "w" : "b"];
+    return r.kept === null && (r.fair_at === null || (unpriced(s).length > 0 && s!.hf === undefined));
+  });
+  const first = Math.min(...rows.map((r) => r.ended_at)) - 1;
+  const around = { waiting: unread.map((r) => r.ended_at), before: rows.length ? (await duelAround(sql, userId, first, first)).before : [] };
+  const v = duelLevel(inputs, null, Math.max(0, ...inputs.map((g) => g.at)), D, around);
   const s = v.signals;
   const reads: CupRead[] = [
     ...(s.fast ? [{ what: s.fast.games === 1 ? ("one game" as const) : ("two games in a row" as const), evidence: s.fast.evidence, bar: s.fast.bar, honest: s.fast.games === 1 ? honest.one : honest.two }] : []),
