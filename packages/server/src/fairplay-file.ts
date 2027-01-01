@@ -110,15 +110,15 @@ export async function fileNow(sql: Sql, userId: string, now: number): Promise<Fu
 }
 
 /**
- * One scheduled run: the files due are asked for, FAIRPLAY.file.perRun of them built (a new one first, then those something was still coming
- * for), and old ones with no open case deleted. One that fails is passed on to `failed`, its turn over until `againHours` from now.
+ * One scheduled run: the files due are asked for, FAIRPLAY.file.perRun of them built (a new one first, a reported player's before those of
+ * the many who only reached watch; then those something was still coming for), and old ones with no open case deleted. One that fails is passed on to `failed`, its turn over until `againHours` from now.
  */
 export async function filesRun(sql: Sql, now: number, failed: (e: Error) => void = console.error): Promise<{ built: number }> {
   await sql.run(`DELETE FROM fairplay_files WHERE asked_at < ? AND user_id NOT IN (SELECT user_id FROM fairplay_cases WHERE status IN ${OPEN})`, now - F.keepDays * DAY);
   await askFiles(sql, now);
   const due = await sql.all<{ user_id: string }>(
     `SELECT user_id FROM fairplay_files WHERE built_at IS NULL OR built_at < asked_at OR (waiting > 0 AND built_at < ? AND asked_at > ?)
-     ORDER BY (built_at IS NULL OR built_at < asked_at) DESC, COALESCE(built_at, 0), asked_at LIMIT ?`,
+     ORDER BY (built_at IS NULL OR built_at < asked_at) DESC, why LIKE 'their case is at %', COALESCE(built_at, 0), asked_at LIMIT ?`,
     now - F.againHours * 3_600_000,
     now - F.againDays * DAY,
     F.perRun,

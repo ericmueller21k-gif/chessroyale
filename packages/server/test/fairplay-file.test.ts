@@ -98,6 +98,17 @@ describe("who gets a full file", () => {
     await raiseCase(sql, target.id, "watch", "judges", "a strike", T + 5);
     expect(await filesRun(sql, T + 6)).toEqual({ built: 1 });
   });
+
+  it("a reported player's is built before those of the many who only reached watch", async () => {
+    const { sql, target, ann, bo } = await world();
+    const watched = await Promise.all(Array.from({ length: F.perRun + 1 }, (_, i) => player(sql, `Watched${i}`)));
+    for (const p of watched) await raiseCase(sql, p.id, "watch", "judges", "a strike", T);
+    await sql.run("UPDATE fairplay_cases SET updated_at = ?", T);
+    for (const p of [ann, bo]) await reportPlayer(sql, p, target.id, "Cheating", null, T);
+    expect(await filesRun(sql, T + 1)).toEqual({ built: F.perRun });
+    expect((await fileOf(sql, target.id))!.builtAt).toBe(T + 1);
+    expect(await filesRun(sql, T + 2)).toEqual({ built: 2 });
+  });
 });
 
 describe("a full file", () => {
