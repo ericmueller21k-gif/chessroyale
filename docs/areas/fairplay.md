@@ -289,6 +289,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 - **The crowd's review** (Dec 31, [2026-12-31-fair-reviews.md](../decisions/2026-12-31-fair-reviews.md)): the scores of the newest
   `levels.windowMatches` (10) matches with `reviewCounted` (4) counted moves or more, whatever the mode, averaged over `reviewOver` (5)
   matches at least, at `reviewAverage` (3.5) or more, `reviewMatches` (2) of them at `levels.watch` or more (`reviewAverage`, `atReview`). One match at `levels.watch` opens a watch.
+- **The room record** (Jan 1, 2027; [decision](../decisions/2027-01-01-room-record.md); anticheat `room-record.ts`, settings `FAIRPLAY.room`): in a crowd match everybody answers the same position at the same
+  moment, so what the others picked, with their ratings, says how hard it was. A player's own picks are then read as a person's of some strength and as an engine's on some share
+  of the moves, over their newest `room.matches` (30) matches. At `room.watch` it opens a watch with its own reason line ("the room record: …"), beside the one-match rule, and **nothing more**: no
+  review, no pool, no prize held, no deep check asked for in any mode, and nothing for the automated reviewer to decide (`path: "room"`; server `ROOM_ONLY`: at watch by this record alone, with no other evidence in `evidenceDays`, so its lines never keep another watch's holds alive). A watch by
+  anything else on the same case does all it did before. Past a player's newest 20 matches only this record reads on. A pick counts only with `room.others` (9) others in the room, and its line is logged once a day at most. It's free: the round's own numbers. Each pick keeps the room's answers (`FairMove.room`: each move's count, its pickers' ratings added up and
+  what it gave away, never a name or id; one object for everybody in the position, since a match's picks are one stored value of at most 2 MB), deleted with the moves; the match's summary keeps a few numbers a pick (`summary.room`), so the record outlives them. Squads has no crowd and isn't read. The full file reads it too (`roomReader`).
 - **Reports** never ban anyone, and a cheating report opens no case (Dec 31, the same decision): it gives the player a place in the deep
   check's queue (`askDeep`: a `note` line in `fairplay_log` by `reports`), and only their games decide. The place takes in their newest `reports.placeGames` matches
   and 1 v 1 games (1 v 1: those read past Maia's range), the one reported, and what they play in the next `placeNextDays`; one a player in
@@ -600,7 +606,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 
 | What | Where |
 | --- | --- |
-| HunChess AntiCheat (pure): the crowd's adapters, the pool's rules; and the scorers it holds: the crowd's signals and score, 1 v 1's level, the boss results guard | `packages/anticheat/src/` (`adapters.ts`, `decide.ts`, `fairplay.ts`, `duel-fairplay.ts`, `boss-guard.ts`); thresholds `FAIRPLAY` in core settings.ts |
+| HunChess AntiCheat (pure): the crowd's adapters, the pool's rules; and the scorers it holds: the crowd's signals and score, 1 v 1's level, the boss results guard | `packages/anticheat/src/` (`adapters.ts`, `decide.ts`, `fairplay.ts`, `room-record.ts`, `duel-fairplay.ts`, `boss-guard.ts`); thresholds `FAIRPLAY` in core settings.ts |
 | The silent pool's rows, its lock and release, Rank Protection's events | `packages/server/src/fairplay-pool.ts` (tables `anticheat_pool`, `anticheat_events` in `fairplay-schema.ts`); the 1 v 1 read in `fairplay-duel.ts` (`poolAct`), the crowd's in `fairplay.ts` (`crowdPoolAct`); its matchmaking `queue.ts` (`poolMayMeet`) |
 | Recording each human pick's signals | `packages/server/src/lobby.ts` (`noteFair`, the `fair` record only; premoves told ahead: `premoveAhead`, `sealPremoves`, `takePremoves`); Squads: `squads-fair.ts` (pure), `squads-lobby.ts` (`askFair`, `fairDue`, `noteFair`), `squads-do.ts` (`writeReward`) |
 | Rank Protection's points back: the listing, paying, the notice, the case page's total, the download and deleting | `packages/server/src/rank-protection.ts` (table `rank_protection` in `fairplay-schema.ts`); `setCase` in `fairplay.ts`; the pay after a ban in `admin.ts`, the schedule in `index.ts`; app `components/ChatNotice.tsx` (`PointsBackNotice`), `account.ts` (`pointsBackLine`, `pointsBackSeen`) |
@@ -625,6 +631,7 @@ switch `PAUSE_POINTS_BACK`); Worker secrets/variables `ADMIN_EMAILS`, `FAIRPLAY_
 - The judges' strikes from replays after a spent day: `packages/server/test/judge-replays.test.ts` (the queue, a replay that differs
   striking each account once, a lone answer's its own, a host that's behind striking no one, a deleted account never struck).
 - Unit: HunChess AntiCheat's `packages/anticheat/test/` (`adapters.test.ts`: the crowd's and Squads' picks and their skips;
+  `room-record.test.ts`: a person's and an engine's picks, an easy position, known openings, what's kept and for how long, a watch and nothing more, the full file's Reader;
   `decide.test.ts`: a second pooling, the lock's bars, the lock, the release, short games never counting and passed over, the ten read
   together however old while the lock keeps 30 days (D1), waiting for the deep check and prices, only 1 v 1's own pooling released, a
   locked player not read; and the moved `fairplay.test.ts`,

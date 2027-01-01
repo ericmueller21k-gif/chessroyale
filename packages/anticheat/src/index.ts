@@ -7,3 +7,4 @@ export * from "./adapters.ts";
 export * from "./decide.ts";
 export * from "./full-file.ts";
 export * from "./plain-answers.ts";
+export * from "./room-record.ts";

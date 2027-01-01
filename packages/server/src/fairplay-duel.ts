@@ -26,7 +26,7 @@ import { legalMoves } from "@chessroyale/chess";
 import { duelCountFrom, duelJudgePlies, duelMoveFromReport, duelMoveFromScores, duelPositions, packDuelMove, packedClasses, unpackDuelMove, type DuelPacked } from "@chessroyale/chess/duel";
 import type { JudgeReport } from "@chessroyale/chess";
 import type { Sql, User } from "./accounts.ts";
-import { LINKED_SQL, PLACED, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
+import { ROOM_ONLY, roomOnly, LINKED_SQL, PLACED, caseOf, isResident, logCase, raiseCase, setCase, type Case } from "./fairplay.ts";
 import { adoptPool, lockPool, setPoolLevel } from "./fairplay-pool.ts";
 import { SERVER_WAIT_SQL, WAIT_TIERS, raiseWaits } from "./fairplay-queue.ts";
 import { ACCOUNT_THERE } from "./ledger.ts";
@@ -958,7 +958,7 @@ async function lookup(sql: Sql, rows: readonly GameRow[], now: number): Promise<
   const marks = (n: number) => Array.from({ length: n }, () => "?").join(", ");
   const none = !ids.length;
   const users = none ? [] : await sql.all<{ id: string; resident: number | null }>(`SELECT id, ${unchecked("users")} AS resident FROM users WHERE id IN (${marks(ids.length)})`, ...ids);
-  const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, c.status, ${LINKED_SQL("c", now)} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
+  const cases = none ? [] : await sql.all<{ user_id: string; status: string; linked: number }>(`SELECT c.user_id, CASE WHEN ${ROOM_ONLY("c", now)} THEN 'room' ELSE c.status END AS status, ${LINKED_SQL("c", now)} AS linked FROM fairplay_cases c WHERE c.user_id IN (${marks(ids.length)})`, ...ids);
   const ratings = none ? [] : await sql.all<{ user_id: string; rating: number }>(`SELECT user_id, rating FROM ranked_1v1 WHERE user_id IN (${marks(ids.length)})`, ...ids);
   // (A cheating report's place in the queue: fairplay.ts askDeep. By player: one place covers what they play while it lasts.)
   const placed = none ? [] : await sql.all<{ id: string }>(`SELECT u.id FROM users u WHERE u.id IN (${marks(ids.length)}) AND ${PLACED("u.id", now)}`, ...ids);
@@ -1027,7 +1027,7 @@ export async function residentsDeepList(sql: Sql, limit = 1, now = Date.now(), s
   const newest = WAIT_TIERS.map((k) => `SELECT * FROM (SELECT ${GAME_COLS} FROM ranked_1v1_games INDEXED BY ranked_1v1_games_wait WHERE server_wait = ${k} AND server_wait > 0 ORDER BY ended_at DESC LIMIT ${DEEP_SCAN})`).join(" UNION ALL ");
   const first = await sql.all<GameRow>(
     `SELECT ${cols} FROM (${newest}) g
-     WHERE EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool'))
+     WHERE EXISTS (SELECT 1 FROM fairplay_cases c WHERE c.user_id IN (g.white_id, g.black_id) AND c.status IN ('review', 'watch', 'pool') AND NOT ${ROOM_ONLY("c", now)})
      ORDER BY g.ended_at DESC LIMIT ?`,
     n,
   );
@@ -1197,7 +1197,7 @@ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
     await sql.run(
       `UPDATE ranked_1v1_games AS g SET checked = CASE
          WHEN EXISTS (SELECT 1 FROM fairplay_cases k WHERE k.user_id = g.${user} AND k.status IN ('review', 'pool')) THEN json_set(g.checked, '$.${c}.t', 0)
-         WHEN EXISTS (SELECT 1 FROM fairplay_cases k WHERE k.user_id = g.${user} AND k.status = 'watch') THEN json_set(g.checked, '$.${c}.t', 1)
+         WHEN EXISTS (SELECT 1 FROM fairplay_cases k WHERE k.user_id = g.${user} AND k.status = 'watch' AND NOT ${ROOM_ONLY("k", now)}) THEN json_set(g.checked, '$.${c}.t', 1)
          ELSE json_remove(g.checked, '$.${c}.want', '$.${c}.t') END
        WHERE g.server_wait > 0 AND g.ended_at < ? AND json_extract(g.checked, '$.${c}.want') IS NOT NULL AND COALESCE(json_extract(g.checked, '$.${c}.t'), 3) >= 2`,
       before,
@@ -1318,7 +1318,9 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
   if (c?.status === "pool") return { verdict, acted: await poolAct(sql, userId, c, now) };
   // (A case in review stays in review: a person decides, and the pool's release would close it with nobody looking. 1 v 1 pools only from
   // none or watch: the #1139 review's M1. Their level is on the 1 v 1 tab for that person.)
-  if (rankOf(c?.status) >= rankOf(aim) || (aim === "pool" && c?.status === "review")) return { verdict, acted: "none" };
+  // (At watch by the room record alone: 1 v 1's own watch is written all the same, and does all it does.)
+  const room = aim === "watch" && c?.status === "watch" && (await roomOnly(sql, userId, now));
+  if ((rankOf(c?.status) >= rankOf(aim) && !room) || (aim === "pool" && c?.status === "review")) return { verdict, acted: "none" };
   const why = verdict.reasons.join("; ");
   if (aim === "pool") {
     await setCase(sql, userId, "pool", "detection", why, now, null, "1v1");
