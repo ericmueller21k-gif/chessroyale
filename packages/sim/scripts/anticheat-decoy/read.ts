@@ -6,13 +6,15 @@
  */
 import { readFileSync, readdirSync } from "node:fs";
 import { splitOf } from "../anticheat-real/common.ts";
-import { mean, median, quantile } from "../anticheat-real/stats.ts";
+import { mean, median, quantile, spearman } from "../anticheat-real/stats.ts";
 import { BANDS, DIR, SPEEDS } from "./find.ts";
 import type { Kind, PlayerRows, Row } from "./moments.ts";
 
 const DRAWS = Number(process.env.DRAWS ?? 200);
 /** Faster than anybody reacts: a premove (Lichess counts one as 0 or 0.1 s). */
-const PREMOVE = 0.15;
+const ROUND = !!process.env.ROUND;
+// (ROUND=1: as the open database's clocks would show it, in whole seconds; a premove can't be told from a quick answer then.)
+const PREMOVE = ROUND ? -1 : 0.15;
 let seed = 7;
 const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 const pick = <T>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)]!;
@@ -28,7 +30,7 @@ const clear = (r: Row) => (r[2] === "queen" || r[2] === "rook" || r[2] === "mate
 const swing = (r: Row) => r[14] - r[16] >= 0.2;
 
 export interface Moment { p: number; t: number; usual: number; row: Row; kind: Kind; next: number | null }
-export interface Person { key: string; set: string; half: 0 | 1; band: number; sp: number; usual: number[][]; m: Moment[]; big: Moment[]; bait: Moment[]; rec: Moment[]; only: Moment[]; perGame: Moment[][]; seen: number | null; missed: number; pre: number; all: number; games: number }
+export interface Person { key: string; set: string; half: 0 | 1; band: number; sp: number; usual: number[][]; m: Moment[]; big: Moment[]; bait: Moment[]; rec: Moment[]; only: Moment[]; perGame: Moment[][]; seen: number | null; rating: number; missed: number; pre: number; all: number; games: number }
 
 const calm = (m: Moment) => left(m.row) < 2 && m.row[4] >= 15;
 function people(): Person[] {
@@ -41,6 +43,7 @@ function people(): Person[] {
       for (const r of k.rows) tcs.set(r[5] + "+" + r[6], (tcs.get(r[5] + "+" + r[6]) ?? 0) + 1);
       const tc = [...tcs].sort((a, b) => b[1] - a[1])[0]?.[0];
       const rows = k.rows.filter((r) => r[5] + "+" + r[6] === tc);
+      if (ROUND) for (const r of rows) r[3] = Math.max(0, Math.floor(r[4]) - Math.floor(r[4] - r[3] + r[6]) + r[6]);
       const usual: number[][] = [0, 1, 2].map((c) => rows.filter((r) => ordinary(r) && left(r) === c).map((r) => r[3]).sort((a, b) => a - b));
       // Their place among their own ordinary moves with as much clock left: 0 quicker than all of them, 1 slower than all.
       const place = (r: Row): number | null => {
@@ -65,7 +68,7 @@ function people(): Person[] {
         bait: rows.filter((r) => (r[2] === "queen" || r[2] === "rook") && r[10] === 1 && r[13] - r[14] > 0.1 && r[3] >= PREMOVE).map(of).filter((x) => x !== null),
         rec: rows.filter((r) => r[2] === "recapture" && r[9] && r[3] >= PREMOVE && r[1] >= 12).map(of).filter((x) => x !== null),
         only: rows.filter((r) => r[8] === 1 && r[3] >= PREMOVE && r[1] >= 12).map(of).filter((x) => x !== null),
-        perGame: [], seen: k.seen,
+        perGame: [], seen: k.seen, rating: mean(k.ratings),
         missed: cl.filter((r) => !r[9]).length, pre: cl.filter((r) => r[9] && r[3] < PREMOVE).length, all: cl.length, games: k.ratings.length,
       });
     }
@@ -244,7 +247,8 @@ function byGames(name: string, read: "seconds" | "place" | "both", extra: number
         const k2 = what(m);
         if (!w[k2]) return 0;
         const ask = a && rnd() < a[1];
-        const t = ask ? a[0] * Math.exp(0.3 * normal()) : m.t;
+        const by = a ? a[0] * Math.exp(0.3 * normal()) : 0;
+        const t = ask ? (ROUND ? Math.floor(by + rnd()) : by) : m.t;
         return (read !== "place" ? w[k2].s[p.sp]![tb(t)]! : 0) + (read !== "seconds" ? w[k2].p[bin(ask ? rnd() : m.p)]! : 0);
       };
       // (`rich`: only the quarter of their games with the most plain moments: an opponent who trades a lot.)
@@ -282,6 +286,29 @@ if (process.argv[2] === "weights") {
 } else if (process.argv[2] === "lag") {
   // A bad line or slow hands: every answer of every honest person here, and every ordinary move, so much later. The bar was set without it.
   console.log("\nHonest people over the bar (10 per 1,000) when every move of theirs comes this much later\n| Read by | games | as it is | +0.2 s | +0.5 s | +1 s | +1.5 s |\n|---|---|---|---|---|---|---|");
+  // "own quickest": each answer less the quickest tenth of their own ordinary moves, which a line or slow hands delay just as much.
+  const quick = new Map(H.map((p) => [p, quantile(p.usual.slice(0, 2).flat(), 0.1)]));
+  const less = (p: Person, t: number) => Math.max(0, t - quick.get(p)!);
+  const FE = [0.1, 0.3, 0.6, 1, 1.5, 2.2, 3.2, 4.5, 7, 12];
+  const fb = (t: number) => FE.filter((e) => t >= e).length;
+  // (Somebody passing every move along by hand has quickest moves too: a middle of 4 s, its quickest tenth 2.7 s.)
+  const hand = () => Math.max(0, 4 * Math.exp(0.3 * normal()) - 4 * Math.exp(-0.3 * 1.2816));
+  const handAt = (() => { const n = Array(FE.length + 1).fill(1) as number[]; for (let i = 0; i < 20000; i++) n[fb(hand())]!++; const t = n.reduce((a, b) => a + b, 0); return n.map((x) => x / t); })();
+  const fw = (g: Person[]) => [0, 1, 2].map((sp) => { const n = Array(FE.length + 1).fill(0.5) as number[]; for (const p of g) if (p.sp === sp) { const c = p.perGame.flat(); for (const m of c) n[fb(less(p, m.t))]! += Math.min(1, 20 / c.length); } const t = n.reduce((a, b) => a + b, 0); return n.map((x, i) => Math.max(-3, Math.min(3, Math.log(handAt[i]! / (x / t))))); });
+  for (const k of [5, 10, 20, 30]) {
+    const h: number[] = [];
+    const e: number[] = [];
+    for (const half of [0, 1] as const) {
+      const ok = (p: Person) => p.games >= 20 && Number.isFinite(quick.get(p)!);
+      const g = H.filter((p) => p.half !== half && ok(p));
+      const w = fw(g);
+      const sc = (p: Person, by = false) => { let s = 0; for (let i = 0; i < k; i++) for (const m of pick(p.perGame)) s += w[p.sp]![fb(by ? hand() : less(p, m.t))]!; return s; };
+      const bar = quantile(g.flatMap((p) => Array.from({ length: DRAWS }, () => sc(p))), 0.99);
+      for (const p of H.filter((x) => x.half === half && ok(x))) h.push(mean(Array.from({ length: DRAWS }, () => (sc(p) > bar ? 1 : 0)))), e.push(mean(Array.from({ length: DRAWS }, () => (sc(p, true) > bar ? 1 : 0))));
+    }
+    console.log(`| own quickest (any delay the same), ${k} games | ${(1000 * mean(h)).toFixed(0)} per 1,000 whatever the delay | by hand, 4 s: ${pc(mean(e))} found |`);
+  }
+  console.log("| Read by | games | as it is | +0.2 s | +0.5 s | +1 s | +1.5 s |");
   for (const read of ["seconds", "both"] as const) for (const k of [5, 10, 30]) {
     const late = [0, 0.2, 0.5, 1, 1.5];
     const v = late.map(() => [] as number[]);
@@ -299,6 +326,13 @@ if (process.argv[2] === "weights") {
   byGames("(c) on the players (b) is read on", "seconds", 0, ["m", "rec", "only"], undefined, false, 5);
   byGames("(b) the same and a practice bot's blunder each game", "seconds", 1, ["m", "rec", "only"]);
   byGames("(b) a practice bot's blunder each game, blunders alone", "seconds", 1, ["m"]);
+} else if (process.argv[2] === "play") {
+  // Does a person's recapture time go with how well they play: their rating, and how far their results run over it?
+  for (const [i, sp] of SPEEDS.entries()) {
+    const g = H.filter((p) => p.sp === i).map((p) => ({ p, c: p.rec.filter(calm) })).filter((x) => x.c.length >= 10);
+    const t = g.map((x) => median(x.c.map((m) => m.t)));
+    console.log(`${sp}: ${g.length} people; rank correlation of the middle recapture time with rating ${spearman(t, g.map((x) => x.p.rating)).toFixed(2)}, with their own usual move time ${spearman(t, g.map((x) => median(x.p.usual.slice(0, 2).flat()))).toFixed(2)}, with taking the plain blunders ${spearman(t, g.map((x) => 1 - x.p.missed / Math.max(1, x.p.all))).toFixed(2)}`);
+  }
 } else if (process.argv[2] === "people") {
   // Each person's middle time for a plain recapture (10 or more, time left to think): do some marked people stand apart?
   for (const [i, sp] of SPEEDS.entries()) for (const [n, g] of [["random", H], ["marked", M]] as const) {
