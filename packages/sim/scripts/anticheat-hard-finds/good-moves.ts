@@ -2,8 +2,8 @@
  * Good moves over many games (Eric, Jan 1, 2027: somebody on a steady 20% "plays exceptionally well in 1 out of every 5 moves … especially
  * when those moves are hard to find"): the evidence that an engine plays a share of these moves, against a person who may be somewhat
  * better or worse than their level for good. Without that second part an honest player a little above their level looks more and more like
- * an engine user with every game read. A hard move found weighs most by itself: a person's chance of it is small. Pure; no level reads it.
- * Measured on real people's games: packages/sim/scripts/anticheat-hard-finds/.
+ * an engine user with every game read. A hard move found weighs most by itself: a person's chance of it is small. Pure; for measuring, not live.
+ * Measured on real people's games: README.md beside this file.
  */
 export interface FoundMove {
   /** A person of the level's chance of a near-best move here. */

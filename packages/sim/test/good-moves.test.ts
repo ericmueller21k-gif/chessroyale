@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@chessroyale/core";
-import { goodMovesEvidence, type FoundMove } from "../src/hard-finds.ts";
+import { goodMovesEvidence, type FoundMove } from "../scripts/anticheat-hard-finds/good-moves.ts";
 
 /** Made-up games: a quarter of the moves hard (a person finds 1 in 10), the rest easier; each found by the person (`gift`: better than their level, in log odds) or by an engine on a `share`. */
 function moves(n: number, seed: number, { gift = 0, share = 0 } = {}): FoundMove[] {

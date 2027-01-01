@@ -16,3 +16,4 @@ Python 3 with `numpy pyarrow onnxruntime scikit-learn chess`. Run everything fro
 Also: `more.py` (fresh people: unmarked, and marked by Lichess since; the marks stay in the cache), `other.py` (another network's move in a sample of
 positions: how often an engine user's move counts as a find), `relevel.py` (positions read at a higher level: a user whose rating has already risen).
 Settings by environment: `TH`, `START`, `GAMES`, `TAU`, `ELOW`, `FRESH`, `UP`.
+`good-moves.ts`: the reading as one pure function, tested against the Python to four decimals. Not live: see `docs/decisions/2027-01-01-good-moves-over-many-games.md`.
