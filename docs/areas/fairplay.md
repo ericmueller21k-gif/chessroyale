@@ -486,6 +486,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
         games at the newest game's speed. Shown as a fact and never a flag (`timing.watch` null; the score has no ceiling, so a finite
         "never" could be reached: the #1155 review's S2): over ten games on our own numbers it told marked players from clean ones too
         weakly (AUC 0.58), though on Lichess's own evaluations over more games it adds to accuracy (the report's "Timing").
+      - **Plain answers** (Jan 1, 2027; `plain-answers.ts`, settings `PLAIN`; [decision](../decisions/2027-01-01-plain-answers.md)): how fast a
+        player takes back or plays an only legal move, each against the quickest tenth of their own ordinary moves, so a steady slow line
+        drops out (our times carry it: the server's clock, uncorrected). **Nothing calls it yet; log only.** Fitted on 315 public players,
+        tried on 61 others. The time by hand (4 s) is assumed, and accounts Lichess marked don't stand out on it.
       - **The bars of the games and the fast path** were lowered on real players (Dec 2: `fast.one` 8 and `fast.two` 11, `levels` 10
         and 14): 236 clean real players over 30 games never came near the old ones (the highest one game 5.8, the highest run 7.3). Past
         Maia's range they stay as set (#1126's N3). At scale (Dec 3; [2026-12-02-anticheat-real-scale.md](../decisions/2026-12-02-anticheat-real-scale.md),
