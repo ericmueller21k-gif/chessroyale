@@ -477,6 +477,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
         such a person would find `finds.minExpected` or more. Shown as a fact and never a flag (`finds.watch` null): on real players it
         separated the marked ones best of all (AUC 0.73), but as a watch it caught no one the level didn't already, since the evidence
         weighs the same moves.
+      - **Good moves over many games** (anticheat `goodMovesEvidence`; Jan 1, 2027): every judged move from move 15 on, over 25 games or more,
+        against a person of the level. Nothing reads it yet: its chances wait for a fit on our own judge's games
+        (`packages/sim/scripts/anticheat-hard-finds/README.md`).
       - **Timing** (anticheat `duelTiming`; Fable's idea 1): each player their own control, over moves past move 8 with `timing.calm` seconds or
         more on the clock (by speed, `duelSpeedOf`; each move's clock from the game's control and think times, `duelClocks`, the first two moves untimed as the game's clocks are: Dec 4): how think time
         relates to loss (an honest person's long thinks end worse), good moves among slow ones, instant moves, a recapture's time and the
