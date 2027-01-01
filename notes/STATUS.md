@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 11:03Z. The second reading PASSES its one read of the 300 unseen people:** 0 of 300 pooled in 12 games; its own risk 1.6 per 1,000 over 100 games (limit 2); nearest honest pair 5.7 of 11. The live rule pooled nobody there either; on those 300 alone its stretched risk reads 14 (range 0.6 to 81), mostly one 1300 in bullet whose pair read 7.4 of 9.6. All 1,135 people: 1.7 (0.4 to 8.2). Almost nothing said about players above about 2,400. Next: the Cup card's leftover, units, the reviewer, PR full-e2e. People's helper: the 246 stay sealed; the plain copy waits only for Eric's yes in its chat. Live: a22896dcc.
+
 - **Jan 1, 10:57Z. The exam is ready** (claude/case-exam 72518a525, body notes/pr-body-case-exam.md; its helper stopped): after claude/case-people's PR, full lane with an independent review. Use 72518a52 or later. Results on choose: `exam-only/results-jan1.zip` (not for the readers' builders). After the stamp.
 
 - **Jan 1, 10:53Z. The proof's second report** (claude/anticheat-v1-proof): the way out works in even games (wrongly moved 1500s out after 7 and 10 pool games by the server alone); against a cheater who wins fast too few moves count, so he stays until a person looks after 20. Asked for a run with residents as opponents. Coins give nothing away. **Bug found and fixed on its branch:** a locked Cup winner held up every honest winner's prize for 72 hours (`eventDeepCheck`). Its PR goes in after the second reading's.
