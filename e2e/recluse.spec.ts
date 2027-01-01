@@ -1115,11 +1115,12 @@ test("phase 2's hearts (?phase=2; Eric, Nov 16): a column of 8 at every board's 
   // halves apart; his line and the sound as it begins.
   await page.evaluate(() => {
     const w = window as any;
-    w.__cut = { glint: [] as number[], blade: [] as number[], apart: [] as number[] };
+    w.__cut = { glint: [] as number[], wind: [] as number[], blade: [] as number[], apart: [] as number[] };
     const tick = () => {
       const c = document.querySelector(".rc-big .rc-hcut");
       const t = performance.now();
-      if (c?.querySelector(".rc-hglint")) w.__cut.glint.push(t);
+      const g = c?.querySelector<HTMLElement>(".rc-hglint");
+      if (g) w.__cut.glint.push(t), w.__cut.wind.push((Number(g.style.scale) - 0.5) * 2);
       if (c?.querySelector(".rc-hblade")) w.__cut.blade.push(t);
       const a = c?.querySelector<HTMLElement>(".rc-hhalf.a");
       if (a && a.style.translate && !/^-?0%/.test(a.style.translate)) w.__cut.apart.push(t);
@@ -1153,14 +1154,17 @@ test("phase 2's hearts (?phase=2; Eric, Nov 16): a column of 8 at every board's 
   const frames = await page.evaluate(() => {
     const w = window as any;
     w.__cutDone = true;
-    return w.__cut as { glint: number[]; blade: number[]; apart: number[] };
+    return w.__cut as { glint: number[]; wind: number[]; blade: number[]; apart: number[] };
   });
   expect(frames.glint.length, "the wind-up's frames").toBeGreaterThan(3);
   expect(frames.blade.length).toBeGreaterThan(0);
   expect(Math.min(...frames.blade)).toBeGreaterThan(Math.max(...frames.glint) - 1);
   expect(Math.min(...frames.apart)).toBeGreaterThanOrEqual(Math.min(...frames.blade) - 1);
-  // (The wind-up slow, the stroke fast: the glint up for most of windMs, the stroke across and gone within about 400 ms.)
-  expect(Math.max(...frames.glint) - Math.min(...frames.glint)).toBeGreaterThan(RECLUSE_PHASE2.slash.windMs * 0.6);
+  // (The wind-up slow, the stroke fast: at the glint's own pace (its scale tells how far the wind-up is) it takes about windMs, however
+  // many frames a busy runner leaves out at its start (Jan 1: first seen 230 ms in); the stroke across and gone within about 400 ms.)
+  const wound = frames.wind.at(-1)! - frames.wind[0]!;
+  expect(wound, "the wind-up seen moving").toBeGreaterThan(0);
+  expect((frames.glint.at(-1)! - frames.glint[0]!) / wound).toBeGreaterThan(RECLUSE_PHASE2.slash.windMs * 0.6);
   expect(Math.max(...frames.blade) - Math.min(...frames.blade)).toBeLessThan(450);
   // (Gone once its time is up: waited for, not read at one instant after a fixed sleep, which a busy runner can beat by a frame.)
   await expect(page.locator(".rc-hcut")).toHaveCount(0, { timeout: 5_000 });
