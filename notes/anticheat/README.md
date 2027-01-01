@@ -92,6 +92,10 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | Not engines: win trading and second accounts, `not-engines.md` | claude/anticheat-not-engines | session_01JuCWRs42FjvAVhBM1dZM31 |
 | The whole thing at once, a season with cheaters in it, `season.md` | claude/anticheat-season | session_01JuCWRsFwNFMciyJD3tqYvu |
 | The modes without a check of their own, `modes.md` | claude/anticheat-modes | session_01JuCWRvVwKi8PHCK3Q5ZajN |
+| A careful cheater acting like a strong person, `actor.md` (to come) | claude/anticheat-actor | session_01JuCWRtvUtPAo7R7XRwxhrQ |
+| What moves can't tell: the examiner bot, other speeds, a look at the top, `beyond-moves.md` (to come) | claude/anticheat-beyond-moves | session_01JuCWRskuu3ciAzxikPrFUv |
+| How fast people punish real blunders, `decoy.md` (to come) | claude/anticheat-decoy | session_01JuCWRrwwPNnJ21BazENsFt |
+| A 1 v 1 with extra checks by choice: playback and fast moves, `opt-in.md` | claude/opt-in-checks | session_01JuCWRsiHdbev4QCanXKR6n |
 
 The two case-reader builders don't read each other's page until both have had one run of the exam.
 
