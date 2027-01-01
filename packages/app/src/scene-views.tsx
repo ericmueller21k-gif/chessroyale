@@ -52,6 +52,8 @@ import { SideTower } from "./App.tsx";
 import { BoardFoot } from "./board-foot.ts";
 import { FocusSwitch } from "./components/FocusSwitch.tsx";
 import { DuelFocus } from "./screens/DuelFocus.tsx";
+import { CheckSwitch } from "./components/CheckSwitch.tsx";
+import { useSceneCheck } from "./checks-scene.tsx";
 import { DuelFront, DuelWatch, searchStage } from "./screens/Duel.tsx";
 import { CrowdCut, WatchScreen } from "./screens/Crowd.tsx";
 import { BossScreen } from "./screens/Boss.tsx";
@@ -311,10 +313,12 @@ function sceneDuel(step: DuelStep, move?: RankMove): DuelSession {
   return { snapshot, subscribe, pick: noop, move: noop, resign: noop, draw: noop, drawNo: noop, chat: fin?.chat || step === "voting" || step === "play" || mid ? sceneChat() : null, talk, dispose: noop };
 }
 
-function DuelScene({ step, move, tap }: { step: DuelStep; move?: RankMove; tap?: boolean }) {
+function DuelScene({ step, move, tap, checks }: { step: DuelStep; move?: RankMove; tap?: boolean; checks?: boolean }) {
   const [session] = useState(() => {
     if (step === "etch" || step === "etchFull") holdPops();
-    return sceneDuel(step, move);
+    const made = sceneDuel(step, move);
+    // (`checks`: both have the extra checks on; `&off`: nobody else had them on.)
+    return checks ? { ...made, snapshot: () => ({ ...made.snapshot(), checksOn: !new URLSearchParams(location.search).has("off") }) } : made;
   });
   // (Their pawn tapped, once the board is up: their scoresheet's card.)
   useEffect(() => {
@@ -361,7 +365,14 @@ const heldPuzzles = (hidden: boolean, offer = false): Puzzles => ({ hidden, offe
  * puzzle one right move and its reply in; `solved`, its last move played and the solved word in the board's middle; `hidden`, no
  * puzzles; `offer`, the same at 0:05 with the first search's bubble over "Show puzzles".
  */
-function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden" | "offer" }) {
+/** The extra check, playing out around your taps (checks-scene.tsx). */
+function DuelCheckScene({ kind }: { kind: "back" | "jump" | "open" }) {
+  const session = useSceneCheck(kind, sceneChat(), ETCH_LOOK, youName());
+  return <DuelFront queue={null} session={session} focusSwitch frame={(s) => <>{s}</>} gameFrame={(board) => <GameFrame nav={NO_NAV}>{board}</GameFrame>} onCancel={noop} onBot={noop} onAway={noop} onHome={noop} onAgain={noop} />;
+}
+
+/** The search with the extra checks' switch (`about`: its "?" open). */
+function DuelSearchScene({ step, about }: { step: "start" | "mid" | "solved" | "hidden" | "offer" | "checks"; about?: boolean }) {
   const computer = useMedia("(min-width: 1024px)");
   const early = step === "start" || step === "offer";
   const waited = early ? 5_000 : 52_000;
@@ -374,8 +385,8 @@ function DuelSearchScene({ step }: { step: "start" | "mid" | "solved" | "hidden"
     st = autoMove(tryMove(st, p.moves.split(" ")[1]!));
     return step === "mid" ? st : tryMove(st, p.moves.split(" ")[3]!);
   });
-  const wait = { onLocker: noop, onBoss: noop, puzzles: heldPuzzles(step === "hidden" || step === "offer", step === "offer"), puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
-  const stage = searchStage({ state: { kind: "searching", since } }, since + waited, !early, noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) }, <FocusSwitch />);
+  const wait = { onLocker: noop, onBoss: noop, puzzles: heldPuzzles(step === "checks" || step === "hidden" || step === "offer", step === "offer"), puzzle: <SearchPuzzle initial={puzzle} initialWord={step === "solved" ? "Nice solve!" : undefined} /> };
+  const stage = searchStage({ state: { kind: "searching", since } }, since + waited, !early, noop, noop, noop, noop, wait, { name: youName(), look: ETCH_LOOK.w, rank: goldRank(34) }, step === "checks" ? <><CheckSwitch open={about} /><FocusSwitch /></> : <FocusSwitch />);
   return (
     <FrontFrame page="queue" nav={computer ? NO_NAV : undefined}>
       <div class="fd-home queueing">
@@ -697,7 +708,7 @@ function TowerPartyScene() {
 /** `unscored`: no device could score some of its moves, so it pays as a solo game (Results' UNSCORED_LINE; the review of #1508). */
 /** `left`: you resigned, or were removed for being away, before the end: last of 100, a bot in your seat, no podium. `out`: you were cut
  *  at move 26, 23rd, and skipped to your result (a game on your device). */
-function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: boolean; left?: "resigned" | "afk" | "out" }) {
+function CrowdScene({ ranked, limited, unscored, left }: { ranked: boolean; limited?: boolean; unscored?: boolean; left?: "resigned" | "afk" | "out" }) {
   const [match] = useState(() => {
     const settings = { ...DEFAULT_SETTINGS, ...CROWD_SETTINGS } as Settings;
     const total = 100;
@@ -736,7 +747,8 @@ function CrowdScene({ ranked, unscored, left }: { ranked: boolean; unscored?: bo
       },
       standings,
     );
-    const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp: 18, rank: goldRank(18) } : null;
+    const rp = limited ? Number(new URLSearchParams(location.search).get("rp") ?? 4) : 18;
+    const rank: ShownModeRank | null = ranked ? { mode: "50v50" as ShownModeRank["mode"], counted: true, rp, rank: goldRank(rp), ...(limited ? { limited: true as const } : {}) } : null;
     // (`&none=few`, a reason with no XP: its line in the box, for the sheets.)
     const none = new URLSearchParams(location.search).get("none");
     sceneGame(m, isXpNone(none) ? { ...xpGrant(1240, [], none), coins: { play: 0, bonus: 0, parts: [], step: null, today: { play: 96, bonus: 30 }, none } } : sampleXp(true), rank);
@@ -1044,6 +1056,12 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchPuzzle: () => <DuelSearchScene step="mid" />,
   duelSearchSolved: () => <DuelSearchScene step="solved" />,
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
+  duelSearchChecks: () => <DuelSearchScene step="checks" />,
+  duelSearchChecksAbout: () => <DuelSearchScene step="checks" about />,
+  duelCheck: () => <DuelCheckScene kind="back" />,
+  duelCheckOpenings: () => <DuelCheckScene kind="open" />,
+  duelCheckJump: () => <DuelCheckScene kind="jump" />,
+  duelVersusChecks: () => <DuelScene step="versus" checks />,
   autochessPlay: () => <AutoChessPlayScene />,
   duelSearchOffer: () => <DuelSearchScene step="offer" />,
   rushStart: () => <RushPages view="start" />,
@@ -1136,6 +1154,11 @@ export const VIEWS: Record<string, () => VNode> = {
   crowdRanked: () => (
     <GameFrame nav={NO_NAV}>
       <CrowdScene ranked />
+    </GameFrame>
+  ),
+  crowdLimited: () => (
+    <GameFrame nav={NO_NAV}>
+      <CrowdScene ranked limited />
     </GameFrame>
   ),
   crowdUnranked: () => (

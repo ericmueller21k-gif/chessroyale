@@ -2611,3 +2611,34 @@ describe("Wrangler online", () => {
     expect(L.last("p1", "bossRequest")!.best).toBeUndefined();
   });
 });
+
+describe("out of a raid and watching it (Dec 31)", () => {
+  it("a page loaded again while the others pick, or in a reveal, gets the boards at once, after what it was last sent", () => {
+    const L = raid({ bossId: "gingerbread", bossKillEvery: 99 }, [null, null, null]);
+    const all = ["p1", "p2", "p3"];
+    crowdMove(L, all);
+    const { runner } = L.core as unknown as { runner: MatchRunner };
+    runner.state = { ...runner.state, players: runner.state.players.map((p) => (p.id === "p3" ? { ...p, alive: false } : p)) };
+    hostBoss(L);
+    L.advance(30_000);
+    const back = (id: string) => {
+      L.take(id);
+      L.core.resendTo(id);
+      return L.take(id).filter((m) => m.t === "round" || m.t === "reveal" || m.t === "spectate");
+    };
+    expect(L.last("p3", "round")!.board).toBeNull();
+    const picking = back("p3");
+    expect(picking.map((m) => m.t)).toEqual(["round", "spectate"]);
+    expect((picking[1] as Extract<Msg, { t: "spectate" }>).boards.map((b) => b.fen)).toEqual([runner.boards.get(0)!.fen]);
+    // (Those still in: their own board, as ever.)
+    expect(back("p2").map((m) => m.t)).toEqual(["round"]);
+    for (const id of ["p1", "p2"]) {
+      L.core.resendTo(id);
+      const r = L.last(id, "round")!;
+      L.core.message(id, { t: "pick", key: r.key, move: (r.boss?.powers?.allowed ?? legalMoves(r.board!.fen))[0]! });
+    }
+    expect(L.hostScores("p1")).toBe(true);
+    expect(back("p3").map((m) => m.t)).toEqual(["reveal", "spectate"]);
+    expect(back("p2").map((m) => m.t)).toEqual(["reveal"]);
+  });
+});

@@ -339,7 +339,7 @@ ${["pick", "start", "speed"].map((id) => `- **${vote(id)?.title ?? id}** ${id ==
 - **The lowest scorers on each side are cut** as the game goes on, and the last player on each side finishes it 1 v 1.${kept}
 ${midLines}- **You start with ${n(C.powerUpsAtStart, "power-up")}.** Each one shows you the best moves for that turn.
 - **You can bring up to ${n(src.crowdPartyMax - 1, "friend")},** or play against bots.
-- **Online 50 v 50 has a rank of its own,** on the same tiers as 1 v 1. Where you finish and how well you pick, compared with the other people in the match outside your party, move it. Your first ${n(src.modeRanks.crowd.placements, "match", "matches")} place you.
+- **Online 50 v 50 has a rank of its own,** on the same tiers as 1 v 1. Where you finish and how well you pick, compared with the other people in the match outside your party, move it. Your first ${n(src.modeRanks.crowd.placements, "match", "matches")} place you. Small matches have a daily limit on rank points.
 - **Leaving a match early** puts you in the lowest place still open and costs ${n(src.leaves.leaveRp, "RP", "RP")} more. Leave ${num(src.leaves.lockAt)} of your last ${num(src.leaves.window)} ranked matches and 50 v 50 is locked for ${n(src.leaves.lockHours, "hour")}.
 `,
   };

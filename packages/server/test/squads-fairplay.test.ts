@@ -567,21 +567,23 @@ describe("Squads fair play, written with each result and read by the existing sc
     expect(await writeRewardQueue(sql, late, true, false, undefined, () => true)).toMatchObject({ written: 2, failure: null });
   });
 
-  it("a Squads cheater: the crowd-mode score reads strength and the no-crowd evidence; review after a lobby of 20, on the review page as squads", async () => {
+  it("a Squads cheater: the crowd-mode score reads strength and the no-crowd evidence; watch after a lobby of 20 and review after the next, on the review page as squads", async () => {
     const { sql, d1, cheat } = await world();
     // (What the score makes of it: strength at the top of the scale, evidence, a streak.)
     const s = matchSignals(engine(20), null);
     expect(s.counted).toBe(20);
-    expect(s.score).toBeGreaterThanOrEqual(FAIRPLAY.levels.reviewOne);
+    expect(s.score).toBeGreaterThanOrEqual(FAIRPLAY.levels.reviewAverage * 2);
     // A teammate's pick and a token's never count.
     expect(matchSignals([...engine(20), ...engine(10, { teammate: true }), ...engine(10, { engineToken: true })], null).counted).toBe(20);
     await writeReward(sql, "SQUAD", T0, reward(cheat.id), Date.now(), true, false, false, { moves: [...engine(20), ...engine(1, { teammate: true })] });
+    expect((await caseOf(sql, cheat.id))?.status).toBe("watch");
+    await writeReward(sql, "SQUAE", T0 + 1, reward(cheat.id), Date.now() + 1, true, false, false, { moves: engine(20) });
     expect((await caseOf(sql, cheat.id))?.status).toBe("review");
     const call = (path: string) => handleAdmin(new Request(`https://hunchess.test${path}`, { headers: { authorization: `Bearer ${TOKEN}` } }), { DB: d1, FAIRPLAY_REVIEW_TOKEN: TOKEN });
     const list = (await (await call("/api/admin/fairplay/cases"))!.json()) as { cases: { userId: string; status: string }[] };
     expect(list.cases).toEqual([expect.objectContaining({ userId: cheat.id, status: "review" })]);
     const detail = (await (await call(`/api/admin/fairplay/cases/${cheat.id}`))!.json()) as { matches: { mode: string; moves: { counted: boolean; skip: string | null }[] }[] };
     expect(detail.matches[0]!.mode).toBe("squads");
-    expect(detail.matches[0]!.moves.at(-1)).toMatchObject({ counted: false, skip: "teammate" });
+    expect(detail.matches.at(-1)!.moves.at(-1)).toMatchObject({ counted: false, skip: "teammate" });
   });
 });

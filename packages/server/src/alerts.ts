@@ -23,7 +23,7 @@
 import { ALERTS, CHAT_MOD, FAIRPLAY, JUDGE_REPLAY, PAYMENTS, TOWN_GL_FALLBACK } from "@chessroyale/core";
 import type { Sql } from "./accounts.ts";
 import { health } from "./health.ts";
-import { fairPlayDigest } from "./admin.ts";
+import { fairPlayDigest, noEmails } from "./admin.ts";
 import { ERASE_FAILED_OP } from "./account-data.ts";
 import { BOARD_STUCK, STEP_FAILED, awaitingSignOff } from "./events.ts";
 import { replayDrops, replayQueue } from "./judge-replays.ts";
@@ -105,6 +105,12 @@ const discord =
     const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(`Discord webhook answered ${r.status}`);
   };
+
+/** One quiet line posted now (the Control Room's: a gift, a new device): what kind of thing, never whose. Nothing where alerts are off. */
+export async function postLine(env: AlertEnv, line: string): Promise<void> {
+  const url = on(env.PAUSE_ALERTS) ? null : webhook(env);
+  if (url) await discord(url)({ content: noEmails(line).slice(0, 300), allowed_mentions: { parse: [] } });
+}
 
 /** The state as stored (a fresh one when there's none or it doesn't read). */
 export async function alertState(sql: Sql): Promise<AlertState> {

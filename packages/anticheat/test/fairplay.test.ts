@@ -128,7 +128,7 @@ describe("signals", () => {
     expect(e.fastHard).toBe(5);
     expect(e.parts.perf).toBe(FAIRPLAY.score.perfMax);
     expect(e.parts.time).toBeGreaterThan(0);
-    expect(e.score).toBeGreaterThan(FAIRPLAY.levels.reviewOne);
+    expect(e.score).toBeGreaterThan(2 * FAIRPLAY.levels.reviewAverage);
     const h = matchSignals(honest, null);
     expect(h.perf!).toBeLessThan(2000);
     expect(h.hardFinds).toBe(0);
@@ -234,19 +234,39 @@ describe("levels", () => {
   const m = (score: number, perf = 2000, counted = 15, daysAgo = 1) => ({ score, perf, counted, at: now - daysAgo * day });
 
 
-  it("watch, then review on one high match or two adding up", () => {
+  it("watch on one match; a review on the newest matches' average, counted over reviewOver at least (Dec 31)", () => {
+    expect([L.windowMatches, L.reviewAverage, L.reviewOver, L.reviewCounted]).toEqual([10, 3.5, 5, 4]);
+    const n = (count: number, score: number) => Array.from({ length: count }, (_, i) => m(score, 2000, 15, 1 + i));
     expect(playerLevel([], now).level).toBe("none");
     expect(playerLevel([m(L.watch - 0.1)], now).level).toBe("none");
-    expect(playerLevel([m(L.watch)], now).level).toBe("watch");
-    expect(playerLevel([m(L.reviewOne)], now).level).toBe("review");
-    expect(playerLevel([m(L.reviewTwo / 2), m(L.reviewTwo / 2)], now).level).toBe("review");
+    expect(playerLevel([m(L.watch)], now)).toEqual({ level: "watch", reasons: [`a match scored ${L.watch}`] });
+    // High matches short of the bar's sum are a watch.
+    expect(playerLevel([m(14)], now).level).toBe("watch");
+    expect(playerLevel(n(2, 8), now).level).toBe("watch");
+    // Exactly at the bar, and a hundredth under it: over five matches with fewer, over their own number from five.
+    const bar = L.reviewAverage;
+    expect(playerLevel([m(8), m(9.5)], now)).toEqual({ level: "review", reasons: ["2 matches averaged 3.5, counted over 5"] });
+    expect(playerLevel([m(8), m(9.49)], now).level).toBe("watch");
+    for (const k of [5, 6, 7, 8, 9, 10]) {
+      expect(playerLevel(n(k, bar), now)).toEqual({ level: "review", reasons: [`${k} matches averaged ${bar}`] });
+      expect(playerLevel([...n(k - 1, bar), m(bar - 0.01)], now).level, String(k)).toBe("watch");
+    }
+    expect(playerLevel(n(4, bar), now).level).toBe("watch");
+    // Clean matches bring it down again; the newest ten are read, whatever came before.
+    expect(playerLevel([...n(5, 6), ...n(4, 0)], now).level).toBe("watch");
+    expect(playerLevel([...n(10, 1), m(20, 2000, 15, 20), m(20, 2000, 15, 21)], now).level).toBe("none");
+    // A match with fewer than reviewCounted counted moves isn't in the average: it neither adds to it nor waters it down.
+    const short = (k: number, score = 0) => Array.from({ length: k }, () => m(score, 2000, L.reviewCounted - 1, 0));
+    expect(playerLevel([...short(9), ...n(5, bar)], now)).toEqual({ level: "review", reasons: [`5 matches averaged ${bar}`] });
+    expect(playerLevel([...short(5, 6)], now).level).toBe("watch");
+    expect(playerLevel(n(5, bar).map((x) => ({ ...x, counted: L.reviewCounted })), now).level).toBe("review");
     // Outside the window, it doesn't count.
-    expect(playerLevel([m(L.reviewOne, 2000, 15, L.windowDays + 1)], now).level).toBe("none");
+    expect(playerLevel([m(20, 2000, 15, L.windowDays + 1)], now).level).toBe("none");
   });
 
   it("bans only on overwhelming evidence from deep-checked matches: two adding up past the bars, or one past every bar", () => {
     const strong = { ...m(L.banEvidence, L.banPerf), evidence: L.banEvidence / 2, deepChecked: L.banDeepChecked / 2, deepMatch: Math.ceil((L.banDeep * L.banDeepChecked) / 2) };
-    expect(playerLevel([strong], now).level).toBe("review");
+    expect(playerLevel([strong], now).level).toBe("watch");
     expect(playerLevel([strong, strong], now)).toMatchObject({ level: "ban", reasons: [expect.stringMatching(/2 deep-checked matches/)] });
     // Not without the deep re-check, nor short of any bar.
     expect(playerLevel([strong, { ...strong, deepChecked: 0, deepMatch: 0 }], now).level).not.toBe("ban");

@@ -4,6 +4,7 @@ import { MiniBoard } from "../components/MiniBoard.tsx";
 import { bossAlone, bossEndAlone, bossTogether, elimination, isCrowdFifty, lossRows, myTeam, oneSeat, scoreDp, type GameView } from "../game.ts";
 import { modeRankChange, yourModeRank } from "../ranked.ts";
 import { useState } from "preact/hooks";
+import { useTapReady } from "../hooks.ts";
 import { BoardReview, Breakdown } from "../components/Breakdown.tsx";
 import { nth } from "./StageBreak.tsx";
 import { asEnglish, dec, enRows, t, type Key } from "../i18n/index.ts";
@@ -97,6 +98,9 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
   // (Crowd 50 v 50's removal for being away counts as resigning: CrowdMisses.)
   const afk = left?.how === "afk";
   const resigned = left?.how === "resigned" || afk;
+  // (Cut, then "Skip to your result": Play again comes up right where that button was, so a second tap on it presses nothing. Dec 31.)
+  const tapReady = useTapReady();
+  const held = left?.how === "out" && !tapReady;
   // (The Hidden Boss's phase 2 where everyone played a board, his room's fight: the headline is the boards' verdict, your place
   // under it. QA #12, Nov 14: "4th of 4" over "You beat the Hidden Boss on all 4 boards!".)
   const p2Head = match.phase.kind === "results" && !left ? phase2Headline(match.phase, match.totalPlayers) : null;
@@ -265,13 +269,13 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
   const actions = (
     <div class="actions">
       {/* (Its words on one line: "Back to town" after a boss challenged in the town.) */}
-      <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} onClick={onHome}>
+      <button type="button" class={`btn ${onAgain ? "btn-secondary" : "btn-primary"}`} style={{ whiteSpace: "nowrap" }} aria-disabled={held} onClick={() => held || onHome()}>
         {homeText}
       </button>
       {/* (A boss battle's two buttons on one line, as Home's: the review's narrower column wrapped "Play again".) */}
       {/* (The 50 v 50's podium has its own, gold, above the table of everyone: Dec 3. Home stays here.) */}
       {!podium && onAgain && (
-        <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} disabled={asking} onClick={onAgain}>
+        <button type="button" class="btn btn-primary" style={bossResult ? { whiteSpace: "nowrap" } : undefined} disabled={asking} aria-disabled={held} onClick={() => held || onAgain()}>
           {t("results.playAgain")}
         </button>
       )}
@@ -338,7 +342,7 @@ export function ResultsScreen({ match, placement, winner, onAgain, asking, onHom
           )
         )}
         {/* The rewards (Eric, Nov 20): XP EARNED counting up and lobbing into its bar, the screen's middle, the bar, the quests. */}
-        <EndRewards xp={xp} game={xpAsk.code} rp={rankRow ? { change: modeRankChange(rank), now: rank?.rank ?? yourModeRank("crowd")?.rank ?? null } : undefined} middle={middle} onDone={() => setRewarded(true)} xpOver={tower?.stack ? <TowerTickets end={tower} go={rewarded} /> : undefined} />
+        <EndRewards xp={xp} game={xpAsk.code} rp={rankRow ? { change: modeRankChange(rank), now: rank?.rank ?? yourModeRank("crowd")?.rank ?? null, limited: rank?.limited } : undefined} middle={middle} onDone={() => setRewarded(true)} xpOver={tower?.stack ? <TowerTickets end={tower} go={rewarded} /> : undefined} />
         {/* (Right under the rewards, as on Squads' end page, above the chat, the tables and the boards: they were up to 1,240 px down on a
             640 px phone, Dec 21. A boss battle's are at its column's foot: it has none of those, but for an online raid's chat, below.) */}
         {!bossResult && actions}

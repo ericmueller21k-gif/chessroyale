@@ -186,6 +186,7 @@ const pageLoading = (
 const HandbookScreen = lazyGroup(() => import("./screens/Handbook.tsx"), ["handbook"]).screen("HandbookScreen", pageLoading);
 const SoundtrackScreen = lazyGroup(() => import("./screens/Soundtrack.tsx"), ["soundtrack"]).screen("SoundtrackScreen", pageLoading);
 const RushScreen = lazyGroup(() => import("./rush/Start.tsx")).screen("RushScreen", pageLoading);
+const BenchScreen = lazyGroup(() => import("./bench/Bench.tsx")).screen("BenchScreen", pageLoading);
 const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["autochess", "boss", "duel", "match"]).screen("AutoChessScreen", <GameWait code={autoChessCode()} else={pageLoading} />);
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
@@ -664,6 +665,8 @@ export function App() {
   const [showSoundtrack, setShowSoundtrack] = useState(() => location.pathname === "/soundtrack");
   /** Rush, a prototype for admins and the test switches (/rush: rush/Start.tsx; docs/areas/rush.md). For anyone else its address is home's. */
   const [showRush, setShowRush] = useState(() => location.pathname === "/rush");
+  /** Fair play's bench, for admins and the test switches (/bench: bench/Bench.tsx; docs/areas/fairplay.md). For anyone else its address is home's. */
+  const [showBench, setShowBench] = useState(() => location.pathname === "/bench");
   /** The Weekly Cup's pages (docs/areas/events.md): an event's (/events/ID; /events opens the live or next one) or Past winners (/events/past). */
   const [eventView, setEventView] = useState<{ id: string | null } | { past: true } | null>(() => {
     const m = location.pathname.match(/^\/events(?:\/(past|wc-\d{4}-\d{2}-\d{2}))?\/?$/);
@@ -1524,6 +1527,8 @@ export function App() {
       ? { page: "soundtrack" }
       : showRush && (whoUnknown || testSwitchesAllowed())
       ? { page: "rush" }
+      : showBench && (whoUnknown || testSwitchesAllowed())
+      ? { page: "bench" }
       : showFriends
       ? { page: "friends" }
       : showShop
@@ -1561,6 +1566,7 @@ export function App() {
     setShowLadder(v.page === "ladder");
     setShowSoundtrack(v.page === "soundtrack");
     setShowRush(v.page === "rush");
+    setShowBench(v.page === "bench");
     setShowFriends(v.page === "friends");
     setShowShop(v.page === "shop" ? (v.tab ?? "shop") : false);
     setRaidOpen(v.page === "boss");
@@ -3159,6 +3165,7 @@ export function App() {
     setShowLadder(false);
     setShowSoundtrack(false);
     setShowRush(false);
+    setShowBench(false);
     setEventView(null);
     // (Auto chess, the Colosseum and a game watched are left too: audit pass 3, item 31, a Weekly Cup game pulled you out of one, and
     // Back to the event or Home then landed back in it, a watched game's socket still open.)
@@ -4202,6 +4209,15 @@ export function App() {
       <FrontFrame nav={nav}>
         <RushScreen onBack={() => pageBack(() => setShowRush(false))} />
       </FrontFrame>
+    );
+  }
+  if (!match && frontView().page === "bench") {
+    return (
+      <BenchScreen
+        onBack={() => pageBack(() => setShowBench(false))}
+        nav={nav}
+        frame={(stage) => homeFrame(stage, undefined, false)}
+      />
     );
   }
   // Not signed in, where online play needs it: the landing page (an invite link shows it even to guests).

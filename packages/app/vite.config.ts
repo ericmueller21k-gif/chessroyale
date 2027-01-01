@@ -187,6 +187,8 @@ function serviceWorker(): Plugin {
         .filter((f) => !LAZY_FILES.test(f) && !f.startsWith("/media/"))
         // Nor the translations (chunkName above).
         .filter((f) => !f.startsWith("/assets/words-"))
+        // Nor "Change a page" (change/ChangePage.tsx, Dec 31): only an admin opens it, so no player's device fetches it.
+        .filter((f) => !f.startsWith("/assets/ChangePage-"))
         // Nor the bosses' music (Nov 11, 1 to 2 MB a piece): fetched after the town's first frame or when its battle needs it
         // (music.ts), then kept in a cache of its own, piece by piece (MUSIC_HASHES below, MUSIC in sw-template.js).
         .filter((f) => !f.startsWith("/music/"))
@@ -197,6 +199,8 @@ function serviceWorker(): Plugin {
         .filter((f) => !f.startsWith(`/${TOWN_PICTURES_DIR}/`))
         // Nor the flags font (Dec 6): only Windows uses it (components/CountryFlag.tsx), fetched there on first use and kept by the worker.
         .filter((f) => !/^\/assets\/TwemojiCountryFlags-[\w-]+\.woff2$/.test(f))
+        // Nor the Control Room's own build (Jan 1): the game's address answers 404 for it, and one file that fails stops the whole worker.
+        .filter((f) => !f.startsWith("/control/"))
         // Hosts redirect /index.html to /, and a cached redirect can't answer a page load.
         .map((f) => (f === "/index.html" ? "/" : f))
         .sort();
