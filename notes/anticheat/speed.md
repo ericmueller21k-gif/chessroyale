@@ -1,5 +1,7 @@
 # Speed, cost and capacity
 
+> **Decided Jan 1, 04:47Z: the one-search speed-up does NOT go in; the five searches stay.** On 102 real people rated 2250 to 2720 (1,147 moves, 85 with a full match) the evidence a match rises 0.94 (95%: 0.25 to 1.63) with one search, and redrawn records at review or more go from 8 to 14 of 400 (none at the ban bar). Everything is on claude/anticheat-speed e17ed44f1, `reports/anticheat-speed-saved/`; that branch still holds the one-search code, so no PR from it. Next there, when wanted: two ways to share answers with five searches.
+
 Newest first. "Alive" means built or still being worked on.
 
 **Dec 31: games past Maia's range read first by the deep check. Alive, not built.**

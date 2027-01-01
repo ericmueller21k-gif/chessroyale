@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 04:47Z.** One-search speed-up rejected on real strong players (speed.md, top). Speed helper done, idle. J7 builds the even-position change for match scores only (the room record keeps its picks).
+
 - **Jan 1, ~04:50Z. Eric (298): more than two helpers at once for now, "4 or 5, whatever", until the anti-cheat is finished** (overrides the two at a time here and in PAUSED.md; back to two after). He said yes in J4's chat (pushed, a72f7bbb3) and told both to push. Told him: no HunChess player's data is on GitHub, it stays in Cloudflare's D1; the test data is public Lichess games under random numbers. Say "practice games", never "player data".
 - **Going:** 1 v 1 step 2; J1 the join of four; judges' fixes; not-engines (all three as one PR, one-sided pairs and shared device with it); J7 Squads; small ones: #2000's check, #2006's join. Next when one ends: J4 reads its two batch runs, J5 reads 53066926609, the Weekly Cup after #2006, then a reviewer for the join.
 - **Practice games for the case reader, "choose" part: started on 8 of GitHub's machines** (c1, learn; run 53090161755 at 9234bfd948; about 3 h). When it ends, tell People, reader A (session_01JuCWRtzK5BdM6e4Jjv9TRF), the Cup helper and the exam helper. Don't delete claude/case-people-plans: it holds the draw.
