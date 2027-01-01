@@ -59,7 +59,7 @@ interface Made {
 }
 const player = (id: string, name: string, level: number, l: ItemLook, more: Partial<ControlPlayer> = {}, story: ControlStoryRow[] = [], row: Partial<ControlPlayerRow> = {}): Made => ({
   p: {
-    player: { id, name, icon: "♟", look: l, level, joinedAt: START - 52 * DAY, standing: "open", email: `${name.toLowerCase()}@example.com`, ...row },
+    player: { id, name, icon: "", look: l, level, joinedAt: START - 52 * DAY, standing: "open", email: `${name.toLowerCase()}@example.com`, ...row },
     lastSeen: START - 3 * HOUR,
     coins: { all: 300, bought: 0, earned: 300 },
     holds: [],
