@@ -1,4 +1,4 @@
-From ac1aef911a00c952507a41715bafc7338cc64432 Mon Sep 17 00:00:00 2001
+From 3230d4daa2087b18987faf4f7046c0820141763c Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 02:15:38 +0000
 Subject: [PATCH 2/6] Full file: the two checks on trial read each game from
@@ -13,7 +13,7 @@ Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
  4 files changed, 32 insertions(+), 31 deletions(-)
 
 diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
-index 71c6935e9..abc52724a 100644
+index 99a5f0b60..e83855d68 100644
 --- a/docs/areas/fairplay.md
 +++ b/docs/areas/fairplay.md
 @@ -315,7 +315,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
@@ -164,10 +164,10 @@ index 8407c7532..5d7e0f63a 100644
    });
  });
 diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
-index f44920e80..11dc96d90 100644
+index 3715b925d..bd5f9db64 100644
 --- a/packages/core/src/settings.ts
 +++ b/packages/core/src/settings.ts
-@@ -8096,6 +8096,8 @@ export const FAIRPLAY = {
+@@ -8140,6 +8140,8 @@ export const FAIRPLAY = {
      keepDays: 30,
      /** Its 1 v 1 checks leave out each game's first judged moves, where people play what they prepared. */
      skipMoves: 4,

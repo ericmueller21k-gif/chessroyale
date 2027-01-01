@@ -1,4 +1,4 @@
-From ba2aa9716a21c29ca4e595961a9d18dd6a74933f Mon Sep 17 00:00:00 2001
+From 19d05d81eee647d18e2f0def6a162f89ddff27e8 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 01:50:56 +0000
 Subject: [PATCH 1/6] Full file: hard moves and all games together on trial;
@@ -24,11 +24,11 @@ Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
  create mode 100644 packages/anticheat/test/fitted-readers.test.ts
 
 diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
-index 60fcb70ce..71c6935e9 100644
+index 00c97935e..99a5f0b60 100644
 --- a/docs/areas/fairplay.md
 +++ b/docs/areas/fairplay.md
 @@ -312,10 +312,10 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
-   many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait. Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
+   many chat reports from the last `CHAT_MOD.keepDecisionsDays` wait (`chat-reports.ts`), and "Needs you" has a line for each reported player ([ops.md](ops.md)). Both keep their words `CHAT_MOD.keepDecisionsDays` after the report. The automated reviewer's API gets
    either without the words and refuses to let it clear such a case: a moderator reads the lines first. The schedule lets go of cases open from
    before Dec 31 that rest only on the rules that ended then (`letGoOld`); one a person opened, decided or added to stays.
 -- **The full file** (Jan 1, 2027; [decision](../decisions/2027-01-01-full-file.md); anticheat `full-file.ts`, server `fairplay-file.ts`, table `fairplay_files`, settings `FAIRPLAY.file`): every
@@ -566,10 +566,10 @@ index 1e09f01e9..ea95aee3f 100644
      expect(addUp([{ of: newest, evidence: 4 }, { of: older, evidence: 2 }, { of: all, evidence: 6 }])).toBe(6);
      expect(addUp([{ of: all, evidence: 3 }])).toBe(3);
 diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
-index 2dd5b75c3..f44920e80 100644
+index e73e24b5f..3715b925d 100644
 --- a/packages/core/src/settings.ts
 +++ b/packages/core/src/settings.ts
-@@ -8079,14 +8079,35 @@ export const FAIRPLAY = {
+@@ -8123,14 +8123,35 @@ export const FAIRPLAY = {
      shownDays: 7,
    },
    /**
@@ -608,10 +608,10 @@ index 2dd5b75c3..f44920e80 100644
     * The room record (Jan 1, 2027; packages/anticheat room-record.ts): how hard a crowd position was, by what everybody else in the room
     * picked and their ratings, then a player's picks against it over their newest `matches` matches. At `watch` it opens a watch, and it can
 diff --git a/packages/server/src/admin.ts b/packages/server/src/admin.ts
-index 6149d17a5..de004017a 100644
+index cfff70420..3fcbc4721 100644
 --- a/packages/server/src/admin.ts
 +++ b/packages/server/src/admin.ts
-@@ -1377,7 +1377,7 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
+@@ -1378,7 +1378,7 @@ export function caseLine(d: CaseDetail, flag: BossFlag | null, held: boolean, no
  /** The full file (fairplay-file.ts): what every check says of the games stored, for a person to weigh; nothing acts on it. */
  export function fileCard(s: StoredFile | null): string {
    const button = `<form class="row" method="post"><button name="action" value="file">${s?.file ? "Build it again now" : "Build the full file now"}</button></form>`;

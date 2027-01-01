@@ -12,6 +12,7 @@ Branch `claude/anticheat-full-file`, one merge commit a piece, in this order:
 | afe730251 | 1 v 1's guard, lock and way out, e54010041 (not the two unreviewed sim commits after it) |
 | add33f1ee | main 636c8a001 (#2008, #2011, #2012), no clash |
 | 7d6b959e0 | the room record's note cut to 248 words, docs only (two commits) |
+| bca6d583a | main de5ce48e4 (#2000, #2006, #2013); one clash, `UPDATED` in `Legal.tsx`, kept "January 1, 2027". Typecheck and server 4,289, app 5,708 (4 skipped), core and anticheat 918 pass |
 
 To see only what was written by hand in a merge: `git show --remerge-diff <commit>`.
 

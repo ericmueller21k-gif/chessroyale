@@ -1,4 +1,4 @@
-From 311b2e4eee3de2e3fe021bae7039ab8359813e85 Mon Sep 17 00:00:00 2001
+From 7c98aeb128725a9ea21ad5ceba8842e839d4b82d Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 06:10:18 +0000
 Subject: [PATCH 6/6] Fair play: an unread crowd match from before the pooling
@@ -15,7 +15,7 @@ Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
  4 files changed, 17 insertions(+), 11 deletions(-)
 
 diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
-index 7fe7ccfe9..fd3b28def 100644
+index 6fba92326..80def999c 100644
 --- a/docs/areas/fairplay.md
 +++ b/docs/areas/fairplay.md
 @@ -46,7 +46,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers

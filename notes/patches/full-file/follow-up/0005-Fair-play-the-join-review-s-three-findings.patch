@@ -1,4 +1,4 @@
-From 318720eb82d4a922332b1ee4b15eca25975189b1 Mon Sep 17 00:00:00 2001
+From bf1e815ce70313d88e2513f722eb7f93bc571945 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 05:44:26 +0000
 Subject: [PATCH 5/6] Fair play: the join review's three findings
@@ -16,7 +16,7 @@ Claude-Session: https://claude.ai/code/session_01JuCWRs3axvKCT5PbJUkcMH
  6 files changed, 70 insertions(+), 16 deletions(-)
 
 diff --git a/docs/areas/fairplay.md b/docs/areas/fairplay.md
-index 230fce13e..7fe7ccfe9 100644
+index 3df66f65d..6fba92326 100644
 --- a/docs/areas/fairplay.md
 +++ b/docs/areas/fairplay.md
 @@ -46,6 +46,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers

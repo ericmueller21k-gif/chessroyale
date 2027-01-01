@@ -4,7 +4,7 @@ Saved Jan 1, 2027, 04:35Z. Nothing here is for merging. How the work stands: `no
 
 **The join** (#2015): `JOIN.md`.
 
-**The follow-up** is `follow-up/`, six commits on `7d6b959e0` (#2015's head): `git am notes/patches/full-file/follow-up/*.patch` gives the tree `762ce691aadfccc77f51bf6bac8108649acba908`. PR body: `notes/pr-body-full-file-readers.md`. The fifth and sixth change live rules; the first four only what the file logs. All six reviewed: ship. It goes on `claude/anticheat-full-file` once #2015 has merged. The three patches one folder up are an older copy of the first three, on `f181a54d0`.
+**The follow-up** is `follow-up/`, six commits on #2015 with main de5ce48e4 merged in (`bca6d583a`, not pushed yet at 07:00Z; the patches from before that merge clash with it in `docs/areas/fairplay.md`): `git am notes/patches/full-file/follow-up/*.patch` gives the tree `83842ab4ca63e958741c44de7c8fba785afe46d3`, the same change line for line as the reviewed `762ce691a`. PR body: `notes/pr-body-full-file-readers.md`. The fifth and sixth change live rules; the first four only what the file logs. All six reviewed: ship. It goes on `claude/anticheat-full-file` once #2015 has merged. The three patches one folder up are an older copy of the first three, on `f181a54d0`.
 
 **Files here**
 | File | What it does |
