@@ -287,6 +287,21 @@ describe("the release by the two-game rule's reading (release.odds: off until it
     expect(at(games, on, 1).action).toBe("none");
     expect(at(games, on, 0, { ...pooled, again: true }).action).toBe("none");
     expect(at(games, on, 0, { ...pooled, mode: "crowd" }).action).toBe("none");
+    expect(at(games, on, 0, { ...pooled, mode: null }).action).toBe("none");
+    expect(at(games, on, 0, { ...pooled, locked: true }).action).toBe("none");
+  });
+  it("a game with a move whose number is missing holds it: no price, no place, or only its won positions unpriced (the review's finding 1)", () => {
+    const games = some(need);
+    const full = g(20, 5, own);
+    expect(at([...games, full]).action).toBe("release");
+    const won = Array.from({ length: 6 }, (_, i) => move(60 + 2 * i, 0, { ...best, bestExp: 0.99, human: undefined, humanPlayed: undefined }));
+    const gone = (f: (m: DuelMove) => DuelMove) => ({ ...full, moves: full.moves.map(f) });
+    for (const x of [gone((m) => ({ ...m, human: undefined, humanPlayed: undefined })), gone((m) => ({ ...m, place: undefined, ties: undefined })), { ...full, moves: [...full.moves, ...won] }]) {
+      expect(poolOdds([...games, x]).unread).toBe(1);
+      expect(at([...games, x]).why).not.toMatch(/games-in-a-row/);
+    }
+    // (A lost position and a forced move are never read, so nothing is missing there.)
+    expect(poolOdds([...games, { ...full, moves: [...full.moves, { ...won[0]!, bestExp: 0.02 }, { ...won[1]!, legal: 1 }] }]).unread).toBe(0);
   });
   it("lets out everybody today's rule does, at the same game", () => {
     for (let n = 1; n <= ENOUGH; n++) if (poolRead(clean(n), 1500, NOW, pooled).action === "release") expect(at(clean(n)).action).toBe("release");

@@ -36,6 +36,13 @@ export function duelGameMoveOdds(g: DuelGameInput, d: DuelSettings = FAIRPLAY.du
   return all.length < d.odds.minMoves ? null : all;
 }
 
+/** A game's moves the rule would read but for a missing number: Maia's price (our program failed on it), or its place (from before Jan 1, 2027). */
+export function duelGameUnread(g: DuelGameInput, d: DuelSettings = FAIRPLAY.duel): number {
+  if (g.kept || duelGameAbove(g, d)) return 0;
+  const anchored = duelGameAnchored(g, d);
+  return g.moves.filter((m) => m.legal > 1 && m.bestExp > FAIRPLAY.signals.decided && duelMoveOdds(m, anchored ? m.humanTopPlayed : m.humanPlayed, d) === null).length;
+}
+
 /** One game's odds: all its read moves', and those past its first `late.after` (null as above). */
 export interface DuelOddsGame {
   evidence: number;

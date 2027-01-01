@@ -8,7 +8,7 @@ changed one line since (below), before anybody opened the people. No other numbe
 "b4" in `release-options.ts`, `three(2, 4, 15, "third", -1)`, beside today's release, which still lets out everybody it lets out now.
 Pool games are read as the two-game rule reads them (won positions, the exact move, both readings, the worse one counting). A player is let
 out when all of these hold:
-- At least 4 games with 4 or more readable moves, and 15 counted moves over the stay.
+- At least 4 games with 4 or more readable moves, and 15 counted moves over the stay. (In practice 5: four games can't reach the odds below.)
 - A person is 7 times likelier (2 in natural logs) than each of three engine users: on every move, on 3 moves in 10, and on every move of a third of the games.
 - No single game is above -1 in either reading.
 - The same games are below watch together.

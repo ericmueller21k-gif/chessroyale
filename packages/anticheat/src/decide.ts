@@ -9,7 +9,7 @@
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelGameAbove, duelLevel, duelSaid, duelSkip, type DuelGameInput, type DuelMove, type DuelSettings, type DuelVerdict } from "./duel-fairplay.ts";
-import { duelGameMoveOdds } from "./duel-odds.ts";
+import { duelGameMoveOdds, duelGameUnread } from "./duel-odds.ts";
 
 export type AntiCheatSettings = typeof FAIRPLAY.anticheat;
 
@@ -74,17 +74,19 @@ export function poolSays(games: readonly DuelGameInput[], after = 0, s: AntiChea
  * What some games say as the two-game rule reads them (duel-odds.ts; `release.odds`), by both its fits, the worse one counting. `person`: the
  * person over the likeliest of three engine users: on every move, on `release.engine.share` of them, and on every move of
  * `release.engine.some` of the games. `most`: the game nearest an engine's. `games`: those it reads; `counted`: their counted, priced moves.
+ * `unread`: games with a move whose number is missing, which could hide an engine's game, so one holds this release (not today's).
  */
 export interface PoolOdds {
   games: number;
   counted: number;
   person: number;
   most: number;
+  unread: number;
 }
 export function poolOdds(games: readonly DuelGameInput[], s: AntiCheatSettings = FAIRPLAY.anticheat, d: DuelSettings = FAIRPLAY.duel): PoolOdds {
   const { share, some } = s.release.engine;
   const sum = (v: readonly number[]) => v.reduce((t, x) => t + x, 0);
-  const out: PoolOdds = { games: 0, counted: 0, person: Infinity, most: -Infinity };
+  const out: PoolOdds = { games: 0, counted: 0, person: Infinity, most: -Infinity, unread: games.filter((g) => duelGameUnread(g, d) > 0).length };
   for (const g of games) if (!duelGameAbove(g, d)) out.counted += g.moves.filter((m) => m.human && duelSkip(m) === null).length;
   for (const fit of [d.odds.fit, d.odds.mix.fit]) {
     const read = games.flatMap((g) => { const v = duelGameMoveOdds(g, { ...d, odds: { ...d.odds, fit } } as DuelSettings); return v ? [v] : []; });
@@ -147,7 +149,7 @@ export function poolRead(games: readonly DuelGameInput[], rating: number | null,
   if (pool.again) return { ...out, why: `pooled again within ${s.againDays} days of a release: a person decides` };
   const few = out.readable < R.games || release.all.moves < R.moves;
   const odds = R.odds.on ? poolOdds(newest, s, d) : null;
-  const persons = odds !== null && odds.games >= R.odds.games && odds.counted >= R.odds.counted && odds.person >= R.odds.evidence && odds.most <= R.odds.most;
+  const persons = odds !== null && !odds.unread && odds.games >= R.odds.games && odds.counted >= R.odds.counted && odds.person >= R.odds.evidence && odds.most <= R.odds.most;
   if (few && !persons) return { ...out, why: `${out.readable} of ${R.games} pool games and ${release.all.moves} of ${R.moves} moves read` };
   if (waitingDeep) return { ...out, why: "pool games waiting for the deep check" };
   if (pricing) return { ...out, why: "pool games waiting for prices" };

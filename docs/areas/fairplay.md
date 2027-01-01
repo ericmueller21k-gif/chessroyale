@@ -47,7 +47,8 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     old (the delta review's D1). Or the newest `release.long.games` (10) deep-checked games of `long.minCounted` (12) counted moves or more, below
     watch together, whatever the sums say (the rule before Jan 2027; here a game the deep check gave up on is passed over). Nothing is decided while a game waits for prices or the deep check.
     `release.odds` (**off** until its one test on unread people passes: `anticheat-real/WAY-OUT-PASS.md`): or the two-game rule's reading of
-    them (`poolOdds`: won positions too), 4 games, 15 counted moves, 7 to 1, no game leaning to an engine; in practice 5 games at the least.
+    them (`poolOdds`: won positions too), 4 games, 15 counted moves, 7 to 1, no game leaning to an engine or
+    with a number missing (`unread`); in practice 5 games at the least.
     Their crowd matches since the last decision before the pooling that still wait for it then count once they're read; those already read don't count again (`poolLeft`, `weighed`).
   - **Still pooled after `release.personAfterGames` (20) read games**, neither locked nor released: a person decides. One log line a stay
     (`notePooled`) puts them in the "nobody sits pooled forever" list below; nothing changes for the player.
