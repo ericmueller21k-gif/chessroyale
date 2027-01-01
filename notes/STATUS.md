@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 14:21Z. Honest players noticed, final:** 2 of 280 readable full-game sides, both with under 9 readable moves (2 of 30; 0 of 250 with more). Cut at 16 plies 15 of 237, 20 plies 7 of 263, 24 plies 5 of 270. Asked the proof helper whether runs of such short games can reach the bar to be *moved*. **The residents run:** 16 pool games and still in (the first run: out after 7); the test fails at 21. For 1.1's way out.
+
 - **Jan 1, 14:22Z. #2026 green** (2,629 passed, 0/0), held a few minutes to merge with **#2025** (89f53e24b: 16 of 20 shards, 2,079 passed, 1 retry: bigboy.spec:173, 1,999 ms against 2,100: in SMALL). Both in together, then one main run, then the stamp.
 
 - **Jan 1, 13:43Z. Correction to 13:14Z:** honest players are noticed when few of their moves can be read (4 to 8; lost positions don't count), also in games played to the end: 2 of 131 full-game sides so far, both with 6 or 7 readable moves; none of the 108 with more. Both readings together on real people: about 1 game in 130. Live and simulation: 4 of 122 sides differ a little in evidence (rounding at a lead's edge), never in who is noticed. Idea for 1.1 stands: ask more readable moves before a notice.
