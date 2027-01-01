@@ -446,15 +446,17 @@ if (process.env.CHECKS) {
 if (process.env.MOVES_OUT) {
   // (share.ts's input: each counted move as numbers, the player's own and the same position with the second engine's best; no name, no move.)
   const side = (m: DuelMove, M1: Model, p: Pos) => [duelOutcome(m), +M1.within(p, m).toFixed(4), +today(p, m).ratio.toFixed(4)];
-  const out = people.filter((pl) => pl.games.flat().every((p) => p.j.other?.length)).map((pl) => {
+  // (Somebody with a position the second engine never saw counts as an honest person only: `honest`, no engine moves planted.)
+  const out = people.map((pl) => {
+    const all = pl.games.flat().every((p) => p.j.other?.length);
     const Mx = M[pl.half];
-    return { half: pl.half, set: pl.set, level: pl.games.flat()[0]!.s.level, games: pl.games.map((g) => g.map((p) => {
+    return { half: pl.half, set: pl.set, ...(all ? {} : { honest: true }), level: pl.games.flat()[0]!.s.level, games: pl.games.map((g) => g.map((p) => {
       const x = features(p, p.real, false);
       const f = [1, (p.real.gap ?? 0) >= D.hardGap ? 1 : 0, p.real.near >= 2 ? 1 : 0];
       const lin = (w: readonly number[]) => w.reduce((t, c, i) => t + c * f[i]!, 0);
       const e0 = Math.min(0.98, sigm(lin(D.cheat.best)));
       const e1 = Math.max(e0 + 0.02 * (1 - e0), Math.min(0.98, sigm(lin(D.cheat.good))));
-      return { a: +lineOf(Mx.raw.plain.near, x).toFixed(4), b: +lineOf(Mx.raw.plain.ok, x).toFixed(4), e0: +e0.toFixed(4), g: +((e1 - e0) / (1 - e0)).toFixed(4), c: today(p, p.real).crit ? 1 : 0, own: side(p.real, Mx, p), eng: side(replaced(p.s, p.j, p.j.other![0]!) ?? p.real, Mx, p) };
+      return { a: +lineOf(Mx.raw.plain.near, x).toFixed(4), b: +lineOf(Mx.raw.plain.ok, x).toFixed(4), e0: +e0.toFixed(4), g: +((e1 - e0) / (1 - e0)).toFixed(4), c: today(p, p.real).crit ? 1 : 0, own: side(p.real, Mx, p), eng: side((all && replaced(p.s, p.j, p.j.other![0]!)) || p.real, Mx, p) };
     })) };
   });
   writeFileSync(process.env.MOVES_OUT, out.map((x) => JSON.stringify(x)).join("\n") + "\n");

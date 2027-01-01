@@ -35,9 +35,10 @@ const SPREAD = 0.3;
 const LENGTHS = [10, 25, 50, 100];
 /** One position: the person's log odds (near the best; good or better), the engine user's chances, and both moves: [class, which move, today's ratio]. */
 interface M { a: number; b: number; e0: number; g: number; c: 0 | 1; own: [0 | 1 | 2, number, number]; eng: [0 | 1 | 2, number, number] }
-interface P { half: 0 | 1; set: string; level: number; games: M[][] }
+interface P { honest?: true; half: 0 | 1; set: string; level: number; games: M[][] }
 interface X { m: M; o: 0 | 1 | 2; w: number; today: number; early: boolean }
-const people = process.argv.slice(2).flatMap((f) => readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as P));
+const everybody = process.argv.slice(2).flatMap((f) => readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as P));
+const people = everybody.filter((p) => !p.honest);
 const sig = (x: number) => 1 / (1 + Math.exp(-x));
 const person = (m: M, d: number): [number, number, number] => {
   const near = sig(m.a + d);
@@ -125,6 +126,10 @@ const play = (p: P, n: number, who: Who, seed: number): X[][] => {
   });
 };
 
+// (READERS=only: the two Readers alone, for a count of honest people that several lanes add up.)
+const ONLY = process.env.READERS === "only";
+if (!ONLY) tables();
+function tables(): void {
 console.log(`${people.length} clean players (${people.filter((p) => p.set === "I").length} improvers); with ${LENGTHS.map((n) => `${n}+ games ${people.filter((p) => p.games.length >= n).length}`).join(", ")}`);
 const pct = (v: boolean[]) => `${v.filter(Boolean).length} of ${v.length}`;
 console.log(`\n| Games | Read | Bar (each half's) | Honest: clean | improvers | ${HONEST.slice(1).map((h) => h.name).join(" | ")} | ${USERS.map((u) => u.name).join(" | ")} |\n|${" --- |".repeat(7 + USERS.length)}`);
@@ -222,22 +227,29 @@ if (process.env.AFTER) {
     console.log(`| ${s.name} | ${name} | ${rows.length} | ${mean(m).toFixed(3)} | ${Math.sqrt(Math.max(0, sd(m) ** 2 - mean(rows.map((v) => w / v.length)))).toFixed(3)} | ${mean(m.map((x) => ((x - mean(m)) / sd(m)) ** 3)).toFixed(2)} |`);
   }
 }
+}
 
 // ---------------- READERS=1: reading.ts's two Readers as the full file would get them (Jan 1, 01:05 UTC, after the tables above) ----------------
 
 if (process.env.READERS) {
   const n = Number(process.env.N ?? 25);
-  const who = people.map((p, i) => ({ p, i })).filter((x) => x.p.games.length >= n);
+  const who = everybody.map((p, i) => ({ p, i })).filter((x) => x.p.games.length >= n);
   // (Without `which`: what the live check stores today.)
   const turn = (g: X[][], which: boolean): Nums[][] => g.map((v) => v.map((x) => ({ a: x.m.a, b: x.m.b, e0: x.m.e0, g: x.m.g, o: x.o, which: which ? x.w : 1, today: x.today })));
   const honest: Who[] = [HONEST[0]!, ...[2, 4, 6, 8].map((k) => ({ name: `prepared ${k}`, engine: ((g) => g.map((_, i) => i < k)) as Who["engine"] }))];
   console.log(`\n${n} games, ${who.length} honest people\n| Reader | Honest: middle / 95 in 100 / highest | Over 3: ${honest.map((h) => h.name).join(" | ")} | ${USERS.map((u) => u.name).join(" | ")} | Over the highest honest: ${USERS.map((u) => u.name).join(" | ")} |\n|${" --- |".repeat(2 + honest.length + 2 * USERS.length)}`);
   for (const [name, f] of [["hard moves", hardEvidence], ["all games together", allEvidence]] as const) for (const which of [true, false]) {
-    const val = (w: Who, d: number) => who.map(({ p, i }) => f(turn(play(p, n, w, 7919 * i + 104729 * d + n), which)));
+    const val = (w: Who, d: number) => who.filter((x) => w === HONEST[0] || !x.p.honest).map(({ p, i }) => f(turn(play(p, n, w, 7919 * i + 104729 * d + n), which)));
     const h = honest.map((w) => val(w, 0));
     const u = USERS.map((w) => [...val(w, 1), ...val(w, 2)]);
     const top = Math.max(...h[0]!);
     const share = (v: number[], b: number) => `${Math.round((100 * v.filter((x) => x > b).length) / v.length)}%`;
     console.log(`| ${name}${which ? "" : ", without which move"} | ${quantile(h[0]!, 0.5).toFixed(1)} / ${quantile(h[0]!, 0.95).toFixed(1)} / ${top.toFixed(1)} | ${h.map((v) => `${v.filter((x) => x > 3).length}`).join(" | ")} | ${u.map((v) => share(v, 3)).join(" | ")} | ${u.map((v) => share(v, top)).join(" | ")} |`);
+  }
+  // (To add up with other lanes' people: by kind, how many over 1, 2, 3 and 5, and the five highest.)
+  const kinds = [...new Set(who.map((x) => x.p.set))];
+  for (const [name, f] of [["hard moves", hardEvidence], ["all games together", allEvidence]] as const) for (const which of [true, false]) for (const set of [...kinds, "2000+"]) {
+    const v = who.filter((x) => (set === "2000+" ? x.p.level >= 2000 : x.p.set === set)).map(({ p, i }) => f(turn(play(p, n, HONEST[0]!, i), which))).sort((a, b) => b - a);
+    console.log(`honest, ${n} games, ${name}${which ? "" : " without which move"}, ${set}: ${v.length} people; over 1 / 2 / 3 / 5: ${[1, 2, 3, 5].map((b) => v.filter((x) => x > b).length).join(" / ")}; highest ${v.slice(0, 5).map((x) => x.toFixed(1)).join(", ")}`);
   }
 }
