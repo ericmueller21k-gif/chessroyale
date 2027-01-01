@@ -695,7 +695,8 @@ export async function caseDetail(sql: Sql, userId: string, opts: { email: boolea
   const duel = await duelEvidence(sql, userId, opts.now ?? Date.now());
   const pointsBack = await pointsBackOf(sql, userId);
   const since = theCase?.decided_at ?? 0;
-  const around = await duelAround(sql, userId, opts.now ?? Date.now(), since);
+  // (Nothing to ask for a player with no 1 v 1 game read: the pool's download makes this page's data for 50 players a request.)
+  const around = duel.inputs.length ? await duelAround(sql, userId, opts.now ?? Date.now(), since) : { waiting: [], before: [] };
   return {
     player: { id: u.id, name: u.name, joinedAt: u.created_at, signedIn: isSignedIn(u), email: opts.email ? u.email : null, onlineMatches: online },
     case: theCase,
