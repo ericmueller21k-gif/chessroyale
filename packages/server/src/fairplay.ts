@@ -898,9 +898,9 @@ const CLEAN = `(NOT EXISTS (SELECT 1 FROM fairplay_cases qc WHERE qc.user_id = q
 const FOUND = "EXISTS (SELECT 1 FROM fairplay_log qf WHERE qf.user_id = q.target AND qf.at > q.at AND qf.by != 'reports' AND qf.action IN ('review', 'pool', 'banned'))";
 
 /** SQL: the account in `reporter` is within the limits of a cheating report about the one in `target` at `now`: who may ask for anything by one. */
-const WITHIN_LIMITS = (reporter: string, target: string, now: number): string => {
+const WITHIN_LIMITS = (reporter: string, target: string, now: number | string): string => {
   const s = FAIRPLAY.reports;
-  const from = (days: number) => Math.floor(now - days * DAY);
+  const from = (days: number) => (typeof now === "string" ? `${now} - ${days * DAY} AND q.at < ${now}` : Math.floor(now - days * DAY));
   return `EXISTS (SELECT 1 FROM users u WHERE u.id = ${reporter} AND ${signedInSql("u.")} AND u.test IS NOT 1 AND u.resident IS NOT 1) AND ${SHARED_MATCH(reporter, target)}
          AND (SELECT COUNT(*) FROM reports q WHERE q.reporter = ${reporter} AND q.at > ${from(s.placeDays)} AND ${BOUGHT}) < ${s.placesPerReporter}
          AND ((SELECT COUNT(DISTINCT q.target) FROM reports q WHERE q.reporter = ${reporter} AND q.at > ${from(s.cleanDays)} AND ${BOUGHT} AND ${CLEAN}) < ${s.cleanReports}
@@ -917,8 +917,8 @@ const MAY_PLACE = (reporter: string, target: string, now: number): string =>
  * SQL over the reports row `k`: a cheating report that counts toward the full file (fairplay-file.ts): it bought a place, or its reporter is
  * within the same limits now. (The second person to report someone buys no place while the first one's lasts, and still counts.)
  */
-export const REPORT_COUNTS = (now: number): string =>
-  `(k.reason = 'Cheating' AND (EXISTS (SELECT 1 FROM reports q WHERE q.id = k.id AND ${BOUGHT}) OR (${WITHIN_LIMITS("k.reporter", "k.target", now)})))`;
+export const REPORT_COUNTS = (): string =>
+  `(k.reason = 'Cheating' AND (EXISTS (SELECT 1 FROM reports q WHERE q.id = k.id AND ${BOUGHT}) OR (${WITHIN_LIMITS("k.reporter", "k.target", "k.at")})))`;
 
 /**
  * Cheating reports made during a match (their two results aren't written until it ends, so askDeep found no shared match): asked again by

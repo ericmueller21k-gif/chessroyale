@@ -13,6 +13,7 @@ import { FAIRPLAY } from "@chessroyale/core";
 import { fullFile, type CrowdGame, type FairMove, type FairSummary, type FullFile, type PlayerGames } from "@chessroyale/anticheat";
 import type { Sql } from "./accounts.ts";
 import { REPORT_COUNTS } from "./fairplay.ts";
+import { signedInSql } from "./signed-in.ts";
 import { duelInputs } from "./fairplay-duel.ts";
 
 const DAY = 86_400_000;
@@ -47,7 +48,8 @@ const ASKED = "ON CONFLICT (user_id) DO UPDATE SET why = excluded.why, asked_at 
 
 /** SQL over the reports row `k`: its reporter shares a device with another reporter of the same player, whose id comes first: one person, counted once. */
 const SAME_PERSON = `EXISTS (SELECT 1 FROM fairplay_devices da JOIN fairplay_devices db ON db.device = da.device AND db.user_id < da.user_id
-      JOIN reports r2 ON r2.reporter = db.user_id AND r2.target = k.target AND r2.reason = 'Cheating' AND r2.at > ?2 WHERE da.user_id = k.reporter)`;
+      JOIN reports r2 ON r2.reporter = db.user_id AND r2.target = k.target AND r2.reason = 'Cheating' AND r2.at > ?2
+      JOIN users u ON u.id = db.user_id AND ${signedInSql("u.")} WHERE da.user_id = k.reporter)`;
 
 /**
  * Asks for the files that are due: a player sent to review or the pool since their last file was asked for; one whose 1 v 1 games are at
@@ -76,9 +78,9 @@ async function askFiles(sql: Sql, now: number): Promise<void> {
     `INSERT INTO fairplay_files (user_id, why, asked_at)
      SELECT k.target, 'reported for cheating by ' || COUNT(DISTINCT k.reporter) || ' people', ?1 FROM reports k JOIN users u ON u.id = k.target AND u.resident IS NOT 1 LEFT JOIN fairplay_files f ON f.user_id = k.target
      WHERE k.target IN (SELECT target FROM reports WHERE reason = 'Cheating' AND at > ?2 GROUP BY target HAVING COUNT(DISTINCT reporter) >= ?3)
-       AND k.at > MAX(?2, COALESCE(f.asked_at, 0)) AND COALESCE(f.asked_at, 0) <= ?4
+       AND k.reason = 'Cheating' AND k.at > ?2 AND k.at > COALESCE(f.asked_at, 0) AND COALESCE(f.asked_at, 0) <= ?4
        AND NOT EXISTS (SELECT 1 FROM fairplay_cases b WHERE b.user_id = k.target AND b.status = 'banned')
-       AND NOT ${SAME_PERSON} AND ${REPORT_COUNTS(now)}
+       AND NOT ${SAME_PERSON} AND ${REPORT_COUNTS()}
      GROUP BY k.target HAVING COUNT(DISTINCT k.reporter) >= ?3 LIMIT 20 ${ASKED}`,
     now,
     now - F.reportDays * DAY,
@@ -116,7 +118,7 @@ async function buildFile(sql: Sql, userId: string, now: number): Promise<FullFil
 
 /** The case page's button: the file asked for and built now. Null for an account that isn't there. */
 export async function fileNow(sql: Sql, userId: string, now: number): Promise<FullFile | null> {
-  const asked = await sql.first(`INSERT INTO fairplay_files (user_id, why, asked_at) SELECT id, 'an admin asked', ?2 FROM users WHERE id = ?1 ${ASKED} RETURNING user_id`, userId, now);
+  const asked = await sql.first(`INSERT INTO fairplay_files (user_id, why, asked_at) SELECT id, 'an admin asked', ?2 FROM users WHERE id = ?1 AND resident IS NOT 1 ${ASKED} RETURNING user_id`, userId, now);
   return asked ? buildFile(sql, userId, now) : null;
 }
 
