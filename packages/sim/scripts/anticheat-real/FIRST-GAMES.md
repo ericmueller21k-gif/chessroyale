@@ -11,6 +11,8 @@ Run each with `ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-re
 | `first-rule.ts` | Other ways to price a move and other bars: set on half of the people, counted on the other half (`GUARD=4`) |
 | `first-deep.ts <slot> <slots> <people>` | The deep check over every move after the book in two games, won positions too; `near <games>` reads honest games closest to an engine's |
 | `first-other.ts <slot> <slots>` | The same games with the small network as the cheater's engine, and a device's numbers in won positions |
+| `first-won.ts <slot> <slots> <games>` | Honest people's won and lost positions, which `judge.ts` passes over: our judge with centipawns, and Maia |
+| `two-games.ts`, `two-games-read.ts` | The two-game rule, on J5's engines (`DATA`), J4's even half (`EDGE`) and the July people |
 | `first-deep-read.ts` | The evidence after one and two games, by which moves are read |
 
 ## The reading being tried
@@ -22,3 +24,14 @@ Run each with `ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-re
 - **A move's evidence:** `log(0.05 + 0.95 * engine / max(0.05, person))`. `engine` is how often an engine plays a move of this rank
   (1, 2, 3, lower) with this lead for the best (under 1, 3, 8 points, more), apart for won positions; `person` is Maia's chance of that move.
 - **Bars:** two, for one game and for two in a row, set on one half of the honest people and counted on the other. Not settled yet.
+
+## Eric's two-game rule (Jan 1)
+
+1. About 10 moves in a row that are 80 to 90% an engine's (its first choice, or a top 3 losing almost nothing), anywhere in the game: that
+   player is watched from then on.
+2. For a watched player every move counts for the rest of that game and all of the next, in won and lost positions too, and our server's
+   second look goes to them first.
+3. Everybody else keeps today's stop once a game is decided. Won positions count toward the trigger (the director).
+4. Two games in a row like that: the silent pool, by itself, before the third game.
+
+First numbers (won and lost positions not in yet: today's counted moves only): `two-games-first.txt`.
