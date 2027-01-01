@@ -60,7 +60,7 @@ export function duelJudgePlies(moves: readonly string[], book: number = FAIRPLAY
 
 /**
  * The judge's build: the engine file every device and our residents' program run, its budget, and the job's own revision (bump
- * `DUEL_JUDGE_REV` whenever a change to the judge's job or the engine's options changes a device's numbers for a position). Two numbers
+ * `DUEL_JUDGE_REV` whenever a change to the judge's job, the crowd's included (judge.ts; server judge-replays.ts `own`), or the engine's options changes a device's numbers for a position). Two numbers
  * for one ply are compared only when they come from the same build: a mismatch is a missing check, never a dispute (Dec 1, simplified;
  * Fable's point 9: players on two cached versions of the app). The engine package's version is checked against node_modules by a test.
  */

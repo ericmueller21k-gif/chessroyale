@@ -4848,8 +4848,8 @@ export const JUDGES: JudgeConfig = {
   blameMargin: 4,
   /**
    * A spot check (one judge's answer, checked on the engine server afterwards) blames it only when some move's loss
-   * is at least this many points off the server's: beyond the worst honest difference measured (see
-   * reports/judge-determinism.md), so only a gross lie is caught this way. 60 since Dec 5: against native Stockfish 17.1 (the engine
+   * is at least this many points off the server's (reports/judge-determinism.md). Not proof by itself: nothing goes on an account until
+   * our own run of the job on the devices' build differs too (docs/decisions/2027-01-01-own-build-before-a-strike.md). 60 since Dec 5: against native Stockfish 17.1 (the engine
    * server's) one honest phone in 300 jobs came out 50.3 off; to be measured on 2,000+ jobs once there's traffic, then set
    * (docs/decisions/2026-12-05-solo-blame-60.md).
    */
@@ -6773,8 +6773,8 @@ export const ENGINE_SERVER = {
  * (ENGINE_SERVER.auditShare), an audit or a lone answer is no longer failed closed: its job settles on the devices' numbers and goes on a
  * queue in D1 (`judge_replays`, server judge-replays.ts) that the residents' host replays with the engine server's own Stockfish 17.1 and
  * node count (scripts/residents/replay.ts). Two devices' re-check of close calls the engine server couldn't make goes there too, every
- * one that scored a job (Dec 21; lobby.ts replayCheck). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: a strike on each judge's
- * account (recordJudgeStrikes), and nothing else.
+ * one that scored a job (Dec 21; lobby.ts replayCheck). Agreed numbers JUDGES.soloBlame or more off its numbers on any move: the host runs
+ * the job again on the devices' own build, and only if that differs too, a strike on each judge's account (recordJudgeStrikes).
  */
 export const JUDGE_REPLAY = {
   /**
