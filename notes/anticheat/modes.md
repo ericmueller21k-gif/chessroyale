@@ -35,4 +35,8 @@ Branch `claude/anticheat-modes`. Read from the code and area pages (main 9404c07
 - **Gap 2:** the pool doesn't cover the Cup. A pooled player is paired with honest people for 7 rounds. The planned lock line covers only locked players.
 - **Gap 3:** seven games catch every-move users but few part-timers. On real positions, reviewed within 5 / 10 games: every move 91 / 97%, another engine 78 / 94%, 40% of moves 12 / 39%, 30% of moves 3 / 10%. The card shows only the case's status, so a winner just under the bar looks the same as a clean one.
 
+**A fault found while building:** a Cup game that settled after the cron's first look counted as read, though the deep check was never asked for it. "The deep check reads each winner's games" above was therefore not always true. Fixed on the branch, with a test that shows it on the old code.
+
 **Director's picks (Dec 31):** 1 a Cup prize waits while its winner's case is open; 2 each winner's reading on the sign-off card; 3 the Squads read on real people's games. Not now: pooled players barred from the Cup. Signing off by itself is Eric's to decide.
+
+**Status:** 1 and 2 are built on `claude/anticheat-modes` (PR body: `notes/pr-body-anticheat-modes.md`), full lane, waiting for an independent review. 3 waits for `claude/fair-reviews`; the people lane keeps the judged moves and seals its learn and choose parts to this lane.
