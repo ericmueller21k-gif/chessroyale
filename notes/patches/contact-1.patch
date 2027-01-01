@@ -1,0 +1,856 @@
+diff --git a/packages/app/src/components/ContactForm.tsx b/packages/app/src/components/ContactForm.tsx
+new file mode 100644
+--- /dev/null
++++ b/packages/app/src/components/ContactForm.tsx
+@@ -0,0 +1,90 @@
++import { CONTACT_FORM, type ContactTopic } from "@chessroyale/core";
++import { useState } from "preact/hooks";
++import { accountUnknown } from "../account.ts";
++import { lang, t, type Key } from "../i18n/index.ts";
++import { fromServer } from "../i18n/server-line.ts";
++import { useAccount } from "../screens/Profile.tsx";
++import { Fit } from "./Fit.tsx";
++import { FdButton } from "./FrontDoor.tsx";
++
++const TOPIC: Record<ContactTopic, Key> = {
++  purchase: "handbook.topicPurchase",
++  account: "handbook.topicAccount",
++  fairplay: "handbook.topicFairplay",
++  privacy: "handbook.topicPrivacy",
++  family: "handbook.topicFamily",
++  other: "handbook.topicOther",
++};
++
++/** Sends a message to us (server contact.ts): null once it's in, else the line that says why it isn't. */
++async function send(body: { topic: ContactTopic; message: string; email?: string }): Promise<string | null> {
++  try {
++    const res = await fetch("/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...body, lang: lang() }) });
++    if (res.ok) return null;
++    const b = (await res.json().catch(() => ({}))) as { message?: string };
++    return fromServer(b.message) ?? t("handbook.askNotSent");
++  } catch {
++    return t("handbook.askOffline");
++  }
++}
++
++/**
++ * The form at /contact (the Handbook's Contact section; docs/decisions/2026-12-31-contact-form.md): a topic, a message and Send, with one line
++ * under it. Signed out, or with no confirmed email, it asks for an address too. What was typed stays until it's sent.
++ */
++export function ContactForm() {
++  const user = useAccount().profile?.user;
++  const [topic, setTopic] = useState<ContactTopic | null>(null);
++  const [message, setMessage] = useState("");
++  const [email, setEmail] = useState("");
++  const [sending, setSending] = useState(false);
++  const [said, setSaid] = useState<{ ok: boolean; line: string } | null>(null);
++  const unknown = accountUnknown();
++  const asks = !unknown && !user?.email;
++  const written = !!message.trim() && (!asks || !!email.trim());
++  const line = said ?? (written && !topic ? { ok: false, line: t("handbook.askTopic") } : null);
++  const typed = (set: (v: string) => void) => (e: { currentTarget: { value: string } }) => {
++    setSaid(null);
++    set(e.currentTarget.value);
++  };
++  return (
++    <div class="contact-form">
++      <div class="fd-seg" role="radiogroup" aria-label={t("handbook.topic")}>
++        {CONTACT_FORM.topics.map(({ id }) => (
++          <button
++            type="button"
++            role="radio"
++            key={id}
++            aria-checked={id === topic}
++            class={id === topic ? "on" : ""}
++            onClick={() => {
++              setSaid(null);
++              setTopic(id);
++            }}
++          >
++            <Fit k={TOPIC[id]} />
++          </button>
++        ))}
++      </div>
++      {asks && <input class="fp-appeal" type="email" autocomplete="email" autocapitalize="none" spellcheck={false} maxLength={254} aria-label={t("handbook.askEmail")} placeholder={t("handbook.askEmail")} value={email} onInput={typed(setEmail)} />}
++      <textarea class="fp-appeal" rows={5} maxLength={CONTACT_FORM.maxText} aria-label={t("handbook.askMessage")} placeholder={t("handbook.askMessage")} value={message} onInput={typed(setMessage)} />
++      <FdButton
++        primary
++        disabled={sending || unknown || !topic || !written}
++        onClick={() => {
++          setSending(true);
++          void send({ topic: topic!, message, ...(asks ? { email } : {}) }).then((why) => {
++            setSending(false);
++            setSaid({ ok: !why, line: why ?? t("handbook.askSent") });
++            if (!why) setMessage("");
++          });
++        }}
++      >
++        {t(sending ? "handbook.askSending" : "handbook.askSend")}
++      </FdButton>
++      <p class={`fd-sub contact-line${line?.ok ? " ok" : ""}`} role="status">
++        {line?.line}
++      </p>
++    </div>
++  );
++}
+diff --git a/packages/app/src/screens/Legal.tsx b/packages/app/src/screens/Legal.tsx
+--- a/packages/app/src/screens/Legal.tsx
++++ b/packages/app/src/screens/Legal.tsx
+@@ -2 +2,2 @@ import type { ComponentChildren } from "preact";
+-import { CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PASSWORD, PAYMENTS, PLAYER_AGE, RANKED_1V1, SHOP, SIGN_IN, SUPPORT_EMAIL, TRADES, TUTORIAL, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
++import { CHAT_MOD, CONTACT_FORM, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PASSWORD, PAYMENTS, PLAYER_AGE, RANKED_1V1, SHOP, SIGN_IN, SUPPORT_EMAIL, TRADES, TUTORIAL, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
++import { ContactForm } from "../components/ContactForm.tsx";
+@@ -17 +18 @@ export const CONTACT = SUPPORT_EMAIL;
+-export const UPDATED = "December 30, 2026";
++export const UPDATED = "December 31, 2026";
+@@ -66 +67 @@ export function Privacy() {
+-        <li>Guests play without an account, so we never get their email, and nothing they play is stored on our servers.</li>
++        <li>Guests play without an account, so we get their email only if they write to us, and nothing they play is stored on our servers.</li>
+@@ -68 +69,2 @@ export function Privacy() {
+-          We email you to sign you in, about your account's security and about any fair-play decision on your account. Anything else we
++          We email you to sign you in, about your account's security, about any fair-play decision on your account and to answer you when you
++          write to us. Anything else we
+@@ -283,0 +286,13 @@ export function Privacy() {
++      <Item
++        title="Messages to us"
++        what={
++          <p>
++            What you write in the form at <a href="#hb-contact">Contact</a>, its topic, when you sent it, the language you use the game in, your
++            account if you're signed in or the email address you type if you aren't, and our answer. If you write about fair play, we may also
++            send your newest matches for a fresh check.
++          </p>
++        }
++        why="to answer you, and to look back at what we told you if you write again."
++        kept={`until we answer, and then ${CONTACT_FORM.keepDays} days. Spam is deleted ${CONTACT_FORM.spamDays} days after we close it.`}
++      />
++
+@@ -297 +312 @@ export function Privacy() {
+-        Keeping matches fair, stopping cheating and ban dodging, testing the game, fixing bugs, keeping the servers safe and showing your country's flag in
++        Keeping matches fair, stopping cheating and ban dodging, answering what you write to us, testing the game, fixing bugs, keeping the servers safe and showing your country's flag in
+@@ -680,0 +696 @@ export function Contact() {
++      <ContactForm />
+@@ -682,2 +698,2 @@ export function Contact() {
+-        Email <Mail /> about anything: a purchase, a refund, your account, a ban, your data or these pages. A person reads and answers
+-        every email.
++        Write to us about anything: a purchase, a refund, your account, a ban, your data or these pages. You can also email <Mail />. A person
++        reads and answers every message.
+@@ -690 +706 @@ export function Contact() {
+-          <strong>About your account,</strong> write from the email address you sign in with, or tell us you sign in with Google.
++          <strong>About your account,</strong> sign in before you write to us here, or email us from the address you sign in with.
+diff --git a/packages/app/src/styles.css b/packages/app/src/styles.css
+--- a/packages/app/src/styles.css
++++ b/packages/app/src/styles.css
+@@ -18495,0 +18496,29 @@ img.qicon {
++/* The form at /contact (components/ContactForm.tsx): its line keeps its place under Send, empty or not. */
++.contact-form {
++  display: flex;
++  flex-direction: column;
++  gap: 10px;
++  max-width: 560px;
++  margin: 14px 0 22px;
++}
++.contact-form .fd-seg {
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++}
++.contact-form .fd-seg button {
++  line-height: 1.2;
++}
++.contact-form input.fp-appeal {
++  min-height: 48px;
++}
++.contact-form .fp-appeal::placeholder {
++  color: var(--fd-muted);
++}
++.contact-form .contact-line {
++  min-height: 44px;
++  margin: 0;
++  text-align: center;
++}
++.contact-line.ok {
++  color: var(--fd-text);
++  font-weight: 700;
++}
+diff --git a/packages/core/src/guest.ts b/packages/core/src/guest.ts
+--- a/packages/core/src/guest.ts
++++ b/packages/core/src/guest.ts
+@@ -24,3 +24,3 @@ export const guestMayMeet = (id: string | null | undefined, roster: readonly Bos
+- * switches (`/api/status`), the device's crash reports (`/api/problems`; the server takes only errors from a guest) and an invite link's
+- * check (GET `/api/lobby/CODE`). The server refuses every other route to a guest (server/guest-gate.ts), and the app never asks one
+- * (app/account.ts `api`), so a guest costs a handful of requests and no stored row.
++ * switches (`/api/status`), the device's crash reports (`/api/problems`; the server takes only errors from a guest), a message to us
++ * (`/api/contact`) and an invite link's check (GET `/api/lobby/CODE`). The server refuses every other route to a guest (server/guest-gate.ts), and the app never asks one
++ * (app/account.ts `api`), so a guest costs a handful of requests and no stored row but a message they choose to send.
+@@ -33 +33 @@ export function guestMayCall(method: string, path: string): boolean {
+-  if (path === "/api/problems") return m === "POST";
++  if (path === "/api/problems" || path === "/api/contact") return m === "POST";
+diff --git a/packages/core/src/server-lines.ts b/packages/core/src/server-lines.ts
+--- a/packages/core/src/server-lines.ts
++++ b/packages/core/src/server-lines.ts
+@@ -0,0 +1,2 @@
++import { SUPPORT_EMAIL } from "./support.ts";
++
+@@ -90,0 +93,3 @@ export const SERVER_LINES = {
++  contactTopic: "Pick a topic.",
++  contactEmpty: "Write your message first.",
++  contactMany: `We can't take more messages here right now. Email ${SUPPORT_EMAIL} instead.`,
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -6939,0 +6940,41 @@ export const OPS = {
++/**
++ * The form at /contact (server/contact.ts; docs/decisions/2026-12-31-contact-form.md). `topics`, in the form's order: `label` is the English the
++ * admins read (the app has its own words, i18n/handbook), `dueDays` how soon we mean to answer, `first`: atop "Needs you" whatever else is due.
++ */
++export const CONTACT_FORM = {
++  topics: [
++    { id: "purchase", label: "a purchase or refund", dueDays: 3 },
++    { id: "account", label: "an account", dueDays: 5 },
++    { id: "fairplay", label: "fair play", dueDays: 7 },
++    { id: "privacy", label: "privacy", dueDays: 7 },
++    { id: "family", label: "a parent or guardian", dueDays: 1, first: true },
++    { id: "other", label: "something else", dueDays: 7 },
++  ],
++  /** Letters in a message, and in our answer, at most. */
++  maxText: 2000,
++  maxAnswer: 5000,
++  /** A request's body, at most. */
++  maxBytes: 20_000,
++  /** Messages an hour, counted in each Worker instance, and a day, counted in the database: from one account or address, and from everyone signed out. */
++  perIp: { limit: 30, windowMs: 3_600_000 },
++  perUser: { limit: 10, windowMs: 3_600_000 },
++  perSenderDay: 5,
++  signedOutDay: 200,
++  /** A message about fair play sends this many of the player's newest matches, and of their 1 v 1 games, to the deep check, at most once in `everyDays`. */
++  check: { matches: 5, games: 5, everyDays: 7 },
++  /** Kept this long after our answer, or after it was closed as spam. */
++  keepDays: 365,
++  spamDays: 30,
++  /** A send that never came back holds the message this long; then it can be sent again. */
++  sendingMs: 120_000,
++} as const;
++export type ContactTopic = (typeof CONTACT_FORM.topics)[number]["id"];
++
++/** "Needs you" (server/needs.ts): how soon each other kind of thing should be looked at, and the most of one kind it reads. */
++export const NEEDS = {
++  dueDays: { appeal: 7, pooled: 7, review: 7, prize: 7, cup: 3 },
++  /** A review open this long comes to a person. */
++  reviewAfterDays: 7,
++  perKind: 100,
++} as const;
++
+diff --git a/packages/server/src/account-data.ts b/packages/server/src/account-data.ts
+--- a/packages/server/src/account-data.ts
++++ b/packages/server/src/account-data.ts
+@@ -497,0 +498,8 @@ export const ACCOUNT_STORES: AccountStore[] = [
++  {
++    // Messages sent to us from the form at /contact, and our answers (contact.ts), those written signed out from the account's email too.
++    // Not in the download: who answered, and what we did about it. Deleting: they go.
++    name: "contactMessages",
++    tables: ["contact_messages"],
++    export: async (sql, u) => all(sql, "SELECT at, topic, message, email, CASE WHEN status = 'answered' THEN answer END AS answer, CASE WHEN status = 'answered' THEN done_at END AS answered_at FROM contact_messages WHERE user_id = ? OR email = ? ORDER BY at", u.id, u.email),
++    erase: (u) => [stmt("DELETE FROM contact_messages WHERE user_id = ? OR email = ?", u.id, u.email)],
++  },
+diff --git a/packages/server/src/accounts.ts b/packages/server/src/accounts.ts
+--- a/packages/server/src/accounts.ts
++++ b/packages/server/src/accounts.ts
+@@ -97,0 +98 @@ import { CHAT_MOD_SCHEMA } from "./chat-mod-schema.ts";
++import { CONTACT_SCHEMA } from "./contact-schema.ts";
+@@ -294,0 +296,2 @@ const SCHEMA = [
++  // Messages sent from the form at /contact, and our answers (contact.ts).
++  ...CONTACT_SCHEMA,
+diff --git a/packages/server/src/admin.ts b/packages/server/src/admin.ts
+--- a/packages/server/src/admin.ts
++++ b/packages/server/src/admin.ts
+@@ -918 +918 @@ export const when = (t: number | null | undefined) => (t ? new Date(t).toISOStri
+-export const ADMIN_TABS = { fairplay: ["Fair play", "/admin/fairplay"], payments: ["Payments", "/admin/payments"], events: ["Events", "/admin/events"], testers: ["Testers", "/admin/testers"] } as const;
++export const ADMIN_TABS = { needs: ["Needs you", "/admin/needs"], fairplay: ["Fair play", "/admin/fairplay"], payments: ["Payments", "/admin/payments"], events: ["Events", "/admin/events"], testers: ["Testers", "/admin/testers"] } as const;
+@@ -949 +949,2 @@ nav.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px
+-@media (max-width:480px){nav.tabs a,nav.tabs b{padding:8px}}.card>b{overflow-wrap:anywhere}.sum{font-size:17px}
++@media (max-width:480px){nav.tabs{gap:0;font-size:13px}nav.tabs a,nav.tabs b{padding:12px 6px;white-space:nowrap}}.card>b{overflow-wrap:anywhere}.sum{font-size:17px}
++.said{white-space:pre-wrap;overflow-wrap:anywhere}.card>form textarea{width:100%;box-sizing:border-box}.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+diff --git a/packages/server/src/alerts.ts b/packages/server/src/alerts.ts
+--- a/packages/server/src/alerts.ts
++++ b/packages/server/src/alerts.ts
+@@ -26,0 +27 @@ import { fairPlayDigest } from "./admin.ts";
++import { needsDigest } from "./needs.ts";
+@@ -430 +431 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
+-  const [before, newKinds, fair, stuck, cupWaiting, chatWaiting, replays, dropped] = await Promise.all([
++  const [before, newKinds, fair, stuck, cupWaiting, chatWaiting, replays, dropped, needs] = await Promise.all([
+@@ -456,0 +458,2 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
++    // (What waits for a person, needs.ts: counts and a link.)
++    safe(needsDigest(sql, now), null),
+@@ -470,0 +474 @@ export async function digest(env: AlertEnvFull, sql: Sql, now: number, state: Al
++    ...(needs ? [`${needs} <${new URL(ALERTS.opsPage).origin}/admin/needs>`] : []),
+diff --git a/packages/server/src/contact-schema.ts b/packages/server/src/contact-schema.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/server/src/contact-schema.ts
+@@ -0,0 +1,31 @@
++/**
++ * The table of messages sent from the form at /contact (made with the rest of the schema in accounts.ts; contact.ts has the rules). No
++ * imports, so accounts.ts can include it without a cycle.
++ *
++ * `user_id`: the account it was sent from, or NULL when signed out. `email`: the address typed in the form (signed out, or an account with no
++ * confirmed email); an account's own address is read when we answer. `status`: "open", "answered" or "spam". `checks`: how many of the
++ * player's games the message sent to the deep check. `answer`: ours, kept as typed even when the email failed. `sending_at`: a send on
++ * its way; `tries`: sends the mail service refused (each starts a new idempotency key). `done_at`, `done_by`: when it was answered or closed,
++ * and by whom.
++ */
++export const CONTACT_SCHEMA = [
++  `CREATE TABLE IF NOT EXISTS contact_messages (
++    id INTEGER PRIMARY KEY AUTOINCREMENT,
++    at INTEGER NOT NULL,
++    topic TEXT NOT NULL,
++    message TEXT NOT NULL,
++    lang TEXT,
++    user_id TEXT,
++    email TEXT,
++    status TEXT NOT NULL DEFAULT 'open',
++    checks INTEGER NOT NULL DEFAULT 0,
++    answer TEXT,
++    sending_at INTEGER,
++    tries INTEGER NOT NULL DEFAULT 0,
++    done_at INTEGER,
++    done_by TEXT
++  )`,
++  `CREATE INDEX IF NOT EXISTS contact_messages_status ON contact_messages (status, at)`,
++  `CREATE INDEX IF NOT EXISTS contact_messages_user ON contact_messages (user_id, at)`,
++  `CREATE INDEX IF NOT EXISTS contact_messages_email ON contact_messages (email, at)`,
++];
+diff --git a/packages/server/src/contact.ts b/packages/server/src/contact.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/server/src/contact.ts
+@@ -0,0 +1,229 @@
++/**
++ * Messages to us from the form at /contact (docs/decisions/2026-12-31-contact-form.md): saved here, listed under "Needs you" (needs.ts), and
++ * answered by email by a person (needs-admin.ts). Signed in, the answer goes to the account's own email; signed out, or with no confirmed
++ * email, to the address typed in the form, which nobody has checked.
++ *
++ * What a player writes is shown as text only, and never leaves for Discord, a log line or another program.
++ */
++import { CONTACT_FORM, SERVER_LINES, SUPPORT_EMAIL, type ContactTopic } from "@chessroyale/core";
++import { cleanEmail, d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
++import { SESSION_COOKIE, isSignedIn, readCookie, type AccountEnv } from "./api.ts";
++import { readCapped } from "./body.ts";
++import { checkDuelGames } from "./fairplay-duel.ts";
++import { TOO_MANY, callerNetwork, isSessionToken, problemLimited } from "./limits.ts";
++import { cachedUserId } from "./presence.ts";
++import { crossSite } from "./problems.ts";
++
++const DAY = 86_400_000;
++const F = CONTACT_FORM;
++
++export interface ContactMessage {
++  id: number;
++  at: number;
++  topic: ContactTopic;
++  message: string;
++  lang: string | null;
++  user_id: string | null;
++  email: string | null;
++  status: "open" | "answered" | "spam";
++  checks: number;
++  answer: string | null;
++  sending_at: number | null;
++  tries: number;
++  done_at: number | null;
++  done_by: string | null;
++}
++
++export const topicOf = (id: unknown) => F.topics.find((t) => t.id === id) ?? null;
++/** When a message should be answered by. */
++export const contactDue = (m: Pick<ContactMessage, "at" | "topic">): number => m.at + (topicOf(m.topic)?.dueDays ?? 7) * DAY;
++
++/** Text as kept: line breaks as \n, no other control character, cut to `max`. */
++const cleanText = (v: unknown, max: number): string =>
++  typeof v === "string"
++    ? v
++        .replace(/\r\n?/g, "\n")
++        // eslint-disable-next-line no-control-regex
++        .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ")
++        .trim()
++        .slice(0, max)
++        .trim()
++    : "";
++
++const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
++
++/**
++ * POST /api/contact {topic, message, email?, lang?} → {ok}. Anyone may send one. 415 unless JSON and 403 from another site's page
++ * (crossSite), 413 past `maxBytes`, 429 past the limits, 400 with a line for a topic, message or address that can't be used, 503 once the
++ * day's messages from this sender, or from everyone signed out, are used up. The answer never says whether an address has an account.
++ */
++export async function handleContact(request: Request, env: Pick<AccountEnv, "DB">): Promise<Response> {
++  if (request.method !== "POST") return json({ message: "Not found" }, 404);
++  const refused = crossSite(request);
++  if (refused) return refused;
++  const raw = await readCapped(request, F.maxBytes);
++  if (raw === null) return json({ message: "Too big" }, 413);
++  let body: Record<string, unknown> = {};
++  try {
++    const b = JSON.parse(raw) as unknown;
++    if (b && typeof b === "object" && !Array.isArray(b)) body = b as Record<string, unknown>;
++  } catch {
++    // Not JSON: refused below, with no topic.
++  }
++  const topic = topicOf(body.topic);
++  if (!topic) return json({ message: SERVER_LINES.contactTopic }, 400);
++  const message = cleanText(body.message, F.maxText);
++  if (!message) return json({ message: SERVER_LINES.contactEmpty }, 400);
++  if (!env.DB) return json({ message: SERVER_LINES.problemsOff }, 503);
++  const now = Date.now();
++  const token = readCookie(request, SESSION_COOKIE);
++  const wait = problemLimited("contact", { ip: callerNetwork(request), session: token }, now);
++  if (wait !== null) return json({ message: TOO_MANY, retryMs: wait }, 429, { "retry-after": String(Math.ceil(wait / 1000)) });
++  const sql = d1Sql(env.DB);
++  await ensureSchema(sql, env.DB);
++  const uid = isSessionToken(token) ? await cachedUserId(sql, token, now) : null;
++  const found = uid ? await getUser(sql, uid) : null;
++  const user = found && isSignedIn(found) ? found : null;
++  const email = user?.email ? null : cleanEmail(body.email);
++  if (!user?.email && !email) return json({ message: SERVER_LINES.notEmail }, 400);
++  const lang = typeof body.lang === "string" && /^[a-z]{2}(-[A-Z]{2})?$/.test(body.lang) ? body.lang : null;
++  const id = await saveContact(sql, { topic: topic.id, message, lang, userId: user?.id ?? null, email }, now);
++  if (id === null) return json({ message: SERVER_LINES.contactMany }, 503);
++  if (user && topic.id === "fairplay") {
++    // (The message is in either way: a check that fails is only one our answer doesn't mention.)
++    const n = await freshCheck(sql, user.id, now).catch((e: unknown) => (console.error(`contact: the fresh check failed: ${String(e)}`), 0));
++    if (n) await sql.run("UPDATE contact_messages SET checks = ? WHERE id = ?", n, id);
++  }
++  return json({ ok: true });
++}
++
++/** Saves a message, unless its sender or everyone signed out has used up the day's (counted in the insert itself). Its number, or null. */
++export async function saveContact(sql: Sql, m: { topic: ContactTopic; message: string; lang: string | null; userId: string | null; email: string | null }, now: number): Promise<number | null> {
++  const row = await sql.first<{ id: number }>(
++    `INSERT INTO contact_messages (at, topic, message, lang, user_id, email) SELECT ?1, ?2, ?3, ?4, ?5, ?6
++     WHERE (SELECT COUNT(*) FROM contact_messages WHERE user_id = ?5 AND at > ?7) < ?8
++       AND (SELECT COUNT(*) FROM contact_messages WHERE email = ?6 AND at > ?7) < ?8
++       AND (?5 IS NOT NULL OR (SELECT COUNT(*) FROM contact_messages WHERE user_id IS NULL AND at > ?7) < ?9) RETURNING id`,
++    now,
++    m.topic,
++    m.message,
++    m.lang,
++    m.userId,
++    m.email,
++    now - DAY,
++    F.perSenderDay,
++    F.signedOutDay,
++  );
++  return row?.id ?? null;
++}
++
++/**
++ * The fresh check a message about fair play asks for, which our answer tells the player about: their newest matches the deep check hasn't
++ * read go to its queue (fairplay-deep.ts; behind the cases already waiting), and their newest 1 v 1 games to its own (fairplay-duel.ts).
++ * Returns how many went. None for a player whose games the deep check passes over (locked in the pool), nor within `everyDays` of the last.
++ */
++export async function freshCheck(sql: Sql, userId: string, now: number): Promise<number> {
++  const c = F.check;
++  const skip = await sql.first(
++    `SELECT 1 AS n WHERE EXISTS (SELECT 1 FROM anticheat_pool WHERE user_id = ?1 AND locked_at IS NOT NULL)
++       OR EXISTS (SELECT 1 FROM contact_messages WHERE user_id = ?1 AND checks > 0 AND at > ?2)`,
++    userId,
++    now - c.everyDays * DAY,
++  );
++  if (skip) return 0;
++  const sent = await sql.all(
++    `UPDATE fairplay_matches SET deep_queued = 1 WHERE id IN (
++       SELECT id FROM fairplay_matches WHERE user_id = ? AND moves IS NOT NULL AND COALESCE(deep_done, 0) = 0 ORDER BY played_at DESC, id DESC LIMIT ?) RETURNING id`,
++    userId,
++    c.matches,
++  );
++  const { games } = await checkDuelGames(sql, userId, { games: c.games, why: "they wrote to us about fair play", tier: 2 });
++  return sent.length + games;
++}
++
++export const contactById = (sql: Sql, id: number) => sql.first<ContactMessage>("SELECT * FROM contact_messages WHERE id = ?", id);
++
++/** Messages past their keeping: `keepDays` after our answer, `spamDays` after one was closed as spam. An open one stays until it's answered. */
++export async function pruneContact(sql: Sql, now: number): Promise<void> {
++  await sql.run("DELETE FROM contact_messages WHERE (status = 'answered' AND done_at < ?) OR (status = 'spam' AND done_at < ?)", now - F.keepDays * DAY, now - F.spamDays * DAY);
++}
++
++// ---------------- Our answer ----------------
++
++/**
++ * What the answer's box starts with. Fair play's is whole, and says only what's true for everyone and what this message really did (`checks`);
++ * the others are a greeting, and can't be sent until a person has written in them (sendAnswer).
++ */
++export function answerDraft(m: Pick<ContactMessage, "topic" | "checks">, name: string | null): string {
++  const hi = name ? `Hi ${name},` : "Hi,";
++  if (m.topic !== "fairplay") return `${hi}\n\nThanks for writing.\n\n\n\nHunChess`;
++  return `${hi}
++
++Thanks for writing. ${m.checks ? "We've sent your newest games for a fresh check. " : ""}We check online moves for engine help. As our terms say, while we look into an account it's held off the rankings, and matchmaking may pair it with other players we suspect of cheating. If a check gets it wrong, we put it right.
++
++HunChess`;
++}
++
++export interface AnswerEnv {
++  RESEND_API_KEY?: string;
++  EMAIL_FROM?: string;
++}
++
++/**
++ * Sends a person's answer by email, once: a message being sent, answered or closed is refused, and Resend is given the message's own
++ * key, so the same answer sent again after a lost reply isn't a second email. What was typed is kept whatever happens. Returns the line for the page.
++ */
++export async function sendAnswer(sql: Sql, env: AnswerEnv, id: number, typed: unknown, by: string, now: number, fetcher: typeof fetch = fetch): Promise<{ ok: boolean; said: string }> {
++  const no = (said: string) => ({ ok: false, said });
++  const m = await contactById(sql, id);
++  if (!m) return no("That message isn't here any more.");
++  const user = m.user_id ? await getUser(sql, m.user_id) : null;
++  const text = cleanText(typed, F.maxAnswer);
++  const to = user?.email ?? m.email;
++  if (!to) return no("There's no address to answer.");
++  if (!text || (m.topic !== "fairplay" && text === answerDraft(m, user?.name ?? null))) return no("Write your answer first.");
++  if (!env.RESEND_API_KEY) {
++    // (Their words are kept, as in every send that fails.)
++    await sql.run("UPDATE contact_messages SET answer = ? WHERE id = ? AND status = 'open' AND sending_at IS NULL", text, id);
++    return no("Email isn't set up here.");
++  }
++  const mine = await sql.first(
++    "UPDATE contact_messages SET sending_at = ?, answer = ? WHERE id = ? AND status = 'open' AND (sending_at IS NULL OR sending_at < ?) RETURNING id",
++    now,
++    text,
++    id,
++    now - F.sendingMs,
++  );
++  if (!mine) return no("It's already answered, closed or being sent.");
++  const domain = (env.EMAIL_FROM ?? SUPPORT_EMAIL).match(/@([^>\s]+)/)![1]!;
++  let res: Response | null = null;
++  try {
++    res = await fetcher("https://api.resend.com/emails", {
++      method: "POST",
++      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json", "idempotency-key": `contact-${id}-${m.at}-${m.tries}` },
++      body: JSON.stringify({ from: `HunChess <${SUPPORT_EMAIL.split("@")[0]}@${domain}>`, to: [to], reply_to: SUPPORT_EMAIL, subject: "Your message to HunChess", text }),
++    });
++  } catch (e) {
++    console.error(`contact: no reply from the mail service for message ${id}: ${String(e)}`);
++  }
++  if (!res || res.status >= 500) {
++    // (It may have gone out. The key stays the same, so sending the same words again can't send a second one.)
++    await sql.run("UPDATE contact_messages SET sending_at = NULL WHERE id = ?", id);
++    return no("The mail service didn't answer as it should, so we don't know if it went out. Press Send again without changing the words: it won't go out twice.");
++  }
++  if (!res.ok) {
++    console.error(`contact: the mail service refused message ${id}'s answer: ${res.status}`);
++    // (409: this key was already used with other words, so an earlier answer went out.)
++    await sql.run("UPDATE contact_messages SET sending_at = NULL, tries = tries + 1 WHERE id = ?", id);
++    return no(res.status === 409 ? "An earlier try already went out with other words. Send again only if they need this one too." : `The email wasn't sent (the mail service answered ${res.status}). Your words are kept. Try again.`);
++  }
++  await sql.run("UPDATE contact_messages SET status = 'answered', sending_at = NULL, done_at = ?, done_by = ? WHERE id = ?", now, by, id);
++  return { ok: true, said: "Sent." };
++}
++
++/** Closes an open message as spam (no email), or opens one closed that way again. Whether it did. */
++export async function markSpam(sql: Sql, id: number, spam: boolean, by: string, now: number): Promise<boolean> {
++  return !!(spam
++    ? await sql.first("UPDATE contact_messages SET status = 'spam', done_at = ?, done_by = ? WHERE id = ? AND status = 'open' AND (sending_at IS NULL OR sending_at < ?) RETURNING id", now, by, id, now - F.sendingMs)
++    : await sql.first("UPDATE contact_messages SET status = 'open', done_at = NULL, done_by = NULL WHERE id = ? AND status = 'spam' RETURNING id", id));
++}
+diff --git a/packages/server/src/fairplay-duel.ts b/packages/server/src/fairplay-duel.ts
+--- a/packages/server/src/fairplay-duel.ts
++++ b/packages/server/src/fairplay-duel.ts
+@@ -1166 +1166 @@ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
+- * it at tier 0 (a person is waiting). Returns how many were sent.
++ * it at tier 0 (a person is waiting). Returns how many were sent. `opts`: fewer, and less urgent (a message about fair play: contact.ts).
+@@ -1168,2 +1168,2 @@ export async function endStaleWaits(sql: Sql, now: number): Promise<void> {
+-export async function checkDuelGames(sql: Sql, userId: string): Promise<{ games: number }> {
+-  const rows = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND fair_at IS NOT NULL ORDER BY ended_at DESC LIMIT 20`, userId);
++export async function checkDuelGames(sql: Sql, userId: string, opts: { games: number; why: string; tier: number } = { games: 20, why: "a person asked for it", tier: 0 }): Promise<{ games: number }> {
++  const rows = await sql.all<GameRow>(`SELECT ${GAME_COLS} FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND fair_at IS NOT NULL ORDER BY ended_at DESC LIMIT ?2`, userId, opts.games);
+@@ -1175 +1175 @@ export async function checkDuelGames(sql: Sql, userId: string): Promise<{ games:
+-    await want(sql, row.id, c, "a person asked for it", 0);
++    await want(sql, row.id, c, opts.why, opts.tier);
+diff --git a/packages/server/src/index.ts b/packages/server/src/index.ts
+--- a/packages/server/src/index.ts
++++ b/packages/server/src/index.ts
+@@ -46,0 +47,2 @@ import { caseMailer } from "./fairplay-mail.ts";
++import { handleContact, pruneContact } from "./contact.ts";
++import { handleNeedsAdmin } from "./needs-admin.ts";
+@@ -202,0 +205,2 @@ export default {
++      // Messages sent from /contact, once their time after our answer is over (contact.ts; the privacy policy says how long).
++      await step("contact", (sql) => pruneContact(sql, Date.now()));
+@@ -330 +334 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
+-  const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
++  const admin = /^\/admin\/(needs|fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
+@@ -427,0 +432,2 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
++    // POST /api/contact: a message to us from the form at /contact, signed in or not (contact.ts).
++    if (url.pathname === "/api/contact") return handleContact(request, rawEnv);
+@@ -466,0 +473,3 @@ async function route(request: Request, rawEnv: Env, url: URL, waitUntil: WaitUnt
++    // "Needs you" (admins only): what waits for a person, and the messages sent from /contact (needs-admin.ts).
++    const needs = await handleNeedsAdmin(request, env);
++    if (needs) return needs;
+diff --git a/packages/server/src/limits.ts b/packages/server/src/limits.ts
+--- a/packages/server/src/limits.ts
++++ b/packages/server/src/limits.ts
+@@ -1 +1 @@
+-import { CAPACITY, OPS } from "@chessroyale/core";
++import { CAPACITY, CONTACT_FORM, OPS } from "@chessroyale/core";
+@@ -101,0 +102 @@ const problemLimits = {
++  contact: [new RateLimiter(CONTACT_FORM.perIp.limit, CONTACT_FORM.perIp.windowMs), new RateLimiter(CONTACT_FORM.perUser.limit, CONTACT_FORM.perUser.windowMs)],
+@@ -105,2 +106,2 @@ const problemLimits = {
+- * POST /api/problems (problems.ts): error reports and player reports, each with their own limits per address and per
+- * account (OPS.endpoint), on top of the API's. Null if this one may go ahead, else how long to wait. The address is
++ * POST /api/problems (problems.ts) and /api/contact (contact.ts): error reports, player reports and messages to us, each with their own limits per address and per
++ * account (OPS.endpoint, CONTACT_FORM), on top of the API's. Null if this one may go ahead, else how long to wait. The address is
+@@ -110 +111 @@ const problemLimits = {
+-export function problemLimited(kind: "errors" | "report", req: { ip: string | null; session: string | null }, now: number): number | null {
++export function problemLimited(kind: "errors" | "report" | "contact", req: { ip: string | null; session: string | null }, now: number): number | null {
+diff --git a/packages/server/src/needs-admin.ts b/packages/server/src/needs-admin.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/server/src/needs-admin.ts
+@@ -0,0 +1,114 @@
++/**
++ * The admins' "Needs you" tab (/admin/needs; docs/decisions/2026-12-31-contact-form.md): the list (needs.ts), and a message from /contact
++ * opened, with its answer (contact.ts). Server-rendered, admins only, as Testers is. An address is never put in a URL, a log line or an error.
++ */
++import { CONTACT_FORM } from "@chessroyale/core";
++import { d1Sql, ensureSchema, getUser, type Sql } from "./accounts.ts";
++import { adminPage, adminSession, esc, staleAdmin, type AdminEnv } from "./admin.ts";
++import { central } from "./alerts.ts";
++import { answerDraft, contactById, contactDue, markSpam, sendAnswer, topicOf, type AnswerEnv, type ContactMessage } from "./contact.ts";
++import { caseOf } from "./fairplay.ts";
++import { needsYou, type NeedItem } from "./needs.ts";
++
++const HOUR = 3_600_000;
++const DAY = 24 * HOUR;
++const LANGS: Record<string, string> = { es: "Spanish", "pt-BR": "Portuguese", fr: "French", de: "German", ru: "Russian" };
++
++const notFound = () => new Response("Not found", { status: 404 });
++const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
++/** A length of time in its biggest unit: "4 days", "2 hours", "5 minutes". */
++const long = (ms: number) => (ms >= DAY ? plural(Math.floor(ms / DAY), "day") : ms >= HOUR ? plural(Math.floor(ms / HOUR), "hour") : plural(Math.max(1, Math.floor(ms / 60_000)), "minute"));
++const at = (t: number) => `${central(t, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} Central`;
++const late = (due: number | null, now: number) => due !== null && due < now;
++const dueLine = (due: number, now: number) => (late(due, now) ? `<b class="banned">${long(now - due)} late</b>` : `due in ${long(due - now)}`);
++
++/** The list as the page shows it (the Control Room's home can too). */
++export function needsTable(items: readonly NeedItem[], now: number): string {
++  if (!items.length) return '<p class="card">Nothing needs you right now.</p>';
++  const rows = items.map((i) => {
++    const due = late(i.due, now) ? dueLine(i.due!, now) : `<span class="muted">${i.first ? "answer first" : i.due === null ? "no hurry" : dueLine(i.due, now)}</span>`;
++    return `<tr><td class="wrap"><a href="${esc(i.href)}">${esc(i.title)}</a>${i.who ? `<br><span class="muted">${esc(i.who)}</span>` : ""}</td><td>${long(now - i.at)}<br>${due}</td></tr>`;
++  });
++  return `<div class="card scroll"><table><tr><th>What</th><th>Waiting</th></tr>${rows.join("")}</table></div>`;
++}
++
++/** /admin/needs (the list), /admin/needs/answered (the last ones done) and /admin/needs/message/ID (one, and its POST); null for other paths. */
++export async function handleNeedsAdmin(request: Request, env: AdminEnv & AnswerEnv, fetcher: typeof fetch = fetch): Promise<Response | null> {
++  const url = new URL(request.url);
++  const path = url.pathname;
++  if (path !== "/admin/needs" && !path.startsWith("/admin/needs/")) return null;
++  if (!env.DB) return notFound();
++  const sql = d1Sql(env.DB);
++  await ensureSchema(sql, env.DB);
++  const now = Date.now();
++  const session = await adminSession(sql, env, request, now);
++  if (!session) return notFound();
++  if ("stale" in session) return staleAdmin(request);
++
++  const id = Number(path.match(/^\/admin\/needs\/message\/(\d{1,12})$/)?.[1] ?? 0);
++  if (request.method === "POST" && id) {
++    const form = await request.formData().catch(() => new FormData());
++    const by = `admin:${session.user.email!.toLowerCase()}`;
++    const action = String(form.get("action") ?? "");
++    const said =
++      action === "send"
++        ? (await sendAnswer(sql, env, id, form.get("answer"), by, now, fetcher)).said
++        : action === "spam" || action === "reopen"
++          ? (await markSpam(sql, id, action === "spam", by, now))
++            ? action === "spam" ? "Closed as spam. Nothing was sent." : "Open again."
++            : "It's already answered, closed or being sent."
++          : "Nothing was changed.";
++    return Response.redirect(`${url.origin}/admin/needs/message/${id}?${new URLSearchParams({ said })}`, 303);
++  }
++  if (request.method !== "GET") return notFound();
++  if (id) {
++    const m = await contactById(sql, id);
++    return m ? adminPage(`Message ${id}`, await messagePage(sql, m, url.searchParams.get("said"), now), "needs") : notFound();
++  }
++  if (path === "/admin/needs/answered") {
++    const rows = await sql.all<ContactMessage & { name: string | null }>("SELECT m.*, u.name FROM contact_messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.status != 'open' ORDER BY m.done_at DESC LIMIT 100");
++    const list = rows.map((m) => `<tr><td class="wrap"><a href="/admin/needs/message/${m.id}">Message ${m.id}: ${esc(topicOf(m.topic)?.label ?? m.topic)}</a><br><span class="muted">${esc(m.user_id ? m.name : "not signed in")}</span></td><td>${m.status === "spam" ? "spam" : "answered"}<br><span class="muted">${esc(at(m.done_at!))}</span></td></tr>`);
++    return adminPage("Answered messages", `<p><a href="/admin/needs">← Needs you</a></p><h1>Answered messages</h1>${list.length ? `<div class="card scroll"><table><tr><th>What</th><th>Done</th></tr>${list.join("")}</table></div>` : '<p class="card">None yet.</p>'}`, "needs");
++  }
++  if (path !== "/admin/needs") return notFound();
++  const { items, unread, cut } = await needsYou(sql, now);
++  return adminPage(
++    "Needs you",
++    `<h1>Needs you (${items.length})</h1>${unread.length ? `<p class="card"><b class="banned">Couldn't read: ${esc(unread.join(", "))}.</b> Reload the page. Anything of that kind is missing from the list.</p>` : ""}${needsTable(items, now)}${cut.length ? `<p class="muted">${esc(`Only the oldest are shown of: ${cut.join(", ")}. More come up as you finish them.`)}</p>` : ""}
++<p><a href="/admin/needs/answered">Answered messages</a></p>`,
++    "needs",
++  );
++}
++
++/** One message: who sent it, their words, the answer and its log. */
++async function messagePage(sql: Sql, m: ContactMessage, said: string | null, now: number): Promise<string> {
++  const user = m.user_id ? await getUser(sql, m.user_id) : null;
++  const to = user?.email ?? m.email;
++  const c = user ? await caseOf(sql, user.id) : null;
++  const locked = user ? !!(await sql.first("SELECT 1 AS n FROM anticheat_pool WHERE user_id = ? AND locked_at IS NOT NULL", user.id)) : false;
++  const topic = topicOf(m.topic);
++  const uid = user ? encodeURIComponent(user.id) : "";
++  const caseLine = !c || c.status === "closed" || c.status === "cleared" ? "no open case" : `case: <b class="${esc(c.status)}">${esc(c.status)}</b>${locked ? ", locked" : ""}`;
++  const who = user
++    ? `<b>${esc(user.name)}</b> · <a href="/admin/fairplay/case/${uid}">case page</a> · <a href="/admin/payments/account/${uid}">purchases</a><br><span class="muted">Sent while signed in${user.email ? "" : ", from an account with no confirmed email"} · ${caseLine}</span>`
++    : `<b>Not signed in</b><br><span class="muted">Anyone can type an address, so check who this is before you share or change anything on an account.</span>`;
++  const open = m.status === "open";
++  const sending = open && m.sending_at !== null && m.sending_at > now - CONTACT_FORM.sendingMs;
++  const mine = m.answer ?? answerDraft(m, user?.name ?? null);
++  const answer = open
++    ? `<div class="card"><p class="muted">${m.answer ? "Your last words are kept here." : m.topic === "fairplay" ? "Draft: the standard fair play answer. Read it and change what doesn't fit." : "Write your answer between the greeting and our name."} ${to ? `It goes to ${esc(to)}, and a reply comes to support@.` : "There's no address to answer."}</p>
++<form method="post"><textarea name="answer" rows="10" maxlength="${CONTACT_FORM.maxAnswer}" aria-label="Answer">${"\n"}${esc(mine)}</textarea>
++<div class="btns"><button class="clear" name="action" value="send" data-confirm="Send this answer by email?"${to && !sending ? "" : " disabled"}>Send to their email</button><button name="action" value="spam" data-confirm="Close it as spam? They get no answer."${sending ? " disabled" : ""}>Close as spam</button></div></form></div>`
++    : m.status === "answered"
++      ? `<div class="card said">${esc(m.answer)}</div>`
++      : `<div class="card"><p class="muted">Closed as spam. Nothing was sent.</p><form method="post"><button name="action" value="reopen">Open it again</button></form></div>`;
++  const log: [number, string, string][] = [[m.at, "sent from /contact", "player"]];
++  if (m.checks) log.push([m.at, `${plural(m.checks, "game")} sent to the deep check`, "auto"]);
++  if (!open && m.done_at) log.push([m.done_at, m.status === "spam" ? "closed as spam" : "answered by email", m.done_by ?? ""]);
++  return `<p><a href="/admin/needs">← Needs you</a></p><h1>Message ${m.id}: ${esc(topic?.label ?? m.topic)}</h1>
++<p class="muted">Sent ${esc(at(m.at))} · ${long(now - m.at)} ago${open ? ` · ${dueLine(contactDue(m), now)}` : ""}${m.lang && LANGS[m.lang] ? ` · they use the game in ${LANGS[m.lang]}` : ""}</p>
++${said ? `<p class="card"><b>${esc(said)}</b></p>` : ""}<div class="card">${who}</div>
++<h2>Their message</h2><div class="card said">${esc(m.message)}</div>
++<h2>Answer</h2>${answer}
++<h2>Log</h2><div class="card scroll"><table><tr><th>When</th><th>What</th><th>By</th></tr>${log.map(([t, what, by]) => `<tr><td>${esc(at(t))}</td><td>${esc(what)}</td><td>${esc(by)}</td></tr>`).join("")}</table></div>`;
++}
+diff --git a/packages/server/src/needs.ts b/packages/server/src/needs.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/server/src/needs.ts
+@@ -0,0 +1,124 @@
++/**
++ * "Needs you": everything that waits for a person, in one list (docs/decisions/2026-12-31-contact-form.md). The page is needs-admin.ts, and
++ * the Control Room's home reads the same function.
++ *
++ * To add a kind: write a NeedSource and put it in NEED_SOURCES. It answers what waits now, read from its own tables: nothing is written
++ * here, so an item leaves the list when the thing itself is done.
++ */
++import { FAIRPLAY, NEEDS } from "@chessroyale/core";
++import type { Sql } from "./accounts.ts";
++import { longPooled } from "./admin.ts";
++import { contactDue, topicOf, type ContactMessage } from "./contact.ts";
++import { awaitingSignOff } from "./events.ts";
++
++const DAY = 86_400_000;
++const MAX = NEEDS.perKind;
++
++/** One thing waiting. `title` and `who` are plain text (`who` may be a name a player chose): whoever shows them escapes them. */
++export interface NeedItem {
++  /** Its source's name in NEED_SOURCES. */
++  kind: string;
++  /** What it is, in a few words: "Message 145: fair play". */
++  title: string;
++  /** Whose it is: a player's name, or a few words. */
++  who: string | null;
++  /** Since when it waits. */
++  at: number;
++  /** When it should be done by; null: no hurry. */
++  due: number | null;
++  /** Where it opens, on this site. */
++  href: string;
++  /** Goes before everything else. */
++  first?: true;
++}
++/** What waits of one kind, the oldest first, at most NEEDS.perKind. */
++export type NeedSource = (sql: Sql, now: number) => Promise<NeedItem[]>;
++
++const casePage = (userId: string) => `/admin/fairplay/case/${encodeURIComponent(userId)}`;
++
++/** Every kind, by its name in plain words (the page says it when one can't be read). */
++export const NEED_SOURCES: Record<string, NeedSource> = {
++  messages: async (sql) => {
++    const rows = await sql.all<Pick<ContactMessage, "id" | "at" | "topic"> & { user_id: string | null; name: string | null }>(
++      "SELECT m.id, m.at, m.topic, m.user_id, u.name FROM contact_messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.status = 'open' ORDER BY m.at LIMIT ?",
++      MAX,
++    );
++    return rows.map((m) => {
++      const t = topicOf(m.topic);
++      return { kind: "messages", title: `Message ${m.id}: ${t?.label ?? m.topic}`, who: m.user_id ? m.name : "not signed in", at: m.at, due: contactDue(m), href: `/admin/needs/message/${m.id}`, ...(t && "first" in t ? { first: true as const } : {}) };
++    });
++  },
++  appeals: async (sql) =>
++    (await sql.all<{ user_id: string; at: number; name: string }>("SELECT a.user_id, a.at, u.name FROM fairplay_appeals a JOIN users u ON u.id = a.user_id WHERE a.status = 'open' ORDER BY a.at LIMIT ?", MAX)).map((a) => ({
++      kind: "appeals",
++      title: "Ban appeal",
++      who: a.name,
++      at: a.at,
++      due: a.at + NEEDS.dueDays.appeal * DAY,
++      href: casePage(a.user_id),
++    })),
++  // (Reviews close by themselves once their games read clean; one still open after a while is a person's to read.)
++  reviews: async (sql, now) =>
++    (
++      await sql.all<{ user_id: string; opened_at: number; name: string }>(
++        "SELECT c.user_id, c.opened_at, u.name FROM fairplay_cases c JOIN users u ON u.id = c.user_id WHERE c.status = 'review' AND c.opened_at <= ? ORDER BY c.opened_at LIMIT ?",
++        now - NEEDS.reviewAfterDays * DAY,
++        MAX,
++      )
++    ).map((c) => {
++      const at = c.opened_at + NEEDS.reviewAfterDays * DAY;
++      return { kind: "reviews", title: `Fair play review still open after ${NEEDS.reviewAfterDays} days`, who: c.name, at, due: at + NEEDS.dueDays.review * DAY, href: casePage(c.user_id) };
++    }),
++  "pooled players": async (sql, now) =>
++    (await longPooled(sql, now)).slice(0, MAX).map((p) => {
++      const at = now - (p.days - FAIRPLAY.anticheat.personAfterDays) * DAY;
++      return { kind: "pooled players", title: `In the engine pool ${p.days} days: decide`, who: p.name, at, due: at + NEEDS.dueDays.pooled * DAY, href: casePage(p.userId) };
++    }),
++  "held prizes": async (sql) =>
++    (
++      await sql.all<{ user_id: string; held_at: number; prize: string; name: string }>(
++        `SELECT h.user_id, h.held_at, h.prize, u.name FROM (
++           SELECT user_id, held_at, 'Claus Crate' AS prize FROM claus_crate_holds WHERE status = 'held'
++           UNION ALL SELECT user_id, held_at, 'golden present' FROM snowman_prize_holds WHERE status = 'held') h JOIN users u ON u.id = h.user_id ORDER BY h.held_at LIMIT ?`,
++        MAX,
++      )
++    ).map((h) => ({ kind: "held prizes", title: `Held prize: ${h.prize}`, who: h.name, at: h.held_at, due: h.held_at + NEEDS.dueDays.prize * DAY, href: casePage(h.user_id) })),
++  "the Weekly Cup": async (sql) =>
++    (await awaitingSignOff(sql)).map((e) => {
++      const at = e.ended_at ?? e.starts_at;
++      return { kind: "the Weekly Cup", title: "Weekly Cup: sign off the prizes", who: e.id, at, due: at + NEEDS.dueDays.cup * DAY, href: "/admin/events" };
++    }),
++};
++
++/**
++ * Everything waiting for a person: what goes first, then by when it's due. `unread`: the kinds that couldn't be read (the others are still
++ * listed); `cut`: those with more than the list holds.
++ */
++export async function needsYou(sql: Sql, now: number, sources: Record<string, NeedSource> = NEED_SOURCES): Promise<{ items: NeedItem[]; unread: string[]; cut: string[] }> {
++  const unread: string[] = [];
++  const cut: string[] = [];
++  const lists = await Promise.all(
++    Object.entries(sources).map(async ([kind, read]) => {
++      try {
++        const list = await read(sql, now);
++        if (list.length >= MAX) cut.push(kind);
++        return list;
++      } catch (e) {
++        console.error(`needs you: ${kind} couldn't be read: ${String(e)}`);
++        unread.push(kind);
++        return [];
++      }
++    }),
++  );
++  const items = lists.flat().sort((a, b) => Number(!!b.first) - Number(!!a.first) || (a.due ?? Infinity) - (b.due ?? Infinity) || a.at - b.at);
++  return { items, unread, cut };
++}
++
++/** The morning digest's line (alerts.ts): counts only, never a name or a word a player wrote. Null when nothing waits. */
++export async function needsDigest(sql: Sql, now: number): Promise<string | null> {
++  const { items, unread } = await needsYou(sql, now);
++  if (!items.length && !unread.length) return null;
++  const late = items.filter((i) => i.due !== null && i.due < now).length;
++  const oldest = items.length ? Math.floor((now - Math.min(...items.map((i) => i.at))) / DAY) : 0;
++  return `**Needs you:** ${items.length} waiting${late ? `, ${late} late` : ""}${oldest ? `, the oldest for ${oldest} ${oldest === 1 ? "day" : "days"}` : ""}${unread.length ? `; couldn't read ${unread.join(", ")}` : ""}.`;
++}
+diff --git a/packages/server/src/problems.ts b/packages/server/src/problems.ts
+--- a/packages/server/src/problems.ts
++++ b/packages/server/src/problems.ts
+@@ -452 +452 @@ export async function saveReport(sql: Sql, p: Report, account: string | null, no
+-function crossSite(request: Request): Response | null {
++export function crossSite(request: Request): Response | null {
