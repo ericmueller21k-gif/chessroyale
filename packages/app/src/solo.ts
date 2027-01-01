@@ -2240,8 +2240,9 @@ export class SoloMatch implements GameView {
    * yours takes the time its increment gives back, so your clock reads what it did, and a memory test of his (Lights Out) is passed.
    * `still`: the moves (by half moves in) that took no time, as ones played on a demo's still clock. `roll`: the turn a Dice Block was rolled on, landed too.
    * `saved`: the demo's bad move is played and taken back too (it is anyway on the way to a later ply).
+   * `missed`: how many pieces you missed in a memory test.
    */
-  async skipTo(ply: number, { still = () => false, roll, saved = false }: { still?: (ply: number) => boolean; roll?: number; saved?: boolean } = {}): Promise<void> {
+  async skipTo(ply: number, { still = () => false, roll, saved = false, missed = 0 }: { still?: (ply: number) => boolean; roll?: number; saved?: boolean; missed?: number } = {}): Promise<void> {
     if (!this.demo) return;
     if (!this.runner) this.createRunner();
     const r = this.runner;
@@ -2249,10 +2250,10 @@ export class SoloMatch implements GameView {
     const at = () => r.boards.get(r.state.boards[0]!)!.history.length;
     while (!this.stopped && !r.stageComplete() && (at() < ply || (roll !== undefined && at() <= roll) || (saved && !r.state.boss?.lastStand))) {
       const due = r.nextStep();
-      // (Lights Out: every piece found, so the scripted moves stay in step, with no extra move of his.)
+      // (Lights Out: every piece found unless `missed`, so the scripted moves stay in step, with no extra move of his.)
       if (due?.step.timed?.inputs === "misses") {
         r.startStep();
-        r.applyStep({ [HUMAN]: 0 }, due.kind, undefined, HUMAN);
+        r.applyStep({ [HUMAN]: missed }, due.kind, undefined, HUMAN);
       } else if (due) await r.playStep(this.engines);
       else if (r.bossToMove()) await r.playBoss(this.engines[0]);
       else {

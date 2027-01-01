@@ -410,7 +410,8 @@ describe("Boss Battle party: the review's fixes (#420)", () => {
     B.advance(r.deadline - B.now + 1000);
     expect(B.last("p1", "scoreRequest")).toBeUndefined();
     expect(B.core.record.phase).toBe("results");
-    expect(B.last("p2", "results")).toMatchObject({ timeout: true, bossResult: "boss" });
+    // (With the boss as he ended, so a page loaded after it can still say who won, and how: Dec 31.)
+    expect(B.last("p2", "results")).toMatchObject({ timeout: true, bossResult: "boss", boss: { id: B.runner().boss!.id, name: expect.any(String), result: "boss" } });
     expect(B.runner().boards.get(B.runner().state.boards[0]!)!.history).toHaveLength(ply);
     expect(B.core.record.unvouched).toBeUndefined();
   });

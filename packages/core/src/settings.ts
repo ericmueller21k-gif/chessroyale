@@ -1576,8 +1576,9 @@ export function santaMatchSettings(): Partial<Settings> {
  * Only an account whose wall is broken may start one (server/src/snowman-quest.ts), and the same two limits as Santa's hold: `atOnce` on
  * at a time and `perDay` started in any 24 hours. `joinWaitSec`: how long its lobby waits for you. `lateScoreMs`: how long after 0:00 the
  * end may still wait for the scores of a move that went in before it (Eric, Dec 22: "a second or two later it should fire off, but not 20").
+ * `owedMs`: when our engine server has owed his move or your move's scores for longer than this at 0:00, nobody wins or loses (Dec 31).
  */
-export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
+export const SNOWMAN_MATCH = { boss: "abominable-snowman", maia: 1800, clockSeconds: 180, lateScoreMs: 1000, owedMs: 5000, testClockMin: 5, joinWaitSec: 60, atOnce: 1, perDay: 20 } as const;
 
 /**
  * A battle on one clock of `seconds` (Settings.bossMatchClockSeconds): the bank set to all of it with no increment and no move clock of
@@ -9185,6 +9186,8 @@ export interface AutoChessSettings {
    */
   readonly buySeconds: number;
   readonly lockSeconds: number;
+  /** The shop takes no tap for this long (ms) after a new round shows: it comes up where Next round was, so a double tap on it spent 4 gold. */
+  readonly newRoundTapMs: number;
   readonly circlesDelaySeconds: number;
   /**
    * While you buy, a piece is revealed every this many seconds (Eric, Nov 1-2: 3 s; was 5 s at random), piece for piece by kind:
@@ -9456,6 +9459,7 @@ export const AUTOCHESS: AutoChessSettings = {
   lockInBonus: 3,
   buySeconds: 30,
   lockSeconds: 3,
+  newRoundTapMs: 400,
   circlesDelaySeconds: 0,
   revealSeconds: 3,
   revealGroups: [["p"], ["n", "b"], ["r"], ["q"]],

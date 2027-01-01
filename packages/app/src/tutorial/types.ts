@@ -83,6 +83,8 @@ export interface TutorialContext {
   wait(ms: number): Promise<void>;
   /** The runner is going ahead to a later step (a return, `&at=`): nothing plays, a step only leaves things as its end does. */
   ahead(): boolean;
+  /** A return, its step's scene still being set in the dark: nobody sees it play. */
+  unseen(): boolean;
   /** Draws the part's View again: call it after changing the demo. */
   redraw(): void;
   /**
