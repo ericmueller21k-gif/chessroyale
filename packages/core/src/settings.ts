@@ -8166,6 +8166,8 @@ export const FAIRPLAY = {
     keepDays: 30,
     /** Its 1 v 1 checks leave out each game's first judged moves, where people play what they prepared. */
     skipMoves: 4,
+    /** The two checks on trial below read each game from this move on, by the game's own count, so that prepared openings count less. */
+    fromMove: 15,
     /**
      * A person's chances refitted on real people, for two checks on trial (anticheat fitted-readers.ts): the weights of near the engine's
      * best and of good or better (a constant first), over 7 facts about a move, each less its mean (`mu`) and over its spread (`sigma`).

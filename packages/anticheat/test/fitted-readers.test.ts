@@ -46,11 +46,15 @@ describe("the two Readers with fitted numbers", () => {
     }
   });
 
-  it("never go up for first moves alone: a person who prepared them reads as before, or lower", () => {
-    const prepared = games(30, (g, i, h) => (i < 4 ? 0 : person(g, i, h)));
-    for (const f of fits) {
-      expect(hardMoves(f)(prepared)!.evidence).toBe(hardMoves(f)(games(30, person))!.evidence);
-      expect(everyMove(f)(prepared)!.evidence).toBeLessThan(0);
+  it("read from move 15 on by the game's own count: a person who prepared every move before it reads the same", () => {
+    // (Move 15 is plies 28 and 29: the 5th move here, as they start at ply 20.)
+    expect(FAIRPLAY.file.fromMove).toBe(15);
+    for (const read of both) {
+      expect(read(games(30, (g, i, h) => (i < 4 ? 0 : person(g, i, h))))).toEqual(read(games(30, person)));
+      expect(read(games(30, (g, i, h) => (i < 5 ? 0 : person(g, i, h))))!.evidence).not.toBe(read(games(30, person))!.evidence);
+      // A game that ended before it isn't one of theirs to read.
+      const short = games(MIN_GAMES, person);
+      expect(read({ ...short, duel: short.duel.map((g, k) => (k ? g : { ...g, moves: g.moves.slice(0, 4) })) })).toBeNull();
     }
   });
 });
