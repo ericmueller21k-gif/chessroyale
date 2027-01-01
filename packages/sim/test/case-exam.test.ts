@@ -194,6 +194,21 @@ describe("the exam's marks", () => {
   });
 });
 
+describe("players who sit at 2200", () => {
+  it("play decent moves, seldom the engine's first", () => {
+    const lines = career(12).map((l) => ({ ...l, rating: 2200, opp: 2200 }));
+    for (const k of KINDS.filter((x) => x.rated)) {
+      const got = plant(lines, k, mulberry32(8));
+      const asked = got.lines.flatMap((l, i) => l.plies.filter((j) => got.engine[i]!.includes(j.ply)).map((j) => j.m!));
+      expect(asked.length).toBeGreaterThan(50);
+      if (k.name.includes("set loss") || k.name.includes("4th")) {
+        expect(Math.max(...asked.map((m) => m.loss))).toBeLessThanOrEqual(10);
+        expect(asked.filter((m) => m.loss === 0).length / asked.length).toBeLessThan(0.1);
+      }
+    }
+  });
+});
+
 describe("the exam's files", () => {
   const who = (p: number, extra?: string): Person => ({ p, set: "exam", band: 1500, clock: "blitz", tags: ["new"], weight: 2, ...(extra ? { extra } : {}) });
   const numbers = () => {
@@ -224,11 +239,16 @@ describe("the exam's files", () => {
   });
 
   it("plants every kind in as many people as asked, runs twice as many, no kind twice in one", () => {
-    const people = Array.from({ length: 40 }, (_, i) => i + 1);
+    const people = Array.from({ length: 40 }, (_, i) => ({ p: i + 1, rating: 1000 + 40 * i }));
     const got = castOf(people, KINDS, 20, mulberry32(3));
-    for (const k of KINDS) expect([...got.values()].filter((x) => x.includes(k)).length).toBe(k.story === "spikes" ? 40 : 20);
+    const near = people.filter((x) => x.rating >= 2000 && x.rating <= 2400).map((x) => x.p);
+    for (const k of KINDS) {
+      const who = [...got].filter(([, x]) => x.includes(k)).map(([p]) => p);
+      expect(who.length).toBe(k.rated ? near.length : k.story === "spikes" ? 40 : 20);
+      if (k.rated) expect(who.every((p) => near.includes(p))).toBe(true);
+    }
     for (const ks of got.values()) expect(new Set(ks).size).toBe(ks.length);
-    const each = people.map((p) => got.get(p)?.length ?? 0);
+    const each = people.map((x) => got.get(x.p)?.length ?? 0);
     expect(Math.max(...each) - Math.min(...each)).toBeLessThanOrEqual(1);
   });
 

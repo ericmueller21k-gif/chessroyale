@@ -159,6 +159,8 @@ export interface Spot {
 export interface Kind {
   name: string;
   story: "every" | "some" | "spikes" | "hard" | "hidden";
+  /** Planted only in games of players rated from and to here (their first game's rating). */
+  rated?: readonly [from: number, to: number];
   start(rnd: () => number): (s: Spot) => string | null;
 }
 

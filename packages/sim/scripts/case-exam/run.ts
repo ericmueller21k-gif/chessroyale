@@ -73,16 +73,17 @@ export function* cast(people: Iterable<{ who: Person; lines: Line[] }>, bases: R
   }
 }
 
-/** Which kinds are planted in whose games: `per` people a kind, in a random order, everybody used about as often. */
-export function castOf(people: readonly number[], kinds: readonly Kind[], per: number, rnd: () => number): Map<number, Kind[]> {
+/** Which kinds are planted in whose games: `per` people a kind (fewer when fewer are rated where it plays), everybody used about as often. */
+export function castOf(people: readonly { p: number; rating: number }[], kinds: readonly Kind[], per: number, rnd: () => number): Map<number, Kind[]> {
   const out = new Map<number, Kind[]>();
-  const order = people.map((p) => [rnd(), p] as const).sort((a, b) => a[0] - b[0]).map(([, p]) => p);
-  let at = 0;
-  for (const k of kinds) {
-    const n = Math.min(order.length, k.story === "spikes" ? SPIKES * per : per);
-    for (let i = 0; i < n; i++, at++) {
-      const p = order[at % order.length]!;
+  const order = people.map((x) => [rnd(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+  const used = new Map(order.map((x) => [x.p, 0]));
+  // (The kinds only some can play first: the rest then go to whoever was used least.)
+  for (const k of [...kinds].sort((a, b) => Number(!!b.rated) - Number(!!a.rated))) {
+    const can = order.filter((x) => !k.rated || (x.rating >= k.rated[0] && x.rating <= k.rated[1])).sort((a, b) => used.get(a.p)! - used.get(b.p)!);
+    for (const { p } of can.slice(0, k.story === "spikes" ? SPIKES * per : per)) {
       out.set(p, [...(out.get(p) ?? []), k]);
+      used.set(p, used.get(p)! + 1);
     }
   }
   return out;
@@ -129,6 +130,7 @@ export async function make(sealed: string, table: string, key: string, out: stri
   const raw = buckets(`${out}/raw`);
   const games = new Map<number, number>();
   const second = new Set<number>();
+  const first = new Map<number, Line>();
   let bad = 0;
   for (const f of parts(sealed))
     for (const text of unseal(`${sealed}/${f}`, key)) {
@@ -139,9 +141,10 @@ export async function make(sealed: string, table: string, key: string, out: stri
       }
       games.set(l.p, (games.get(l.p) ?? 0) + 1);
       if (l.plies.some((j) => j.other?.length)) second.add(l.p);
+      if (!first.has(l.p) || l.n < first.get(l.p)!.n) first.set(l.p, { ...l, plies: [], moves: [], think: [], clock: [] });
       raw.put(l.p, [l]);
     }
-  const full = [...second].filter((p) => games.get(p)! >= 30 && !people.get(p)!.marked).sort((a, b) => a - b);
+  const full = [...second].filter((p) => games.get(p)! >= 30 && !people.get(p)!.marked).sort((a, b) => a - b).map((p) => ({ p, rating: first.get(p)!.rating }));
   const bases = castOf(full, kinds, per, rnd);
   const numbers = new Map<string, number>();
   const taken = new Set<number>();

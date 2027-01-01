@@ -135,7 +135,8 @@ async function main(players: number, games: number, seed: number): Promise<void>
   for (let p = k; p < players; p += n) {
     const at = Math.floor(p / HONEST);
     const kind = p % HONEST === 0 ? null : KINDS[(p - 1 - at) % KINDS.length]!;
-    const got = await playCareer(e, p + 1, kind, LEVELS[(at * 3 + (p % HONEST)) % LEVELS.length]!, games, mulberry32(Math.imul(seed * 10_007 + p + 1, 0x9e3779b1) >>> 0));
+    const from = LEVELS.filter((l) => !kind?.rated || (l >= kind.rated[0] && l <= kind.rated[1]));
+    const got = await playCareer(e, p + 1, kind, from[(at * 3 + (p % HONEST)) % from.length]!, games, mulberry32(Math.imul(seed * 10_007 + p + 1, 0x9e3779b1) >>> 0));
     files.forEach((f) => f.line(JSON.stringify(got)));
     done++;
     console.log(`shard ${k}/${n}: ${done} players, ${((Date.now() - t0) / 1000 / done / games).toFixed(1)} s a game`);
