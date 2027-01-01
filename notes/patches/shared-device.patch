@@ -1,4 +1,4 @@
-From 5cddbcf862c6aacbd320a746f8109823cfad8945 Mon Sep 17 00:00:00 2001
+From 317091828ba7d12d273ad411c98a86597d051e43 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 1 Jan 2027 00:50:29 +0000
 Subject: [PATCH] 50 v 50: two accounts on one device aren't each other's
@@ -19,7 +19,7 @@ Claude-Session: https://claude.ai/code/session_01JuCWRs42FjvAVhBM1dZM31
  create mode 100644 docs/decisions/2026-12-31-shared-device-50v50.md
 
 diff --git a/docs/areas/ranked.md b/docs/areas/ranked.md
-index cb0e6b72d..676b2f323 100644
+index a088c2abf..b8a81a961 100644
 --- a/docs/areas/ranked.md
 +++ b/docs/areas/ranked.md
 @@ -498,6 +498,9 @@ placements "…goes on your record."). Squads: its own section below.
@@ -52,10 +52,10 @@ index 000000000..2d29d77a1
 +- If the two are the only real players, the match moves no rank, as with a party alone.
 +- A device read that fails leaves nobody out.
 diff --git a/packages/core/src/mode-ranks.ts b/packages/core/src/mode-ranks.ts
-index d8937bfbd..455616f29 100644
+index ea6ec4a76..ca5a5dadd 100644
 --- a/packages/core/src/mode-ranks.ts
 +++ b/packages/core/src/mode-ranks.ts
-@@ -251,6 +251,8 @@ export interface CrowdEntrant {
+@@ -253,6 +253,8 @@ export interface CrowdEntrant {
    record: ModeRecord | null;
    /** The party they queued with (null: alone). Party members aren't in each other's field. */
    party: string | null;
@@ -64,7 +64,7 @@ index d8937bfbd..455616f29 100644
    /** The match's place (1 is best; equal places allowed). */
    place: number;
    /**
-@@ -298,8 +300,9 @@ export function crowdPairScore(me: CrowdEntrant, opp: CrowdEntrant, m: ModeRankR
+@@ -300,8 +302,9 @@ export function crowdPairScore(me: CrowdEntrant, opp: CrowdEntrant, m: ModeRankR
    return m.placeWeight * place + (1 - m.placeWeight) * score;
  }
  
@@ -77,7 +77,7 @@ index d8937bfbd..455616f29 100644
  /** The field a real player in a 50 v 50 is measured against: every other real player outside their party, at `now`. */
  export function crowdField(me: CrowdEntrant, entrants: readonly CrowdEntrant[], now: number, m: ModeRankRules = MODE_RANKS.crowd, s: RankSettings = modeRankSettings("crowd", m)): FieldOpponent[] {
 diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
-index c4b2135ac..645a0ea72 100644
+index 2c342ce7a..cb7f07e06 100644
 --- a/packages/core/src/settings.ts
 +++ b/packages/core/src/settings.ts
 @@ -5455,6 +5455,13 @@ export const MODE_RANKS = {
@@ -95,7 +95,7 @@ index c4b2135ac..645a0ea72 100644
   * Whether a mode's rank is recorded for players (PR 3, Nov 30: 50 v 50; PR 4: Squads). On for both since Dec 5 (Eric: "There's no
   * non-ranked modes available right now. Everything's just ranked by default"; docs/decisions/2026-12-05-mode-ranks-live.md, which says
 diff --git a/packages/core/test/mode-ranks.test.ts b/packages/core/test/mode-ranks.test.ts
-index 4adc2345d..0a83d9e74 100644
+index 7e30761a9..9c9c2e236 100644
 --- a/packages/core/test/mode-ranks.test.ts
 +++ b/packages/core/test/mode-ranks.test.ts
 @@ -4,6 +4,7 @@ import type { PerMoveWindow } from "../src/match.ts";
@@ -106,8 +106,8 @@ index 4adc2345d..0a83d9e74 100644
    crowdField,
    crowdIsLast,
    crowdPairScore,
-@@ -589,6 +590,18 @@ describe("mode ranks: one player's change, their own row fresh (the write)", ()
-     expect(mine).not.toEqual(all.get("b"));
+@@ -613,6 +614,18 @@ describe("mode ranks: one player's change, their own row fresh (the write)", ()
+     expect(small!.next.rating).toBe(full!.next.rating);
    });
  
 +  it("50 v 50: two who share a device aren't in each other's field, whichever of them names it, and both still are in everyone else's", () => {
@@ -208,7 +208,7 @@ index 6ffe2c7b9..37c68df55 100644
    return out;
  }
 diff --git a/packages/server/src/mode-ranks.ts b/packages/server/src/mode-ranks.ts
-index 05b543a74..f44a17c65 100644
+index fd70d0c5a..e7711d61f 100644
 --- a/packages/server/src/mode-ranks.ts
 +++ b/packages/server/src/mode-ranks.ts
 @@ -15,7 +15,7 @@
@@ -284,3 +284,4 @@ index 77f6f92da..b703042db 100644
        const L = await lobbyOf(env, kind);
 -- 
 2.43.0
+

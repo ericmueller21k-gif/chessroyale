@@ -1,0 +1,442 @@
+From 3834e072d9398bb5c59a4f08a89de7a9d7a06e32 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 1 Jan 2027 01:22:37 +0000
+Subject: [PATCH] 50 v 50: the number of real opponents is counted at the end
+ of the match
+
+Claude-Session: https://claude.ai/code/session_01JuCWRs42FjvAVhBM1dZM31
+---
+ docs/areas/ranked.md                          |  5 ++-
+ .../2027-01-01-opponents-at-the-end.md        | 15 +++++++
+ packages/core/src/mode-ranks.ts               | 15 +++++--
+ packages/core/src/settings.ts                 |  4 +-
+ packages/core/test/mode-ranks.test.ts         | 26 +++++++++++-
+ packages/server/src/account-data.ts           |  8 ++--
+ packages/server/src/accounts.ts               |  7 +++-
+ packages/server/src/mode-ranks-schema.ts      |  3 ++
+ packages/server/src/mode-ranks.ts             | 15 ++++---
+ packages/server/test/account-data.test.ts     |  2 +-
+ packages/server/test/mode-ranks-store.test.ts | 18 +++++++-
+ packages/server/test/purchases.test.ts        |  3 +-
+ packages/server/test/resign.test.ts           | 41 ++++++++++++++++++-
+ 13 files changed, 138 insertions(+), 24 deletions(-)
+ create mode 100644 docs/decisions/2027-01-01-opponents-at-the-end.md
+
+diff --git a/docs/areas/ranked.md b/docs/areas/ranked.md
+index cb0e6b72d..a088c2abf 100644
+--- a/docs/areas/ranked.md
++++ b/docs/areas/ranked.md
+@@ -507,10 +507,12 @@ placements "…goes on your record."). Squads: its own section below.
+   a leave's mark, only with it; the result row, only with it, carrying `rp`. A miss writes nothing: read again, up to 4 tries, then
+   the room keeps the result and tries again later. Its time is the result's; `last_at` never moves back.
+ - **Small matches' daily limit (Dec 31, [the note](../decisions/2026-12-31-small-50v50-limit.md)):** every match stays ranked, but 50 v 50s
+-  with fewer than `SMALL_CROWD.opponents` (10) real opponents (the player's field) give at most `pointsPerDay` (40) net together in
++  with fewer than `SMALL_CROWD.opponents` (10) real opponents give at most `pointsPerDay` (40) net together in
+   `windowHours` (24). A gain is cut to what's left (core `smallCrowdCapped`; server `smallCrowdNet`, the results' own `rp`, read after the
+   player's row), a loss counts in full, the hidden rating moves as ever. `rp`, the ladder and every screen carry the points given;
+   the answer's `limited` puts "You reached the daily RP limit for small matches." under them on the end page.
++  The opponents are counted at the end of the match ([Jan 1](../decisions/2027-01-01-opponents-at-the-end.md); core `crowdStayed`, kept as
++  `results.rp_stayed`): those still in, or cut by the rules, when the player's own match ended. Places, `rp` and Rank Protection use the whole field, as before.
+ - **Leaving:** a leave mid-match is the last place still open (as ever), its result the place part only, then `LEAVES.leaveRp` more
+   (none in placements, the match that completes them included, nor while held) and a mark (`ranked_conduct`, mode "crowd"; none with
+   `PAUSE_LEAVE_PENALTIES`, and none in a match with nobody to compare with, held or not, since only counted matches clear the window:
+@@ -590,6 +592,7 @@ flag (`flag?`, two capital letters, Dec 6) only while their "Show my flag" is on
+ | `results.rp` (Nov 30) | The rank points a 50 v 50 or Squads result moved (with a leave's fee); NULL when none moved (placements, held, nobody to compare with, not ranked) and on every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
+ | `results.rank_wait` (Dec 2) | 1 while a Squads result's rank is still to be written (its place not comparable yet: `recordModeRank` sets it back to NULL with the rank); NULL on every other row and every row from before | As the result; in the download; NULL on the rows kept after deleting the account |
+ | `results.rp_opponents`, `results.rp_party` (Dec 2) | Rank Protection's share of a 50 v 50 result: how many opponents its rank points were measured against (NULL with no `rp`), and the player's matchmade party in that lobby (NULL: none) | As the result; in the download; NULL on the rows kept after deleting the account |
++| `results.rp_stayed` (Jan 1) | How many of a 50 v 50 result's real opponents were counted at the end of the match, for small matches' daily limit; NULL with no `rp_opponents`, and on every row from before (`rp_opponents` is used then) | As the result; in the download; NULL on the rows kept after deleting the account |
+ 
+ No `results` rows for 1 v 1 (Crowd's stats and `users.rating` stay as they were). The privacy policy's "1 v 1 (ranked)"
+ entry says the same.
+diff --git a/docs/decisions/2027-01-01-opponents-at-the-end.md b/docs/decisions/2027-01-01-opponents-at-the-end.md
+new file mode 100644
+index 000000000..96067b17d
+--- /dev/null
++++ b/docs/decisions/2027-01-01-opponents-at-the-end.md
+@@ -0,0 +1,15 @@
++# A 50 v 50's real opponents are counted at the end of the match (Jan 1, 2027)
++
++The director picked this as a follow-up to [the daily limit on small matches](2026-12-31-small-50v50-limit.md).
++
++**What changed.** A 50 v 50 is a small match when fewer than 10 real opponents stayed in it. Someone stayed if they were still in when the
++player's own match ended, or had been cut by the rules. Someone who resigned, was away, went AFK or was kicked before that didn't.
++
++**Calls made.**
++- Someone who leaves after a player was cut still counts for that player, and doesn't for anyone who was still in. The places say which: a leaver
++  takes the last place open, so one who left later finished ahead.
++- Only the daily limit uses this number. Places, rank points, the hidden rating and Rank Protection still use every opponent.
++- It has its own column, `results.rp_stayed`. Rows from before have none, and count all their opponents as they did.
++- No new text. The end page's line shows only when the match counted as small and the limit was reached, so it stays true.
++- A match near ten can turn small when people leave. If 1 person in 20 leaves, one that began with 11 real opponents ends small 10% of the
++  time, with 12 it's 2%, and with 15 almost never. It stays ranked, and costs points only to someone who already has most of the 40.
+diff --git a/packages/core/src/mode-ranks.ts b/packages/core/src/mode-ranks.ts
+index d8937bfbd..ea6ec4a76 100644
+--- a/packages/core/src/mode-ranks.ts
++++ b/packages/core/src/mode-ranks.ts
+@@ -192,6 +192,8 @@ export function lastPlaceRule(seats: readonly PlacedSeat[]): (place: number) =>
+ /** What one match did to a player's mode rank, for the result screen: RankChange, plus how many opponents counted. */
+ export interface ModeChange extends RankChange {
+   opponents: number;
++  /** 50 v 50: how many of them stayed (crowdStayed), which decides whether the match is a small one (SMALL_CROWD). */
++  stayed?: number;
+ }
+ 
+ /** One player's counted match: their record after it and what changed. */
+@@ -317,7 +319,13 @@ export const crowdCounts = (entrants: readonly CrowdEntrant[]): boolean => entra
+ export const crowdIsLast = (entrants: readonly CrowdEntrant[]): ((place: number) => boolean) =>
+   lastPlaceRule(entrants.filter((e) => e.record !== null).map((e) => ({ place: e.place, stayed: !e.left })));
+ 
+-/** Whether a 50 v 50 with this many real opponents (the player's field) is a small one, under the daily limit (SMALL_CROWD). */
++/**
++ * How many of a player's real opponents stayed in their match: in it to the end or cut by the rules, and not resigned, away, AFK or kicked
++ * before the player's own match ended. (Someone who left later than that is placed ahead of them: a leaver takes the last place open.)
++ */
++export const crowdStayed = (me: CrowdEntrant, entrants: readonly CrowdEntrant[]): number => entrants.filter((o) => inCrowdField(me, o) && (!o.left || o.place < me.place)).length;
++
++/** Whether a 50 v 50 with this many real opponents who stayed (crowdStayed) is a small one, under the daily limit (SMALL_CROWD). */
+ export const isSmallCrowd = (opponents: number, c: typeof SMALL_CROWD = SMALL_CROWD): boolean => opponents < c.opponents;
+ 
+ /**
+@@ -330,8 +338,9 @@ export const smallCrowdCapped = (points: number, opponents: number, net: number,
+ /** One real player's 50 v 50 change from `record` (their row) against the field, the match's last-place rule given (`net`: crowdRankOf). */
+ function crowdRankFor(me: CrowdEntrant, record: ModeRecord, entrants: readonly CrowdEntrant[], now: number, isLast: (place: number) => boolean, m: ModeRankRules, s: RankSettings, net?: number): ModeDone | null {
+   const finish = { first: me.place === 1, last: isLast(me.place) };
+-  const field = crowdField(me, entrants, now, m, s);
+-  return modeMatch(record, field, finish, now, "crowd", { m, s, ...(net === undefined ? {} : { cap: (points) => smallCrowdCapped(points, field.length, net) }) });
++  const stayed = crowdStayed(me, entrants);
++  const done = modeMatch(record, crowdField(me, entrants, now, m, s), finish, now, "crowd", { m, s, ...(net === undefined ? {} : { cap: (points) => smallCrowdCapped(points, stayed, net) }) });
++  return done && { next: done.next, change: { ...done.change, stayed } };
+ }
+ 
+ /**
+diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
+index c4b2135ac..d9eca99bd 100644
+--- a/packages/core/src/settings.ts
++++ b/packages/core/src/settings.ts
+@@ -5450,8 +5450,8 @@ export const MODE_RANKS = {
+ /**
+  * Small 50 v 50s' daily limit on rank points (Eric, Dec 31: "that's fine"; docs/decisions/2026-12-31-small-50v50-limit.md; core
+  * smallCrowdCapped, server mode-ranks.ts smallCrowdNet): every match stays ranked, but a player nets at most `pointsPerDay` rank points in
+- * `windowHours` from all their 50 v 50s with fewer than `opponents` real opponents together. Losses count in full, and the hidden rating
+- * moves as ever. 1 v 1's twin: RANKED_1V1.newAccounts.pointsPerDay.
++ * `windowHours` from all their 50 v 50s with fewer than `opponents` real opponents together, counted at the end of the match (core
++ * crowdStayed). Losses count in full, and the hidden rating moves as ever. 1 v 1's twin: RANKED_1V1.newAccounts.pointsPerDay.
+  */
+ export const SMALL_CROWD = { opponents: 10, pointsPerDay: 40, windowHours: 24 };
+ 
+diff --git a/packages/core/test/mode-ranks.test.ts b/packages/core/test/mode-ranks.test.ts
+index 4adc2345d..7e30761a9 100644
+--- a/packages/core/test/mode-ranks.test.ts
++++ b/packages/core/test/mode-ranks.test.ts
+@@ -8,6 +8,7 @@ import {
+   crowdIsLast,
+   crowdPairScore,
+   crowdRankOf,
++  crowdStayed,
+   crowdRanks,
+   fieldUpdate,
+   leaverBotSkill,
+@@ -324,7 +325,8 @@ describe("mode ranks: RP judged against the lobby (Eric's cases)", () => {
+     const stayed = crowdRanks(lobby.map((e) => (e.id === "gone" ? { ...e, left: false, perMoveAt: [] } : e)), NOW).get("gone")!;
+     expect(gone.change.points!).toBeLessThan(0);
+     expect(gone).toEqual(stayed);
+-    expect(modeMatch(lobby[9]!.record!, crowdField(lobby[9]!, lobby, NOW), { first: false }, NOW, "crowd")).toEqual(gone);
++    const plain = modeMatch(lobby[9]!.record!, crowdField(lobby[9]!, lobby, NOW), { first: false }, NOW, "crowd")!;
++    expect({ ...plain, change: { ...plain.change, stayed: 9 } }).toEqual(gone);
+     expect([crowdIsLast(lobby)(9), crowdIsLast(lobby)(10), crowdIsLast(lobby)(8)]).toEqual([true, true, false]);
+   });
+ 
+@@ -589,6 +591,28 @@ describe("mode ranks: one player's change, their own row fresh (the write)", ()
+     expect(mine).not.toEqual(all.get("b"));
+   });
+ 
++  it("50 v 50: the real opponents who stayed are those in the match or cut by the rules when yours ended; who left after that counts", () => {
++    const me = seat("me", 21, settled(1500), { party: "x" });
++    const others = [
++      seat("winner", 1, settled(1500)),
++      seat("cut", 30, settled(1500)),
++      seat("unplaced", 0, settled(1500)),
++      seat("leftBefore", 30.5, settled(1500), { left: true }),
++      seat("leftLater", 20.5, settled(1500), { left: true }),
++      seat("mine", 2, settled(1500), { party: "x" }),
++      seat("bot", 3, null),
++    ];
++    expect(crowdStayed(me, [me, ...others])).toBe(4);
++    const { change } = crowdRankOf("me", settled(1500), [me, ...others], NOW)!;
++    expect([change.opponents, change.stayed]).toEqual([5, 4]);
++    // (Ten opponents, one gone: a small match, its gain within the limit and measured against all ten as before.)
++    const ten = (left: boolean) => [seat("me", 1, settled(1500)), ...Array.from({ length: SMALL_CROWD.opponents }, (_, i) => seat(`o${i}`, i + 2, settled(1500), { left: left && i === 0 }))];
++    const [full, small] = [false, true].map((left) => crowdRankOf("me", settled(1500), ten(left), NOW, MODE_RANKS.crowd, SMALL_CROWD.pointsPerDay - 1)!);
++    expect(full!.change.points).toBeGreaterThan(1);
++    expect(small!.change).toMatchObject({ points: 1, opponents: SMALL_CROWD.opponents, stayed: SMALL_CROWD.opponents - 1 });
++    expect(small!.next.rating).toBe(full!.next.rating);
++  });
++
+   it("50 v 50's daily limit: a gain against fewer than SMALL_CROWD.opponents is cut to what's left, a loss and a bigger match never; the hidden rating as ever", () => {
+     const { opponents, pointsPerDay } = SMALL_CROWD;
+     expect(smallCrowdCapped(20, opponents - 1, pointsPerDay - 5)).toBe(5);
+diff --git a/packages/server/src/account-data.ts b/packages/server/src/account-data.ts
+index f7f54d886..7e7d5b9ce 100644
+--- a/packages/server/src/account-data.ts
++++ b/packages/server/src/account-data.ts
+@@ -83,9 +83,9 @@ const DAY = 86_400_000;
+ 
+ /** A result's columns in the download (not `held`, which would say fair play is looking at the account). */
+ const RESULT_COLUMNS =
+-  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
++  "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed";
+ /** A kept result's columns (every column but its id and account: a test pins the table's columns, so a new one is seen). */
+-const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party";
++const KEPT_RESULT = "mode, online, placement, players, team, team_won, avg_score, rating, played_at, brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, lobby, ranked, held, eval_bar, abandoned, play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed";
+ 
+ export const ACCOUNT_STORES: AccountStore[] = [
+   {
+@@ -135,14 +135,14 @@ export const ACCOUNT_STORES: AccountStore[] = [
+     export: (sql, u) => all(sql, `SELECT ${RESULT_COLUMNS} FROM results WHERE user_id = ? ORDER BY played_at, id`, u.id),
+     // Kept as nobody's, written again with new ids (an old id sits between its match's other rows, which keep the
+     // lobby and the time), in no order: only the day, and nothing that could find the match (the lobby, the exact time, a solo
+-    // game's id) or the player (the rating, a 50 v 50's or Squads' rank points, a 50 v 50's opponents' count and party), and no rank
++    // game's id) or the player (the rating, a 50 v 50's or Squads' rank points, a 50 v 50's opponents' counts and party), and no rank
+     // still to come (`rank_wait`).
+     erase: (u) => [
+       stmt(
+         `INSERT INTO results (user_id, ${KEPT_RESULT})
+          SELECT ?, mode, online, placement, players, team, team_won, avg_score, NULL, played_at - played_at % ${DAY}, brilliant, NULL,
+            cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, boss_id, NULL, ranked, held, NULL, abandoned,
+-           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL, NULL, NULL, NULL
++           play_ms, moves, NULL, xp_parts, xp_none, xp_rewards, coins, NULL, forms_beaten, NULL, NULL, NULL, NULL, NULL
+          FROM results WHERE user_id = ? ORDER BY random()`,
+         DELETED_ID,
+         u.id,
+diff --git a/packages/server/src/accounts.ts b/packages/server/src/accounts.ts
+index fbd79ee33..319c5ca1b 100644
+--- a/packages/server/src/accounts.ts
++++ b/packages/server/src/accounts.ts
+@@ -1436,6 +1436,8 @@ export interface ResultRankPart {
+   /** How many opponents the rank was measured against, a placement match's too (null: it didn't move), and the player's party in the lobby (null: none). */
+   opponents?: number | null;
+   party?: string | null;
++  /** A 50 v 50's opponents who stayed (core crowdStayed; null: as `opponents`). */
++  stayed?: number | null;
+ }
+ 
+ /**
+@@ -1478,8 +1480,8 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
+     stmt(
+       `INSERT INTO results (user_id, mode, online, placement, players, team, team_won, avg_score, rating, played_at,
+          brilliant, best_move, cuts, cuts_survived, strikes, strikes_survived, survived, last_stand, boss_elo, lobby, ranked, held, boss_id, eval_bar, abandoned,
+-         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party)
+-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
++         play_ms, moves, xp_before, xp_parts, xp_none, xp_rewards, coins, solo_game, forms_beaten, rp, rank_wait, rp_opponents, rp_party, rp_stayed)
++       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ${IF_ACCOUNT}
+        ${since !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at >= ?)" : ""}
+        ${soloGame !== null ? "AND NOT EXISTS (SELECT 1 FROM results WHERE user_id = ? AND solo_game = ?)" : ""}
+        ${part?.guard ? `AND ${part.guard.sql}` : ""}`,
+@@ -1521,6 +1523,7 @@ export async function recordResult(sql: Sql, userId: string, r: MatchResult, now
+       part?.waits ? 1 : null,
+       part?.opponents ?? null,
+       part?.party ?? null,
++      part?.stayed ?? null,
+       // (An account deleted mid-match gets nothing new.)
+       userId,
+       ...(since !== null ? [userId, lobby, since] : []),
+diff --git a/packages/server/src/mode-ranks-schema.ts b/packages/server/src/mode-ranks-schema.ts
+index 554d27676..0ffffead8 100644
+--- a/packages/server/src/mode-ranks-schema.ts
++++ b/packages/server/src/mode-ranks-schema.ts
+@@ -50,6 +50,9 @@ export const MODE_RANKS_COLUMNS: { table: string; column: string; type: string }
+   // members aren't measured against each other.
+   { table: "results", column: "rp_opponents", type: "INTEGER" },
+   { table: "results", column: "rp_party", type: "TEXT" },
++  // A 50 v 50's real opponents counted at the end of the match (Jan 1; core crowdStayed), for small matches' daily limit: NULL with no
++  // rp_opponents, and on every row from before (rp_opponents then).
++  { table: "results", column: "rp_stayed", type: "INTEGER" },
+ ];
+ 
+ /** A stored row of ranked_modes. */
+diff --git a/packages/server/src/mode-ranks.ts b/packages/server/src/mode-ranks.ts
+index 05b543a74..fd70d0c5a 100644
+--- a/packages/server/src/mode-ranks.ts
++++ b/packages/server/src/mode-ranks.ts
+@@ -184,6 +184,9 @@ function withLeaveFee(mode: RankMode, fresh: ModeRecord, done: ModeDone, leaving
+   return { next, change, fee };
+ }
+ 
++/** SQL: a result's real opponents as the daily limit counts them: those who stayed (rows from before it was kept: all of them). */
++const STAYED = "COALESCE(rp_stayed, rp_opponents)";
++
+ /**
+  * The rank points this player's small 50 v 50s (core isSmallCrowd) moved in the window before a match that ended `at`, losses and leaves'
+  * fees taken off: what the daily limit (SMALL_CROWD) has already given. Never the match itself (its lobby and time); one of theirs that ended after
+@@ -192,7 +195,7 @@ function withLeaveFee(mode: RankMode, fresh: ModeRecord, done: ModeDone, leaving
+ export async function smallCrowdNet(sql: Sql, userId: string, lobby: string, at: number): Promise<number> {
+   const row = await sql.first<{ net: number }>(
+     `SELECT COALESCE(SUM(rp), 0) AS net FROM results
+-     WHERE user_id = ? AND played_at > ? AND mode = 'crowd' AND online = 1 AND rp IS NOT NULL AND rp_opponents < ? AND NOT (lobby = ? AND played_at = ?)`,
++     WHERE user_id = ? AND played_at > ? AND mode = 'crowd' AND online = 1 AND rp IS NOT NULL AND ${STAYED} < ? AND NOT (lobby = ? AND played_at = ?)`,
+     userId,
+     at - SMALL_CROWD.windowHours * 3_600_000,
+     SMALL_CROWD.opponents,
+@@ -218,7 +221,7 @@ export const recordCrowdResult = (sql: Sql, userId: string, r: MatchResult & { l
+     {
+       rankOf: async (fresh) => {
+         const done = crowdRankOf(work.playerId, fresh, work.entrants, at);
+-        if (!done || !((done.change.points ?? 0) > 0) || !isSmallCrowd(done.change.opponents)) return done;
++        if (!done || !((done.change.points ?? 0) > 0) || !isSmallCrowd(done.change.stayed ?? done.change.opponents)) return done;
+         return crowdRankOf(work.playerId, fresh, work.entrants, at, MODE_RANKS.crowd, await smallCrowdNet(sql, userId, r.lobby, at));
+       },
+       leave: work.leave,
+@@ -269,7 +272,7 @@ export async function recordModeResult(sql: Sql, userId: string, mode: RankMode,
+     const { next, change, fee } = withLeaveFee(mode, fresh.record, done, leaving);
+     const write = rankWrite(mode, userId, key, next, fresh.record, `NOT ${RESULT_IN}`, userId, r.lobby, since);
+     const pre = [write, ...(leaving ? [leaveMark(mode, userId, key, at, next.games, fee, IS_MINE, userId, key)] : [])];
+-    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null }, work.etch);
++    await recordResult(sql, userId, r, at, { since }, { pre, guard: stmt(IS_MINE, userId, key), rp: change.points, opponents: change.opponents, party: work.party ?? null, stayed: change.stayed ?? null }, work.etch);
+     // In: this try's (or, its answer lost, an earlier one's: nothing more to do either way).
+     if (await resultIn()) return { next, change };
+     // (The account went meanwhile: nothing will go in.)
+@@ -344,8 +347,8 @@ export const endRankWait = (sql: Sql, userId: string, lobby: string, since: numb
+  */
+ export async function gameRankOf(sql: Sql, userId: string, code: unknown, since: number, now = Date.now(), on: (mode: RankMode) => boolean = () => true): Promise<ModeRankResult | null> {
+   if (typeof code !== "string" || !LOBBY_CODE.test(code)) return null;
+-  const res = await sql.first<{ mode: string; played_at: number; rp: number | null; rp_opponents: number | null; rank_wait: number | null }>(
+-    "SELECT mode, played_at, rp, rp_opponents, rank_wait FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1",
++  const res = await sql.first<{ mode: string; played_at: number; rp: number | null; stayed: number | null; rank_wait: number | null }>(
++    `SELECT mode, played_at, rp, ${STAYED} AS stayed, rank_wait FROM results WHERE user_id = ? AND lobby = ? AND online = 1 AND played_at > ? ORDER BY played_at DESC, id DESC LIMIT 1`,
+     userId,
+     code,
+     since,
+@@ -354,7 +357,7 @@ export async function gameRankOf(sql: Sql, userId: string, code: unknown, since:
+   if (!res || !mode || !on(mode)) return null;
+   const row = await sql.first<{ games: number; ladder: number | null; last_match: string | null }>("SELECT games, ladder, last_match FROM ranked_modes WHERE user_id = ? AND mode = ?", userId, mode);
+   const counted = row?.last_match === matchKey(code, res.played_at);
+-  const small = counted && mode === "crowd" && res.rp !== null && res.rp >= 0 && res.rp_opponents !== null && isSmallCrowd(res.rp_opponents);
++  const small = counted && mode === "crowd" && res.rp !== null && res.rp >= 0 && res.stayed !== null && isSmallCrowd(res.stayed);
+   const limited = small && (await smallCrowdNet(sql, userId, code, res.played_at)) + res.rp! >= SMALL_CROWD.pointsPerDay;
+   return { mode: MODE_API_NAMES[mode], counted, rp: counted ? res.rp : null, rank: await modeRankOf(sql, mode, row, now), ...(limited ? { limited: true as const } : {}), ...(res.rank_wait === 1 ? { waiting: true as const } : {}) };
+ }
+diff --git a/packages/server/test/account-data.test.ts b/packages/server/test/account-data.test.ts
+index 77a12ea60..f62386773 100644
+--- a/packages/server/test/account-data.test.ts
++++ b/packages/server/test/account-data.test.ts
+@@ -250,7 +250,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
+   reports: "id reporter target reason at match line line_at lines",
+   refunds: "op_id session_id user_id kind cents coins stripe_ref status comment created_at counted hold_before hold_after stopped",
+   results:
+-    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party",
++    "id user_id mode online placement players team team_won avg_score rating played_at brilliant best_move cuts cuts_survived strikes strikes_survived survived last_stand boss_elo boss_id lobby ranked held eval_bar abandoned play_ms moves xp_before xp_parts xp_none xp_rewards coins solo_game forms_beaten rp rank_wait rp_opponents rp_party rp_stayed",
+   series_crates: "user_id crate n",
+   sessions: "token_hash user_id created_at expires_at",
+   solo_battles: "user_id id started_at",
+diff --git a/packages/server/test/mode-ranks-store.test.ts b/packages/server/test/mode-ranks-store.test.ts
+index 7b69291ac..d3e301b70 100644
+--- a/packages/server/test/mode-ranks-store.test.ts
++++ b/packages/server/test/mode-ranks-store.test.ts
+@@ -356,6 +356,22 @@ describe("small 50 v 50s' daily limit (SMALL_CROWD)", () => {
+     expect(await given(sql, me)).toBe(big + small.change.points!);
+   });
+ 
++  it("10 opponents, one of them gone before the end: a small match, and the line says so; a row from before the count reads as it did", async () => {
++    const { sql, me } = await start();
++    const quit = (k: number, at: number) => recordCrowdResult(sql, me, result(codes[k]!, 1), at, at - MIN, work(field(1, opponents).map((e) => (e.place === opponents + 1 ? { ...e, left: true } : e))));
++    for (let k = 0; k < 3; k++) await quit(k, T0 + k * MIN);
++    expect(await given(sql, me)).toBe(pointsPerDay);
++    expect((await gameRankOf(sql, me, codes[2], T0 - MIN, T0 + HOUR))!.limited).toBe(true);
++    // (Rank Protection's own number is all ten, as before.)
++    expect(await sql.all("SELECT DISTINCT rp_opponents, rp_stayed FROM results WHERE user_id = ?", me)).toEqual([{ rp_opponents: opponents, rp_stayed: opponents - 1 }]);
++    // Nobody gone: a big match, whatever the small ones gave, and no line.
++    expect((await play(sql, me, 3, T0 + 5 * MIN, opponents))!.change.points).toBeGreaterThan(0);
++    expect((await gameRankOf(sql, me, codes[3], T0 - MIN, T0 + HOUR))!.limited).toBeUndefined();
++    // Rows written before the count was kept: all their opponents, so these ten are big matches and use none of the limit.
++    await sql.run("UPDATE results SET rp_stayed = NULL WHERE user_id = ?", me);
++    expect((await play(sql, me, 4, T0 + 6 * MIN))!.change.points).toBeGreaterThan(0);
++  });
++
+   it("a loss counts in full at the limit, and makes room for what it took", async () => {
+     const { sql, me } = await start();
+     for (let k = 0; k < 3; k++) await play(sql, me, k, T0 + k * MIN);
+@@ -377,7 +393,7 @@ describe("small 50 v 50s' daily limit (SMALL_CROWD)", () => {
+     expect(before).toBeLessThan(pointsPerDay);
+     const at = T0 + 2 * MIN;
+     // (The other lands whole at each point of this one's try: after its own row is read, and after the day's points are.)
+-    for (const [i, cut] of [(q: string) => q.includes("FROM users u LEFT JOIN ranked_1v1"), (q: string) => q.includes("rp_opponents <")].entries()) {
++    for (const [i, cut] of [(q: string) => q.includes("FROM users u LEFT JOIN ranked_1v1"), (q: string) => q.includes("rp_opponents) <")].entries()) {
+       const w = await start();
+       await play(w.sql, w.me, 0, T0);
+       await play(w.sql, w.me, 1, T0 + MIN, SMALL, 4);
+diff --git a/packages/server/test/purchases.test.ts b/packages/server/test/purchases.test.ts
+index 962b804ad..c0b94bea2 100644
+--- a/packages/server/test/purchases.test.ts
++++ b/packages/server/test/purchases.test.ts
+@@ -105,7 +105,8 @@ describe("the migration, on a copy of the schema as it was before (live data, ev
+     // (And a 50 v 50's rank points, NULL on every older row (no backfill): mode ranks PR 3, Nov 30. And whether a Squads rank is still
+     // to come, NULL on every older row: mode ranks PR 4's review fixes, Dec 2.)
+     // (And Rank Protection's share of a 50 v 50: its opponents and party, NULL on every older row: Dec 2.)
+-    kept.results = kept.results!.map((r) => ({ ...(r as object), forms_beaten: null, rp: null, rank_wait: null, rp_opponents: null, rp_party: null }));
++    // (And its real opponents counted at the end, NULL on every older row: Jan 1.)
++    kept.results = kept.results!.map((r) => ({ ...(r as object), forms_beaten: null, rp: null, rank_wait: null, rp_opponents: null, rp_party: null, rp_stayed: null }));
+ 
+     // (As a request runs it: the D1 binding, its batches.)
+     const live = d1Sql(d1);
+diff --git a/packages/server/test/resign.test.ts b/packages/server/test/resign.test.ts
+index 0299bf1c5..f120badf7 100644
+--- a/packages/server/test/resign.test.ts
++++ b/packages/server/test/resign.test.ts
+@@ -1,8 +1,8 @@
+ import { describe, expect, it } from "vitest";
+-import { DEFAULT_SETTINGS, LEAVING, RAID_SETTINGS, leaverBotSkill, modeSettings, mulberry32, type Settings } from "@chessroyale/core";
++import { DEFAULT_SETTINGS, LEAVING, RAID_SETTINGS, crowdStayed, leaverBotSkill, modeSettings, mulberry32, type Settings } from "@chessroyale/core";
+ import { legalMoves, lightsOutTimeline, sanLineToUci, type BoardScore, type Opening, type ServerMessage } from "@chessroyale/chess";
+ import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
+-import { LEFT_MATCH, LobbyCore, lobbyClosing, newLobbyRecord } from "../src/lobby.ts";
++import { LEFT_MATCH, LobbyCore, crowdEntrantsOf, lobbyClosing, newLobbyRecord } from "../src/lobby.ts";
+ import { squadsClosing } from "../src/squads-lobby.ts";
+ import { squadsLobby } from "./squads-fixture.ts";
+ 
+@@ -157,6 +157,43 @@ describe("resigning online: Crowd 50 v 50 and raids", () => {
+     expect(L.core.record.modes).toEqual({ p1: { rating: 1600, rd: 80, lastAt: null } });
+   });
+ 
++  it("who stayed, in a real match (core crowdStayed): for someone cut, a person who left before their cut isn't counted, and one who left after it is", () => {
++    const L = setup({ ...modeSettings("crowd", { augments: false }) });
++    L.core.setAuto(L.now + 60_000);
++    join(L, 12);
++    for (let i = 1; i <= 12; i++) L.core.keepModeSeat(`p${i}`, { rating: 1600, rd: 80, lastAt: null });
++    L.advance(60_000);
++    L.until(() => L.core.record.phase === "play");
++    L.core.message("p12", { t: "resign" });
++    const people = () => L.runner().state.players.filter((p) => /^p\d+$/.test(p.id));
++    // (Everyone plays each turn, some worse than others, until a cut leaves some of them out and some in.)
++    L.until(() => {
++      const rec = L.core.record;
++      if (rec.phase !== "play") return false;
++      const [out, inIt] = [false, true].map((alive) => people().filter((p) => p.alive === alive).length);
++      if (out && inIt) return true;
++      for (const p of people()) {
++        const r = L.last(p.id, "round");
++        if (r?.board && r.alive && !r.watching && !rec.round?.picks[p.id]) L.core.message(p.id, { t: "pick", key: r.key, move: legalMoves(r.board.fen)[Number(p.id.slice(1)) % 7]! });
++      }
++      return false;
++    });
++    const cut = people().find((p) => !p.alive)!.id;
++    const later = people().find((p) => p.alive)!.id;
++    const stayed = () => {
++      const all = crowdEntrantsOf({ ...L.core.record, runner: L.runner() as never });
++      expect(all).toHaveLength(12);
++      return (id: string) => crowdStayed(all.find((e) => e.id === id)!, all);
++    };
++    // (Eleven others: all but the one who left.)
++    expect(stayed()(cut)).toBe(10);
++    L.core.message(later, { t: "resign" });
++    expect(L.core.record.left!.map((l) => [l.id, l.how])).toEqual([["p12", "resigned"], [later, "resigned"]]);
++    expect(stayed()(cut)).toBe(10);
++    // For someone still in, neither of the two stayed.
++    expect(stayed()(people().find((p) => p.alive)!.id)).toBe(9);
++  });
++
+   it("mid-match: a loss in the last place still open, a bot takes the seat (the same team, its score), the others play on; told how, and let go", () => {
+     const L = crowd(2);
+     const seat = L.runner().state.players.find((p) => p.id === "p2")!;
+-- 
+2.43.0
+

@@ -1,0 +1,20 @@
+honest, luck 9, new: 2 regulars, 3 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, new: 2 regulars, 8 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, new: 5 regulars, 3 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, new: 5 regulars, 8 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, new: 10 regulars, 3 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, new: 10 regulars, 8 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, new: 30 regulars, 3 a day | people flagged at z 4 / 5 / 6: 0.2% / 0.0% / 0.0%
+honest, luck 9, new: 30 regulars, 8 a day | people flagged at z 4 / 5 / 6: 0.2% / 0.0% / 0.0%
+ring, luck 9, new: 1 helper(s), 0 others, 3 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 0%, median 5.7
+ring, luck 9, new: 1 helper(s), 0 others, 3 a day, thrown 70% | flagged at z 4 / 5 / 6: 25% / 0% / 0%, median 3.7
+ring, luck 9, new: 1 helper(s), 0 others, 8 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 7.0
+ring, luck 9, new: 1 helper(s), 0 others, 8 a day, thrown 70% | flagged at z 4 / 5 / 6: 30% / 0% / 0%, median 3.7
+ring, luck 9, new: 3 helper(s), 10 others, 3 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 20%, median 5.9
+ring, luck 9, new: 3 helper(s), 10 others, 3 a day, thrown 70% | flagged at z 4 / 5 / 6: 68% / 3% / 0%, median 4.2
+ring, luck 9, new: 3 helper(s), 10 others, 8 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 7.5
+ring, luck 9, new: 3 helper(s), 10 others, 8 a day, thrown 70% | flagged at z 4 / 5 / 6: 85% / 23% / 0%, median 4.6
+ring, luck 9, new: 7 helper(s), 40 others, 3 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 53%, median 6.0
+ring, luck 9, new: 7 helper(s), 40 others, 3 a day, thrown 70% | flagged at z 4 / 5 / 6: 95% / 8% / 0%, median 4.7
+ring, luck 9, new: 7 helper(s), 40 others, 8 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 7.7
+ring, luck 9, new: 7 helper(s), 40 others, 8 a day, thrown 70% | flagged at z 4 / 5 / 6: 100% / 68% / 3%, median 5.2

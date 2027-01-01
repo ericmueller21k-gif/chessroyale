@@ -1,4 +1,4 @@
-From 247bc9109451eb98fa25f047afa63f3138f8de2f Mon Sep 17 00:00:00 2001
+From f56b503437c1223c5694b82b528c3db639176edf Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Thu, 31 Dec 2026 23:49:52 +0000
 Subject: [PATCH] Fair play: one-sided 1 v 1 pairs on the review page, shown
@@ -163,10 +163,10 @@ index 000000000..72a39ac2b
 +  });
 +});
 diff --git a/packages/core/src/settings.ts b/packages/core/src/settings.ts
-index c09577dfb..b74a71885 100644
+index d9eca99bd..2c342ce7a 100644
 --- a/packages/core/src/settings.ts
 +++ b/packages/core/src/settings.ts
-@@ -8368,6 +8368,14 @@ export const FAIRPLAY = {
+@@ -8376,6 +8376,14 @@ export const FAIRPLAY = {
          rapid: { mean: [0.147, 2.921, -0.086, 0.586, 0.112, 0.562, 1.193], sd: [0.136, 4.507, 0.163, 0.159, 0.096, 0.253, 0.305] },
        } as Record<"bullet" | "blitz" | "rapid", { mean: readonly number[]; sd: readonly number[] }>,
      },

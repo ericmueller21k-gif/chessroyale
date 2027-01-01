@@ -1,0 +1,5 @@
+luck 2.5 | 2 real people or more | 0 helpers + 1 others: -12; 1 helpers + 0 others: 1115; 3 helpers + 0 others: 1827; 7 helpers + 0 others: 1894; 14 helpers + 0 others: 1919
+luck 2.5 | 5 real people or more | 0 helpers + 4 others: 11; 1 helpers + 3 others: 420; 3 helpers + 1 others: 1345; 7 helpers + 0 others: 1894; 14 helpers + 0 others: 1919
+luck 2.5 | 10 real people or more | 0 helpers + 9 others: -21; 1 helpers + 8 others: 178; 3 helpers + 6 others: 590; 7 helpers + 2 others: 1389; 14 helpers + 0 others: 1919
+luck 2.5 | 20 real people or more | 0 helpers + 19 others: -41; 1 helpers + 18 others: 57; 3 helpers + 16 others: 280; 7 helpers + 12 others: 683; 14 helpers + 5 others: 1332
+luck 2.5 | 30 real people or more | 0 helpers + 29 others: 14; 1 helpers + 28 others: 61; 3 helpers + 26 others: 185; 7 helpers + 22 others: 418; 14 helpers + 15 others: 869

@@ -1,0 +1,20 @@
+honest, luck 9, settled: 2 regulars, 3 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, settled: 2 regulars, 8 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, settled: 5 regulars, 3 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, settled: 5 regulars, 8 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, settled: 10 regulars, 3 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, settled: 10 regulars, 8 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+honest, luck 9, settled: 30 regulars, 3 a day | people flagged at z 4 / 5 / 6: 0.2% / 0.0% / 0.0%
+honest, luck 9, settled: 30 regulars, 8 a day | people flagged at z 4 / 5 / 6: 0.0% / 0.0% / 0.0%
+ring, luck 9, settled: 1 helper(s), 0 others, 3 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 9.0
+ring, luck 9, settled: 1 helper(s), 0 others, 3 a day, thrown 70% | flagged at z 4 / 5 / 6: 100% / 88% / 68%, median 6.4
+ring, luck 9, settled: 1 helper(s), 0 others, 8 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 13.5
+ring, luck 9, settled: 1 helper(s), 0 others, 8 a day, thrown 70% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 9.6
+ring, luck 9, settled: 3 helper(s), 10 others, 3 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 9.0
+ring, luck 9, settled: 3 helper(s), 10 others, 3 a day, thrown 70% | flagged at z 4 / 5 / 6: 100% / 100% / 90%, median 6.8
+ring, luck 9, settled: 3 helper(s), 10 others, 8 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 13.5
+ring, luck 9, settled: 3 helper(s), 10 others, 8 a day, thrown 70% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 9.9
+ring, luck 9, settled: 7 helper(s), 40 others, 3 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 9.0
+ring, luck 9, settled: 7 helper(s), 40 others, 3 a day, thrown 70% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 7.2
+ring, luck 9, settled: 7 helper(s), 40 others, 8 a day, thrown 100% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 13.6
+ring, luck 9, settled: 7 helper(s), 40 others, 8 a day, thrown 70% | flagged at z 4 / 5 / 6: 100% / 100% / 100%, median 10.4

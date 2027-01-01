@@ -1,0 +1,4 @@
+counts in full from 2 others, luck 9 | ring gain in 30 days at 8 a day (helpers+others) 1+0: 1115, 3+0: 1827, 7+0: 1894, 3+10: 476, 7+40: 326 | honest rank points moved a match, by people in it 2: 9.8, 5: 11.9, 10: 10.8, 30: 10.1
+counts in full from 5 others, luck 9 | ring gain in 30 days at 8 a day (helpers+others) 1+0: 769, 3+0: 1659, 7+0: 1894, 3+10: 451, 7+40: 329 | honest rank points moved a match, by people in it 2: 4.0, 5: 9.7, 10: 10.8, 30: 10.1
+counts in full from 10 others, luck 9 | ring gain in 30 days at 8 a day (helpers+others) 1+0: 480, 3+0: 1348, 7+0: 1767, 3+10: 460, 7+40: 297 | honest rank points moved a match, by people in it 2: 2.1, 5: 4.9, 10: 9.7, 30: 10.1
+counts in full from 20 others, luck 9 | ring gain in 30 days at 8 a day (helpers+others) 1+0: 240, 3+0: 850, 7+0: 1457, 3+10: 409, 7+40: 302 | honest rank points moved a match, by people in it 2: 1.0, 5: 2.5, 10: 4.9, 30: 10.1

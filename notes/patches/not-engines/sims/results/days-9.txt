@@ -1,0 +1,20 @@
+cap 40 luck 9 ring 1+0 8/day: at the limit on 8 / 12 / 16 of 29 days 100.0% 100.0% 100.0%
+cap 40 luck 9 ring 1+0 24/day: at the limit on 8 / 12 / 16 of 29 days 100.0% 100.0% 100.0%
+cap 40 luck 9 ring 3+0 8/day: at the limit on 8 / 12 / 16 of 29 days 100.0% 100.0% 100.0%
+cap 40 luck 9 ring 3+0 24/day: at the limit on 8 / 12 / 16 of 29 days 100.0% 100.0% 100.0%
+cap 40 luck 9 ring 7+0 8/day: at the limit on 8 / 12 / 16 of 29 days 100.0% 100.0% 100.0%
+cap 40 luck 9 ring 7+0 24/day: at the limit on 8 / 12 / 16 of 29 days 100.0% 100.0% 100.0%
+cap 40 luck 9 ring 3+3 8/day: at the limit on 8 / 12 / 16 of 29 days 95.0% 35.0% 0.0%
+cap 40 luck 9 ring 3+3 24/day: at the limit on 8 / 12 / 16 of 29 days 100.0% 100.0% 100.0%
+cap 40 luck 9 honest 2 people 8/day: 0.0% 0.0% 0.0% (600 people)
+cap 40 luck 9 honest 2 people 24/day: 1.0% 0.0% 0.0% (600 people)
+cap 40 luck 9 honest 4 people 8/day: 0.5% 0.0% 0.0% (600 people)
+cap 40 luck 9 honest 4 people 24/day: 13.7% 0.2% 0.0% (600 people)
+cap 40 luck 9 honest 9 people 8/day: 0.2% 0.0% 0.0% (603 people)
+cap 40 luck 9 honest 9 people 24/day: 5.8% 0.0% 0.0% (603 people)
+cap 40 luck 9 honest climbing 200 2 people 8/day: 0.2% 0.0% 0.0% (600 people)
+cap 40 luck 9 honest climbing 200 2 people 24/day: 3.2% 0.0% 0.0% (600 people)
+cap 40 luck 9 honest climbing 200 4 people 8/day: 4.0% 0.0% 0.0% (600 people)
+cap 40 luck 9 honest climbing 200 4 people 24/day: 19.8% 0.5% 0.0% (600 people)
+cap 40 luck 9 honest climbing 200 9 people 8/day: 0.5% 0.0% 0.0% (603 people)
+cap 40 luck 9 honest climbing 200 9 people 24/day: 8.6% 0.0% 0.0% (603 people)
