@@ -166,8 +166,8 @@ export class Player {
     return top[at]!.move;
   }
 
-  /** Plays the game to its end; `resignAt`: gives up at this ply if it's still going. Then this device scores it and posts its numbers. */
-  async play(code: string, resignAt = 160): Promise<Played> {
+  /** Plays the game to its end; `resignAt`: gives up at this ply if it's still going; `limitMs`: how long the game may take. Then this device scores it and posts its numbers. */
+  async play(code: string, resignAt = 160, limitMs = 8 * 60_000): Promise<Played> {
     const ws = this.api.socket(`/api/1v1/game/${code}/ws`);
     let you: Color = "w";
     let game: DuelView | null = null;
@@ -175,7 +175,7 @@ export class Player {
     let sent = -1;
     let picked = false;
     await new Promise<void>((done, no) => {
-      const limit = setTimeout(() => no(new Error(`${this.name}'s game ${code} didn't end`)), 8 * 60_000);
+      const limit = setTimeout(() => no(new Error(`${this.name}'s game ${code} didn't end`)), limitMs);
       const over = (e?: Error) => {
         clearTimeout(limit);
         if (e) no(e);

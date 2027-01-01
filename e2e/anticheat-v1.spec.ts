@@ -313,7 +313,8 @@ test("long: a player moved by mistake, alone in the pool, meets our residents an
       const code = (await wes.search("", 6 * 60_000)) ?? (await wes.search("", 6 * 60_000));
       const waited = Math.round((Date.now() - since) / 1000);
       expect(code, "someone to play within twelve minutes").toBeTruthy();
-      const g = await wes.play(code!);
+      // (A resident may choose rapid, 10 minutes each.)
+      const g = await wes.play(code!, 160, 25 * 60_000);
       games++;
       const [them] = await w.sql<{ resident: number; rating: number }>("SELECT u.resident, r.rating FROM users u LEFT JOIN ranked_1v1 r ON r.user_id = u.id WHERE u.id = (SELECT CASE WHEN white_id = ?1 THEN black_id ELSE white_id END FROM ranked_1v1_games WHERE id = ?2)", wes.id, g.id ?? "");
       w.say(`Wes's pool game ${games}: ${waited} s in line, met ${them?.resident ? "a resident" : "a person"} at ${Math.round(them?.rating ?? 0)}, ${g.you === "w" ? "White" : "Black"}, ${g.result} by ${g.reason}, ${g.plies} plies. ${JSON.stringify(await w.state(wes)).slice(0, 160)}`);
