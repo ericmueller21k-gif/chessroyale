@@ -6591,14 +6591,19 @@ export const ADMIN = {
 
 /**
  * The Control Room (Eric, Dec 31: "it would have to be very well protected"; server control.ts, docs/areas/control-room.md). `askSeconds`: how
- * long the server's one question for a passkey lasts; `setupCodeMin`: the shortest set-up code it takes; `bodyMax`: a request's most bytes,
- * unless its route names its own; `keysMax`: devices at once.
+ * long the server's one question for a passkey lasts; `addSeconds`: the one for a new device, which its approval by another device must fit in
+ * too; `setupCodeMin`: the shortest set-up code it takes; `bodyMax`: a request's most bytes,
+ * unless its route names its own; `keysMax`: devices at once; `wrongCodes`: wrong set-up codes an hour, then none is taken, right or wrong;
+ * `doorShown`: how many of the last sign-ins and device changes Devices lists.
  */
 export const CONTROL = {
   askSeconds: 120,
+  addSeconds: 600,
   setupCodeMin: 20,
   bodyMax: 65_536,
   keysMax: 6,
+  wrongCodes: 5,
+  doorShown: 20,
 } as const;
 
 /**

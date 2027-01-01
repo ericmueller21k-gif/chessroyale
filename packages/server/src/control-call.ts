@@ -16,7 +16,7 @@ export interface ControlEnv extends AdminEnv, AlertEnv, Pick<AccessEnv, "ACCESS_
   CONTROL_HELPER_CLIENT_ID?: string;
   /** A Worker secret, there only while Eric sets up his first device or starts over (control-passkeys.ts). */
   CONTROL_SETUP_CODE?: string;
-  /** "1": the whole Control Room is shut. */
+  /** "1" (or true, yes, on): the whole Control Room is shut. */
   PAUSE_CONTROL?: string;
   /** The app's built files, the Control Room's own among them (control.ts `frontEnd`). */
   ASSETS?: Pick<Fetcher, "fetch">;
@@ -31,6 +31,8 @@ export interface ControlCall {
   by: string;
   /** Eric's account; null for a program. */
   user: User | null;
+  /** The id of the device that approved this (a change by Eric; null for anything else), for a log. */
+  device: string | null;
   sql: Sql;
   env: ControlEnv;
   now: number;
@@ -51,8 +53,8 @@ export interface ControlRoute {
   /** Under /control (pages) or /api/control/; ":name" is 1 to 64 letters, digits, - or _. */
   path: string;
   /**
-   * look: reads only (every GET, and only those). note: writes something that touches no account (a request, an answer). change: anything
-   * else, and Eric is asked for his passkey.
+   * look: reads only (every GET, and only those). note: writes something that touches no account and reaches no player (a request, a
+   * mark that something was seen). change: anything else, an email to a player too, and Eric is asked for his passkey.
    */
   kind: "look" | "note" | "change";
   /** What Eric's tap does. */

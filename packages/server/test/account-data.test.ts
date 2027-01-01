@@ -203,6 +203,7 @@ const SCHEMA_COLUMNS: Record<string, string> = {
   event_payouts: "event_id user_id place coins paid_coins chest status why asked_at decided_by decided_at paid_at seen_at",
   control_asks: "hash user_id kind what expires_at",
   control_codes: "hash used_at",
+  control_door: "id user_id at what device",
   control_keys: "id user_id name alg public_key counter added_at added_by used_at removed_at removed_by",
   events: "id kind starts_at status rounds round round_at prizes note paid checked_in paused ended_at updated_at round_starts_at signed_off_at version",
   equipped_items: "user_id slot item_id",

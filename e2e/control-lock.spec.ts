@@ -81,7 +81,10 @@ test("the Control Room in a browser: set up with the code, a change only with th
     await page.locator(".card", { hasText: "My iPhone" }).getByRole("button").click();
     await expect(page.locator(".card")).toHaveCount(1);
     await expect(page.locator(".card")).toHaveText(/My computer/);
-    await page.screenshot({ path: test.info().outputPath("devices.png") });
+    await page.screenshot({ path: test.info().outputPath("devices.png"), fullPage: true });
+    await page.getByRole("button", { name: "Sign out of this browser" }).click();
+    await expect(page).toHaveURL(`${url}/control/sign-in`);
+    expect((await context.cookies(url)).filter((c) => c.name === "__Host-hc_control")).toEqual([]);
   } finally {
     await close();
   }

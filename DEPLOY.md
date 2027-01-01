@@ -177,7 +177,8 @@ It's shut until these are done, in this order (`docs/areas/control-room.md`).
 1. **Two-step sign-in** on your Cloudflare account and on the email you use for it: Cloudflare → your profile → **Authentication**. Save the
    backup codes somewhere that isn't your phone.
 2. Zero Trust → **Access** → **Applications** → **Add an application** → **Self-hosted**. Name: `HunChess control`. Address:
-   `control.hunchess.com`, no path. Session: **12 hours**. Policy: **Allow**, include **Emails**, yours alone. Save.
+   `control.hunchess.com`, no path. Session: **12 hours**. Policy: **Allow**, include **Emails**: only the one your
+   HunChess account signs in with (the one in `ADMIN_EMAILS`). Any other gets "Not found". Save.
 3. Open it again and copy its **Application Audience (AUD) Tag** to Claude.
 
 Claude then opens a PR that sets `CONTROL_HOST` and `CONTROL_ACCESS_AUD` and adds the address to `routes` in `wrangler.jsonc`.
@@ -187,8 +188,13 @@ Claude then opens a PR that sets `CONTROL_HOST` and `CONTROL_ACCESS_AUD` and add
 4. Make a code of 20 characters or more (a password manager's will do). Cloudflare → **Workers & Pages** → `chessroyale` → **Settings** →
    **Variables and Secrets** → **Add**: type **Secret**, name `CONTROL_SETUP_CODE`. Deploy.
 5. On your iPhone, open `control.hunchess.com`, sign in to Cloudflare, type the code and tap **Set up this device**.
-6. On your computer, open the same address, press **Sign in** and scan the code with your phone. Then open **Devices** and add the computer.
+6. On your computer, open the same address, press **Sign in** and scan the code with your phone (Bluetooth has to be on for
+   both). Then open **Devices** and add the computer: button 1, then button 2, within 10 minutes. On a Mac that shares your iPhone's
+   passkeys, just press **Sign in**; adding it may say "This device is already set up", which is fine. A computer without Bluetooth can't
+   scan: use the phone alone, or a USB security key.
 7. Delete the secret `CONTROL_SETUP_CODE`.
+
+**Lost your phone, but the computer still signs in:** open **Devices** there and remove the phone. That signs your account out everywhere else.
 
 **Lost every device:** steps 4 to 7 again with a new code. It removes the old devices.
 
@@ -261,6 +267,7 @@ message, without a code change: each is a Worker variable (docs/areas/ops.md, "K
      name): Ginger `PAUSE_BOSS_GINGERBREAD`, Boingo the Clown `PAUSE_BOSS_CLOWN`, Jefferson `PAUSE_BOSS_GREX`, Hollow
      `PAUSE_BOSS_HOLLOW`, Big Boy `PAUSE_BOSS_BIGBOY`, Sawyer `PAUSE_BOSS_SAWYER`, Wrangler `PAUSE_BOSS_PIG`, the
      Hidden Boss `PAUSE_BOSS_RECLUSE` (the Crowd's boss final then meets another boss).
+   - `PAUSE_CONTROL`: the whole Control Room, for everyone, Claude's key included.
 3. **To bring it back:** delete the variable (or set it to `0`), then Save and deploy.
 4. **The banner:** name `MAINTENANCE_BANNER`, type Text, value the message (at most 200 characters, e.g. "Maintenance
    tonight at 10 pm UTC. Matches already running will finish."). Delete it to take the banner down.

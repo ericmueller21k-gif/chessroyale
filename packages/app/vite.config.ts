@@ -197,6 +197,8 @@ function serviceWorker(): Plugin {
         .filter((f) => !f.startsWith(`/${TOWN_PICTURES_DIR}/`))
         // Nor the flags font (Dec 6): only Windows uses it (components/CountryFlag.tsx), fetched there on first use and kept by the worker.
         .filter((f) => !/^\/assets\/TwemojiCountryFlags-[\w-]+\.woff2$/.test(f))
+        // Nor the Control Room's own build (Jan 1): the game's address answers 404 for it, and one file that fails stops the whole worker.
+        .filter((f) => !f.startsWith("/control/"))
         // Hosts redirect /index.html to /, and a cached redirect can't answer a page load.
         .map((f) => (f === "/index.html" ? "/" : f))
         .sort();

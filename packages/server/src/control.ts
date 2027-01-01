@@ -15,13 +15,13 @@ import { d1Sql, ensureSchema, type Sql, type User } from "./accounts.ts";
 import { adminByToken, isAdmin, noEmails } from "./admin.ts";
 import { postLine } from "./alerts.ts";
 import { SESSION_COOKIE } from "./api.ts";
+import { on } from "./kill-switches.ts";
 import { readCapped } from "./body.ts";
 import { builtPage, plainHome } from "./control-page.ts";
 import { adminAccount, approved, controlToken } from "./control-passkeys.ts";
 import { Refused, type ControlEnv, type ControlRoute, type ControlWho } from "./control-call.ts";
 import { CONTROL_ROUTES } from "./control-routes.ts";
 
-export const PASSKEY_HEADER = "x-control-passkey";
 const HEADERS = { "content-type": "application/json", "cache-control": "no-store", "cross-origin-resource-policy": "same-origin" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
 const notFound = () => json({ message: "Not found" }, 404);
@@ -36,13 +36,13 @@ export const isControlPath = (path: string) => path === "/control" || path.start
 
 /** Any emails taken out of what a program is told, whatever a row's function put in. */
 const withoutEmails = (v: unknown): unknown =>
-  typeof v === "string" ? noEmails(v) : Array.isArray(v) ? v.map(withoutEmails) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, withoutEmails(x)])) : v;
+  typeof v === "string" ? noEmails(v) : Array.isArray(v) ? v.map(withoutEmails) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [noEmails(k), withoutEmails(x)])) : v;
 
 type Caller = { who: "you"; email: string } | { who: "claude" | "helper" };
 
 /** Locks 1 and 2: who's at the door of the Control Room's own address, by Access's token. */
 async function atTheDoor(request: Request, env: ControlEnv, url: URL, now: number, fetcher: typeof fetch): Promise<Caller | null> {
-  if (setting(env.PAUSE_CONTROL) === "1" || !onControlHost(env, url)) return null;
+  if (on(env.PAUSE_CONTROL) || !onControlHost(env, url)) return null;
   const caller = await accessCaller(request, setting(env.ACCESS_TEAM_DOMAIN), setting(env.CONTROL_ACCESS_AUD), now, fetcher);
   if (!caller) return null;
   if ("email" in caller) return isAdmin(env, { email: caller.email }) ? { who: "you", email: caller.email } : null;
@@ -176,14 +176,16 @@ export async function handleControl(request: Request, env: ControlEnv, opts: Con
     if (!body || typeof body !== "object" || Array.isArray(body)) return json({ message: "Send JSON." }, 400);
   }
   // Lock 4 (the sign-in's own rows check their passkey themselves: it's what they're for).
-  if (caller.who === "you" && route.kind !== "look" && route.kind !== "note" && !(await approved(sql, user!, request.headers.get(PASSKEY_HEADER), url, raw, now)))
-    return json({ message: "Approve this with your passkey.", passkey: true }, 403);
+  const asks = caller.who === "you" && route.kind !== "look" && route.kind !== "note";
+  const device = asks ? await approved(sql, user!, request, url, raw, now) : null;
+  if (asks && !device) return json({ message: "Approve this with your passkey.", passkey: true }, 403);
 
   const waitUntil = opts.waitUntil ?? ((p) => void p);
   const answer = await run({
     who: caller.who,
     by: caller.who === "you" ? `admin:${caller.email}` : caller.who,
     user,
+    device,
     sql,
     env,
     now,
