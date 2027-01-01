@@ -3,11 +3,11 @@
 **Handoff**
 1. Done: the bank (12 kinds, 292 people), every finished 1 v 1 reading on 40 of them at 25 to 30 games and on 63 more at 12, the seconds readings on 12,315 and 480 people.
 2. None of the 103 was flagged by today's check, `refit+move late` or `refit+move after`. That fits anything up to about 3 in 100. The one honest person over 20 to 1 on a Reader was rated by the wrong speed.
-3. Two batch runs hold the rest (53066477983: 210 people; 53067521141: 42). At 02:35Z the first had started and the second was still waiting. Their output is sealed.
-4. The key that opens it is on this session's machine. The director has a sealed copy (by message, 02:25Z), and `backup.ts open` turns it into all the reading needs. Names exist only on this session's machine, and nothing needs them.
-5. When they finish: download each `report`, unzip, then `FITS=<frozen.json> MIN=25 USERS=1 npx tsx packages/sim/scripts/anticheat-edge/read-edge.ts <work dir> <dirs>`.
-6. `frozen.json` is the ideas lane's fit. It goes on `claude/anticheat-honest-edge` with the rest (Eric, Jan 1).
-7. Only after both are read, take the two plan files (`packages/sim/data/anticheat-real-batch/edge-a` and `edge-b`) out again: `backup.ts` needs them. They hold public moves, clocks and random numbers.
+3. The two batch runs with the rest (53066477983: 210 people; 53067521141: 42) finished at 03:22Z and 03:49Z and have NOT been read yet. GitHub deletes their `report` files on January 15, 2027.
+4. The key that opens every sealed file is never on a branch: one copy is on this session's machine and a sealed one is with the director (by message, 02:25Z; `backup.ts open`). Names are only on this session's machine, and nothing needs them.
+5. To read them: `backup.ts people <work dir> <edge-a> <edge-b> <edge-c>`, put the key in `<work dir>/key/key.pem`, unzip each `report`, then `FITS=packages/sim/scripts/anticheat-edge/frozen.json MIN=25 USERS=1 npx tsx packages/sim/scripts/anticheat-edge/read-edge.ts <work dir> <dirs>`.
+6. `frozen.json` (the ideas lane's fit) is on the branch beside this page. What else is saved, and how to rebuild what isn't: README.md, "What's saved".
+7. The plan files (`packages/sim/data/anticheat-real-batch/edge-a`, `edge-b`, `edge-c`) stay: they are the games. They hold public moves, clocks and random numbers.
 8. For J2's sums by kind: `SIDES_OUT` and `kinds-sum.sh`.
 9. Not done: the deep check on these people, and marks looked up again later.
 10. First thing to do with more people: one-speed players read as if rated by their weaker speed (below), since our 1 v 1 has one rating for every clock.

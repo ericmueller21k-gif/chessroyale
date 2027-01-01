@@ -5,6 +5,10 @@
 Two at a time from here on, what ships soonest first. Bring one back with a message (unarchive first if archived). **The two that go on:** the tutorial's bars (session_01JuCWRs4DfTaxvaV98xhfij) and the climb (session_01JuCWRtHYNna31GhPyPDvU3), both asked for by Eric tonight.
 **Keys that live only on a helper's machine:** J4's (two sealed batch runs), the Cup helper's (pick 3; GitHub drops its files Jan 4 from 01:35Z), case reader A's and the people helper's. Each sends the director a copy sealed to the exam's public key before 02:45Z.
 
+
+## THE JOIN (Jan 1, 04:50Z): the four reviewed anti-cheat pieces land as ONE PR
+claude/anticheat-full-file by J1 (session_01JuCWRs3axvKCT5PbJUkcMH): main + quick moves e4ee58044 + 50 v 50 abaa8a831 + the 1 v 1 fixes (#2010's branch after its join). Then a reviewer reads notes/patches/full-file/JOIN.md's places, full-e2e, merge. Why: they all touch fairplay-duel.ts, and one after another each would need a join and a full run. Judges, the Cup, after-caught and step 2 follow.
+
 ## Crowd: session_01JuCWRsxLEWTcmfGWm5e5nJ
 1. Branch claude/anticheat-crowd at abaa8a831, everything live pushed. The PR waits for the full file and the reviewer. Before it opens, the simulation files come out in a last commit.
 2. Uncommitted here on purpose: crowd-held-sim.ts, the same file as your da5bace32.
