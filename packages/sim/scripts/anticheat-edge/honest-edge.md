@@ -39,6 +39,15 @@ Lichess's open database, September 2025; people no earlier run read and the fits
 - On J2's table at 20 games (bars set in August for 1 in 100), `mix 5+` was over for 3 of 38: two new and strong, one improver. `levels`, `refit`, `hard 5+` and `averaged` had 1 each. `added`, `weighted` and `refit 5+` had none.
 SECOND_TABLE
 
+## Its own kind: strong in one clock, read at another clock's rating
+This is the one that matters most for us. Our 1 v 1 has one rating for every clock, from bullet to rapid, and the fair play page lists this case as never measured.
+- **Seen:** 8 people who are 400 or more better in one speed, read in that speed as if rated by their weaker one. Today 0, `late` 0, `after` 0. One reads 3.1 on hard moves (over 20 to 1), and the same games read 0.9 at the right rating. They play near the best in 42.1% of moves where 36.9% is expected.
+- **It's the worst case:** a real player here would be rated somewhere between their two speeds.
+- **Already waiting:** 21 more such people are in batch run 53066477983, which makes 29.
+- **What a rate would take:** about 300 people with nobody flagged say "under 1 in 100". This eighth of the month gave 88 clean ones with 25 games. The whole month should give about 700. Judging 300 at 30 games is about 27 hours of one core, or 8 runners (4 cores each) for about an hour.
+- **How to read them like ours:** keep one rating per person over their real order of games in every speed, with our own rating step, and read each game at that rating. Then both ways of switching show: bullet first, then rapid, and the other way round.
+- **Rules to try on them:** the every-move rule below, a level from games at that clock, and a wider unsure range for the first games at a new clock.
+
 ## Real theory players are not the prepared player we simulate
 Weak spot 1 in the README is tested with 2 to 8 prepared moves in every game. Counting starts after the moves our opening set knows. Share of games where the first counted moves are all near the best, played (expected at their level):
 | | First 4 | First 6 | First 8 |
