@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 04:16Z.** 1 v 1 rules: **PR #2010** open at e54010041 (full-e2e); the helper holds its pushes until it merges. Step 1 of the every-move job is in `notes/anticheat/duel.md`: pooled by game 1 / 2 / 3 / 4 / 5 in 12 / 31 / 46 / 59 / 72%, honest 0; the cause is that 57% of the moves after the book are dropped as already decided (the 12-move minimum is only 3%; Eric told, with my correction). Step 2 under way: a to i.
+- **The climb** is saved at claude/tutorial-climb d47ab5b87 (bars and main joined, the sweep fixed). Before it goes on: the two new runs, the new "notices" line, and the "first 10 games" line out. The counts themselves stay: Eric asked for the real number on Jan 1 ("I want the actual number there").
+
 - **Jan 1, 04:13Z.** #2005 (extra checks and the bench) MERGED fcfc134ec, live and looked at; Eric has the way in: hunchess.com/bench, bottom, "Try an extra check". O3 (openings on the bench) is back on: joins main, then its PR. 1 v 1's fixes 6fbb8a612: SHIP; a 7-word cut of its note, then I open its PR (full-e2e; PR text is in the helper's message of 04:03Z). The climb's helper pushes its local join and stops. My branch #2009 is at b43c5f639: it also fixes boss-dock.spec.ts:745 (measured before the dock held still), which was #2000's only retry, so that one is a known fault.
 - **Waiting to be saved here:** 513 helper messages and two patches, in my scratchpad (`notes/notes/messages/`, `rescore/duel-rescore.patch`, `held/a.ts`). Add files by name in this worktree until then, never `git add -A`.
 
