@@ -108,7 +108,7 @@ describe("what an arrival asks of D1", () => {
     // PLAY, and a lobby looked at before it's joined (its socket's reads: looks-from-locker.test.ts).
     ["POST", "/api/play", 6, 6],
     ["POST", "/api/squads/play", 6, 6],
-    ["POST", "/api/1v1/play", 11, 11],
+    ["POST", "/api/1v1/play", 12, 12],
     ["POST", "/api/1v1/play?ticket=abcdefgh-1234", 7, 7],
     ["POST", "/api/autochess/play", 7, 7],
     ["GET", "/api/lobby/ABCDE", 1, 1],

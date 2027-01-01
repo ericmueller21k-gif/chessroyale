@@ -7,7 +7,7 @@
  */
 import { FAIRPLAY } from "@chessroyale/core";
 import { duelCheat, duelExpected, duelHonest } from "./duel-fairplay.ts";
-import type { Reading } from "./full-file.ts";
+import type { Reading } from "./reading.ts";
 import type { SquadsTally } from "./squads-tally.ts";
 
 export const SQUADS_READ = {

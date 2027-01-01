@@ -56,7 +56,7 @@ import { deepCheckRun } from "./fairplay-deep.ts";
 import { filesRun } from "./fairplay-file.ts";
 import { bossGuardRun } from "./fairplay-bosses.ts";
 import { containerSearch } from "./fairplay-engine.ts";
-import { JUDGE_BODY_MAX, acceptJudging, duelRun } from "./fairplay-duel.ts";
+import { JUDGE_BODY_MAX, acceptJudging, duelRun, noticedHold } from "./fairplay-duel.ts";
 import { readCapped, readJson } from "./body.ts";
 import { REGION_HINT, queueName, regionOf, type AcInvite, type SearchId } from "./queue.ts";
 import { TOO_MANY, callerNetwork, rateLimited } from "./limits.ts";
@@ -891,9 +891,11 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // Ranked's leave rules (L1): a lockout refuses the search (until when, and why); the delayed queue holds the ticket from
       // pairing for its wait. The server's own record, never the app's word; none while PAUSE_LEAVE_PENALTIES is on.
       // (A Weekly Cup entrant playing in a running event: no ranked search, so neither game ever ends the other. The audit's issue 2.)
-      const [leaves, cup] = await Promise.all([
+      const [leaves, cup, hold] = await Promise.all([
         isPaused(env, "leave-penalties") ? null : rankedLeaves(reads, me.id, now),
         inCupPlay(reads, me.id, now).catch(() => false),
+        // (Fair play's read of their last game, fairplay-duel.ts: a read that fails holds nobody.)
+        noticedHold(reads, me.id, now).catch(() => null),
       ]);
       if (leaves?.lockedUntil) return lockedAnswer(lockRefusal(leaves, "1v1"), "ranked.locked");
       if (cup) return json({ message: WEEKLY_CUP_TEXT.inCup }, 409);
@@ -925,7 +927,7 @@ async function duelRoute(request: Request, env: Env, url: URL, waitUntil: WaitUn
       // (Fair play's silent pool and residents, from the account: queue.ts poolMayMeet. Never sent to the app.)
       const pool = may.pooled ? { pool: true } : {};
       const resident = me.resident === 1 ? { resident: true } : {};
-      const first = await (await queue(false)).duelNext(null, { uid: me.id, search: searchOf(url), rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
+      const first = await (await queue(false)).duelNext(null, { uid: me.id, search: searchOf(url), rating, rd, games, player, device, colors, pawn: pawnColorOf(me.pawn_color), ...town, ...delay, ...(hold ? { holdUntil: hold } : {}), ...pool, ...resident, ...(testSeconds ? { testSeconds } : {}) });
       // (One game at a time, Dec 3: the account's last game is still open, from another tab or device, so PLAY goes back into it, Dec 24.)
       if ("playing" in first) return json(backInto(first.playing));
       return json({ ...first, botRating: Math.round(rating) });

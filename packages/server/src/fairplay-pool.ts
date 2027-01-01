@@ -125,7 +125,10 @@ export async function notePooled(sql: Sql, userId: string, since: number, games:
 
 /** Locks a pooled player: pooled until a person removes them, their own moves no longer scored. Whether it locked them now. */
 export async function lockPool(sql: Sql, userId: string, now: number): Promise<boolean> {
-  return !!(await sql.first("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ? AND locked_at IS NULL RETURNING user_id", now, userId));
+  const locked = !!(await sql.first("UPDATE anticheat_pool SET locked_at = ? WHERE user_id = ? AND locked_at IS NULL RETURNING user_id", now, userId));
+  // (Their moves are no longer scored, so the two-game rule's note, whose next games our program reads first, goes.)
+  if (locked) await sql.run("DELETE FROM fairplay_duel_noticed WHERE user_id = ?", userId);
+  return locked;
 }
 
 /**

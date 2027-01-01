@@ -1,0 +1,60 @@
+The live rule: bar 9.6, past each game's first 8: 1.5
+
+| Played by | Pairs | Pooled | Noticed after one game |
+|---|---|---|---|
+| as they played | 118 | 0% | 0% |
+| our judge | 118 | 89% | 95% |
+| Stockfish 19, full network | 118 | 68% | 86% |
+| Stockfish 16, phone | 118 | 69% | 85% |
+| Stockfish 16, deep | 21 | 29% | 71% |
+| Stockfish 16, weak | 118 | 18% | 50% |
+| Stockfish 10 | 118 | 29% | 73% |
+| Ethereal 12 | 118 | 18% | 52% |
+| Toga II 3 | 118 | 14% | 39% |
+| Glaurung 2.2 | 118 | 5.9% | 34% |
+
+| Hard honest people | People | Pairs | Pairs pooled | Highest pair | Games noticed |
+|---|---|---|---|---|---|
+| all | 139 | 3890 | 0 | 3.1 | 0.6% |
+| back | 12 | 348 | 0 | -5.7 | 0% |
+| tactics | 9 | 251 | 0 | -5.7 | 0% |
+| premove | 10 | 274 | 0 | -3.5 | 0.7% |
+| one speed | 15 | 414 | 0 | -0.2 | 0.9% |
+| very fast | 10 | 289 | 0 | -10.7 | 0% |
+| one opening | 10 | 288 | 0 | -5.7 | 0% |
+| control | 14 | 406 | 0 | -6.1 | 0% |
+| theory | 10 | 247 | 0 | 0.8 | 2.3% |
+| new and strong | 16 | 444 | 0 | 0.1 | 1.1% |
+| very slow | 8 | 224 | 0 | -3.1 | 0.9% |
+| improver | 13 | 372 | 0 | 3.1 | 0.8% |
+| mouse-slow | 12 | 333 | 0 | -6.8 | 0.6% |
+
+835 honest people, 7683 games
+| Games in a row | Runs | Highest | Bar at 1 in 50,000 | Bar at 1 in 100,000 | Bar at 1 in 200,000 | Bar at 1 in 400,000 |
+|---|---|---|---|---|---|---|
+| 2 | 6565 | 3.1, 0.8, 0.1 | 6.0 | 7.5 | 8.9 | 10.4 |
+| 3 | 5764 | -1.7, -3.7, -4.3 | 4.4 | 6.6 | 8.9 | 11.2 |
+| 4 | 5307 | -12.5, -14.2, -15.6 | -0.2 | 2.7 | 5.5 | 8.4 |
+| 5 | 4872 | -20.9, -23.6, -24.9 | -6.3 | -2.9 | 0.4 | 3.8 |
+| 6 | 4616 | -27.2, -29.8, -31.8 | -13.5 | -9.9 | -6.3 | -2.7 |
+
+| Kind | People | Pairs | Highest | Wrongly pooled per 1,000 over 100 games, two games in a row |
+|---|---|---|---|---|
+| all | 801 | 6565 | 3.1 | 0.4 |
+| back | 12 | 329 | -5.7 | 3.3 |
+| tactics | 9 | 226 | -5.7 | 0.1 |
+| premove | 10 | 266 | -3.5 | 2.7 |
+| one speed | 15 | 408 | -0.2 | 6.7 |
+| very fast | 10 | 281 | -10.7 | 0.0 |
+| one opening | 10 | 279 | -5.0 | 6.2 |
+| control | 14 | 394 | -6.1 | 0.5 |
+| theory | 10 | 249 | 0.8 | 43.5 |
+| new and strong | 16 | 434 | 0.1 | 11.6 |
+| very slow | 8 | 213 | -3.1 | 18.5 |
+| improver | 13 | 362 | 3.1 | 4.9 |
+| mouse-slow | 12 | 316 | -3.7 | 0.4 |
+| ordinary | 497 | 848 | -4.4 | 0.0 |
+| new | 47 | 76 | -9.3 | 0.1 |
+| September | 118 | 1884 | -4.1 | 0.0 |
+
+11 of 118 players have a game under 4 readable moves in their first two

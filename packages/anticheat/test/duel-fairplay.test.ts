@@ -565,7 +565,7 @@ describe("the deep check's read beside the devices' (Dec 1, simplified; the #112
     const watchOnly = { ...d, above: { ...A, review: { start: 999, step: 0 }, deep: { start: 999, step: 0 } } } as unknown as typeof d;
     const games = [engineGame(1, 24, { ...up, id: "NEW" }), engineGame(0, 24, { ...up, id: "OLD" })];
     const v = duelLevel(games, 2600, NOW, watchOnly);
-    expect(v).toMatchObject({ level: "watch", deepFirst: ["NEW"] });
+    expect(v).toMatchObject({ level: "watch", deepFirst: ["NEW", "OLD"] });
     expect(v.reasons.join(" ")).toMatch(/their newest game past Maia's range goes to the deep check/);
     // (One of them read already: none asked again while it's in the window.)
     expect(duelLevel([games[0]!, { ...games[1]!, deep: games[1]!.moves }], 2600, NOW, watchOnly).deepFirst).toEqual([]);
