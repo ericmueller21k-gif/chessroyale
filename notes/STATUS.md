@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 05:05Z. J4's bigger group is read:** 292 honest people of 12 hard kinds, 24 to 30 games each: today's 1 v 1 rule flags 0 (fits a true rate up to about 1 in 100). `late` and `after` flag the same one (747212, new and strong, 1500 to 2350 in ten games; one game past Maia's range does it; rule to prove on new people: leave out each game past the range). The every-move Reader finds most (30% engine: 143 of 178, today 17) and breaks when the rating is from another clock. Page updated. J4 now reads the passed-over moves of those 292 again for the 1 v 1 helper's new reading (even numbers set the bar, odd ones stay unseen), on 8 runners.
+- #2012 merged (41da6aa8d). Check-in 05:54Z (trig_01DLmUma9vKq9ua4AAGw6wQz).
+
 - **Jan 1, 04:58Z.** MERGED and live: #2009 (the repo rule), #2011 (opening check on the bench, main 641dd26df; looked at the site, fine). Runs going: #2008 tutorial bars, #2013 (#2001 joined with main, my branch bd7ae1df7; when it merges #2001 closes), #2006 contact form 08e76c8b6, #2000 tower 87cb120c8 (its check is 8 calls, not 96), #2012 measurements.
 - **Helpers going:** 1 v 1 step 2, J1's join, judges' fixes, not-engines, J7, J4 (reads 53066477983 and 53067521141), J5 (reads 53066926609, every-move users of many engines). After #2006 merges: the Weekly Cup joins main.
 
