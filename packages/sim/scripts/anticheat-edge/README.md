@@ -31,7 +31,7 @@ the bars it came with. A kind stands out when more of it is flagged than of the 
 | `frozen.json` | the ideas lane's fit (numbers only) |
 | `people.json` | each chosen person's random number, kind, weaker speed's rating, days away |
 | `../../data/anticheat-real-batch/edge-a`, `-b`, `-c.json.gz` | every chosen person's games (moves, clocks, random numbers) |
-| `../../data/anticheat-edge/*.sealed` | the judged sides of 103 people (plan c, and the first 12 games of 63 people of a and b), sealed: they need the run's key |
+| `../../data/anticheat-edge/*.sealed` | the judged sides of all 292 people (the two batch runs, `edge-a-*` and `edge-b-*`; plan c; and the early runs of 63 people), sealed: they need the run's key |
 | `../../data/anticheat-edge/clocks.jsonl.gz` | 480 people's games with clocks in hundredths, for `plain-edge.ts`; dates made relative |
 | `results/` | the printed totals behind the page |
 | `steps/` | the scripts before `features.ts`, in order: `one.sh`, `p1.py`, `p2.py`, then `features.ts`, `choose.ts rank`, `labels.py`, `choose.ts plan`, `clocks.py` |

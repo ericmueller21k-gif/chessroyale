@@ -31,7 +31,8 @@ for (const d of from)
       const o = JSON.parse(l) as { p: number; n: number; plies: Ply[] };
       judged.set(`${o.p}|${o.n}`, o.plies);
     }
-const chosen = JSON.parse(readFileSync(`${dir}/chosen.json`, "utf8")) as Chosen[];
+const only = process.env.ONLY?.split(",").map(Number);
+const chosen = (JSON.parse(readFileSync(`${dir}/chosen.json`, "utf8")) as Chosen[]).filter((c) => !only || only.includes(c.p));
 
 interface Counted { m: DuelMove; j: Judged; s: Side; crit: boolean }
 interface Career { kind: string; who: Chosen; above: boolean; games: { s: Side; all: DuelMove[]; counted: Counted[] }[] }
@@ -65,6 +66,8 @@ function career(c: Chosen, as?: "own" | "weak"): Career | null {
     }
     games.push({ s, all, counted });
   }
+  // (IN_RANGE=1: a person whose first game is in Maia's range keeps only the games that are. ONLY=<numbers>: just these people.)
+  if (process.env.IN_RANGE && !games[0]?.s.above) games.splice(0, games.length, ...games.filter((g) => !g.s.above));
   return games.length >= MIN ? { kind: c.kind + (as !== "weak" ? "" : c.idle !== undefined ? SETTLED : WEAKER), who: c, above: games[0]!.s.above, games } : null;
 }
 const WEAKER = " (rated by the weaker speed)";
