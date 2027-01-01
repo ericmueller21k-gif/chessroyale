@@ -28,7 +28,7 @@ for (const [name, a, b] of [["1 to 4", 0, 4], ["1 to 8", 0, 8], ["5 to 8", 4, 8]
   const over = (k: number) => `${((100 * z.filter((x) => x > k).length) / z.length).toFixed(1)}%`;
   console.log(`| ${name} | ${(100 * seen).toFixed(1)}% | ${(100 * maia).toFixed(1)}% | ${q(0.9)} | ${q(0.95)} | ${q(1)} | ${over(2)} | ${over(3)} | ${(all.length / per.length).toFixed(0)} |`);
 }
-for (const k of [4, 6, 8]) {
+for (const k of [4, 6, 8, 10]) {
   const share = moves.map((gs) => gs.filter((g) => g.length >= k)).filter((gs) => gs.length >= 5).map((gs) => gs.filter((g) => g.slice(0, k).every((m) => m.near)).length / gs.length);
   const like = moves.map((gs) => gs.filter((g) => g.length >= k)).filter((gs) => gs.length >= 5).map((gs) => gs.reduce((t, g) => t + g.slice(0, k).reduce((c, m) => c * m.chance, 1), 0) / gs.length);
   const mean = (x: number[]) => `${((100 * x.reduce((s, y) => s + y, 0)) / x.length).toFixed(1)}%`;
