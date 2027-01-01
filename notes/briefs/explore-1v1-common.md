@@ -10,7 +10,7 @@ Say also what you checked and found good.
 - **Prove it.** A finding you saw happen counts most: a still, a recording's frames or a small script's numbers. Mark a guess as a guess.
 - **Already decided or known** isn't a finding: check `docs/decisions/`, `docs/history/` and `notes/STATUS.md` before writing one. Never propose changing the rules of chess, Eric's look choices or his standing rules. If you think one hurts, put it
   under "Questions for Eric", at most three.
-- **Private:** anything that could be used to cheat, spot a practice bot, harm another player's game or get rank unfairly goes to me by message only, never in a file. (The repo is public.) Don't go looking for ways to attack
+- (Rule changed Jan 1, Eric: everything found goes in a file on GitHub like all other work, numbers and weak spots included. Only passwords, keys and real people's names stay out.)
   the service; that isn't this job.
 - Being built right now, leave out: focus mode, a board for each color, scaling odd window sizes, admin tools.
 - Local server only; never the live site or its database.

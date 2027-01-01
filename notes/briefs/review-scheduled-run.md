@@ -14,6 +14,6 @@ Weigh at least these:
 6. `recountDeep` removed: is it really finished for every row?
 7. The case page's change and the reports' query: same rows as before, and on an index?
 
-Try your doubts with throwaway tests; push nothing. The repo is public: a way to cheat that works today goes to the director by message only.
+(Rule changed Jan 1, Eric: everything found goes in a file on GitHub like all other work, numbers and weak spots included. Only passwords, keys and real people's names stay out.)
 Send the director (session_01JuCWRvS8s1R844zXALBNfq) a verdict, MERGE or FIX FIRST, with each finding's file:line, how it fails, and its smallest fix.
 Then read `notes/briefs/rules-common.md` on this branch and keep to it.

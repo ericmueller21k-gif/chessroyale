@@ -34,7 +34,7 @@ There's no `@perf` test of a 50 v 50 in `e2e/perf.spec.ts`: write one with a bud
 2. **Fix straight away, on your own branch**, what's plainly a bug or plainly slower than it needs to be and changes nothing Eric decided: one commit each, with a test that fails without it (run it on the old code and say so).
 3. **Don't change without asking me:** how long anything designed lasts, rules, points, cuts, layout, words' meaning, what bots do, anything in `docs/rules/eric.md` or its guard tests. List those as proposals with a picture.
 4. A guess is not a find: anything you can't make happen again goes in a separate "maybe" list. "Nothing wrong here" is a good answer for a part: say what you tried.
-5. Weaknesses that could be misused go to me by message only, never in the public repo.
+5. (Rule changed Jan 1, Eric: everything found goes in a file on GitHub like all other work, numbers and weak spots included. Only passwords, keys and real people's names stay out.)
 Leave the clean-up helpers' work alone (branches `claude/lean-*`): dead code isn't your job. Never test on hunchess.com, and no load on anything but your own local server. You are two: A sends B the oddities, B sends A the
 slow spots; don't both fix the same file (A: the match's drawing, `net.ts` and the server's messages; B: everything else; ask the other first when it's the other's).
 

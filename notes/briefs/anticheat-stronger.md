@@ -8,7 +8,7 @@ Read: `notes/briefs/rules-common.md`, CLAUDE.md, `docs/areas/fairplay.md` (all o
 `fairplay-duel.md`, `fairplay-release.md`, and the decisions they link. Much was tried already: a proposal says what's new against what's written there.
 
 ## Rules for everybody
-- **The repo is public.** What gets past us today, how somebody could abuse something, and any number a cheater could tune against go to the director BY MESSAGE ONLY: never in a file, commit, branch name, PR body or these notes. Test scripts
+- (Rule changed Jan 1, Eric: everything found goes in a file on GitHub like all other work, numbers and weak spots included. Only passwords, keys and real people's names stay out.)
   you push say what is measured, in neutral words. When in doubt, message.
 - This is detection work with our own simulated players and public game records. Build no cheating tool, and don't look for ways into accounts, servers or the site.
 - **A false accusation is the worst outcome.** Every idea is judged at the SAME share of honest players flagged as today (or fewer), on people it wasn't tuned on. Honest kinds always include: steep improvers, strong players, prepared

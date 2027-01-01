@@ -13,7 +13,7 @@ reports keep coming back clean buys nothing for a while. The cost helper (sessio
 **Both**
 - No migration if you can avoid one. What's open today and rests only on the old rule is let go the next time it's read; nobody's rank, coins or pay is lost by the change. A case a person opened or decided stays.
 - Nothing new is told to a player. The admin page's words say what the rule is now.
-- The repository is public: the note, the PR, tests and comments say what the rule is, in neutral words. No numbers on who slips through, nothing on what was possible before. Anything of that kind by message only.
+- (Rule changed Jan 1, Eric: everything found goes in a file on GitHub like all other work, numbers and weak spots included. Only passwords, keys and real people's names stay out.)
 - Tests with the server's own code for each rule and its edges (exactly at the bar, too few matches, a mode mix, a report on a pooled player, two reports in a minute, a deleted reporter, residents, test accounts).
 - Run the honest and engine-user table once more on your built code (not the prototype) and send it by message; it must match the prototype's within its interval.
 - `docs/areas/fairplay.md` and the internal handbook say it as it is. Full lane: an independent review follows. Send sha + PR body; don't open the PR.
