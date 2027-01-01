@@ -35,7 +35,7 @@ const kinds: Record<string, Set<string>> = {
   "one speed": new Set(cand.gap.filter((x) => x[2] - x[4] >= 400).map((x) => x[0]).filter(ok)),
   tactics: new Set(puzzlers.slice(0, Math.ceil(puzzlers.length / 33)).map((x) => x.k).filter(ok)),
 };
-interface P { k: string; sp: number; half: number; games: number[][]; rating: number; pool: boolean }
+interface P { k: string; sp: number; half: number; games: number[][]; rating: number; pool: boolean; /** Their middle ordinary move in these games (s). */ pace: number }
 const people: P[] = [];
 const pool = new Set(cand.pool);
 const all = new Set([...pool, ...Object.values(kinds).flatMap((s) => [...s])]);
@@ -49,7 +49,7 @@ for (const f of readdirSync(`${dir}/feat`))
     for (const y of g) n.set(y.speed, (n.get(y.speed) ?? 0) + 1);
     const speed = [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
     const main = g.filter((y) => y.speed === speed).slice(0, 30);
-    if (main.length >= 25) people.push({ k: x.k, sp: SP.indexOf(speed!), half: fnv1a(x.k + "#rec") & 1 ? 1 : 0, rating: quantile(main.map((y) => y.rating), 0.5), games: main.map((y) => y.f.rec.filter((t) => t >= 0.15)), pool: pool.has(x.k) });
+    if (main.length >= 25) people.push({ k: x.k, sp: SP.indexOf(speed!), half: fnv1a(x.k + "#rec") & 1 ? 1 : 0, rating: quantile(main.map((y) => y.rating), 0.5), games: main.map((y) => y.f.rec.filter((t) => t >= 0.15)), pool: pool.has(x.k), pace: Math.max(0.5, quantile(main.map((y) => y.f.mid * Number(y.tc.split("+")[0])), 0.5)) });
   }
 const P = people.filter((p) => p.pool && ok(p.k));
 const weights = [0, 1].map((half) => [0, 1, 2].map((sp) => {
@@ -69,6 +69,53 @@ line("pool", P);
 for (const [sp, s] of SP.entries()) line(`pool, ${s}`, P.filter((p) => p.sp === sp));
 for (const [a, b] of [[0, 1000], [1000, 1300], [1300, 1600], [1600, 1900], [1900, 2200], [2200, 4000]]) line(`pool, rated ${a} to ${b}`, P.filter((p) => p.rating >= a! && p.rating < b!));
 for (const [n, s] of Object.entries(kinds)) line(n, people.filter((p) => s.has(p.k)));
+// Not circular: slow hands picked on games 1 to 12 alone (the slowest 1% and 5% of each clock), everybody read on their games from 13 on.
+const LATE = process.env.LATE === "1";
+if (LATE) {
+  const mid = (p: P) => { const v = p.games.slice(0, 12).flat(); return v.length >= 8 ? mean(v) * 0.01 + quantile(v, 0.5) : null; };
+  for (const [name, q] of [["slowest 1% in games 1 to 12", 0.01], ["slowest 5% in games 1 to 12", 0.05]] as const) kinds[name] = new Set([0, 1, 2].flatMap((sp) => { const g = P.filter((p) => p.sp === sp && mid(p) !== null).sort((a, b) => mid(b)! - mid(a)!); return g.slice(0, Math.floor(g.length * q)).map((p) => p.k); }));
+  for (const p of people) p.games = p.games.slice(12);
+}
+// Three rules against flagging slow hands, each at its own bar for 10 and 1 honest people in 1,000: `seconds` as above; `by rating`, seconds
+// against people of their clock AND rating; `own pace`, each recapture over the person's own middle move; `both`, seconds and own pace each
+// over its bar for 10 in 1,000.
+{
+  const BAND = [1000, 1300, 1600, 1900, 9999];
+  const band = (p: P) => BAND.findIndex((b) => p.rating < b);
+  const RE = [0.15, 0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 3];
+  const rb = (r: number) => RE.filter((e) => r >= e).length;
+  // (By hand every move takes about as long as any other: a recapture is their middle move, give or take.)
+  const HAND = Array.from({ length: RE.length + 1 }, (_, i) => Math.max(0.002, (i < RE.length ? phi(Math.log(RE[i]!) / 0.55) : 1) - (i ? phi(Math.log(RE[i - 1]!) / 0.55) : 0)));
+  const fit = (g: P[], of: (p: P) => number[], n: number, hand: number[]) => {
+    const c = Array.from({ length: n }, () => 0.5);
+    for (const p of g) { const v = of(p); for (const b of v) c[b]! += Math.min(1, 20 / v.length); }
+    const t = c.reduce((a, b) => a + b, 0);
+    return c.map((x, i) => Math.max(-3, Math.min(3, Math.log(hand[i]! / (x / t)))));
+  };
+  const sec = (p: P) => p.games.flat().map(bin);
+  const own = (p: P) => p.games.flat().map((t) => rb(t / p.pace));
+  const W = [0, 1].map((half) => { const g = P.filter((p) => p.half !== half); return {
+    s: [0, 1, 2].map((sp) => fit(g.filter((p) => p.sp === sp), sec, EDGE.length + 1, RELAY)),
+    r: [0, 1, 2].map((sp) => BAND.map((_, b) => fit(g.filter((p) => p.sp === sp && band(p) === b), sec, EDGE.length + 1, RELAY))),
+    o: [0, 1, 2].map((sp) => fit(g.filter((p) => p.sp === sp), own, RE.length + 1, HAND)),
+  }; });
+  const sum = (v: number[], w: number[]) => v.reduce((t, b) => t + w[b]!, 0);
+  const R: Record<string, (p: P) => number> = { seconds: (p) => sum(sec(p), W[p.half]!.s[p.sp]!), "by rating": (p) => sum(sec(p), W[p.half]!.r[p.sp]![band(p)]!), "own pace": (p) => sum(own(p), W[p.half]!.o[p.sp]!) };
+  const cut: Record<string, number> = {};
+  for (const [n, f] of Object.entries(R)) for (const half of [0, 1]) for (const k of [0.99, 0.999]) cut[`${n}|${half}|${k}`] = quantile(P.filter((p) => p.half !== half).map((p) => f({ ...p, half })), k);
+  const hit = (n: string, p: P, k: number): boolean => (n === "both" ? hit("seconds", p, 0.99) && hit("own pace", p, 0.99) : R[n]!(p) > cut[`${n}|${p.half}|${k}`]!);
+  const NAMES = ["seconds", "by rating", "own pace", "both"];
+  console.log(`\nAfter all their games, over the bar for 10 per 1,000 / 1 per 1,000 (both: one bar)\n| Who | people | ${NAMES.join(" | ")} |\n|${" --- |".repeat(6)}`);
+  const row = (name: string, g: P[]) => console.log(`| ${name} | ${g.length} | ${NAMES.map((n) => (n === "both" ? `${g.filter((p) => hit(n, p, 0.99)).length}` : [0.99, 0.999].map((k) => g.filter((p) => hit(n, p, k)).length).join(" / "))).join(" | ")} |`);
+  row("pool", P);
+  BAND.forEach((b, i) => row(`pool, under ${b}`, P.filter((p) => band(p) === i)));
+  for (const [n, v] of Object.entries(kinds)) row(n, people.filter((p) => v.has(p.k)));
+  console.log(`evidence itself (not a bar): pool over 0: seconds ${P.filter((p) => R.seconds!(p) > 0).length}, over 3: ${P.filter((p) => R.seconds!(p) > 3).length}; mouse-slow over 3: ${people.filter((p) => kinds["mouse-slow"]!.has(p.k) && R.seconds!(p) > 3).length}; the bars for 10 and 1 in 1,000 stand at ${cut["seconds|0|0.99"]!.toFixed(0)} and ${cut["seconds|0|0.999"]!.toFixed(0)}`);
+  let s = 11;
+  const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
+  const nrm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+  for (const share of [1, 0.6, 0.4, 0.2]) row(`by hand, ${share * 100}% of them (made-up times)`, P.slice(0, 2000).map((p) => ({ ...p, pace: share > 0.5 ? Math.max(p.pace, 5) : p.pace, games: p.games.map((g) => g.map((t) => (rnd() < share ? 5 * Math.exp(0.5 * nrm()) : t))) })));
+}
 // How steady a person is: of the people over the 10 per 1,000 bar in games 1 to 15, how many are over it again in games 16 to 30?
 {
   const part = (p: P, from: number) => ({ ...p, games: p.games.slice(from, from + 12) });
@@ -76,15 +123,4 @@ for (const [n, s] of Object.entries(kinds)) line(n, people.filter((p) => s.has(p
   const hit = (p: P, from: number) => score(part(p, from), 12) > bar[p.half]!;
   const a = P.filter((p) => hit(p, 0));
   console.log(`over the bar in games 1 to 12: ${a.length}; of them over it again in games 13 to 24: ${a.filter((p) => hit(p, 12)).length}; of everybody in games 13 to 24: ${P.filter((p) => hit(p, 12)).length}`);
-  // The rule tried: against the person's own pace. Their middle recapture over their middle ordinary move is what slow hands keep steady.
-}
-// Somebody passing every recapture along by hand in about 5 s (spread 0.5): found at the same bars.
-{
-  let s = 11;
-  const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
-  const nrm = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
-  for (const share of [1, 0.4, 0.2]) {
-    const U = P.slice(0, 2000).map((p) => ({ ...p, games: p.games.map((g) => g.map((t) => (rnd() < share ? 5 * Math.exp(0.5 * nrm()) : t))) }));
-    line(`by hand, ${share * 100}% of them (made up times)`, U);
-  }
 }

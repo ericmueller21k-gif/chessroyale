@@ -9,7 +9,7 @@ drew from, the sixteenth the case reader's exams draw from, and the half of name
 |---|---|
 | control | drawn at random from the pool, in no other kind |
 | improver | up more than 150 within 50 games of one speed; read from there on |
-| back | no rated game in any speed for 365 days or more before their first game of the month, and games before that |
+| back | no rated game in any speed for 365 days or more before their first game of the month, and games before that; read as our 1 v 1 does after a break (an unsure rating, read generously), and again as if never away |
 | new and strong | account made in the month or the 30 days before, first game at 1500, reached 1950; read from game 1 |
 | theory | top 1% by how many plies their games stay in our theory set |
 | one opening | top 1% by the share of games that start with the same four moves of their own, each color apart (changed before any reading: hardly anybody repeats 16 plies) |

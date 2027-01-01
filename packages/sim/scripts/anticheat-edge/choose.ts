@@ -8,7 +8,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, wri
 import { randomInt } from "node:crypto";
 import { createInterface } from "node:readline";
 import { gzipSync } from "node:zlib";
-import { RANKED_1V1, glickoUpdate } from "@chessroyale/core";
+import { RANKED_1V1, glickoUpdate, rdAfterIdle } from "@chessroyale/core";
 import { duelAnchor, duelGameAnchored } from "@chessroyale/anticheat";
 import { ROOT, fnv1a } from "../anticheat-real/common.ts";
 import type { Planned } from "../anticheat-people/score.ts";
@@ -26,14 +26,16 @@ const cand = !process.argv[1]?.endsWith("choose.ts") ? null! : load<{ imp: [stri
 export function planned(x: Chosen): Planned[] {
   // (A new account's deviation narrows game by game, as ours does.)
   const isNew = x.kind === "new and strong";
-  let rd: number = isNew ? R.startRd : R.minRd;
+  let rd: number = isNew ? R.startRd : x.idle !== undefined ? rdAfterIdle(R.minRd, x.idle) : R.minRd;
   return x.games.map((g, n) => {
     const d = rd;
-    if (isNew) rd = glickoUpdate({ rating: g.rating, rd }, { rating: g.opp, rd: R.minRd }, g.score).rd;
+    if (isNew || x.idle !== undefined) rd = glickoUpdate({ rating: g.rating, rd }, { rating: g.opp, rd: R.minRd }, g.score).rd;
     const own = duelAnchor({ r: g.rating, rd: d }, g.then === null ? null : { r: g.then, rd: R.minRd });
-    const level = x.as !== undefined ? duelAnchor({ r: x.as, rd: d }, null) : own;
-    const top = x.as !== undefined ? own : g.then !== null && !own.above && duelGameAnchored({ level: own.level, rating: g.rating, rd: d }) ? duelAnchor({ r: g.rating, rd: Math.min(d, R.minRd) }, null) : null;
-    return { p: x.p, n, day: Math.round(((g.ts - x.games[0]!.ts) / 86400) * 100) / 100, tc: g.tc, speed: g.speed as Planned["speed"], side: g.side ? "b" : "w", rating: g.rating, opp: g.opp, score: g.score, rd: Math.round(d), then: g.then, level: level.level, above: level.above, ...(top ? { top: top.level, topAbove: top.above } : {}), lv: [...new Set([level.level, ...(x.as !== undefined ? [own.level] : [])])] };
+    // (Two levels for these, both priced: as if rated by the weaker speed, or settled all along, and as the game would read them.)
+    const two = x.as !== undefined || x.idle !== undefined;
+    const level = x.as !== undefined ? duelAnchor({ r: x.as, rd: d }, null) : two ? duelAnchor({ r: g.rating, rd: R.minRd }, null) : own;
+    const top = two ? own : g.then !== null && !own.above && duelGameAnchored({ level: own.level, rating: g.rating, rd: d }) ? duelAnchor({ r: g.rating, rd: Math.min(d, R.minRd) }, null) : null;
+    return { p: x.p, n, day: Math.round(((g.ts - x.games[0]!.ts) / 86400) * 100) / 100, tc: g.tc, speed: g.speed as Planned["speed"], side: g.side ? "b" : "w", rating: g.rating, opp: g.opp, score: g.score, rd: Math.round(d), then: g.then, level: level.level, above: level.above, ...(top ? { top: top.level, topAbove: top.above } : {}), lv: [...new Set([level.level, ...(two ? [own.level] : [])])] };
   });
 }
 
@@ -107,7 +109,8 @@ if (main && mode === "plan") {
   const lists = { ...top } as Record<Kind, string[]>;
   const mix = (v: string[]) => v.sort((a, b) => fnv1a(a + "#pick") - fnv1a(b + "#pick"));
   lists["new and strong"] = mix(cand.new.map((x) => x[0]).filter((k) => (labels[k]?.created ?? 0) >= month - 30 * 86_400_000));
-  lists.back = existsSync(`${dir}/history.json`) ? mix(Object.entries(load<Record<string, number | null>>("history.json")).filter(([, d]) => d !== null && d >= 365).map(([k]) => k)) : [];
+  const history = existsSync(`${dir}/history.json`) ? load<Record<string, number | null>>("history.json") : {};
+  lists.back = mix(Object.entries(history).filter(([, d]) => d !== null && d >= 365).map(([k]) => k));
   lists.improver = mix(cand.imp.map((x) => x[0]));
   lists["one speed"] = mix(cand.gap.filter((x) => x[2] - x[4] >= 400).map((x) => x[0]));
   const rated = load<{ k: string; speed: string; rating: number }[]>("rows.json").filter((x) => (labels[x.k]?.perfs?.puzzle?.[2] ?? 0) >= 300).map((x) => ({ k: x.k, d: labels[x.k]!.perfs!.puzzle![0] - x.rating })).sort((a, b) => b.d - a.d);
@@ -137,7 +140,7 @@ if (main && mode === "plan") {
       do p = randomInt(100_000, 1_000_000);
       while (ids.has(p));
       ids.add(p);
-      picked.push({ p, k, kind, also: kindOf.get(k)!.slice(1), ...(kind === "one speed" ? { as: gap![4] } : {}), games: r.games });
+      picked.push({ p, k, kind, also: kindOf.get(k)!.slice(1), ...(kind === "one speed" ? { as: gap![4] } : {}), ...(kind === "back" ? { idle: Math.round(history[k]!) } : {}), games: r.games });
     }
     console.log(`${kind}: ${lists[kind]!.length} fit, ${looked.length} looked up, marked or gone ${looked.filter((k) => !clean(k)).length}, chosen ${picked.length - before}`);
   }

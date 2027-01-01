@@ -47,7 +47,8 @@ function career(c: Chosen, as?: "own" | "weak"): Career | null {
     s.clock = g.clk.map((_, i) => (i >= 2 ? g.clk[i - 2]! : base));
     s.think = g.clk.map((v, i) => Math.max(0, Math.round((s.clock[i]! - v + (i >= 2 ? inc : 0)) * 1000)));
     if (as === "own") Object.assign(s, { level: s.top!, above: !!s.topAbove });
-    if (as === "weak") Object.assign(s, { rating: c.as, then: null });
+    if (as === "weak" && c.as !== undefined) Object.assign(s, { rating: c.as, then: null });
+    if (as === "weak" && c.idle !== undefined) Object.assign(s, { rd: 60 });
     if (as) delete s.top, delete s.topAbove;
     const counted: Counted[] = [];
     const all: DuelMove[] = [];
@@ -62,8 +63,10 @@ function career(c: Chosen, as?: "own" | "weak"): Career | null {
     }
     games.push({ s, all, counted });
   }
-  return games.length >= MIN ? { kind: c.kind + (as === "weak" ? " (rated by the weaker speed)" : ""), who: c, above: games[0]!.s.above, games } : null;
+  return games.length >= MIN ? { kind: c.kind + (as !== "weak" ? "" : c.idle !== undefined ? SETTLED : WEAKER), who: c, above: games[0]!.s.above, games } : null;
 }
+const WEAKER = " (rated by the weaker speed)";
+const SETTLED = " (rated as if never away)";
 const s_lv = (s: { lv?: number[] }) => s.lv ?? [];
 const sidesOf = new Map(chosen.flatMap((c) => planned(c).map((s) => [`${c.p}|${s.n}`, s] as const)));
 
@@ -139,16 +142,16 @@ function readOne(c: Career, swap?: Swap): Out {
   };
 }
 
-const careers = chosen.flatMap((c) => (c.kind === "one speed" ? [career(c, "own"), career(c, "weak")] : [career(c)])).filter((c): c is Career => c !== null);
+const careers = chosen.flatMap((c) => (c.as !== undefined || c.idle !== undefined ? [career(c, "own"), career(c, "weak")] : [career(c)])).filter((c): c is Career => c !== null);
 const out = careers.map((c) => readOne(c));
 writeFileSync(`${dir}/read.json`, JSON.stringify(out));
 const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
 const q = (v: number[], p: number) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(p * v.length))] ?? NaN;
-const names = [...KINDS, "one speed (rated by the weaker speed)" as Kind].filter((k) => out.some((o) => o.kind === k));
+const names = [...KINDS, ("one speed" + WEAKER) as Kind, ("back" + SETTLED) as Kind].filter((k) => out.some((o) => o.kind === k));
 console.log(`${new Set(careers.map((c) => c.who.p)).size} people with ${MIN}+ games read, ${careers.reduce((t, c) => t + c.games.length, 0)} sides\n`);
 console.log("| Kind | people (past Maia's range) | middle rating | today: watch or review / review (by) | with the guard | `late`, guard | `after`, guard | hard moves over 1 / 3, highest | all games over 1 / 3, highest | timing score, middle / highest | near the best: expected, played | first 4 judged moves over expected |\n|" + " --- |".repeat(12));
-for (const k of [...names, "everybody (one speed at their own rating)"]) {
-  const v = out.filter((o) => (k.startsWith("everybody") ? !o.kind.includes("weaker") : o.kind === k));
+for (const k of [...names, "everybody, as the game reads them"]) {
+  const v = out.filter((o) => (k.startsWith("everybody") ? !o.kind.includes("(") : o.kind === k));
   const r = v.filter((o) => !o.above);
   const by = [...new Set(v.map((o) => (o.live === "none" ? null : o.by)))].filter((x) => x).map((x) => `${x} ${v.filter((o) => o.live !== "none" && o.by === x).length}`).join(", ");
   const n = (f: (o: Out) => boolean, of = r) => of.filter(f).length;
@@ -162,7 +165,7 @@ for (const k of names) {
 }
 if (process.env.USERS) {
   // Engine users planted on the people the second engine read: what each reading, and each rule, still finds.
-  const able = careers.filter((c) => !c.above && !c.kind.includes("weaker") && c.games.every((g) => g.counted.every((x) => x.j.other?.length)));
+  const able = careers.filter((c) => !c.above && !c.kind.includes("(") && c.games.every((g) => g.counted.every((x) => x.j.other?.length)));
   console.log(`\nEngine users planted on ${able.length} of them: found (of ${2 * able.length})\n| Engine on | today | today, guard | late | late, guard | after | after, guard | hard moves over 3 | all games over 3 |\n|${" --- |".repeat(9)}`);
   for (const share of [1, 0.4, 0.3, 0.2]) {
     const v = able.flatMap((c, i) => [0, 1].map((d) => {
