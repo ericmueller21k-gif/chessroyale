@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 13:43Z. Correction to 13:14Z:** honest players are noticed when few of their moves can be read (4 to 8; lost positions don't count), also in games played to the end: 2 of 131 full-game sides so far, both with 6 or 7 readable moves; none of the 108 with more. Both readings together on real people: about 1 game in 130. Live and simulation: 4 of 122 sides differ a little in evidence (rounding at a lead's edge), never in who is noticed. Idea for 1.1 stands: ask more readable moves before a notice.
+
 - **Jan 1, 13:40Z.** The Cup rows fix is proved (8adafa613, events.spec only); the proof helper has it merged locally and pushes on my word, once the old run's last five shards are read. **#2026 open** (cf9f2d031, claude/three-retries): four retried tests fixed at their cause; one was a game bug (a champion's file failing twice on the Boss Battle screen reloaded the page, and a battle begun during it was lost). Full run going.
 
 - **Jan 1, 13:32Z. #2025's run: two failures, not its own.** languages-guard home and the Weekly Cup page: events.spec:211 leaves the real weeks' Cup rows in the test machine's database, and the new spec in ci-timings dealt events.spec and languages.spec onto one machine. Fix (events.spec deletes them) being proved, goes in on claude/gallant-hamilton-laoi45, the proof helper merges it, then a new full run.
