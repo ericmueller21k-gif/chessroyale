@@ -238,7 +238,9 @@ function chosen(asked: string[]): (Person & { mark: Mark; isNew: boolean })[] {
     if (x.extra === "new" && !isNew) return [];
     return [{ ...x, mark, isNew, tags: x.tags.filter((t) => t !== "new" || isNew) }];
   });
-  return keepBack(all, [...asked, ...(sets.some((s) => s.startsWith("exam")) ? ["exam"] : [])]);
+  // (The kept 250 are fixed before anyone listed since leaves, so nobody from another part takes their place.)
+  const got = keepBack(all, [...asked, ...(sets.some((s) => s.startsWith("exam")) ? ["exam"] : [])]);
+  return asked.includes("kept") ? got.filter((x) => x.set !== "choose" || !used.has(usedTag(x.key))) : got;
 }
 
 export function sides(x: Pick<Person, "p" | "rows" | "from"> & { isNew: boolean }, from: number, to: number): { r: Row; s: Planned }[] {
