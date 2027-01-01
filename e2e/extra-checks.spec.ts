@@ -72,6 +72,8 @@ test("openings: your next move in three of them, each by name, one put right; th
   await page.goto("/?scene=duel-check-openings");
   await expect(line(page)).toHaveText("Your move", { timeout: 30_000 });
   const before = [await box(page, "[data-board]"), await box(page, "[data-tut=duel-status]")];
+  const at = async () => [await box(page, ".ck-in strong"), await box(page, ".ck-steps")].map((b) => b!.y);
+  let places: number[] | null = null;
   const asks = [
     ["London System", "Let's pretend you've played this 6 times.", "f1d3", "done"],
     ["Queen's Gambit Declined", "Let's pretend you've played this 6 times.", "a2a3", "missed"],
@@ -85,8 +87,12 @@ test("openings: your next move in three of them, each by name, one put right; th
     await expect(seconds(page)).toBeVisible();
     await expect(line(page)).toHaveText("White's move");
     expect([await box(page, "[data-board]"), await box(page, "[data-tut=duel-status]")]).toEqual(before);
+    places ??= await at();
+    const [inner, outer] = [(await box(page, ".ck-in"))!, (await box(page, ".ck-card"))!];
+    expect(inner.y >= outer.y && inner.y + inner.height <= outer.y + outer.height, "the words inside the card").toBe(true);
     await tap(page, move);
     if (how === "missed") await expect(line(page)).toHaveText("Not that one");
+    expect(await at(), "the name and the dots stay where they are").toEqual(places);
     await expect(card(page).locator(".ck-steps i").nth(i)).toHaveClass(how);
   }
   await fastMoves(page, ["d3d4", "a4c2"]);
