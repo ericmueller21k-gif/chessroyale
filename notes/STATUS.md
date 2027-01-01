@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 09:33Z. ERIC (303), apart from the anti-cheat:** the fake rook move comes out of the 1 v 1 tutorial ("It just is so dumb"). In its place: "Those are strong moves for a Wood player", tap their name and report, then the deeper look. Brief: `notes/briefs/tutorial-no-illegal-move.md`, branch claude/tutorial-strong-moves. (302, 08:50Z: version 1 of the anti-cheat.)
+
 - **Jan 1, 09:28Z.** Main's whole run on 79847e82f: GREEN. 33a883381 queued. The two small fixes (the pop-in by a teammate, recluse.spec:1092's glint) are on my branch, 8e14e47c9, PR open after #2018. #2018: 20 batches running.
 
 - **Jan 1, 09:08Z.** #2018's fixes and joins: the reviewer says **SHIP**. Merge when its whole run is green. Leftovers are in VERSION-1.md, "Right after the stamp".
