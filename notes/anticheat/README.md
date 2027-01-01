@@ -94,7 +94,7 @@ True texts only: "Trading isn't available right now.", "You can't join a party r
 | The modes without a check of their own, `modes.md` | claude/anticheat-modes | session_01JuCWRvVwKi8PHCK3Q5ZajN |
 | A careful cheater acting like a strong person, `actor.md` (to come) | claude/anticheat-actor | session_01JuCWRtvUtPAo7R7XRwxhrQ |
 | What moves can't tell: the examiner bot, other speeds, a look at the top, `beyond-moves.md` (to come) | claude/anticheat-beyond-moves | session_01JuCWRskuu3ciAzxikPrFUv |
-| How fast people punish real blunders, `decoy.md` (to come) | claude/anticheat-decoy | session_01JuCWRrwwPNnJ21BazENsFt |
+| How fast people take back a piece (from real games), `decoy.md` | claude/anticheat-decoy | session_01JuCWRrwwPNnJ21BazENsFt |
 | A 1 v 1 with extra checks by choice: playback and fast moves, `opt-in.md` | claude/opt-in-checks | session_01JuCWRsiHdbev4QCanXKR6n |
 | **The surge's eight lanes (Jan 1)**: full file, adding up, hard finds, honest edge, many engines, bench, Squads, checker | see `../briefs/anticheat-surge.md` | J1 session_01JuCWRs3axvKCT5PbJUkcMH, J2 session_01JuCWRsfGp4bcEAHKCLCw5s, J3 session_01JuCWRtJyDEdDYKvyKjH71c, J4 session_01JuCWRv5wgirpdAav8PKbJo, J5 session_01JuCWRtrSYhBVZgYpChUd9Z, J6 session_01JuCWRrKe63kQKLC1KL7T1G, J7 session_01JuCWRvtTuRd7fBUxBhuFAt, J8 session_01JuCWRrKSvs6jwVUJQZR6SA |
 
