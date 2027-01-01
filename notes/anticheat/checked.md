@@ -20,13 +20,44 @@
 | The lock and the way out: "no honest player locked", "about 9 games" | **Withdraw from the README** | 9 players at random. The lane says to use no number from before its July batch |
 | Crowd record: 0 of 173 real people pooled | **Holds, says little** | Up to 21 per 1,000 (two-sided; the page's 17 is one-sided), over 7 matches |
 | Crowd record: 1 of 6,000 simulated honest pooled, "under 0.9 per 1,000" | **Too narrow** | Same few hundred sides for everybody, and rooms and players are both Maia. Real people on redrawn careers: 3.5% |
-| Crowd record, 2014 beside 2015 | **2014 isn't unseen** | One setting (`REAL_SLOPE`) was fitted on it |
-| Crowd, real people read more engine-like than simulated ones | **Open** | Could be old ratings meaning something else to Maia. Asked, and being measured on June 2026 |
+| Crowd record, 2014 beside 2015 | **Neither is unseen now** | One setting (`REAL_SLOPE`) was fitted on 2014, and the room's later correction on both. 250 new people are sealed, with the pass marks written first |
+| Crowd, real people play better than Maia at their rating, more so late in the game (2014, 2015) | **Level: agrees. Growth: not seen** | 46 new people of June 2026: fewer mistakes than Maia early and late, and no growth through the game, but the lane's numbers sit inside my ranges. So old ratings aren't shown to be the cause |
+| Crowd model: 400 rating points add 0.27 / 0.34 / 0.42 (best / top three / sound, log-odds) | **Holds** | June 2026: 0.31 / 0.29 / 0.33, each range includes the model's number |
 | README: "0 of 100 real people pooled or watched by the record" | **Out of date** | `crowd.md` now has 1 on watch of 173, and 3.5% pooled on redrawn careers |
 | Hard finds, after the game | **Wait for the fresh count** | "Near-best" and the spread were settled after seeing the first 217 people, so those can't give an honest rate. The lane froze its rule at 01:22Z, before any result on 160 fresh unmarked and 160 newly marked people |
 | Hard finds: cheating on the "20% hardest" moves | **Best case** | The planted user picks hard moves by the reader's own measure. The lane is adding one who asks by the gap to the second move, and rows where the two measures differ |
 | 1 v 1 trial (every move found in 1 to 4 games; 95 / 40 / 3%) | **Order only** | 30 games' positions, twice the judged moves of real games, and the planted engine is also the one the deep check is modeled on |
 | Plain recaptures' seconds | **Honest side holds, catch is a guess** | See below |
+
+## `refit+move after`, on people nobody had read
+46 people from Lichess, June 2026, rated 1000 to 2300 (two the ideas lane had used were dropped). First look: the 38 with enough moves, 6 games each. The lane's frozen numbers, its bars (9 and 14; today 8 and 14) and the guard at 4 for all. Engine users are another modern engine's moves planted in these games, 4 draws each. Found per 1,000 people:
+| 40% of moves from | Today | `move after` | The version with no engine's habits (STORED, flat seat) |
+|---|---|---|---|
+| another modern engine (not the lane's) | 33 | 151 | 125 |
+| the lane's own second engine | 26 | 171 | 86 |
+| our judge's best | 243 | 664 | 467 |
+| the near-best move that looks most human | 243 | 283 | 336 |
+| an old engine | 0 | 7 | 0 |
+
+- **The gain is real:** 40% users, 42 people, 30 to 149 per 1,000, a gain of 60 to 190 (95%, by person). The habit-free version gains 48 to 155.
+- **At 30% and 20% of moves nothing is shown yet:** every gain's range includes 0 at 6 games.
+- **An old engine's user is missed:** every move played from one is found 211 (today) to 289 times in 1,000, against 947 for a modern one. The engines helper (J5) finds the same on other people.
+- **Honest: 0 of 38.** That still allows 92 per 1,000.
+
+### If our ratings mean something else than Lichess's
+The same people and games, with Maia asked again at another level:
+| Honest people read | Over, today / new | Highest one-game evidence, today (bar 8) / new (bar 9) | 40% users found, today / new |
+|---|---|---|---|
+| as rated | 0 / 0 | 2.8 / 6.7 | 33 / 151 |
+| 400 lower | 0 / 0 | 4.2 / 4.0 | 92 / 270 |
+| 400 higher | 0 / 0 | 2.2 / 8.6 | 7 / 92 |
+
+- Nobody honest goes over at any level.
+- The new reading leaves honest people less room than today's, and least where a level is too high. The lane has been asked why.
+- A rating 400 too high hides engine users: today's check finds 7 per 1,000 of the 40% users, not 33.
+
+## Prepared openings: the guard doesn't cover the agreed worst case
+`duel.md` sets the worst case every lane must test at 12 own moves prepared in every game, which is about 8 judged moves. With the guard at 4, **930 of 1,000** such honest people are still reviewed (no guard: 939). A cut of 8 leaves 107. The lane found that real players hardly prepare past known theory, so this may be rare, but a cup with a prize is where it would show.
 
 ## Recaptures' seconds, run again
 The lane's shipped numbers, unchanged, on 92 new people from June 2026 (outside every earlier sample). Flagged at 20 to 1:

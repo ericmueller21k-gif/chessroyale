@@ -24,6 +24,8 @@ for k,s in S.items():
     for ply,j in at[0].items():
         e=sorted(j['scores'],key=lambda x:-x[1])
         if not .03<e[0][1]<.97: continue
+        # (Only where the judge's 8 listed moves reach past `good`: a move it never scored is surely a mistake.)
+        if j['m']['legal']>8 and e[0][1]-min(x[1] for x in j['scores'][:8])<=.05: continue
         sets=[{e[0][0]},{x[0] for i,x in enumerate(e) if i<3 or e[0][1]-x[1]<=.01},{x[0] for i,x in enumerate(e) if i<3 or e[0][1]-x[1]<=.05}]
         mv=s['moves'][ply]
         rows.append((who.setdefault(s['key'],len(who)),s['rating'],[(mv in q,lg(sum(p for m,p in at[-400][ply]['maia'] if m in q)),lg(sum(p for m,p in at[-120][ply]['maia'] if m in q)),lg(sum(p for m,p in at[400][ply]['maia'] if m in q))) for q in sets]))
