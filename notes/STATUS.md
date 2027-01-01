@@ -17,6 +17,7 @@ passes about 400 lines, move everything older than a few days to the top of the 
 - **NO limit on helpers until about Jan 1, 02:05Z**, then two at once (Rush has its own 5 to 10); Opus 5.6 at high.
 
 ## Newest first
+- **Jan 1, ~01:50Z.** The crowd's held file is with the director and matches its fingerprint (scratchpad/held/a.ts; to rebuild: notification 1c3faf2a-b2bf-541f-a5d2-cb1402eebf4a on top of 8f88ce9c2). Its push was refused by the permission check, so it stays off every branch. It's scored with the commit that holds the crowd watch review's fixes (sha to come), then nothing changes.
 - **Jan 1, ~01:45Z. Eric worries about work being lost** ("Isn't the GitHub the only place that they're guaranteed to stay?"). Told him yes: everything we need to keep goes to GitHub, and every helper pushes before the pause.
   - The Control Room's "Needs you" rows are saved: notes/patches/control-needs-rows.patch (base: control-lock 78be1dc1b + the contact form; `git apply --unidiff-zero`; in alerts.ts keep both import lines; not reviewed yet). Built on main once the contact form and #2004 are merged.
   - The contact form's reviewer (session_01JuCWRvUaDhAJMXjgPESVms) is running.
