@@ -30,11 +30,15 @@ import { CHUNK, chunkGames, download, fileSize } from "../anticheat-real/scan.ts
 import { Sealed, makeKeys, sealedFiles, unseal } from "../anticheat-real/seal.ts";
 
 const num = (k: string, d: number) => Number(process.env[k] ?? d);
-export const DIR = CACHE + "ideas/";
+/** IDEAS_SET=<name>: another sample beside the first, in its own folder. BETWEEN=2100-2300: only players rated there, seen twice in the slices. */
+export const DIR = CACHE + (process.env.IDEAS_SET ? `ideas-${process.env.IDEAS_SET}/` : "ideas/");
+const BETWEEN = process.env.BETWEEN?.split("-").map(Number) as [number, number] | undefined;
 const GAMES = num("GAMES", 24);
 const PER_BAND = num("PER_BAND", 30);
 const IMPROVERS = num("IMPROVERS", 40);
 const OTHER_NODES = num("OTHER_NODES", 60_000);
+/** More than 3: the second engine's best this many, kept with their scores (`menu`). */
+const OTHER_TOP = num("OTHER_TOP", 3);
 const BANDS = [800, 1200, 1500, 1800, 2100, 2400];
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 mkdirSync(DIR, { recursive: true });
@@ -110,6 +114,7 @@ async function games(): Promise<void> {
     if (count.every((c) => c >= PER_BAND) && improvers >= IMPROVERS) break;
     if (done.has(name)) continue;
     const p = all[name]!;
+    if (BETWEEN && (p.r < BETWEEN[0] || p.r >= BETWEEN[1] || Math.max(...Object.values(p.tc)) < 2)) continue;
     const band = BANDS.filter((b) => p.r >= b).length - 1;
     if (band < 0 || p.r >= 2700) continue;
     // (Once a band is full only improvers are looked for, among players well inside Maia's range.)
@@ -182,7 +187,11 @@ async function engines() {
 async function judgeWith(side: Side, engine: UciEngine, other: UciEngine, maia: HumanUciEngine): Promise<Judged[]> {
   const out = await judgeSide(side, engine, async () => maia);
   const fens = duelPositions(side.moves);
-  for (const j of out as (Judged & { other?: string[] })[]) if (j.m) j.other = (await other.topMovesAt(fens[j.ply]!, 3, OTHER_NODES)).map((x) => x.move);
+  for (const j of out as (Judged & { other?: string[]; menu?: [string, number][] })[]) if (j.m) {
+      const top = await other.topMovesAt(fens[j.ply]!, OTHER_TOP, OTHER_NODES);
+      j.other = top.slice(0, 3).map((x) => x.move);
+      if (OTHER_TOP > 3) j.menu = top.map((x) => [x.move, Math.round(x.expected * 1e4) / 1e4]);
+    }
   return out;
 }
 
