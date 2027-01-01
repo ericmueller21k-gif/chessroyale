@@ -66,10 +66,12 @@ const ALT_OF = num("ALT_OF", 3);
 /** More than needed, for the marked and closed accounts that leave. */
 const SPARE = 1.12;
 
+const usedTags = () => new Set(readFileSync(DIR + "used.txt", "utf8").match(/[0-9a-f]{4}/g) ?? []);
+
 function load(): Map<string, { title: string; rows: Row[] }> {
   const by = new Map<string, { title: string; rows: Row[] }>();
   const files = readdirSync(DIR).filter((f) => /^rows-\d+\.json\.gz$/.test(f));
-  const used = new Set(readFileSync(DIR + "used.txt", "utf8").match(/[0-9a-f]{4}/g) ?? []);
+  const used = usedTags();
   for (const f of files) {
     const o = JSON.parse(gunzipSync(readFileSync(DIR + f)).toString("utf8")) as { by: Record<string, Row[]>; titles: Record<string, string> };
     for (const [k, rs] of Object.entries(o.by)) {
@@ -217,9 +219,11 @@ async function labels(): Promise<void> {
 function chosen(sets: string[]): (Person & { mark: Mark; isNew: boolean })[] {
   const marks = load_<Record<string, Mark>>("marks.json");
   const start = Date.parse(`${MONTH}-01T00:00:00Z`);
+  // (A player another helper listed after the draw leaves the exam too; learn and choose stay as their first plans had them.)
+  const used = usedTags();
   return load_<Person[]>("people.json").flatMap((x) => {
     const mark = marks[x.key];
-    if (!mark || !(sets.includes(x.set) || sets.includes(x.set + x.part)) || mark.mark === "closed" || mark.mark === "missing" || (mark.mark === "marked" && x.set === "exam")) return [];
+    if (!mark || !(sets.includes(x.set) || sets.includes(x.set + x.part)) || mark.mark === "closed" || mark.mark === "missing" || (x.set === "exam" && (mark.mark === "marked" || used.has(usedTag(x.key))))) return [];
     const isNew = (mark.created ?? 0) >= start;
     if (x.extra === "new" && !isNew) return [];
     return [{ ...x, mark, isNew, tags: x.tags.filter((t) => t !== "new" || isNew) }];
