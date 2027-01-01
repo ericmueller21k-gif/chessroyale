@@ -41,7 +41,7 @@ import { lockRefusal, modeRefusal, type ModeRefusal } from "./mode-ranks.ts";
 import { payPointsBackNow } from "./rank-protection.ts";
 import { orElse, overloadAnswer, overloaded, readTogether } from "./reads.ts";
 import { DEVICE_COOKIE, SESSION_COOKIE, SIGN_IN_TO_PLAY, accountOf, accountOr503, handleAccountApi, isSignedIn, readCookie, signInRequired, withSecrets, type AccountEnv, type WaitUntil } from "./api.ts";
-import { banCheck } from "./fairplay.ts";
+import { banCheck, letGoOld, placeWaiting } from "./fairplay.ts";
 import { BAN_COOKIE, BAN_HEADER, UNMARK, banAnswer, banGate } from "./ban-gate.ts";
 import { caseMailer } from "./fairplay-mail.ts";
 import { handleAdmin, isAdmin, playsAsAdmin, testSwitchesOn, type AdminEnv } from "./admin.ts";
@@ -69,6 +69,8 @@ import { counted } from "./query-count.ts";
 import { codeInPath, guardEntries, handleProblems, pruneProblems, serverError } from "./problems.ts";
 import { handleOpsAdmin } from "./ops-admin.ts";
 import { handlePaymentsAdmin } from "./payments-admin.ts";
+import { controlFront, handleControl, isControlPath, onControlHost } from "./control.ts";
+import type { ControlEnv } from "./control-call.ts";
 import { isTester } from "./testers.ts";
 import { handleTestersAdmin } from "./testers-admin.ts";
 import { checkAlerts, type AlertEnv } from "./alerts.ts";
@@ -289,6 +291,10 @@ export default {
         // (A player's weigh that failed: the run went on without them; /admin/ops hears of it.)
         if (r.failed) throw new Error(`boss results guard: ${r.failed} of ${r.players} players' weighs failed`);
       });
+      // Fair play: cheating reports made during a match that has ended since ask for the deep check, and cases that rest only on the rules
+      // that ended on Dec 31 are read again (fairplay.ts).
+      await step("fairplay-reports", (sql) => placeWaiting(sql, Date.now()));
+      await step("fairplay-old-cases", (sql) => letGoOld(sql, Date.now()));
       // Fair play's deep re-check of flagged players' moves on the engine server (cases in review at once, the rest off-peak).
       const mail = secrets && caseMailer(secrets);
       await step("fairplay-deep", async (sql) => {
@@ -330,8 +336,12 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   const admin = /^\/admin\/(fairplay|payments|ops|events|testers)(\/|$)/.test(url.pathname);
   // (The soundtrack's songs: through the same gates as the API's requests, then `soundtrackRoute`.)
   const tracks = url.pathname.startsWith("/tracks/");
+  // The Control Room's own address (control.ts, docs/areas/control-room.md): its pages and actions, and today's admin pages behind its locks,
+  // nothing else. On the game's address none of it exists, its built files included.
+  const control = onControlHost(rawEnv as ControlEnv, url);
+  if (control ? !admin && !isControlPath(url.pathname) : isControlPath(url.pathname)) return json({ message: "Not found" }, 404);
   // (The app's page, handed on under the app's own headers: security-headers.ts `appFile`, never the API's policy, which would blank it.)
-  if (!url.pathname.startsWith("/api/") && !admin && !tracks) return appFile(rawEnv.ASSETS, request);
+  if (!url.pathname.startsWith("/api/") && !admin && !tracks && !control) return appFile(rawEnv.ASSETS, request);
   // One Origin check for every request that changes something, the API's and the admin pages' (Dec 3, the accounts audit; it replaces the
   // copies each route had): a browser sends Origin with every request that isn't a GET, so one from another site (or "null") is refused
   // here, before any route runs. A request with no Origin is no browser's (a script: the residents program, the e2e's own requests, a
@@ -363,6 +373,14 @@ async function handle(request: Request, rawEnv: Env, ctx: ExecutionContext): Pro
   if (wait !== null) {
     countRoute("429", 0);
     return json({ message: TOO_MANY, retryMs: wait }, 429, { "retry-after": String(Math.ceil(wait / 1000)) });
+  }
+  if (control) {
+    const opts = { now: t, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p) };
+    const env = (await withSecrets(rawEnv)) as ControlEnv;
+    if (!admin) return (await handleControl(request, env, opts)) ?? json({ message: "Not found" }, 404);
+    const on = await controlFront(request, env, opts);
+    if (on instanceof Response) return on;
+    request = on;
   }
   // A ban means you can't sign in (Eric, Nov 13; ban-gate.ts): a banned session, or a browser marked banned with no live session, gets
   // the ban answer on every /api/* route (the lobbies' WebSockets too), before the route runs. Not the admin pages (only admins see them,

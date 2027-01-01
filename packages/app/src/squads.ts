@@ -1071,13 +1071,13 @@ export class SquadsClient {
   private async runWork() {
     // (No engine: the work goes elsewhere.)
     const engines = await enginePool().catch(() => []);
-    for (const engine of engines) if (!this.busy.has(engine)) void this.workOn(engine);
+    for (const engine of engines) if (!engine.gone && !this.busy.has(engine)) void this.workOn(engine);
   }
 
-  /** One engine's share: the next job as long as there is one. */
+  /** One engine's share: the next job as long as there is one. (Given up, uci.ts `gone`, it takes no more: it would refuse the rest at once.) */
   private async workOn(engine: UciEngine) {
     this.busy.add(engine);
-    for (let job = this.work.shift(); job && !this.closed; job = this.work.shift()) {
+    for (let job = this.work.shift(); job && !this.closed; job = engine.gone ? undefined : this.work.shift()) {
       const top: MoveScore[] | null = await engine.topMovesAt(job.fen, job.n, job.nodes).catch(() => null);
       // (No answer: another device's stands, or the lobby's quick look.)
       if (!top?.length) continue;
@@ -1085,6 +1085,8 @@ export class SquadsClient {
       this.send({ t: "botTop", id: job.id, top: top.map((x) => ({ move: x.move, expected: x.expected, ...(x.mate !== undefined ? { mate: x.mate } : {}), ...(x.reply ? { reply: x.reply } : {}) })) });
     }
     this.busy.delete(engine);
+    // (What still waits goes to the engines left, or to fresh ones: enginePool.)
+    if (engine.gone && this.work.length && !this.closed) void this.runWork();
   }
 
   /** Your side in a match (null: watching). */

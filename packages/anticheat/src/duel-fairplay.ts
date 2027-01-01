@@ -1367,7 +1367,7 @@ export interface DuelDeepCandidate {
 }
 
 /**
- * The deep check's tier: 0 reported games (and a player in review's), a possible new account of a pooled player's (`linked`), and the new
+ * The deep check's tier: 0 the games of a player in review or with a cheating report's place (`reported`), a possible new account of a pooled player's (`linked`), and the new
  * games of a player at watch or review; 1 a player at watch's other games, the verdict's ask past Maia's range, and upsets (a win over
  * someone `upsetGap` or more above); 2 new accounts (fewer than `newGames` games) or fast risers (`riseGap` over their last `riseGames`); 3
  * the rest (never asked for).

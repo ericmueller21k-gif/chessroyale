@@ -138,6 +138,8 @@ describe("the deep re-check", () => {
     await recordFairPlay(sql, reviewed.id, { lobby: "BBBBB", mode: "crowd", moves: engineMatch(12) }, BUSY - HOUR);
     await setCase(sql, watched.id, "watch", "reports", "a report", BUSY - HOUR);
     await setCase(sql, reviewed.id, "review", "reports", "3 reports", BUSY - HOUR);
+    // (Scores under deep.fullScore, whose matches are read as a review's: fairplay-review.test.ts.)
+    await sql.run("UPDATE fairplay_matches SET score = ?", FAIRPLAY.deep.fullScore - 1);
     const { calls, search } = fakeSearch();
     expect(await deepCheckRun(sql, search, BUSY, { perRun: 5 })).toEqual({ searches: 5, matches: 0 });
     expect(await deepCheckRun(sql, search, BUSY, { perRun: 100 })).toEqual({ searches: 7, matches: 1 });
@@ -184,6 +186,8 @@ describe("the deep re-check", () => {
     const p = await player(sql, "Strong");
     await recordFairPlay(sql, p.id, { lobby: "AAAAA", mode: "crowd", moves: engineMatch(12) }, QUIET - HOUR);
     await setCase(sql, p.id, "watch", "reports", "a report", QUIET - HOUR);
+    // (Scores under deep.fullScore, whose matches are read as a review's: fairplay-review.test.ts.)
+    await sql.run("UPDATE fairplay_matches SET score = ?", FAIRPLAY.deep.fullScore - 1);
     // The deep search prefers another move: the evidence drops, the case stays on watch.
     const { calls, search } = fakeSearch("a1b1");
     expect((await deepCheckRun(sql, search, QUIET, { perRun: 100 })).searches).toBe(FAIRPLAY.levels.banMatchChecked);
@@ -249,7 +253,8 @@ describe("the deep re-check", () => {
     expect((await queued()).map((r) => r.deep_queued)).toEqual([1, 1]);
     const { calls, search } = fakeSearch();
     await deepCheckRun(sql, search, QUIET, { perRun: 100 });
-    expect(calls).toHaveLength(24);
+    // (The flagged match in full, deep.fullScore; the quiet one as far as a watch's goes, levels.banMatchChecked.)
+    expect(calls).toHaveLength(12 + FAIRPLAY.levels.banMatchChecked);
     expect((await queued()).map((r) => r.deep_queued)).toEqual([0, 0]);
   });
 

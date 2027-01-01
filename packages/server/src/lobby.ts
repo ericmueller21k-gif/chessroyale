@@ -1761,6 +1761,13 @@ export class LobbyCore {
   private resendPhase(id: string) {
     const last = this.r.last[id];
     if (!last) return;
+    this.resendLast(id, last);
+    // (Out, no board of their own: the boards to watch, as they first came after it. Without them a page loaded again said "Connecting…"
+    // until the next message, up to a whole move: Dec 31.)
+    if ((last.t === "round" || last.t === "reveal") && !last.board) this.sendSpectate(id);
+  }
+
+  private resendLast(id: string, last: Outgoing) {
     const round = this.r.round;
     if (last.t !== "round" || !round || round.key !== last.key || (this.r.phase !== "play" && this.r.phase !== "scoring")) return this.send(id, last, false);
     const back: RoundBack = {

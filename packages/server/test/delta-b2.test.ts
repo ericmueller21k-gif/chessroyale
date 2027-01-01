@@ -70,15 +70,15 @@ describe("delta review of #610's fixes", () => {
     await ensureSchema(sql);
     const p = await player(sql, "Flagged");
     const match = { lobby: "AAAAA", mode: "crowd", moves: engineMatch(20), since: 1 };
-    // The first try: the row goes in and opens a review (then, say, its XP or result row fails: writeResult throws).
-    expect((await recordFairPlay(sql, p.id, match, QUIET)).acted).toBe("review");
+    // The first try: the row goes in and opens a watch (then, say, its XP or result row fails: writeResult throws).
+    expect((await recordFairPlay(sql, p.id, match, QUIET)).acted).toBe("watch");
     const notes = async () => (await sql.first<{ n: number }>("SELECT COUNT(*) AS n FROM fairplay_log WHERE user_id = ? AND action = 'note'", p.id))!.n;
     expect(await notes()).toBe(0);
     // Something newer touched the case (another match, a report): updated_at is later.
     await sql.run("UPDATE fairplay_cases SET updated_at = ? WHERE user_id = ?", QUIET + 10 * 60_000, p.id);
     // writeResult's retries (each minute while that later step keeps failing: up to MATCH_SAVE.strictMinutes for XP, the welcome crate
     // and the boss token; until the lobby closes, up to MATCH_SAVE.retryHours, for the result row itself): recordFairPlay each time.
-    for (let i = 0; i < 5; i++) expect((await recordFairPlay(sql, p.id, match, QUIET)).acted).toBe("review");
+    for (let i = 0; i < 5; i++) expect((await recordFairPlay(sql, p.id, match, QUIET)).acted).toBe("watch");
     // The case is already where the verdict asks: no second note, and updated_at isn't set back.
     expect(await notes()).toBe(0);
     expect((await caseOf(sql, p.id))?.updated_at).toBe(QUIET + 10 * 60_000);

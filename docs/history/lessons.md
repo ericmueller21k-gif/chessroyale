@@ -1931,3 +1931,10 @@ at a time, and when a run ends it sets the clock to the time that run was for, e
 fired its timers, so the page showed the later state while its clock said the earlier one. Three tests had met this since Dec 4, and each
 was given its own way around it. The fourth got the clock fixed instead: in every spec, it never goes back.
 docs/decisions/2026-12-30-four-retried-tests.md.
+
+## The pattern two bytes too long (Dec 31, 2026)
+
+Fair play found its own log lines with `LIKE '<the line's first words> %'`. The pattern was 52 bytes, and D1 refuses one over 50. SQLite itself takes
+50,000, so more than 10,000 tests passed. On D1 the first report would have been written, and then every read of that player's log would have failed, their
+match results with it. An independent reviewer ran the code on wrangler's local D1 and found it before it merged. The tests' database now refuses such
+a pattern, and the line is found by its first characters instead.
