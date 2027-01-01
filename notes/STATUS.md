@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 15:46Z.** Engine batches running again with the right Stockfish 16: the 246 as 53160307406, the rehearsal's 60 as 53160288119; done about 16:40 to 17:10Z. Reviewer of the way out: session_01JuCWRsh7BvgY77eTYxR9Nc (review/way-out). **The 1 v 1 helper opens the 246 only when I pass on the reviewer's answer on the read's script (point 7).**
+
 - **Jan 1, 15:41Z.** The way out: page and read script at claude/way-out 02e8d625f (the changed line fails by luck about 1 in 10,000, under 1 in 50 in a hard case); the live rule drafted at cd7421674, off (`FAIRPLAY.anticheat.release.odds.on`), same as the measured b4 in all 288 made-up stays. Its independent review starts now (`notes/briefs/review-way-out.md`), so a pass goes straight to the PR (full-e2e).
 
 - **Jan 1, 15:36Z.** Batches 53159101328 and 53159080413 died at their own version check: GitHub's `ubuntu-latest` is now Ubuntu 26.04, whose `stockfish` package is 17, not 16. People's helper now fetches 24.04's `16-1build1` by checksum, tries one runner against known answers, then starts both again. Nothing of the 246 was used. **Any older script that installs Stockfish 16 with apt on a runner has the same problem: pin it the same way.**
