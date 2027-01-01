@@ -15,7 +15,7 @@ const LONG = "Be3 Bxb3 Qxb3 Bxe3 Rxe3 Rb8 Rd1 Qd7 Ng3 Qe6 Qa4 d5 exd5 Nxd5 Ree1 
 const THEIRS = { back: ["d8d7", "a8d8"], jump: ["d5b6", "e6g6"], open: ["d5b6", "e6g6"] };
 /** Your 16th, 8th and 12th moves: each had several good moves to choose from. */
 const SPOTS = [30, 14, 22];
-const OPENINGS = ["London System", "Sicilian Defense: Najdorf Variation", "Queen's Gambit Declined"];
+const OPENINGS = ["London System", "Sicilian Defense, Najdorf", "Queen's Gambit Declined"];
 
 function sceneCheck(kind: "back" | "jump" | "open", chat: DuelSession["chat"], you: DuelSide, them: DuelSide): DuelSession {
   const moves = sanLineToUci(kind !== "back" ? [...SAN, ...LONG] : SAN);

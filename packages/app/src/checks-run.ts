@@ -303,7 +303,7 @@ export class DuelChecks {
     const known = !!move && moves.includes(move);
     this.event("open", {
       n: this.lineNo + 1, step: this.result.length + 1, name: spot.name, own: spot.own, seen: spot.seen, ply: this.line.length, was: usual, played: move ?? "", out: !move, same: move === usual, known,
-      choices: moves.length, plain: plain(this.line, usual), ms: Date.now() - this.moveAt,
+      choices: moves.length, plain: plain(this.line, this.lineFen, usual), ms: Date.now() - this.moveAt,
     });
     return { known, usual };
   }

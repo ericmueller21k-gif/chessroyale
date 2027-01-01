@@ -72,7 +72,7 @@ test("openings: three of them by name, the next moves for both sides, a wrong on
   await page.goto("/?scene=duel-check-openings");
   await expect(line(page)).toHaveText("Your move", { timeout: 30_000 });
   const before = [await box(page, "[data-board]"), await box(page, "[data-tut=duel-status]")];
-  for (const [i, [name, moves]] of ([["London System", "e7e6 e2e3 f8d6"], ["Sicilian Defense: Najdorf Variation", "c1e3 e7e5 d4b3"], ["Queen's Gambit Declined", "g1f3 f8e7 c1f4"]] as const).entries()) {
+  for (const [i, [name, moves]] of ([["London System", "c7c5 c2c3 b8c6"], ["Sicilian Defense, Najdorf", "c1g5 e7e6 f2f4"], ["Queen's Gambit Declined", "c4d5 e6d5 c1g5"]] as const).entries()) {
     await expect(card(page)).toContainText(name, { timeout: 15_000 });
     await expect(card(page)).toContainText(`Opening ${i + 1} of 3.`);
     await expect(card(page)).toContainText("Your real game is waiting.");

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EXTRA_CHECKS as E } from "@chessroyale/core";
 import { applyMove, legalMoves, sanLineToUci } from "@chessroyale/chess";
+import popular from "@chessroyale/chess/data/opening-check.json";
 import { fenOf, ownSpots, pickSpots, plain, popularSpots, type PastGame } from "../src/checks-openings.ts";
 
 /** The openings an extra check asks (checks-openings.ts). */
@@ -10,12 +11,30 @@ const SCOTCH = "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4 Ba6 b
 const none = { you: "w", moves: [] } as const;
 
 describe("the popular openings", () => {
-  it("each has its own name and position, and its usual moves go on for the longest question", () => {
+  it("each has its own name and position, every known move is legal, and nearly all go on for a question of three moves", () => {
     const spots = popularSpots();
     expect(new Set(spots.map((s) => s.name)).size).toBe(spots.length);
     expect(new Set(spots.map((s) => fenOf(s.moves))).size).toBe(spots.length);
-    expect(pickSpots(spots.length, 4, [], none), "four moves long, and none starts with a plain take-back").toHaveLength(spots.length);
-    for (const s of spots) for (const m of s.next(fenOf(s.moves))) expect(legalMoves(fenOf(s.moves)), s.name).toContain(m);
+    const found = new Set<string>();
+    const walk = (fen: string, next: (fen: string) => readonly string[]) => {
+      const key = fen.split(" ").slice(0, 4).join(" ");
+      if (found.has(key) || !next(fen).length) return;
+      found.add(key);
+      const legal = legalMoves(fen);
+      for (const m of next(fen)) {
+        expect(legal, key).toContain(m);
+        walk(applyMove(fen, m), next);
+      }
+    };
+    for (const s of spots) walk(fenOf(s.moves), s.next);
+    expect(found.size, "every position of the set is reached").toBe(Object.keys(popular.known).length);
+    const asked = new Set<string>();
+    for (let i = 0; i < 150; i++) {
+      const three = pickSpots(3, 3, [], none).map((p) => p.name);
+      expect(new Set(three.map((n) => n.split(",")[0])).size, "three families").toBe(3);
+      for (const n of three) asked.add(n);
+    }
+    expect(asked.size).toBeGreaterThan(30);
   });
 });
 
@@ -30,7 +49,7 @@ describe("the player's own openings", () => {
     expect(spot!.moves.length % 2, "their own move to make").toBe(0);
     expect(spot!.moves).toEqual(uci(SCOTCH).slice(0, spot!.moves.length));
     expect(spot!.moves.length).toBeGreaterThan(E.openFrom);
-    expect(plain(spot!.moves, spot!.next(fenOf(spot!.moves))[0]!)).toBe(false);
+    expect(plain(spot!.moves, fenOf(spot!.moves), spot!.next(fenOf(spot!.moves))[0]!)).toBe(false);
   });
 
   it("their usual move comes first; another of their own and a move into theory count as known, a random one doesn't", () => {
@@ -53,7 +72,7 @@ describe("the player's own openings", () => {
       expect(picked.map((p) => p.own)).toEqual([true, true, false]);
       expect(picked[0]!.moves.length % 2 ? "b" : "w").toBe(you);
     }
-    const london = popularSpots()[0]!;
+    const london = popularSpots().find((s) => s.name === "London System")!;
     for (let i = 0; i < 20; i++) {
       expect(pickSpots(3, 3, [], { you: "w", moves: london.moves }).map((p) => p.name)).not.toContain(london.name);
       expect(pickSpots(3, 3, [], none, new Set([london.name])).map((p) => p.name)).not.toContain(london.name);

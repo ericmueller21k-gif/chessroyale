@@ -1,12 +1,12 @@
 import { EXTRA_CHECKS as E } from "@chessroyale/core";
-import { START_FEN, applyMove, inCheck, legalMoves, openingNameFor, sanLineToUci, type Opening } from "@chessroyale/chess";
+import { START_FEN, applyMove, inCheck, legalMoves, openingNameFor, type Opening } from "@chessroyale/chess";
 import { isTheory, type Color } from "@chessroyale/chess/duel";
 import popular from "@chessroyale/chess/data/opening-check.json";
 
 /**
  * The openings an extra check can ask (checks-run.ts, kind "open"; Eric, Jan 1, 2027). First the player's own: positions they've made the same
- * move in, in at least `EXTRA_CHECKS.openSeen` of their games. Then popular ones (packages/chess/data/opening-check.json, each position with
- * the moves that count as known, the most played first). Pure.
+ * move in, in at least `EXTRA_CHECKS.openSeen` of their games. Then popular ones (packages/chess/data/opening-check.json, built by
+ * packages/chess/scripts/build-opening-check.ts: what at least 10% of 2200+ players chose in each position, the most played first). Pure.
  */
 export interface OpeningSpot {
   name: string;
@@ -23,34 +23,25 @@ export interface PastGame {
   you: Color;
   moves: readonly string[];
 }
-interface PopularOpening {
-  name: string;
-  moves: string;
-  next: Record<string, readonly string[]>;
-}
-
 /** A position however it was reached: the board, the side to move, castling and en passant. */
 const keyOf = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
-const words = (s: string) => (s ? s.split(" ") : []);
+/** The popular set's moves for a position; a leading "=" says its move tests nothing. */
+const KNOWN = popular.known as Record<string, string>;
+const popularNext = (fen: string): string[] => KNOWN[keyOf(fen)]?.replace("=", "").split(" ") ?? [];
 export const fenOf = (moves: readonly string[]) => moves.reduce(applyMove, START_FEN);
-/** Takes back on the square just moved to: anybody finds it. */
-export const plain = (line: readonly string[], move: string) => line.at(-1)?.slice(2, 4) === move.slice(2, 4);
 
-function popularSpot({ name, moves, next }: PopularOpening): OpeningSpot {
-  const known = new Map<string, string[]>();
-  for (const [path, sans] of Object.entries(next)) {
-    const to = [...words(moves), ...words(path)];
-    known.set(keyOf(fenOf(sanLineToUci(to))), sans.map((san) => sanLineToUci([...to, san]).at(-1)!));
-  }
-  return { name, own: false, seen: 0, moves: sanLineToUci(words(moves)), next: (fen) => known.get(keyOf(fen)) ?? [] };
+/** The next move tests nothing: out of a check, a take-back on the square just moved to, or the one move everybody plays. */
+export function plain(line: readonly string[], fen: string, usual: string): boolean {
+  return line.at(-1)?.slice(2, 4) === usual.slice(2, 4) || inCheck(fen) || !!KNOWN[keyOf(fen)]?.startsWith("=");
 }
+
 let made: readonly OpeningSpot[] | null = null;
-export const popularSpots = (): readonly OpeningSpot[] => (made ??= (popular as unknown as PopularOpening[]).map(popularSpot));
+export const popularSpots = (): readonly OpeningSpot[] => (made ??= popular.openings.map(({ name, moves }) => ({ name, own: false, seen: 0, moves: moves.split(" "), next: popularNext })));
 
 /** Whether the usual moves go on for a whole question from this position, and the first isn't plain to anybody. */
 function asks(spot: OpeningSpot, moves: number): boolean {
   let fen = fenOf(spot.moves);
-  if (inCheck(fen) || plain(spot.moves, spot.next(fen)[0] ?? "")) return false;
+  if (plain(spot.moves, fen, spot.next(fen)[0] ?? "")) return false;
   for (let i = 0; i < moves; i++) {
     const [usual] = spot.next(fen);
     if (!usual) return false;
@@ -81,7 +72,7 @@ export function ownSpots(games: readonly PastGame[], library: readonly Opening[]
   }
   const next = (fen: string) => {
     const counted = [...(played.get(keyOf(fen)) ?? [])].sort((a, b) => b[1] - a[1]).map(([m]) => m);
-    return [...new Set([...counted, ...popularSpots().flatMap((p) => p.next(fen)), ...legalMoves(fen).filter((m) => isTheory(applyMove(fen, m)))])];
+    return [...new Set([...counted, ...popularNext(fen), ...legalMoves(fen).filter((m) => isTheory(applyMove(fen, m)))])];
   };
   const found: OpeningSpot[] = [];
   for (const { line, counts } of [...mine.values()].sort((a, b) => b.line.length - a.line.length)) {
@@ -93,16 +84,17 @@ export function ownSpots(games: readonly PastGame[], library: readonly Opening[]
   return found;
 }
 
-/** `n` openings to ask: the player's own first, those they see from today's side before the others, then popular ones. Never a position of this game. */
+/** `n` openings to ask: the player's own first, those they see from today's side before the others, then popular ones, no two of one family. Never a position of this game. */
 export function pickSpots(n: number, moves: number, own: readonly OpeningSpot[], game: PastGame, used: ReadonlySet<string> = new Set()): OpeningSpot[] {
   const here = new Set([START_FEN]);
   game.moves.reduce((fen, m) => (here.add(keyOf(applyMove(fen, m))), applyMove(fen, m)), START_FEN);
   const mix = <T,>(list: readonly T[]) => list.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
   const side = (s: OpeningSpot) => Number((s.moves.length % 2 ? "b" : "w") !== game.you);
+  const family = (s: OpeningSpot) => s.name.split(/[:,]/)[0];
   const picked: OpeningSpot[] = [];
   for (const s of [...mix(own).sort((a, b) => side(a) - side(b)), ...mix(popularSpots())]) {
     if (picked.length === n) break;
-    if (!used.has(s.name) && !picked.some((p) => p.name === s.name) && !here.has(keyOf(fenOf(s.moves))) && asks(s, moves)) picked.push(s);
+    if (!used.has(s.name) && !picked.some((p) => p.name === s.name || (!s.own && family(p) === family(s))) && !here.has(keyOf(fenOf(s.moves))) && asks(s, moves)) picked.push(s);
   }
   return picked;
 }

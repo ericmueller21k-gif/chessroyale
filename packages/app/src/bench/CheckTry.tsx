@@ -91,11 +91,11 @@ const two = (a: string, b: string) => [["a", a], ["b", b]] as const;
 const STEP: Record<string, string> = { spot: "Earlier position", back: "Played back", own: "Opening from your games", popular: "Popular opening", fast: "Fast move" };
 const rowOf = (l: Line) => (l.kind === "open" ? (l.own ? "own" : "popular") : l.kind);
 const nameOf = (l: Line) => (l.kind === "open" ? `${l.name} (${l.own ? `you played it ${l.seen} times` : "a popular opening"})` : STEP[l.kind]);
-const answer = (l: Line) => (l.out ? "Out of time" : l.kind === "open" ? (l.same ? (l.own ? "Your usual move" : "The most common move") : l.known ? "Another known move" : "Not a known move") : l.kind === "fast" ? "Played" : l.same ? "The same move" : l.good ? "Another good move" : "A different move");
+const answer = (l: Line) => (l.out ? "Out of time" : l.kind === "open" ? (l.plain ? "An obvious move, not counted" : l.same ? (l.own ? "Your usual move" : "The most common move") : l.known ? "Another known move" : "Not a known move") : l.kind === "fast" ? "Played" : l.same ? "The same move" : l.good ? "Another good move" : "A different move");
 const secs = (x: number) => `${(x / 1000).toFixed(1)} s`;
 /** The middle time of the answers given, of one kind of step. */
 function middle(tries: Try[], how: How, kind: string): string {
-  const t = tries.filter((x) => x.how === how).flatMap((x) => x.lines.filter((l) => rowOf(l) === kind && !l.out).map((l) => Number(l.ms))).sort((a, b) => a - b);
+  const t = tries.filter((x) => x.how === how).flatMap((x) => x.lines.filter((l) => rowOf(l) === kind && !l.out && !l.plain).map((l) => Number(l.ms))).sort((a, b) => a - b);
   return t.length ? `${secs((t[(t.length - 1) >> 1]! + t[t.length >> 1]!) / 2)} (${t.length})` : "–";
 }
 
