@@ -10,9 +10,8 @@
 - The difference is noted on the side's check as before (`x`), for a person. It raises no watch or review by itself (`disputeWatch`).
 
 **Calls made**
-- Nothing waits for it: not the game, rank points, or the two-game rule (the director's call). An earlier draft held the game for the drawn
-  moves, which would have been too late for that rule.
-- A corrected game counts from the player's next reading. A decision already taken stands until the normal release.
+- Nothing waits for it: not the game, rank points, or the two-game rule (the director's call).
+- A corrected game counts once it's priced again. A decision already taken stands until the normal release.
 - The drawn moves come last in our program's list. If it's away, they wait for it until the game's moves are cleared.
 - The devices' numbers stay on the game's row until then. The app is never told what was drawn.
 - Nothing is drawn in a game with a move nobody scored, or with a player nobody checks.
