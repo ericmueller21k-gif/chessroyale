@@ -42,7 +42,8 @@ for (const [p, key] of keys.entries())
     const a = asked.get(id);
     if (!j || !a) break;
     if (mode !== "games") {
-      if (won.has(id)) lines.push(JSON.stringify({ p, n: s.n, plies: won.get(id)!.plies }));
+      // (`own` has no engine's move: our judge's first stands in `at`, so two-games.ts has its best move in every position.)
+      if (won.has(id)) lines.push(JSON.stringify({ p, n: s.n, plies: won.get(id)!.plies.map((x) => (mode === "own" ? { ...x, at: { first: x.scores[0]![0] } } : x)) }));
       continue;
     }
     const plies = j.plies.map((x) => ({ ...x, ...(a.at[x.ply] ? { at: a.at[x.ply] } : {}), ...(a.more[x.ply] ? { more: a.more[x.ply] } : {}) }));

@@ -17,6 +17,7 @@ const LEAST = Number(process.env.LEAST ?? 20);
 const all = engineGames(process.env.DATA!).filter((g) => g.full);
 const ENGINES = ["Stockfish 19, full network", "Stockfish 16, phone", "Stockfish 10", "Ethereal 12", "Stockfish 16, weak", "Toga II 3", "Glaurung 2.2"];
 const MODERN = ENGINES.slice(0, 2);
+for (const g of all) if ((g.by["our judge"]?.length ?? 0) !== g.by.own!.length) throw new Error(`our judge's best is missing in a game of ${g.who}`);
 /** Each person's pairs of games in a row. */
 const pairsOf = <T extends Game>(v: readonly T[]): [T, T][] => {
   const by = new Map<string, T[]>();
@@ -27,7 +28,12 @@ const pairsOf = <T extends Game>(v: readonly T[]): [T, T][] => {
 const played = all.filter((g) => ENGINES.every((e) => g.by[e]?.length === g.by.own!.length || !g.by.own!.length));
 const withAll = played.filter((g) => g.n < 2);
 const users = pairsOf(withAll);
-const honest = pairsOf(all);
+const edge = process.env.EDGE ? edgeGames(process.env.EDGE).filter((g) => g.full) : [];
+// (J4's control people were picked at random, as ours were: they set the bars too.)
+const honest = pairsOf<Game>([...all, ...edge.filter((g) => g.kind === "control")]);
+const theory = pairsOf<Game>(edge.filter((g) => /theory/i.test(g.kind)));
+const order = [...new Set(honest.map(([a]) => a.who))];
+const halfOf = new Map(order.map((w, i) => [w, i % 2]));
 
 const fits = new Map<string, Fit>();
 const fitFor = (engine: string | null, p: number): Fit => {
@@ -61,32 +67,29 @@ const pc = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(a && a / b 
 const show = (r: Rule, x: number) => (r.name === "Odds" ? x.toFixed(1) : `${(100 * x).toFixed(0)}%`);
 const people = new Set(honest.map(([a]) => a.who));
 const long = honest.filter(([a, b]) => [...a.by.own!, ...b.by.own!].filter(counted).length >= LEAST).length;
-console.log(`${people.size} honest people, ${all.length} games, ${honest.length} pairs of games in a row (${long} with ${LEAST} moves or more); ${users.length} people with each engine's moves in games 1 and 2\n`);
+console.log(`${people.size} honest people, ${honest.length + people.size} games or more, ${honest.length} pairs of games in a row (${long} with ${LEAST} moves or more); ${users.length} people with each engine's moves in games 1 and 2\n`);
 
-const edge = process.env.EDGE ? edgeGames(process.env.EDGE).filter((g) => g.full) : [];
 const scores = RULES.map((r) => honest.map(([a, b]) => r.read(a.by.own!, b.by.own!, fitFor(null, a.p))));
 /** The bar that leaves `k` honest pairs over it (over: strictly above). */
 const barOf = (v: readonly (Read | null)[], k: number) => [...v.map((x) => x?.score ?? -Infinity)].sort((a, b) => b - a)[k]!;
-for (const k of [0, 2, 5]) {
-  console.log(`## ${k ? `Bars that leave ${k} honest pairs over them (1 in ${Math.round(honest.length / k)})` : "Bars that catch no honest pair"}\n`);
-  console.log(`| Rule | Bar | ${ENGINES.join(" | ")} | Honest pairs over the other half's bar |${edge.length ? " Theory players' pairs (people) | Every hard honest kind |" : ""} Learned 4 / 8 moves past the book |\n|---|---|${ENGINES.map(() => "---|").join("")}---|${edge.length ? "---|---|" : ""}---|`);
+for (const k of [-1, 0, 2, 5]) {
+  if (k < 0 && !theory.length) continue;
+  console.log(`## ${k < 0 ? "Bars that catch no honest pair and no theory player's" : k ? `Bars that leave ${k} honest pairs over them (1 in ${Math.round(honest.length / k)})` : "Bars that catch no honest pair"}\n`);
+  console.log(`| Rule | Bar | ${ENGINES.join(" | ")} | Honest pairs over the other half's bar |${theory.length ? " Theory players' pairs (people) |" : ""} Learned 4 / 8 moves past the book |\n|---|---|${ENGINES.map(() => "---|").join("")}---|${theory.length ? "---|" : ""}---|`);
   for (const [i, r] of RULES.entries()) {
-    const bar = barOf(scores[i]!, k);
+    const th = theory.map(([a, b]) => r.read(a.by.own!, b.by.own!, fitFor(null, a.p)));
+    const bar = k < 0 ? barOf([...scores[i]!, ...th], 0) : barOf(scores[i]!, k);
     const hit = (x: Read | null) => x !== null && x.score > bar;
     const row = ENGINES.map((e) => pc(users.filter(([a, b]) => hit(r.read(a.by[e]!, b.by[e]!, fitFor(e, a.p)))).length, users.length));
     // (The same count of pairs left over on half the people, then the other half counted.)
     const other = [0, 1].flatMap((h) => {
-      const set = scores[i]!.filter((_, j) => honest[j]![0].p % 2 !== h);
-      const b = barOf(set, Math.round(k / 2));
-      return honest.flatMap(([a], j) => (a.p % 2 === h && (scores[i]![j]?.score ?? -Infinity) > b ? [a.who] : []));
+      const set = scores[i]!.filter((_, j) => halfOf.get(honest[j]![0].who) !== h);
+      const b = barOf(set, Math.max(0, Math.round(k / 2)));
+      return honest.flatMap(([a], j) => (halfOf.get(a.who) === h && (scores[i]![j]?.score ?? -Infinity) > b ? [a.who] : []));
     });
-    const hard = (v: typeof edge) => {
-      const p = pairsOf(v);
-      const over = p.filter(([a, b]) => hit(r.read(a.by.own!, b.by.own!, fitFor(null, a.p))));
-      return `${over.length} of ${p.length} (${new Set(over.map(([a]) => a.who)).size} of ${new Set(p.map(([a]) => a.who)).size})`;
-    };
+    const over = theory.filter((_, j) => hit(th[j]!));
     const home = [4, 8].map((n) => pc(honest.filter(([a, b]) => hit(r.read(prepared(a, n), prepared(b, n), fitFor(null, a.p)))).length, honest.length));
-    console.log(`| ${r.name} | ${show(r, bar)} | ${row.join(" | ")} | ${other.length} (${new Set(other).size} people) |${edge.length ? ` ${hard(edge.filter((g) => /theory/i.test(g.kind)))} | ${hard(edge)} |` : ""} ${home.join(" / ")} |`);
+    console.log(`| ${r.name} | ${show(r, bar)} | ${row.join(" | ")} | ${other.length} (${new Set(other).size} people) |${theory.length ? ` ${over.length} of ${theory.length} (${new Set(over.map(([a]) => a.who)).size} of ${new Set(theory.map(([a]) => a.who)).size}) |` : ""} ${home.join(" / ")} |`);
   }
   console.log("");
 }
@@ -97,7 +100,7 @@ for (const [i, r] of RULES.entries()) {
   const seen = new Set<string>();
   for (const { a, b, x } of rows.sort((p, q) => q.x.score - p.x.score).filter((y) => !seen.has(y.a.who) && seen.add(y.a.who)).slice(0, 6)) {
     const own = rows.filter((y) => y.a.who === a.who).map((y) => y.x.score).sort((p, q) => p - q);
-    console.log(`| ${a.p} | ${a.level} | ${a.n + 1} and ${b.n + 1} | ${x.say} | ${show(r, x.score)} | ${show(r, own[Math.floor(own.length / 2)]!)} of ${own.length} |`);
+    console.log(`| ${a.who} | ${a.level} | ${a.n + 1} and ${b.n + 1} | ${x.say} | ${show(r, x.score)} | ${show(r, own[Math.floor(own.length / 2)]!)} of ${own.length} |`);
   }
   console.log("");
 }
