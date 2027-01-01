@@ -9,9 +9,9 @@ Our timing checks rest on guesses about how long it takes to copy a move by hand
 - `BotDuel` takes an optional color and time control with no vote, and `engineMove` is `protected`. Other bot games play as before.
 - `scripts/bench-read.ts` reads the files; `docs/fairplay-bench.md` is the tester's guide.
 
-**Checks:** new `packages/app/test/bench.test.ts` and `e2e/bench.spec.ts` (admins only; a game recorded and nothing about it sent; the copied file has no name). No existing check changed or removed.
+**Checks:** new `packages/app/test/bench.test.ts` and `e2e/bench.spec.ts` (admins only; a game recorded and nothing about it sent; the copied file has no name). Changed check: `no-english.test.ts`, the list of our own pages left in English: dev, sizes, scenes, rush and three others → the same plus `bench/`. No other check changed or removed.
 
-**Lane:** targeted. Stills of all eight sizes: branch `stills/anticheat-bench`.
+**Lane:** targeted. Stills of all eight sizes: `stills/anticheat-bench`, 2207ebb8.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
