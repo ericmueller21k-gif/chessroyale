@@ -1,0 +1,50 @@
+725 honest people, 20 careers of 100 games each. The two-game rule as it stands moves 2.9 in 1,000 of these careers (no lift from results). Every row below is set at 4 in 1,000 by the same careers: the rule's bars move by -1.5 alone, by 0.9 where it shares the rate with an idea.
+
+| At 4 in 1,000 | spikes of 2 to 8, 4 games in 5: within 5 / 10 / 20 / 40 (within 20, 95% range) | spikes of 2 to 8, half the games: within 5 / 10 / 20 / 40 (within 20, 95% range) | the best move on 3 moves in 10: within 5 / 10 / 20 / 40 (within 20, 95% range) |
+|---|---|---|---|
+| the two-game rule's odds | 0.4% / 0.9% / 1.7% / 3.6% (0.4% to 5.3%) | 0.2% / 0.4% / 1.2% / 2.4% (0.3% to 3.3%) | 0.7% / 1.5% / 3.1% / 5.5% (1.1% to 6.9%) |
+| 1. best run, summed: every move, alone | 0.0% / 1.8% / 13% / 38% (6.1% to 24%) | 0.0% / 0.4% / 2.4% / 11% (0.7% to 6.7%) | 0% / 0.7% / 12% / 48% (4.4% to 26%) |
+| 1. best run, summed: every move, beside the rule | 0.1% / 0.9% / 7.2% / 29% (1.9% to 18%) | 0.1% / 0.4% / 1.4% / 7.2% (0.3% to 4.7%) | 0.3% / 0.7% / 6.0% / 37% (1.8% to 18%) |
+| 2. light use, 3 in 10, summed: every move, alone | 0.3% / 2.3% / 6.7% / 14% (3.8% to 12%) | 0.1% / 0.5% / 1.6% / 4.7% (0.9% to 3.8%) | 3.4% / 18% / 48% / 76% (38% to 60%) |
+| 2. light use, 3 in 10, summed: every move, beside the rule | 0.2% / 1.2% / 4.3% / 10% (2.1% to 8.9%) | 0.1% / 0.4% / 1.4% / 3.4% (0.6% to 3.0%) | 1.8% / 12% / 38% / 68% (29% to 52%) |
+| 3. a run somewhere in 4 games of 5, summed: every move, alone | 0.0% / 1.3% / 11% / 37% (2.6% to 22%) | 0.0% / 0.2% / 2.0% / 10% (0.4% to 6.4%) | 0% / 0.2% / 4.6% / 31% (0.6% to 14%) |
+| 3. a run somewhere in 4 games of 5, summed: every move, beside the rule | 0.1% / 0.7% / 5.3% / 27% (0.8% to 15%) | 0.1% / 0.3% / 1.2% / 6.6% (0.2% to 3.9%) | 0.3% / 0.7% / 2.5% / 19% (0.5% to 9.3%) |
+| 1. best run, summed: past each game's first 4, alone | 0.0% / 1.0% / 8.9% / 29% (3.4% to 16%) | 0.0% / 0.3% / 1.6% / 7.8% (0.4% to 4.1%) | 0.0% / 0.5% / 8.2% / 35% (3.3% to 18%) |
+| 1. best run, summed: past each game's first 4, beside the rule | 0.1% / 0.6% / 4.9% / 21% (1.2% to 13%) | 0.1% / 0.3% / 0.9% / 4.9% (0.1% to 3.5%) | 0.3% / 0.8% / 4.6% / 26% (1.4% to 13%) |
+| 2. light use, 3 in 10, summed: past each game's first 4, alone | 0.2% / 1.6% / 6.4% / 15% (3.9% to 11%) | 0.1% / 0.5% / 1.6% / 4.8% (0.8% to 3.2%) | 2.5% / 12% / 37% / 63% (29% to 46%) |
+| 2. light use, 3 in 10, summed: past each game's first 4, beside the rule | 0.2% / 1.0% / 4.4% / 11% (2.1% to 8.3%) | 0.1% / 0.3% / 1.2% / 3.5% (0.5% to 2.9%) | 1.4% / 8.0% / 29% / 57% (20% to 39%) |
+| 3. a run somewhere in 4 games of 5, summed: past each game's first 4, alone | 0.0% / 0.8% / 7.0% / 26% (1.1% to 15%) | 0.0% / 0.2% / 1.3% / 6.5% (0.2% to 4.3%) | 0.0% / 0.3% / 3.6% / 22% (0.4% to 11%) |
+| 3. a run somewhere in 4 games of 5, summed: past each game's first 4, beside the rule | 0.1% / 0.4% / 3.6% / 19% (0.4% to 11%) | 0.1% / 0.3% / 0.8% / 4.3% (0.1% to 3.2%) | 0.3% / 0.7% / 2.3% / 15% (0.5% to 8.3%) |
+| 1. best run, summed: past each game's first 8, alone | 0.1% / 0.6% / 3.7% / 12% (1.7% to 7.2%) | 0% / 0.1% / 0.8% / 3.7% (0.2% to 1.6%) | 0.0% / 0.5% / 6.0% / 24% (3.1% to 11%) |
+| 1. best run, summed: past each game's first 8, beside the rule | 0.1% / 0.4% / 2.4% / 9.1% (0.9% to 5.8%) | 0.1% / 0.2% / 0.7% / 2.8% (0.2% to 2.1%) | 0.3% / 0.7% / 4.2% / 19% (1.8% to 9.1%) |
+| 2. light use, 3 in 10, summed: past each game's first 8, alone | 0.1% / 0.6% / 2.8% / 6.6% (1.7% to 4.4%) | 0.0% / 0.2% / 0.6% / 2.2% (0.2% to 1.3%) | 1.1% / 6.6% / 23% / 48% (18% to 30%) |
+| 2. light use, 3 in 10, summed: past each game's first 8, beside the rule | 0.2% / 0.6% / 2.1% / 5.7% (1.2% to 4.6%) | 0.1% / 0.3% / 0.6% / 1.8% (0.2% to 1.9%) | 0.8% / 4.3% / 17% / 41% (13% to 24%) |
+| 3. a run somewhere in 4 games of 5, summed: past each game's first 8, alone | 0.0% / 0.3% / 2.8% / 10% (0.7% to 6.5%) | 0% / 0.1% / 0.6% / 3.0% (0.1% to 1.7%) | 0% / 0.3% / 3.0% / 16% (0.5% to 7.4%) |
+| 3. a run somewhere in 4 games of 5, summed: past each game's first 8, beside the rule | 0.1% / 0.3% / 1.7% / 7.7% (0.3% to 5.3%) | 0.1% / 0.2% / 0.6% / 2.4% (0.1% to 2.2%) | 0.3% / 0.7% / 2.4% / 11% (0.7% to 6.3%) |
+
+What it does to honest people, per 1,000 over 100 games at those bars (each idea alone at its full bar)
+| Who | People | The rule | 1. best run, summed: every move | 2. light use, 3 in 10, summed: every move | 3. a run somewhere in 4 games of 5, summed: every move | 1. best run, summed: past each game's first 4 | 2. light use, 3 in 10, summed: past each game's first 4 | 3. a run somewhere in 4 games of 5, summed: past each game's first 4 | 1. best run, summed: past each game's first 8 | 2. light use, 3 in 10, summed: past each game's first 8 | 3. a run somewhere in 4 games of 5, summed: past each game's first 8 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| everybody | 725 | 3.1 | 4.1 | 3.8 | 4.1 | 3.9 | 3.6 | 3.4 | 4.4 | 3.9 | 3.3 |
+| 114 | 117 | 0.0 | 0.4 | 0.0 | 0.4 | 0.9 | 0.9 | 1.3 | 0.9 | 0.0 | 3.0 |
+| random | 117 | 0.0 | 0.4 | 0.0 | 0.4 | 0.9 | 0.9 | 1.3 | 0.9 | 0.0 | 3.0 |
+| J4 | 139 | 1.8 | 1.4 | 3.2 | 1.4 | 1.4 | 6.5 | 2.9 | 1.4 | 7.9 | 1.8 |
+| back | 12 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| control | 14 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| one speed | 15 | 0.0 | 10.0 | 3.3 | 10.0 | 10.0 | 6.7 | 13.3 | 10.0 | 30.0 | 16.7 |
+| improver | 55 | 1.8 | 0.0 | 4.5 | 1.8 | 0.9 | 5.5 | 3.6 | 3.6 | 8.2 | 0.9 |
+| new and strong | 16 | 0.0 | 0.0 | 6.3 | 0.0 | 0.0 | 28.1 | 0.0 | 3.1 | 15.6 | 0.0 |
+| 300 | 258 | 4.3 | 7.2 | 5.4 | 7.4 | 6.8 | 2.9 | 4.1 | 7.9 | 4.3 | 3.7 |
+| no tag | 386 | 5.2 | 7.1 | 6.0 | 6.9 | 5.4 | 3.9 | 4.3 | 6.9 | 3.9 | 4.5 |
+| 246 | 211 | 4.3 | 4.3 | 4.3 | 4.0 | 3.6 | 4.0 | 4.3 | 4.0 | 2.8 | 4.0 |
+| theory | 10 | 5.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 5.0 | 0.0 |
+| very slow | 8 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| mouse-slow | 12 | 8.3 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| very fast | 10 | 0.0 | 5.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 5.0 | 0.0 |
+| new | 52 | 0.0 | 0.0 | 0.0 | 0.0 | 7.7 | 1.9 | 5.8 | 0.0 | 1.9 | 0.0 |
+| tactics | 9 | 0.0 | 0.0 | 5.6 | 0.0 | 0.0 | 5.6 | 0.0 | 0.0 | 0.0 | 0.0 |
+| premove | 10 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| one opening | 10 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| prepared | 8 | 0.0 | 0.0 | 0.0 | 6.3 | 0.0 | 0.0 | 0.0 | 6.3 | 6.3 | 0.0 |
+| the first 4 readable moves learned, in every game | 725 | 73.8 | 990.3 | 845.7 | 944.1 | 3.7 | 4.8 | 3.0 | 4.1 | 6.2 | 4.1 |
+| the first 8 readable moves learned, in every game | 725 | 251.5 | 1000.0 | 999.1 | 1000.0 | 999.8 | 920.2 | 983.9 | 4.6 | 5.1 | 5.7 |

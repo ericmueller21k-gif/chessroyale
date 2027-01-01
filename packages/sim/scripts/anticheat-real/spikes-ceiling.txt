@@ -1,0 +1,40 @@
+How much a game holds (natural log; 6.9 is 1,000 to 1): the kind's true story against the person's, and the games until it's enough
+"Known": the engine and its settings known, which nobody has. "Ours": the same story by our judge's numbers, as version 1 has them.
+Three bars: 6.9 (Maia exactly right about the person, cheating from game 1), and 1 honest person in 1,000 and 4 in 1,000 over 100 games by real people's own games.
+
+| Engine | They play | Read by | A game adds: mean (median, top tenth) | An honest game: mean | Bar at 1 / 4 in 1,000 | Games until half are past 6.9 | until half / 8 in 10 are past 1 in 1,000 | past 4 in 1,000 | Past 1 in 1,000 within 5 / 10 / 20 / 40 |
+|---|---|---|---|---|---|---|---|---|---|
+| Stockfish 19, full network | spikes of 2 to 8, 4 games in 5 | known | 2.58 (0.91, 8.6) | -0.67 | 19.3 / 14.6 | 3 | 8 / 12 | 6 / 9 | 24% / 71% / 98% / 100% |
+| Stockfish 19, full network | spikes of 2 to 8, 4 games in 5 | ours | 0.33 (-0.18, 2.4) | -0.59 | 18.1 / 12.9 | 18 | 49 / 92 | 32 / 54 | 0.1% / 1.2% / 8.4% / 40% |
+| Stockfish 19, full network | spikes of 2 to 8, half the games | known | 1.46 (-0.13, 6.4) | -0.30 | 22.2 / 16.4 | 6 | 16 / 23 | 12 / 18 | 4.4% / 23% / 70% / 98% |
+| Stockfish 19, full network | spikes of 2 to 8, half the games | ours | 0.13 (-0.21, 1.3) | -0.29 | 19.7 / 13.6 | 44 | over 200 / over 200 | 107 / over 200 | 0% / 0.0% / 0.6% / 5.6% |
+| Stockfish 19, full network | the best move on 3 moves in 10 | known | 4.55 (3.42, 11.2) | -2.52 | 16.3 / 13.0 | 2 | 4 / 6 | 4 / 5 | 72% / 99% / 100% / 100% |
+| Stockfish 19, full network | the best move on 3 moves in 10 | ours | 0.35 (0.20, 2.8) | -2.05 | 13.4 / 9.8 | 15 | 26 / 46 | 18 / 32 | 1.0% / 9.1% / 35% / 74% |
+| Stockfish 19, full network | spikes of 2 to 4, 4 games in 5 | known | 0.87 (-0.07, 4.1) | -0.67 | 19.3 / 14.6 | 8 | 21 / 32 | 16 / 25 | 1.4% / 8.7% / 47% / 92% |
+| Stockfish 19, full network | spikes of 2 to 4, 4 games in 5 | ours | -0.15 (-0.36, 1.1) | -0.59 | 18.1 / 12.9 | over 200 | over 200 / over 200 | over 200 / over 200 | 0% / 0.0% / 0.0% / 0.4% |
+| Stockfish 19, full network | spikes of 6 to 8, 4 games in 5 | known | 4.35 (3.69, 11.1) | -0.67 | 19.3 / 14.6 | 2 | 5 / 7 | 4 / 6 | 59% / 97% / 100% / 100% |
+| Stockfish 19, full network | spikes of 6 to 8, 4 games in 5 | ours | 0.82 (0.10, 3.5) | -0.59 | 18.1 / 12.9 | 9 | 22 / 30 | 15 / 23 | 0.8% / 6.6% / 44% / 95% |
+| Stockfish 16, phone | spikes of 2 to 8, 4 games in 5 | known | 2.57 (0.92, 8.5) | -0.67 | 17.1 / 13.0 | 3 | 7 / 11 | 6 / 9 | 31% / 78% / 99% / 100% |
+| Stockfish 16, phone | spikes of 2 to 8, 4 games in 5 | ours | 0.35 (-0.17, 2.5) | -0.59 | 18.1 / 12.9 | 18 | 47 / 93 | 30 / 52 | 0.0% / 0.7% / 8.2% / 41% |
+| Stockfish 16, phone | spikes of 2 to 8, half the games | known | 1.46 (-0.14, 6.4) | -0.30 | 19.1 / 14.1 | 6 | 14 / 21 | 10 / 17 | 7.4% / 33% / 79% / 99% |
+| Stockfish 16, phone | spikes of 2 to 8, half the games | ours | 0.13 (-0.21, 1.3) | -0.29 | 19.7 / 13.6 | 43 | over 200 / over 200 | 104 / over 200 | 0% / 0.0% / 0.5% / 4.7% |
+| Stockfish 16, phone | the best move on 3 moves in 10 | known | 4.56 (3.39, 11.2) | -2.49 | 17.6 / 14.2 | 2 | 5 / 6 | 4 / 6 | 66% / 99% / 100% / 100% |
+| Stockfish 16, phone | the best move on 3 moves in 10 | ours | 0.36 (0.20, 2.8) | -2.05 | 13.4 / 9.8 | 15 | 26 / 44 | 18 / 31 | 0.9% / 7.9% / 36% / 76% |
+| Stockfish 16, phone | spikes of 2 to 4, 4 games in 5 | known | 0.86 (-0.07, 4.1) | -0.67 | 17.1 / 13.0 | 8 | 19 / 29 | 14 / 23 | 1.8% / 15% / 57% / 95% |
+| Stockfish 16, phone | spikes of 2 to 4, 4 games in 5 | ours | -0.14 (-0.35, 1.1) | -0.59 | 18.1 / 12.9 | over 200 | over 200 / over 200 | over 200 / over 200 | 0% / 0.0% / 0.2% / 0.7% |
+| Stockfish 16, phone | spikes of 6 to 8, 4 games in 5 | known | 4.30 (3.66, 10.9) | -0.67 | 17.1 / 13.0 | 2 | 4 / 6 | 4 / 5 | 68% / 97% / 100% / 100% |
+| Stockfish 16, phone | spikes of 6 to 8, 4 games in 5 | ours | 0.83 (0.10, 3.6) | -0.59 | 18.1 / 12.9 | 9 | 21 / 30 | 15 / 22 | 0.4% / 6.7% / 46% / 95% |
+
+The bars, with other honest people drawn (95% range)
+| Story | Honest people | 1 in 1,000 | 4 in 1,000 |
+|---|---|---|---|
+| known, story 80, Stockfish 19, full network | 385 | 19.3 (16.0 to 22.2) | 14.6 (12.2 to 16.8) |
+| ours, story 80 | 725 | 18.1 (13.6 to 26.3) | 12.9 (10.1 to 17.5) |
+| known, story 50, Stockfish 19, full network | 385 | 22.2 (18.3 to 26.1) | 16.4 (13.6 to 19.1) |
+| ours, story 50 | 725 | 19.7 (13.7 to 27.1) | 13.6 (10.1 to 17.8) |
+| known, story 30, Stockfish 19, full network | 385 | 16.3 (14.5 to 18.4) | 13.0 (11.4 to 14.5) |
+| ours, story 30 | 725 | 13.4 (9.9 to 16.9) | 9.8 (7.6 to 12.0) |
+| known, story 80, Stockfish 16, phone | 385 | 17.1 (13.4 to 20.3) | 13.0 (10.6 to 15.3) |
+| known, story 50, Stockfish 16, phone | 385 | 19.1 (14.4 to 23.4) | 14.1 (11.3 to 16.9) |
+| known, story 30, Stockfish 16, phone | 385 | 17.6 (15.8 to 19.6) | 14.2 (12.6 to 15.5) |
+

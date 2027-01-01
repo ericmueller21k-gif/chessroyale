@@ -1,0 +1,89 @@
+# 1 v 1: spikes, and an engine on 3 moves in 10
+
+Branch claude/anticheat-spikes. Scripts and full tables: `packages/sim/scripts/anticheat-real/spikes*.ts`, `spikes-*.txt`. Newest first.
+No live rule is changed.
+
+## Step 1 (Jan 1, 17:50Z): what version 1 finds, the ceiling, three sums
+**In short**
+- Version 1 pools about 2% of spike users within 20 games and 4% within 40. For 3 moves in 10 it's about 9% and 19%.
+- The evidence is in the games, but our judge's numbers hold little of it. With them, half of the 4-games-in-5 spike users take about 50 games to
+  find at 1 honest person in 1,000. Somebody who knew the exact engine would need 8.
+- Adding up light use past each game's first 8 moves finds about 2.5 times as many of the 3-in-10 users at about the same honest rate. It's worth a fresh
+  read, after a look at honest people whose rating is too low. No sum tried here makes spikes good.
+
+**Who.** Used people only: 725 honest people (11,650 games: the 114's set, J4's even half, the 300, the 246). Cheaters are 268 of them with 10 or more
+games where both engines were asked. They have the engine's first choice put in, in positions they reached themselves. A spike is 2 to 8 of their own
+moves in a row, anywhere past the book. Results are even, so winning never lifts a bar. "Pooled" is every check, as live.
+
+### 1. Version 1, within 5 / 10 / 20 / 40 games
+| They play | Engine | Noticed | Pooled | Pooled within 20, 95% range |
+|---|---|---|---|---|
+| Spikes, 4 games in 5 | Stockfish 19 | 27 / 44 / 64 / 83% | 0.1 / 0.5 / 1.6 / 3.9% | 1 to 3 |
+| | Stockfish 16, phone | 28 / 45 / 66 / 83% | 0.6 / 0.7 / 2.4 / 4.1% | 1 to 4 |
+| Spikes, half the games | Stockfish 19 | 18 / 35 / 54 / 73% | 0.4 / 0.6 / 1.0 / 2.0% | 0 to 2 |
+| | Stockfish 16, phone | 22 / 34 / 55 / 75% | 0.1 / 0.6 / 1.0 / 2.2% | 0 to 2 |
+| 3 moves in 10 | Stockfish 19 | 32 / 52 / 75 / 92% | 0.9 / 2.1 / 8.0 / 19% | 6 to 10 |
+| | Stockfish 16, phone | 33 / 54 / 76 / 92% | 1.1 / 3.0 / 9.1 / 18% | 7 to 12 |
+| Their own moves (725 people) | | 2.4 / 3.9 / 5.6 / 7.1% | 0 / 0 / 0.1 / 0.2% | |
+
+- By length (4 games in 5, within 20): 2 to 4 moves 0.2 to 0.5%, 6 to 8 moves 6 to 7%.
+- By place: in their first 8 own moves past the book 10 to 11%, after their first 8 readable ones 0.4 to 1.2%. Most of what it finds sits where a
+  learned opening would.
+- Honest people once through in their real order: 0 of 725 pooled, 59 noticed.
+- **The Jan 1 table reads high.** I ran it again and got its numbers exactly (3 in 10: 5.1 / 13.2%). It draws 20 games from each person's first
+  six, so one odd game keeps coming back. The same 268 people within 20 games, from their first six and then from all ten to twelve: 3 in 10
+  11.8 and 9.0%, spikes 4.1 and 2.1%. Its other rows (2 clean then 1, and so on) are likely high for the same reason; I didn't measure them.
+  Mine still repeat games past 10, so my 20 and 40 columns are probably a little high too.
+
+### 2. The ceiling
+Each kind's true story against the person's, in natural logs. The bar is what 1 honest person in 1,000 passes over 100 games, set on
+these people's own games. "Engine known" knows the engine and its settings, which nobody does. "Our judge's numbers" is the same story with what version 1 records.
+
+| They play | Read by | A game adds, on average | Games until half / 8 in 10 are found |
+|---|---|---|---|
+| Spikes, 4 games in 5 | engine known | 2.6 | 7 to 8 / 11 to 12 |
+| | our judge's numbers | 0.3 | 47 to 49 / about 92 |
+| Spikes, half the games | engine known | 1.5 | 14 to 16 / 21 to 23 |
+| | our judge's numbers | 0.1 | over 200 |
+| 3 moves in 10 | engine known | 4.6 | 4 to 5 / 6 |
+| | our judge's numbers | 0.35 | 26 / 45 |
+
+- **Said plainly:** on today's numbers, no way of adding up should be expected to find half the spike users in under about 40 games. Spikes of 2 to
+  4 moves and spikes in half the games are out of reach. At 4 honest people in 1,000 (about today's rate), half take about 31 games (4 in 5), 105 (half) and 18 (3 in 10).
+- If Maia were exactly right about everybody, the bar would be 6.9 and half would be found in 18, 44 and 15 games. Real people need a bar of 13 to 20.
+- The gap to "engine known" is in reading each move. That is where more could be won. The engine-known row is a limit, not a target.
+- The bars rest on few people: 18.1 for spikes could be 13.6 to 26.3, and 13.4 for 3 in 10 could be 9.9 to 16.9.
+
+### 3. Three sums, over up to 40 games in a row
+Version 1's two-game bars go up by 1.5 to make room, and each sum gets 2 honest people in 1,000. Within 5 / 10 / 20 / 40 games, both engines together:
+
+| | Honest per 1,000 over 100 games | Spikes, 4 in 5 | Spikes, half | 3 in 10 |
+|---|---|---|---|---|
+| Version 1 today (same careers) | 6.2 (2.1 to 11.7) | 0.3 / 1.1 / 3.1 / 5.2% | 0.3 / 0.6 / 1.6 / 2.4% | 1.3 / 2.7 / 9.1 / 21% |
+| + best run of a game, past its first 8 | 4.8 (1.4 to 9.0) | 0.6 / 1.9 / 7.0 / 19% | 0.3 / 0.5 / 2.5 / 5.8% | 1.3 / 3.2 / 16 / 45% |
+| + light use (3 in 10), past its first 8 | 4.8 (1.4 to 8.3) | 0.4 / 1.1 / 3.6 / 7.6% | 0.3 / 0.6 / 1.5 / 2.4% | 1.7 / 6.3 / 25 / 56% |
+| + a run somewhere in 4 games of 5, past its first 8 | 6.9 (2.1 to 11.7) | 0.3 / 1.2 / 4.3 / 12% | 0.3 / 0.4 / 1.6 / 3.4% | 1.2 / 2.4 / 9.8 / 29% |
+| Not usable: best run, every move | 4.8 | 0.9 / 5.5 / 23 / 57% | 0.3 / 1.6 / 6.1 / 16% | 1.3 / 4.6 / 32 / 76% |
+| Not usable: light use, every move | 4.8 | 0.7 / 1.9 / 5.3 / 11% | 0.3 / 0.6 / 1.8 / 3.2% | 2.2 / 15 / 48 / 82% |
+
+- **Why "every move" isn't usable:** honest people who learned their first 4 readable moves in every game are nearly all flagged (91 to 99%; the
+  two-game odds alone: 7%). Past the first 4, 4 learned moves are fine and 8 flag nearly everybody. Past the first 8, both are fine (about 5 in 1,000).
+- **Light use is hard on people read too low.** At 4 in 1,000 for everybody, people who know a lot of theory get 40 (10 people), one-speed players
+  20 (15), new and strong 13 (16) and improvers 6 (55). The best run gets 5, 13, 3 and 2. These groups are small, but the direction is a warning.
+- The checks: a person's moves (drawn by Maia's chances) put in the same places pass a bar in 0.1% at most. In real order, light use past the
+  first 8 flags 0 of 725, and so does the best run.
+
+### What could make these numbers wrong
+- **Everything was chosen on the people it's measured on.** I looked at three amounts to take off the best run (0.5, 1, 1.5), at a second reading of light use
+  and at three cuts. Expect less on fresh people.
+- Careers repeat games. I move each person toward the average by the share that is luck. Without that, at 4 in 1,000 and alone, within 20 games: light use 23%, not
+  29%; the best run on spikes 3.7%, not 9%.
+- With the honest people drawn again too, light use alone finds 19 to 37% of 3 in 10 within 20 games, and the best run 5 to 13% of spikes.
+- Only first choices of two modern Stockfishes. Weaker engines and 2nd or 3rd choices will be found less. Nobody past Maia's range. No deep check.
+
+## Proposed next, waiting for the director
+1. **3 in 10:** light use past each game's first 8, with a rule for people read too low worked out on used people first. Then one fresh read with its
+   pass mark committed before, and improvers and prepared players in the batch.
+2. **Spikes:** no more sums. Measure whether the deep check on noticed games reads each move better. Version 1 notices about 65% of the 4-in-5
+   users within 20 games and 6% of honest people, so few games would need it. Not tried here, and an earlier test of the deep check found
+   little gain (README, "Tried and dead"), so a small trial on used people comes first.
