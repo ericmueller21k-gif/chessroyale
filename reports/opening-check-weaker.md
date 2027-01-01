@@ -1,6 +1,6 @@
 # The opening check: weaker players, and how much proof it gives
 
-Jan 1, 2027. Real blitz and rapid games from Lichess's open database, November 2026, about 4.2 million of them; names never kept.
+Jan 1, 2027. Real blitz and rapid games from Lichess's open database, November 2026, about 5.5 million of them; names never kept.
 Positions: O1's shared 40, whose known moves come from October. Moves that are plain to anybody are left out. Tools: `packages/sim/scripts/opening-check-weaker`.
 
 ## The answer
@@ -45,11 +45,15 @@ Positions at half-moves 6 to 20 that the person had played right at least 3 time
 
 | Level | Neither their own move nor a known one | The same, reached by a new order of moves | Positions |
 |---|---|---|---|
+| 1000 | 5.1% | 4.1%* | 850 |
+| 1200 | 3.7% | 7.1%* | 2,046 |
 | 1400 | 3.5% | 7.0% | 3,268 |
 | 1600 | 2.9% | 5.9% | 5,064 |
 | 1800 | 2.2% | 3.6% | 6,644 |
 | 2000 | 2.2% | 4.0% | 7,723 |
 | 2200+ | **1.1%** | **2.2%** | 8,382 |
+
+*Only 74 and 127 positions.
 
 - **Honest people leaving their own line:** a 2200+ played a different known move 1.6% of the time. So any known move must count as right, not only the one they usually play. Then 1.1% are left.
 - By times played right (2200+): 3 to 4 times 1.3%, 5 to 9 times 0.7%, 10 or more 0.4% (247 positions). Last seen 8 or more days ago: 1.1%, no worse.
