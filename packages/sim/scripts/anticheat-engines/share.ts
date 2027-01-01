@@ -2,9 +2,9 @@
  * The many engines' games for other lanes' readings, with a random number in place of each player: no names, game ids, dates or marks.
  * One line a side: the game's moves and times, our judge's plies (judge.ts Judged, `other` the full network's best three), each engine's
  * moves on the counted ones (`at`, best first; `more` the judge's score of those outside its top 8). `won`: in another file, by the same
- * numbers, won.ts's plies, the positions dropped as won or lost in the first two games. Held-out players only, nobody marked or closed.
+ * numbers, won.ts's plies, the positions dropped as won (`lost`: as lost; `own`: both in the later games, our judge and Maia alone). Held-out players only, nobody marked or closed.
  *
- *   ANTICHEAT_MONTH=2026-09 IDEAS_SET=run npx tsx packages/sim/scripts/anticheat-engines/share.ts games|won <out.jsonl.gz>
+ *   ANTICHEAT_MONTH=2026-09 IDEAS_SET=run npx tsx packages/sim/scripts/anticheat-engines/share.ts games|won|own|lost <out.jsonl.gz>
  */
 import { randomInt } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -18,7 +18,7 @@ const rows = <T>(re: RegExp): T[] => readdirSync(DIR).filter((f) => re.test(f)).
 const byId = <T extends { key: string; g: string }>(v: T[]) => new Map(v.map((x) => [x.key + ":" + x.g, x]));
 const judged = byId(rows<{ key: string; g: string; plies: Judged[] }>(/^judged-\d+\.jsonl$/));
 const asked = byId(rows<Asked>(/^engines-\d+\.jsonl$/));
-const won = byId(rows<{ key: string; g: string; plies: WonPly[] }>(/^won-\d+\.jsonl$/));
+const won = byId(rows<{ key: string; g: string; plies: WonPly[] }>(new RegExp(`^${process.argv[2]}-\\d+\\.jsonl$`)));
 const labels = JSON.parse(readFileSync(DIR + "labels.json", "utf8")) as Record<string, { tos: boolean; closed: boolean } | undefined>;
 const sides = rows<Side & { set: string }>(/^sides\.jsonl$/).filter((s) => s.split === 1 && !s.above && labels[s.key] && !labels[s.key]!.tos && !labels[s.key]!.closed);
 // (Who has which number stays in the cache, so both files agree.)
@@ -33,7 +33,7 @@ if (!existsSync(file)) {
 }
 const keys = JSON.parse(readFileSync(file, "utf8")) as string[];
 const [mode, to] = process.argv.slice(2);
-if (mode !== "games" && mode !== "won") throw new Error("games | won");
+if (!["games", "won", "own", "lost"].includes(mode!)) throw new Error("games | won | own | lost");
 const lines: string[] = [];
 for (const [p, key] of keys.entries())
   for (const s of sides.filter((x) => x.key === key).sort((a, b) => a.n - b.n)) {
@@ -41,7 +41,7 @@ for (const [p, key] of keys.entries())
     const j = judged.get(id);
     const a = asked.get(id);
     if (!j || !a) break;
-    if (mode === "won") {
+    if (mode !== "games") {
       if (won.has(id)) lines.push(JSON.stringify({ p, n: s.n, plies: won.get(id)!.plies }));
       continue;
     }
