@@ -366,8 +366,8 @@ const heldPuzzles = (hidden: boolean, offer = false): Puzzles => ({ hidden, offe
  * puzzles; `offer`, the same at 0:05 with the first search's bubble over "Show puzzles".
  */
 /** The extra check, playing out around your taps (checks-scene.tsx). */
-function DuelCheckScene() {
-  const session = useSceneCheck(sceneChat(), ETCH_LOOK, youName());
+function DuelCheckScene({ kind }: { kind: "back" | "jump" }) {
+  const session = useSceneCheck(kind, sceneChat(), ETCH_LOOK, youName());
   return <DuelFront queue={null} session={session} focusSwitch frame={(s) => <>{s}</>} gameFrame={(board) => <GameFrame nav={NO_NAV}>{board}</GameFrame>} onCancel={noop} onBot={noop} onAway={noop} onHome={noop} onAgain={noop} />;
 }
 
@@ -1057,7 +1057,8 @@ export const VIEWS: Record<string, () => VNode> = {
   duelSearchHidden: () => <DuelSearchScene step="hidden" />,
   duelSearchChecks: () => <DuelSearchScene step="checks" />,
   duelSearchChecksAbout: () => <DuelSearchScene step="checks" about />,
-  duelCheck: () => <DuelCheckScene />,
+  duelCheck: () => <DuelCheckScene kind="back" />,
+  duelCheckJump: () => <DuelCheckScene kind="jump" />,
   duelVersusChecks: () => <DuelScene step="versus" checks />,
   autochessPlay: () => <AutoChessPlayScene />,
   duelSearchOffer: () => <DuelSearchScene step="offer" />,

@@ -3,13 +3,15 @@
  * Both clocks stop, the board goes back a few moves and you play them again for both sides, then each side makes a few fast moves.
  */
 export interface DuelCheckView {
-  step: "notice" | "back" | "wait" | "fastNotice" | "fast" | "done";
+  step: "notice" | "back" | "jump" | "wait" | "fastNotice" | "fast" | "done";
   /** The number counting down over the board (the notice's 3, 2, 1). */
   count: number | null;
   /** What the board shows, and how many of the game's moves lead there (the moves and the pieces taken after it stay hidden). */
   fen: string;
   lastMove: string | null;
   ply: number;
+  /** The board shows an earlier position: the real game is waiting. */
+  earlier: boolean;
   /** You can move now. */
   yours: boolean;
   /** The seconds left for it, in place of your clock (or of theirs, in the fast moves). */

@@ -59,6 +59,18 @@
   z-index: 6;
   background: var(--surface-2);
 }
+/* (The gold frame: the board isn't the real game now. In the strips' own gap, so nothing moves.) */
+.board-row:has(.ck-earlier) > .board-wrap {
+  outline: 3px solid var(--accent);
+}
+.ck-in small {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--extra-time-text);
+}
+.ck-in small.off {
+  visibility: hidden;
+}
 /* The switch on the search's stage, top left, as Focus mode's is top right. */
 .dv-focus.fd-toggle.ck-switch {
   right: auto;

@@ -21,7 +21,7 @@ export function CheckSwitch({ on: first = true, open = false, fixed }: { on?: bo
         createPortal(
           <Sheet id="ck-title" title="Extra checks (experimental)" onClose={() => setAbout(false)} class="ck-about">
             <p>Extra checks help keep 1 v 1 fair. You play with someone who has them on too, when there is one.</p>
-            <p>At a random moment, both clocks stop and the board goes back a few moves. You each play those moves again, for both sides.</p>
+            <p>At a random moment, both clocks stop and the board goes back to earlier positions. You each play some moves again, as you played them in the game.</p>
             <p>Then you each make two fast moves, with three seconds for each. If you run out, it costs you a little time on your clock.</p>
             <p>Everyone makes mistakes when they hurry, and that's fine. One check never decides anything.</p>
           </Sheet>,

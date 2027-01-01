@@ -13,6 +13,8 @@ export function CheckCard({ check }: { check: DuelCheckView }) {
             <i key={i} class={s} />
           ))}
         </span>
+        {/* (Its room is kept, so nothing in the card moves.) */}
+        <small class={check.earlier ? "" : "off"}>Your real game is waiting.</small>
       </div>
     </div>
   );
@@ -22,6 +24,7 @@ export function CheckCard({ check }: { check: DuelCheckView }) {
 export function CheckLayer({ check }: { check: DuelCheckView }) {
   return (
     <>
+      {check.earlier && <i class="ck-earlier" hidden />}
       {check.step === "wait" && <div class="ck-cover" />}
       {check.count !== null && (
         <div class="center-count dv-sx-timer" role="timer">
