@@ -77,6 +77,9 @@ Pushed at claude/case-reader 03e0816c4; 18 tests pass. First comparison is in no
 
 ## J1: a third small patch, notes/patches/full-file-newest-25.patch, on top of full-file-from-move-15.patch (tree 86b7659f32913a2d82097f1b0de3f0d1623b0288).
 
+## Season: session_01JuCWRsFwNFMciyJD3tqYvu
+Done for tonight (claude/anticheat-season 0fca55237, 13,505 tests pass; body notes/pr-body-anticheat-season.md; merge main first). **Still to run: 96 seasons on 8 runners (1 to 1.5 h) for Eric's way-out question (3, 4, 6 or 8 games):** the dispatch line is in notes/anticheat/season-handoff.md. So far, simulated and one seed: everything together puts out 23 of 24 every-move users (today 16) and 18 of 36 part-time ones (today 9) with honest people ever in review at 0.1% (today 14%); runs of 2 to 8 moves are still missed. The 1 v 1 deep check's host is short too: about 2,600 sides a day wait and one processor reads 588, at 2,000 players. "Two highest matches first" is dropped.
+
 ## Ideas: session_01JuCWRsQqeitAY9iJ8E9GAB
 1. Read July (duel helper, `STORED=1 SEAT=flat`, once) and June at 12 games against the rule in the handoff above. If either fails, drop it. If both pass, build it logged only after the duel helper's PR, by the design already sent.
 2. Before it ever counts for anything: price the 340 as if their rating deviation were 200. The checker found that reading somebody 400 too high raises the "which move" part (highest honest game 2.8 → 7.0 against a bar of 9; 38 people). New accounts are read that way, and nobody has tested them. Needs Maia only, no judging; about 52,000 positions at roughly 80 ms, so a good hour on one core.
