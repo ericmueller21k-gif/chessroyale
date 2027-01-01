@@ -36,7 +36,7 @@ const BETWEEN = process.env.BETWEEN?.split("-").map(Number) as [number, number] 
 const GAMES = num("GAMES", 24);
 const PER_BAND = num("PER_BAND", 30);
 const IMPROVERS = num("IMPROVERS", 40);
-const OTHER_NODES = num("OTHER_NODES", 60_000);
+export const OTHER_NODES = num("OTHER_NODES", 60_000);
 /** More than 3: the second engine's best this many, kept with their scores (`menu`). */
 const OTHER_TOP = num("OTHER_TOP", 3);
 const BANDS = [800, 1200, 1500, 1800, 2100, 2400];
