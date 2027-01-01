@@ -30,8 +30,9 @@ Eric, Dec 31: "if they're in the gray area, nothing happens with this stuff."
 |---|---|---|---|
 | 50 v 50 and Squads rank points, and each mode's hidden rating | yes, for good | **no** | nothing gave them back when a review closed clean; 1 v 1's already moved |
 | Play coins and the coin boost | yes, for good | **no** | the same |
-| Online rating and its chart (and their own Top N%, worked out from it) | yes | yes | comes back whole on a clear; the director may drop it, open question |
-| A place on other people's ladders and the top tiers | left out | left out | they see their own place as ever; back the moment the case closes |
+| Online rating and its chart (and their own Top N%, worked out from it) | the last week's and later results, until a clear | **no** | the director, Jan 1: the same reason. What an open review holds now counts again as it closes |
+| Counting in everyone else's Top N% | counted, by the rating held down | left out | as the ladders: nobody suspected counts against others |
+| A place on other people's ladders and the top tiers | left out | left out | the director, Jan 1: they stay; they see their own place as ever; back the moment the case closes |
 | 1 v 1 rank points | no | no | since Dec 3 |
 | XP, levels, quests, crates from play, tokens, etchings | no | no | never held |
 | Trades, gifts, parties, private lobbies, joining the Weekly Cup | no | no | the limits begin at the lock |
@@ -42,6 +43,6 @@ A ban holds all of it, as before: rank points, rating, coins, and no sign-in.
 
 ## What's left
 - Trades between the pooling and the lock stand. A person sees them on the case page; taking anything back is their call.
-- A cup signed off before the lock keeps its winners in Past winners. Striking them later needs a rule from the director.
+- A cup signed off before the lock keeps its winners in Past winners (the director, Jan 1: fine).
 - Auto Chess's invited games aren't covered (decided).
 - The Weekly Cup's prize hold while a winner's case is open: the anticheat-modes lane.
