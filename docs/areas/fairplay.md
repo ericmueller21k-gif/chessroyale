@@ -403,10 +403,12 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
     `programWaitHours` settles with those plies left out (`n.missing`) and the side asks for the deep check; the program's late numbers
     still fill it (`lateNumbers`: what's still missing is the plies still listed less those filled, so a side stored before theory was left
     out clears too). `n` on the side: `agreed` (both devices), `ours`, `missing`, `builds` (plies the devices scored on
-    different builds). No move counts from one device alone, so nothing waits on the engine server first and no evidence is projected.
+    different builds), `spot` (plies drawn, and scored since). **Once a game both devices scored has settled, our program scores `spotPlies` (2)
+    plies a side too** (Jan 1, [the decision](../decisions/2027-01-01-duel-rescore.md)), drawn at random, after everything else it's asked for; one that
+    differs, whatever build the device names, and it scores the rest (after every other game's draw, one game at a time); a moved player's case says so. Then ours stand in the side's numbers (`spotNumbers`; `judged` is kept until then). Nothing waits for it. No move counts from one device alone, so nothing waits on the engine server first and no evidence is projected.
   - **The human-move check** (v2): every settled side's moves are priced by our residents' program with Maia-3 at the level the side is
     read against (`scripts/residents/human.ts`; `GET`/`POST /api/admin/residents/human`: `residentsHumanList`, `residentHuman`; `h` on the
-    side; `human_wait` 1 to price, 3 only what it failed on, listed last: S4). The level is who they were going in (core `duelAnchor`: the
+    side; `human_wait` 1 to price, 2 only plies priced before and corrected since, 3 only what it failed on, listed last: S4). The level is who they were going in (core `duelAnchor`: the
     lower of their rating now plus `human.anchor.rdTimes` deviations and their rating `human.anchor.games` games before plus
     `anchor.growth`, from `fairplay_duel_trail`; a new account's 1500 ± 350 reads as 2200; after a person's decision never below the top
     of their rating then, nor above the top of their rating now: S2, N4). Past `human.levelMax` with a settled deviation (about 2380) it's
@@ -623,6 +625,9 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
 
 ## Open items
 
+- **1 v 1's re-score, left for later** ([the decision](../decisions/2027-01-01-duel-rescore.md); its review's F5 and F7): the digest counts a corrected game's wait for prices from when it
+  settled, so an old game corrected late reads as pricing being late; and a price asked for just before a correction can stay on a corrected ply,
+  only when that side had failed pricing once.
 - **The one look reaches few crowd poolings:** a case in review pools with no mode (D5), so the one look applies only to crowd poolings
   that skip a review, such as a deep read that lifts a watch to the ban level (the #1139 delta 2 review).
 - **Ranked 1 v 1 after N unranked games for a linked account** (Fable 1.4): not built. A gate only a pooled player's new account meets is a
@@ -648,7 +653,7 @@ Lane: `fairplay`. The reviewer's brief: `docs/fairplay-reviewer.md`. The numbers
   - 1.4: a new account made on a pooled account's device cookie or network starts at watch with tier-0 deep checks, and ranked opens
     after some unranked games (the pool follows the account; the cookie is checked only against banned accounts).
   - 1.5: Squads, score the move played for every member of the duty at a lower weight (a pick a teammate made first is never counted).
-  - 1.6: our program re-scores a random share of the games both devices agreed on (two colluding devices write the evidence today).
+  - 1.6: done Jan 1, a few plies of every game (`spotPlies`, above).
   - 2: a pooled player with no lock after N days goes to a person, first in the list (nobody is told, nothing times out, and half are
     still pooled after 21 days).
   - 3: complexity to cut: timing, hard finds and disputes (computed on every relevel and switched off), and 1 v 1's device agreement
