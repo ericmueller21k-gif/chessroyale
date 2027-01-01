@@ -17,6 +17,7 @@ On people this lane never used, with the bar fixed before looking. % of matches 
 | Run of 6 | 15.3→13.6 (84→78) | 14.8→13.3 (63→58) | 25.2→22.2 (84→76) | 29.4→24.9 (65→55) |
 - **It holds in 50 v 50, at about half the size I first gave** (4.4 to 2% or less on 72 people). It removes a fifth to a quarter of honest matches from watch. The price is light engine users: about as many of them leave watch as honest people do.
 - **Why it's still worth it:** a score of exactly 3 is nearly always the jump alone, and it's about as common in honest matches (1.1 to 1.2%) as with an engine on 30% of picks (1.5 to 1.8%). It says almost nothing.
+- Over all 29 games (92 people, 2,611 matches in 50 v 50) the trade looks better: honest 4.9→3.9, 30% 10.0→9.5, half 18.2→17.7, every pick 53.1→53.0.
 - **In Squads it's a plain trade,** not a gain: a fifth of honest matches leave watch, and 11 to 16% of the matches with an engine on half or 30% of picks leave too. Squads needs its own reading more than a new bar.
 - **Who reaches a review barely changes** in any row (1 person in 100 at most).
 - **Found on the way:** with no room to compare with, today's bars take 14 of 92 honest people to review in Squads over 29 games (about 19 matches), before the deep check. In 50 v 50 it's 1 of 92.
