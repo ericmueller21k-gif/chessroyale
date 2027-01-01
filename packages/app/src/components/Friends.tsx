@@ -13,7 +13,9 @@ import {
   dismissInvite,
   friendsBadge,
   hideToast,
+  canVisit,
   inviteMode,
+  visitFriend,
   invitePlayer,
   friendToast,
   joinInvite,
@@ -111,6 +113,26 @@ export function InviteButton({
     >
       {icon}
       {done ? t("common.invited") : label}
+    </FdButton>
+  );
+}
+
+/** "Visit" (Jan 1): to a friend in Chess Town, beside them. Greyed while they aren't there, or while a game or a search has you. */
+export function VisitButton({ f, onNote }: { f: FriendEntry; onNote: (text: string, error?: boolean) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <FdButton
+      class="small fr-visit"
+      title={t("friends.visitAbout")}
+      disabled={busy || !canVisit(f)}
+      onClick={() => {
+        setBusy(true);
+        visitFriend(f.id)
+          .catch((e: Error) => onNote(e.message, true))
+          .finally(() => setBusy(false));
+      }}
+    >
+      {t("friends.visit")}
     </FdButton>
   );
 }

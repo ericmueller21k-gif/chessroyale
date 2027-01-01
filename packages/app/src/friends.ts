@@ -2,7 +2,7 @@ import { t } from "./i18n/index.ts";
 import { fromServer } from "./i18n/server-line.ts";
 import { deviceNow } from "./device-time.ts";
 import { useLayoutEffect, useState } from "preact/hooks";
-import { FRIENDS, type Activity, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
+import { FRIENDS, type Activity, type FriendEntry, type FriendRequestEntry, type FriendsAnswer, type FriendsState, type InviteEntry, type InviteKind, type PlayerSearchEntry } from "@chessroyale/core";
 import { account, api, badAnswer, failureOf, isBusy, mustSignInToPlayOnline, onAccountChange, type AccountFailure } from "./account.ts";
 import { liveNow, onLive } from "./live.ts";
 import { onTradesChange, tradesWaiting } from "./trades.ts";
@@ -279,11 +279,11 @@ async function refreshOnline(): Promise<void> {
   if (!state || inFlight || !state.friends.some((f) => !f.hidden)) return;
   try {
     const res = await fetch("/api/friends/online", { credentials: "same-origin" });
-    const body = res.ok ? ((await res.json()) as { online?: Record<string, { online: boolean; busy: boolean; doing?: Activity }> }) : null;
+    const body = res.ok ? ((await res.json()) as { online?: Record<string, { online: boolean; busy: boolean; doing?: Activity; at?: TownSquare }> }) : null;
     if (!body?.online || !state) return;
     const live = body.online;
     const now = deviceNow();
-    const friends = state.friends.map(({ doing: _was, ...f }) => {
+    const friends = state.friends.map(({ doing: _was, at: _at, ...f }) => {
       // (What they're doing is the latest answer's alone: none in it, none now.)
       const next = { ...f, ...(live[f.id] ?? { online: false, busy: false }) };
       // (Online at the last look and not now: they left about now, which beats D1's last-seen from the list's load.)
@@ -386,7 +386,13 @@ export interface InviteHost {
   create(): Promise<InviteTarget | null | "stayed">;
   /** Joins an invite's lobby, party or game (`from`: who sent it); `taken` once it goes (in Chess Town only after "Leave": Stay keeps the invite). */
   join(kind: InviteKind, code: string, taken: () => void, from: string): void;
+  /** Whether you're free to go to a friend in Chess Town (no game, search or party, not in the dungeon). */
+  canVisit(): boolean;
+  /** Into Chess Town beside the friend on this square. */
+  visit(at: TownSquare): void;
 }
+/** A square of Chess Town. */
+type TownSquare = { c: number; r: number };
 let host: InviteHost | null = null;
 export function setInviteHost(h: InviteHost | null) {
   host = h;
@@ -397,6 +403,17 @@ export function inviteMode(): "game" | "new" | null {
   if (!host || status !== "on") return null;
   if (host.target()) return "game";
   return host.canCreate() ? "new" : null;
+}
+
+/** Whether Visit takes you to this friend now: they're in Chess Town, and you're free to go (at the front door or in the town). */
+export const canVisit = (f: FriendEntry): boolean => !!host?.canVisit() && f.online && f.doing === "town";
+
+/** To a friend in Chess Town (Eric, Jan 1: "you should be able to go to the town they're in"): where they are now, asked as you tap. */
+export async function visitFriend(uid: string): Promise<void> {
+  await refreshOnline();
+  const f = state?.friends.find((x) => x.id === uid);
+  if (!f?.at) throw new Error(t("friends.leftTown", { name: f?.name ?? "" }));
+  if (host?.canVisit()) host.visit(f.at);
 }
 
 /** Invites a player to your game, making one first at the front door. Null: you stayed in Chess Town, and nothing was sent. */

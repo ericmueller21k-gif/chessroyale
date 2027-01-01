@@ -450,11 +450,6 @@
   font: 600 12px/1.35 Archivo, sans-serif;
   color: #6b6455;
 }
-/* Your pawn, dressed (the town's first button, your inventory; TownChatTools.tsx). A little smaller than the side menu's, whole in its button. */
-.town-pawn .fd-pawn-ring {
-  width: 30px;
-  height: 30px;
-}
 /* The dungeon's map button (TownChatTools.tsx DungeonTools): a folded map. */
 .tm-btn-icon {
   display: block;

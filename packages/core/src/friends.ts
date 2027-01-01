@@ -34,6 +34,8 @@ export interface FriendEntry {
   busy: boolean;
   /** What they're doing while online (their app says so with its live line); absent offline, while hidden, or from an older app. */
   doing?: Activity;
+  /** In Chess Town: the square they're on (the friends list's Visit puts you beside them). */
+  at?: { c: number; r: number };
   /** They hide when they're online (Settings → Friends): no dot either way. */
   hidden: boolean;
   /** When they were last seen (ms; `users.last_seen`), for "Last online 2h ago"; null while they hide it (older servers: absent). */

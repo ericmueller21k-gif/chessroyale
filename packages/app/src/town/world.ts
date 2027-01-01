@@ -665,6 +665,17 @@ export interface Stand {
   r: number;
   facing: 1 | -1;
   view: 0 | 1 | 2;
+  /** Not on this square but beside it, turned to who's there (a friend's: the friends list's Visit, Jan 1). */
+  beside?: true;
+}
+/** The square beside a friend's you come to: free ground next to it (no stool, no way in), else theirs. */
+export function besideStand(s: Stand): Stand {
+  for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    const c = wrapI(s.c + dc);
+    const r = wrapI(s.r + dr);
+    if (walkable(c, r) && !stoolAt(c, r) && !onShop(c, r)) return { c, r, facing: dc > 0 ? -1 : 1, view: 0 };
+  }
+  return { c: s.c, r: s.r, facing: 1, view: 0 };
 }
 /** Where `w` stands now (the square it's on or stepping onto) and the way it faces. */
 export const standOf = (w: Walker): Stand => ({ c: w.hereC(), r: w.hereR(), facing: w.facing, view: w.view });
@@ -1058,6 +1069,7 @@ export function createTown(now: number, seed = 20261025, seat: Seat | null = nul
   const rnd = lcg(seed);
   const f = TOWN_FEEL;
   const table = seat ? TABLES[seat.table]! : null;
+  if (stand?.beside) stand = besideStand(stand);
   // (Back from a boss's challenge: where you stood as you challenged it, facing the way you faced: Pokémon-gym style.)
   const yours = table ? table.stools[seat!.stool]! : stand ? { c: wrapI(stand.c), r: wrapI(stand.r) } : START;
   const theirs = table && seat!.bot !== null ? table.stools[1 - seat!.stool]! : null;

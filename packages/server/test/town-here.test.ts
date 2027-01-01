@@ -274,5 +274,16 @@ describe("the town audit, S1 (Dec 4): a beat's square and seat are checked again
     few.beat("a", "A", "town", at(1, 3), 5);
     expect(few.view("town", 5, null).map((o) => o.id).sort()).toEqual(["a", "b"]);
   });
-});
 
+  it("where a friend's Visit goes: their square, a shop's door while they're in it; nowhere once they've left or are past their limit", () => {
+    const h = new TownHere();
+    h.beat("bo", "Bo", "town", at(12, 30), 0);
+    expect(h.placeOf("bo", 1000)).toEqual({ c: 12, r: 30 });
+    h.beat("bo", "Bo", "town", at(20, 9, 0, false, "ginger"), 2000);
+    expect(h.placeOf("bo", 2000)).toEqual({ c: 20, r: 9 });
+    expect(h.placeOf("bo", 2000 + TOWN_AFK.bootAfterSec * 1000)).toBeUndefined();
+    h.leave("bo");
+    expect(h.placeOf("bo", 2000)).toBeUndefined();
+    expect(h.placeOf("ann", 2000)).toBeUndefined();
+  });
+});

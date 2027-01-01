@@ -403,6 +403,9 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
   the rank's label from the profile, null until it loads). The first-time pawn-vote hint is `VoteHint`
   (`components/VoteHint.tsx`, once per device: `brc.voteHintSeen`), for every pawn vote to use.
 - **Friends** (Oct 15; [docs/decisions/2026-10-15-friends-and-invites.md](../decisions/2026-10-15-friends-and-invites.md); the rules and data on [accounts.md](accounts.md)):
+  - **Visit** (Jan 1, [decision](../decisions/2027-01-01-visit-a-friend.md)): by Invite on an online friend's row on the friends page, greyed
+    until they're in Chess Town and you're free (`InviteHost.canVisit`). It asks where they are as you tap (`/api/friends/online`'s `at`, from the town's beats) and
+    opens the town with you beside them (`Stand.beside`, `besideStand` in `town/world.ts`). From the town, a computer's "FRIENDS ›" asks "Leave Chess Town?" first, as every way out does. Guard: `e2e/friends.spec.ts`, "Visit".
   - **The friends page** (`/friends`, `screens/Friends.tsx`; Eric, Nov 11, [decision](../decisions/2026-11-11-friends-page.md): it replaced the Nov 9
     pop-up): Back, a search box (names starting with what's typed, any case, from 2 characters, 250 ms after typing stops: `GET /api/friends/search`,
     public fields only, banned, test accounts, closed accounts (seen as deleted ones, Dec 2) and, where sign-in is set up, guests left out; its own rate limit), the results in a fixed-size box over

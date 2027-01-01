@@ -3452,6 +3452,14 @@ export function App() {
       void joinParty(r.code);
       return { kind: "squads", code: r.code };
     },
+    canVisit: () => !match && !squads && !party && !crowdParty && !towerParty() && !duel && !duelQueue && !townSearch && !showingMaze && !(showAutoChess && (autoExit.playing || autoExit.on)),
+    visit: (at) => {
+      // (The address keeps its query, as the other ways in do; a table's seat, `at`, is left.)
+      const search = location.search.replace(/([?&])at=[^&]*&?/, "$1").replace(/[?&]$/, "");
+      nav.chessTown();
+      history.replaceState(history.state, "", `/town${search}`);
+      setTownStand({ ...at, facing: 1, view: 0, beside: true });
+    },
     // (The invite toast's Join, over the town on a computer: "Leave Chess Town?" first, as every way out (Eric, Nov 13).)
     join: (kind, code, taken, from) => {
       // (A Battle Tower party's: into it, and into the tower's lobby, to its clerk; in the town already, you stay where you are.)
