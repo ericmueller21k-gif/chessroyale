@@ -11,3 +11,5 @@ The moves come from October 2026 (rated blitz and rapid, Lichess open database);
 side in a rating range. Names become salted hashes in memory. The salt and the extracts stay out of the repo.
 `cargo run --release --bin extract -- <piece.zst> <out.bin> <saltfile> <minElo> <maxElo> <keep 1 game in N>`
 `cargo run --release --bin posset -- lines.txt <folder of .bin> positions.json 99`
+`cargo run --release --bin own -- <October folder> <November folder>`: a player's own openings, seen again. Prints counts only.
+`cargo run --release --bin pop -- <October folder> <November folder> lines.txt`: the 40 popular positions. Prints counts only.
