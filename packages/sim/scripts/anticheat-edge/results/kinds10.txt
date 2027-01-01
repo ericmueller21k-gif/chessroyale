@@ -1,0 +1,84 @@
+back: 9 people, counts are times 4
+10 GAMES: 36 honest people, engine users put on 0 of them
+August's own bars: honest over, of 36: 0;4;0;0;0;0;0;0;0;0;4;0
+  2 moves prepared: 4;28;0;0;0;0;0;0;0;0;4;0
+  4 moves prepared: 24;36;0;0;0;0;0;0;0;0;4;0
+  6 moves prepared: 32;36;0;36;36;36;32;0;36;36;36;0
+  8 moves prepared: 32;36;0;36;36;36;36;0;36;36;36;0
+mouse-slow: 9 people, counts are times 4
+10 GAMES: 36 honest people, engine users put on 0 of them
+August's own bars: honest over, of 36: 0;0;12;0;0;0;0;0;0;0;0;0
+  2 moves prepared: 0;24;12;0;0;0;0;0;0;0;0;0
+  4 moves prepared: 24;36;12;0;0;0;0;0;0;0;0;0
+  6 moves prepared: 32;36;12;36;32;36;32;0;36;36;36;0
+  8 moves prepared: 32;36;12;36;32;36;32;0;36;36;36;0
+tactics: 9 people, counts are times 4
+10 GAMES: 36 honest people, engine users put on 0 of them
+August's own bars: honest over, of 36: 0;0;4;0;0;4;4;0;4;4;4;0
+  2 moves prepared: 8;24;4;0;0;4;4;0;4;4;4;0
+  4 moves prepared: 28;36;4;0;0;4;4;0;4;4;4;0
+  6 moves prepared: 28;36;4;24;32;28;28;0;32;28;32;0
+  8 moves prepared: 28;36;4;32;32;36;36;0;36;36;36;0
+premove: 8 people, counts are times 4
+10 GAMES: 32 honest people, engine users put on 0 of them
+August's own bars: honest over, of 32: 4;0;0;0;0;0;0;0;0;0;0;0
+  2 moves prepared: 4;4;0;0;0;0;0;0;0;0;0;0
+  4 moves prepared: 16;20;0;0;0;0;0;0;0;0;0;0
+  6 moves prepared: 32;28;0;16;16;16;20;0;20;20;20;0
+  8 moves prepared: 32;32;0;32;28;32;32;0;32;32;32;0
+very-fast: 9 people, counts are times 4
+10 GAMES: 36 honest people, engine users put on 0 of them
+August's own bars: honest over, of 36: 0;0;0;0;0;0;0;0;4;0;4;0
+  2 moves prepared: 4;20;0;0;0;0;0;0;4;0;4;0
+  4 moves prepared: 28;36;0;0;0;0;0;0;4;0;4;0
+  6 moves prepared: 36;36;0;32;28;32;36;0;32;36;32;0
+  8 moves prepared: 36;36;0;36;36;36;36;0;36;36;36;0
+very-slow: 9 people, counts are times 4
+10 GAMES: 36 honest people, engine users put on 0 of them
+August's own bars: honest over, of 36: 0;0;4;0;0;0;0;0;0;0;0;0
+  2 moves prepared: 8;24;4;0;0;0;0;0;0;0;0;0
+  4 moves prepared: 24;32;4;0;0;0;0;0;0;0;0;0
+  6 moves prepared: 36;36;4;24;28;28;32;0;32;32;32;0
+  8 moves prepared: 36;36;4;36;36;36;36;0;36;36;36;0
+improver: 8 people, counts are times 4
+10 GAMES: 32 honest people, engine users put on 12 of them
+August's own bars: honest over, of 32: 0;0;0;0;0;0;0;0;0;0;0;0
+  2 moves prepared: 4;20;0;0;0;0;0;0;0;0;0;0
+  4 moves prepared: 28;32;0;0;0;0;0;0;0;0;0;0
+  6 moves prepared: 32;32;0;24;20;28;24;0;28;28;28;0
+  8 moves prepared: 32;32;0;32;28;32;32;0;32;32;32;0
+one-opening: 9 people, counts are times 4
+10 GAMES: 36 honest people, engine users put on 0 of them
+August's own bars: honest over, of 36: 0;0;0;0;0;0;0;0;0;0;0;0
+  2 moves prepared: 4;20;0;0;0;0;0;0;0;0;0;0
+  4 moves prepared: 32;32;0;0;0;0;0;0;0;0;0;0
+  6 moves prepared: 36;36;0;28;32;28;32;0;36;36;36;0
+  8 moves prepared: 36;36;0;36;36;36;36;0;36;36;36;0
+control: 8 people, counts are times 4
+10 GAMES: 32 honest people, engine users put on 32 of them
+August's own bars: honest over, of 32: 0;0;0;0;0;0;0;0;0;0;0;0
+  2 moves prepared: 0;24;0;0;0;0;0;0;0;0;0;0
+  4 moves prepared: 20;24;0;0;0;0;0;0;0;0;0;0
+  6 moves prepared: 20;28;0;24;16;28;20;0;28;28;28;0
+  8 moves prepared: 24;32;0;32;28;32;24;0;32;32;32;0
+new-and-strong: 8 people, counts are times 4
+10 GAMES: 32 honest people, engine users put on 4 of them
+August's own bars: honest over, of 32: 0;0;0;0;0;0;0;0;0;0;0;0
+  2 moves prepared: 8;12;0;0;0;0;0;0;0;0;0;0
+  4 moves prepared: 28;32;0;0;0;0;0;0;0;0;0;0
+  6 moves prepared: 32;32;0;24;24;24;28;0;28;28;28;0
+  8 moves prepared: 32;32;0;32;28;32;32;0;32;32;32;0
+one-speed: 8 people, counts are times 4
+10 GAMES: 32 honest people, engine users put on 16 of them
+August's own bars: honest over, of 32: 0;0;0;0;4;0;0;0;0;0;0;0
+  2 moves prepared: 8;28;0;0;4;0;0;0;0;0;0;0
+  4 moves prepared: 32;32;0;0;4;0;0;0;0;0;0;0
+  6 moves prepared: 32;32;0;32;28;32;32;0;32;32;32;0
+  8 moves prepared: 32;32;0;32;32;32;32;0;32;32;32;0
+theory: 6 people, counts are times 5
+10 GAMES: 30 honest people, engine users put on 5 of them
+August's own bars: honest over, of 30: 0;0;0;0;0;0;0;0;0;0;0;0
+  2 moves prepared: 0;0;0;0;0;0;0;0;0;0;0;0
+  4 moves prepared: 25;25;0;0;0;0;0;0;0;0;0;0
+  6 moves prepared: 30;30;0;25;25;20;20;0;25;25;25;0
+  8 moves prepared: 30;30;0;30;30;30;30;0;30;30;30;0

@@ -24,3 +24,20 @@ A person who fits two kinds goes to the first they fit in this order: new and st
 
 Readings: today's `duelLevel` with its reason; the guard at 4; `refit+move late` and `refit+move after`, frozen on other people; the seconds of plain recaptures. Each is read after every game up to 30 at
 the bars it came with. A kind stands out when more of it is flagged than of the control group. With about 20 people a kind, 0 flagged still allows up to 1 in 7, so the average evidence is compared too.
+
+## What's saved, and what isn't
+| On the branch | What it is |
+|---|---|
+| `frozen.json` | the ideas lane's fit (numbers only) |
+| `people.json` | each chosen person's random number, kind, weaker speed's rating, days away |
+| `../../data/anticheat-real-batch/edge-a`, `-b`, `-c.json.gz` | every chosen person's games (moves, clocks, random numbers) |
+| `../../data/anticheat-edge/*.sealed` | the judged sides of 103 people (plan c, and the first 12 games of 63 people of a and b), sealed: they need the run's key |
+| `../../data/anticheat-edge/clocks.jsonl.gz` | 480 people's games with clocks in hundredths, for `plain-edge.ts`; dates made relative |
+| `results/` | the printed totals behind the page |
+| `steps/` | the scripts before `features.ts`, in order: `one.sh`, `p1.py`, `p2.py`, then `features.ts`, `choose.ts rank`, `labels.py`, `choose.ts plan`, `clocks.py` |
+
+Checked on Jan 1: `people.json`, the plans, the sealed files and the key give back the page's readings. The timing score moves a little, since the plans round their times.
+
+Not on a branch, on purpose:
+- **The run's private key.** One copy is on the session's machine, one sealed with the director. If both are lost, the sealed files can't be opened: make a new key (`makeKeys` in `../anticheat-real/seal.ts`) and judge the three plans again, about 23 hours of one core (8 runners: under an hour).
+- **Files with real usernames:** `cand.json`, `labels.json` (marked or closed), `history.json`, `top.json`, `rows.json`, `chosen.json` and the games they came from. To rebuild: `export EDGE_DIR=<work folder>`, go there, put `steps/files.json` in it, make `hf/` and `games/`, and a Python venv `v/` with duckdb. Then `steps/one.sh 0` to `61` (6 GB, about 10 minutes), `p1.py` (writes `cand.json`), `p2.py` (the games), `features.ts` for its 4 shards, `choose.ts rank` (`top.json`, `rows.json`), and `labels.py` (Lichess's site, one request at a time). Marks will have changed since, and `choose.ts plan` draws new random numbers, so a new bank is a little different. `recaptures.ts` needs these files: it's the one table on the page that can't be made again from the branch alone.

@@ -1,0 +1,30 @@
+| Kind | people | read | evidence after 30 games: middle / 90 in 100 / highest | over 1 / 2 / 3 | premoved answers, share |
+|---|---|---|---|---|---|
+| new and strong | 27 | 27 | -1.3 / 0.3 / 0.9 | 0 / 0 / 0 | 18% |
+| improver | 27 | 27 | -1.3 / -0.7 / 0.3 | 0 / 0 / 0 | 15% |
+| one speed | 27 | 27 | -1.6 / -1.1 / -0.2 | 0 / 0 / 0 | 9% |
+| theory | 27 | 27 | -0.9 / 0.0 / 0.4 | 0 / 0 / 0 | 23% |
+| one opening | 21 | 21 | -1.3 / -0.6 / 1.0 | 0 / 0 / 0 | 12% |
+| premove | 26 | 26 | -0.5 / 1.2 / 1.9 | 3 / 0 / 0 | 49% |
+| mouse-slow | 26 | 26 | -1.8 / -1.1 / -0.8 | 0 / 0 / 0 | 2% |
+| very slow | 26 | 26 | -1.4 / -0.2 / 0.2 | 0 / 0 / 0 | 13% |
+| very fast | 26 | 26 | -1.2 / 1.9 / 8.1 | 3 / 2 / 2 | 12% |
+| control | 26 | 26 | -1.5 / -0.4 / 0.2 | 0 / 0 / 0 | 14% |
+| back | 21 | 21 | -1.5 / -0.1 / 0.1 | 0 / 0 / 0 | 16% |
+| tactics | 21 | 21 | -1.2 / -0.2 / 0.6 | 0 / 0 / 0 | 10% |
+| everybody | 301 | 301 | -1.4 / -0.0 / 8.1 | 6 / 2 / 2 | 17% |
+
+A premoved answer counted as the quickest one: over 1 / 2 / 3, highest
+| new and strong | 27 | 0 / 0 / 0, 0.3 |
+| improver | 27 | 0 / 0 / 0, -0.9 |
+| one speed | 27 | 0 / 0 / 0, -0.5 |
+| theory | 27 | 0 / 0 / 0, -0.6 |
+| one opening | 21 | 0 / 0 / 0, 1.0 |
+| premove | 26 | 0 / 0 / 0, -1.1 |
+| mouse-slow | 26 | 0 / 0 / 0, -0.8 |
+| very slow | 26 | 0 / 0 / 0, 0.0 |
+| very fast | 26 | 3 / 2 / 2, 3.9 |
+| control | 26 | 0 / 0 / 0, -0.6 |
+| back | 21 | 0 / 0 / 0, -0.0 |
+| tactics | 21 | 0 / 0 / 0, 0.6 |
+| everybody | 301 | 3 / 2 / 2, 3.9 |

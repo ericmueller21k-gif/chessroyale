@@ -5,6 +5,7 @@
  *
  *   TO_PUB=<base64> npx tsx packages/sim/scripts/anticheat-edge/backup.ts seal <work dir> <plan.json.gz> [more plans]     # prints the text
  *   npx tsx packages/sim/scripts/anticheat-edge/backup.ts open <file with the text> <their key.pem> <new work dir> <the same plans>
+ *   npx tsx packages/sim/scripts/anticheat-edge/backup.ts people <work dir> <plans>     # chosen.json from people.json alone; the key goes in key/key.pem
  * `open` writes key/key.pem and chosen.json: all read-edge.ts needs beside the sealed output and FITS.
  */
 import { constants, createCipheriv, createDecipheriv, createHash, createPrivateKey, createPublicKey, privateDecrypt, publicEncrypt, randomBytes } from "node:crypto";
@@ -25,6 +26,8 @@ const PAD = { padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" };
 const rowsOf = (plans: string[]) => plans.flatMap((f) => JSON.parse(gunzipSync(readFileSync(f)).toString("utf8")) as EdgeRow[]);
 const numbers = (rows: EdgeRow[]) => [...new Set(rows.map((r) => r[0].p))].sort((a, b) => a - b);
 
+const gamesOf = (rows: EdgeRow[], n: number) => rows.filter((r) => r[0].p === n).sort((y, z) => y[0].n - z[0].n).map(([s, , san, clk]) => ({ n: s.n, side: s.side === "b" ? 1 : 0, rating: s.rating, opp: s.opp, score: s.score, ts: Math.round(s.day * 86_400), tc: s.tc, speed: s.speed, then: s.then, san, clk }));
+
 const [mode, ...a] = process.argv.slice(2) as [string, ...string[]];
 if (mode === "seal") {
   const [dir, ...plans] = a as [string, ...string[]];
@@ -43,6 +46,14 @@ if (mode === "seal") {
   const text = Buffer.concat([publicEncrypt({ key: createPublicKey({ key: Buffer.from(process.env.TO_PUB!, "base64"), format: "der", type: "spki" }), ...PAD }, key), iv, c.getAuthTag(), ct]).toString("base64");
   console.log(text);
   console.error(`${who.length} people, ${text.length} characters, sha256 ${createHash("sha256").update(text).digest("hex").slice(0, 16)}`);
+} else if (mode === "people") {
+  const [dir, ...plans] = a as [string, ...string[]];
+  const rows = rowsOf(plans);
+  const people = JSON.parse(readFileSync(new URL("people.json", import.meta.url), "utf8")) as [number, string, number | null, number | null][];
+  const chosen = people.map(([p, kind, as, idle]) => ({ p, k: "", kind, also: [], ...(as === null ? {} : { as }), ...(idle === null ? {} : { idle }), games: gamesOf(rows, p) })).filter((x) => x.games.length);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(`${dir}/chosen.json`, JSON.stringify(chosen));
+  console.log(`${chosen.length} people, ${chosen.reduce((t, y) => t + y.games.length, 0)} games`);
 } else {
   const [file, pem, dir, ...plans] = a as [string, string, string, ...string[]];
   const b = Buffer.from(readFileSync(file, "utf8").replace(/\s/g, ""), "base64");
@@ -60,7 +71,7 @@ if (mode === "seal") {
   let at = Math.ceil(who.length / 2);
   const chosen = who.map((n, i) => {
     const kind = KINDS[(rest[i >> 1]! >> (i % 2 ? 0 : 4)) & 15]!;
-    const games = rows.filter((r) => r[0].p === n).sort((y, z) => y[0].n - z[0].n).map(([s, , san, clk]) => ({ n: s.n, side: s.side === "b" ? 1 : 0, rating: s.rating, opp: s.opp, score: s.score, ts: Math.round(s.day * 86_400), tc: s.tc, speed: s.speed, then: s.then, san, clk }));
+    const games = gamesOf(rows, n);
     const fact = () => rest.readUInt16BE((at += 2) - 2);
     return { p: n, k: "", kind, also: [], ...(kind === "one speed" ? { as: fact() } : kind === "back" ? { idle: fact() } : {}), games };
   });

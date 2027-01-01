@@ -1,0 +1,50 @@
+100 honest people (8 improving), 1882 games, 9.5 counted and 1.4 plain moments a game; 10+ games 100; read FROZEN, nothing fitted here
+Columns: levels; refit; seconds; refit 5+; hard 5+; mix 5+; runs 5+; second 5+; added; averaged; weighted; two keys
+
+10 GAMES: 100 honest people, engine users put on 17 of them
+Ranks together among honest people: refit 5+~hard 5+ 0.76, refit 5+~mix 5+ 0.98, refit 5+~runs 5+ 0.74, refit 5+~second 5+ 0.22, refit 5+~levels -0.06, refit 5+~seconds 0.32, hard 5+~mix 5+ 0.75, hard 5+~runs 5+ 0.53, hard 5+~second 5+ 0.13, hard 5+~levels -0.13, hard 5+~seconds 0.20, mix 5+~runs 5+ 0.71, mix 5+~second 5+ 0.20, mix 5+~levels -0.06, mix 5+~seconds 0.31, runs 5+~second 5+ 0.20, runs 5+~levels 0.04, runs 5+~seconds 0.14, second 5+~levels -0.12, second 5+~seconds 0.19, levels~seconds 0.00
+Honest over, 1 of 100 set by each column's own bar
+  improving, of 8: 0;0;0;0;0;0;0;0;0;0;0;0
+  2000 and up, of 38: 1;1;0;0;0;0;0;0;0;0;0;1
+  2 moves prepared in every game: 18;61;1;1;1;1;1;1;1;1;1;61
+  4 moves prepared in every game: 80;93;1;1;1;1;1;1;1;1;1;93
+  6 moves prepared in every game: 93;99;1;83;79;83;84;0;88;91;89;99
+  8 moves prepared in every game: 94;100;1;100;94;100;98;0;100;100;100;100
+Found, %
+  every move: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  every move, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  40% of moves: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  40% of moves, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  30% of moves: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  30% of moves, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  20% of moves: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  20% of moves, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  every move, 1 game in 3: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  every move, 1 game in 3, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  spikes of 2 to 8, 4 games in 5: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  spikes of 2 to 8, 4 games in 5, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  spikes of 2 to 8, half the games: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  spikes of 2 to 8, half the games, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  hard moments: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  2nd or 3rd choice: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  2nd or 3rd choice, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  actor: the most natural of its top 3, 60% of moves: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  actor: the most natural of its top 3, 60% of moves, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  actor: best moves, the person's own mistakes kept: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  actor: best moves, the person's own mistakes kept, by hand: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  FAINT KINDS, average (40, 30, 20%, both spikes): NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+    the same, rated under 1500 (27): NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+    the same, rated 1500 to 1999 (35): NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+    the same, rated 2000 and up (38): NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+  added over refit 5+, faint kinds: NaN points (95% range NaN to NaN)
+  averaged over refit 5+, faint kinds: NaN points (95% range NaN to NaN)
+  weighted over refit 5+, faint kinds: NaN points (95% range NaN to NaN)
+  two keys over refit 5+, faint kinds: NaN points (95% range NaN to NaN)
+August's own bars: honest over, of 100: 1;1;5;0;1;1;1;0;2;1;3;0
+  2 moves prepared: 13;57;5;0;1;1;1;0;2;1;3;0
+  4 moves prepared: 76;92;5;0;1;1;1;0;2;1;3;0
+  6 moves prepared: 93;98;5;80;78;83;83;0;90;90;90;0
+  8 moves prepared: 94;100;5;99;94;100;97;0;100;100;100;0
+  faint kinds found, %: NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN;NaN
+Honest people over 20 to 1: 0;0;0;0;0;0;0;0;3;0;0;0
+The middle honest person: -1.33;-2.00;0.05;-1.57;-1.32;-1.56;-1.71;-0.06;-6.23;-1.51;-1.48;-1002.00

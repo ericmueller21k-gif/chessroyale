@@ -1,0 +1,51 @@
+12315 people in the pool, 2.10 recaptures a game
+| Who | people | over after 10 games, bar 10 per 1,000 / 1 per 1,000 | over after 30 games, bar 10 per 1,000 / 1 per 1,000 | average evidence after 30 |
+|---|---|---|---|---|
+| pool | 12315 | 126 / 10 | 118 / 11 | -75.1 |
+| pool, bullet | 969 | 2 / 0 | 1 / 0 | -88.3 |
+| pool, blitz | 8085 | 67 / 6 | 46 / 5 | -80.3 |
+| pool, rapid | 3261 | 57 / 4 | 71 / 6 | -58.5 |
+| pool, rated 0 to 1000 | 954 | 26 / 3 | 36 / 2 | -47.9 |
+| pool, rated 1000 to 1300 | 2395 | 37 / 1 | 32 / 2 | -63.7 |
+| pool, rated 1300 to 1600 | 3473 | 36 / 3 | 23 / 3 | -76.5 |
+| pool, rated 1600 to 1900 | 3369 | 21 / 2 | 19 / 4 | -83.4 |
+| pool, rated 1900 to 2200 | 1690 | 5 / 1 | 8 / 0 | -86.5 |
+| pool, rated 2200 to 4000 | 434 | 1 / 0 | 0 / 0 | -78.7 |
+| theory | 116 | 0 / 0 | 0 / 0 | -63.6 |
+| one opening | 121 | 1 / 0 | 0 / 0 | -101.6 |
+| premove | 113 | 0 / 0 | 0 / 0 | -56.3 |
+| mouse-slow | 113 | 20 / 2 | 18 / 1 | -11.8 |
+| very slow | 120 | 5 / 1 | 3 / 0 | -33.7 |
+| very fast | 118 | 0 / 0 | 0 / 0 | -127.5 |
+| new and strong | 178 | 2 / 0 | 2 / 1 | -79.3 |
+| back | 41 | 1 / 0 | 0 / 0 | -68.9 |
+| improver | 608 | 6 / 0 | 5 / 0 | -78.3 |
+| one speed | 88 | 1 / 0 | 1 / 0 | -58.1 |
+| tactics | 41 | 0 / 0 | 1 / 0 | -50.2 |
+
+After all their games, over the bar for 10 per 1,000 / 1 per 1,000 (both: one bar)
+| Who | people | seconds | by rating | own pace | both |
+| --- | --- | --- | --- | --- | --- |
+| pool | 12315 | 118 / 11 | 120 / 12 | 117 / 12 | 7 |
+| pool, under 1000 | 954 | 36 / 2 | 24 / 2 | 22 / 2 | 4 |
+| pool, under 1300 | 2395 | 32 / 2 | 31 / 2 | 27 / 2 | 2 |
+| pool, under 1600 | 3473 | 23 / 3 | 29 / 3 | 26 / 3 | 0 |
+| pool, under 1900 | 3369 | 19 / 4 | 24 / 4 | 24 / 1 | 1 |
+| pool, under 9999 | 2124 | 8 / 0 | 12 / 1 | 18 / 4 | 0 |
+| theory | 116 | 0 / 0 | 2 / 0 | 0 / 0 | 0 |
+| one opening | 121 | 0 / 0 | 0 / 0 | 2 / 0 | 0 |
+| premove | 113 | 0 / 0 | 0 / 0 | 7 / 0 | 0 |
+| mouse-slow | 113 | 18 / 1 | 17 / 2 | 3 / 0 | 0 |
+| very slow | 120 | 3 / 0 | 3 / 0 | 3 / 0 | 0 |
+| very fast | 118 | 0 / 0 | 0 / 0 | 19 / 5 | 0 |
+| new and strong | 178 | 2 / 1 | 2 / 1 | 3 / 0 | 1 |
+| back | 41 | 0 / 0 | 0 / 0 | 1 / 0 | 0 |
+| improver | 608 | 5 / 0 | 5 / 0 | 5 / 0 | 1 |
+| one speed | 88 | 1 / 0 | 1 / 0 | 1 / 0 | 0 |
+| tactics | 41 | 1 / 0 | 1 / 0 | 0 / 0 | 0 |
+evidence itself (not a bar): pool over 0: seconds 169, over 3: 135; mouse-slow over 3: 21; the bars for 10 and 1 in 1,000 stand at 5 and 27
+| by hand, 100% of them (made-up times) | 2000 | 2000 / 1954 | 2000 / 1946 | 1627 / 906 | 1627 |
+| by hand, 60% of them (made-up times) | 2000 | 1052 / 251 | 1152 / 239 | 455 / 55 | 358 |
+| by hand, 40% of them (made-up times) | 2000 | 229 / 21 | 265 / 24 | 138 / 9 | 34 |
+| by hand, 20% of them (made-up times) | 2000 | 47 / 9 | 53 / 7 | 48 / 5 | 4 |
+over the bar in games 1 to 12: 122; of them over it again in games 13 to 24: 24; of everybody in games 13 to 24: 92

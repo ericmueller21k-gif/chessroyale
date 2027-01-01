@@ -2,9 +2,10 @@
  * The plain-answers Reader (packages/anticheat/src/plain-answers.ts: taking back, and only moves, against a person's own quickest) on the
  * hardest honest people, with clocks in hundredths of a second. Totals only.
  *
- *   npx tsx packages/sim/scripts/anticheat-edge/plain-edge.ts <work dir>
+ *   npx tsx packages/sim/scripts/anticheat-edge/plain-edge.ts packages/sim/data/anticheat-edge
  */
 import { readFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { mulberry32 } from "@chessroyale/core";
 import { PLAIN, ownQuickest, plainAnswers, plainEvidence, plainKind, plainStep } from "../../../anticheat/src/plain-answers.ts";
 import type { DuelMove } from "@chessroyale/anticheat";
@@ -16,7 +17,7 @@ const dir = process.argv[2]!;
 /** RAW=1: as it was read before (the increment counted even where the player gave it up). */
 const BERSERK = !process.env.RAW;
 type G = { at: number; speed: Line["sp"]; moves: DuelMove[] };
-const people = readFileSync(`${dir}/clocks.jsonl`, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Line).map((x) => ({ kind: x.kind, sp: x.sp, rating: x.games[0]?.r ?? 0, games: x.games.flatMap((g): G[] => {
+const people = gunzipSync(readFileSync(`${dir}/clocks.jsonl.gz`)).toString("utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Line).map((x) => ({ kind: x.kind, sp: x.sp, rating: x.games[0]?.r ?? 0, games: x.games.flatMap((g): G[] => {
   const uci = toUci(g.san.split(" "));
   if (!uci || uci.length < 24) return [];
   const b = start();
