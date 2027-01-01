@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 10:28Z.** The 1 v 1 tutorial without the fake rook move: PR open from claude/tutorial-strong-moves e2a4852d5 (stills in 69544b57d; I looked at every cell; pictures sent to Eric). Merge when green. The climb then takes 4 small clashes (its helper's list: steps.ts drop `report`/`sheet`, View.tsx imports, the spec's step list, ranked.md). Our program on the host runs 4b189d295 since 10:03Z.
+
 - **Jan 1, 10:24Z. #2020** (354fffa18, my branch: the Cup's card fix 6f20a4c2e + the 1 v 1 helper's two small ones 949e00c07), full-e2e, with #2018's reviewer. Merge before Saturday's Cup.
 
 - **Jan 1, 10:12Z. J7's Squads is finished** (claude/anticheat-squads 08f08c643, main a71dc203c in it): `levels.squadsHold` false, logged only (reviews on 20% engine users would go 13 to 9 of 92; honest 9 to 5). Body notes/pr-body-anticheat-squads.md, reviewer's data notes/patches/squads-review/. After the stamp: merge main, fresh reviewer, PR full-e2e.
