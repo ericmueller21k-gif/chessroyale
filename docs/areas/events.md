@@ -131,7 +131,7 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   neither player there, lost by both because the game never answered, set by a person, byes, and played games' length in plies: shortest, median, under 20), and each prize's player
   (checks and their note, fair play's case or link, reports in the event, account age and rated games, their games with plies, and
   devices shared with other paid places or entrants: fair play's devices; network addresses aren't kept, as the privacy page promises),
-  Disqualify on each, Undo on each disqualified player, and Sign off and pay all. Each winner's Cup games are also read on their own (`cupReading`, beside `WEEKLY_CUP.honest`), marked when just under the bar. In a reopened event, a paid prize's checks read "paid"
+  Disqualify on each, Undo on each disqualified player, and Sign off and pay all. Each winner's Cup games are also read on their own (`cupReading`, beside `WEEKLY_CUP.honest`), marked when just under the bar. Their results from before the Cup only lift the two-game rule's bar, as in the live rule, so the card never says over it when the live rule wouldn't. In a reopened event, a paid prize's checks read "paid"
   with its date, and the pill counts only the prizes to pay. **This week and next:** Cancel (with a line players
   read), Move (a new start), Set prizes (this event's table; only up once sign-up opens), Pause or Resume pairing and End early (no
   prizes); while one runs, Set result (an open board: a win either way, a draw, or both lose; counted as decided without a game),
