@@ -7,7 +7,8 @@
 - **Pay this prize anyway** pays a waiting one: its own press and confirm, only for the prize and reason the card showed. `event_log` keeps who and why.
 - The condition is inside the payment's own statement, so a case opened between the page and the press wins. Checks still running (up to 72 hours) hold the whole sign-off, as before.
 - **Each winner's Cup games read alone** (`cupReading`), beside what 999 in 1,000 clean players stay under. "Just under the bar" is a mark for a person and holds nothing.
-- **"Needs you"** says "Weekly Cup: prizes waiting for fair play" when every prize left only waits, and "sign off the prizes" otherwise.
+- **"Needs you"** says "Weekly Cup: prizes waiting for fair play" when every prize left only waits, with no due date, and "sign off the prizes" otherwise.
+- **The join's new states (#2015):** the room-only watch holds nothing (the winner's Cup games are still deep-checked); the silent pool holds the prize, locked or not, until it ends; an automatic release frees it for the sign-off, and a second pooling holds it again. Each has a test.
 
 **Whoever moves up after being paid gets the difference** in coins, and 1st's chest. It replaces our Dec 3 call that paid prizes are final. Nothing is taken back. A person signs it off after every other prize of the event is settled. Each difference's ledger op names what it brings them to (`…:up:<coins>:<chest>`), so moving up twice pays each step once. When the disqualified player was already paid, the card and the confirm name both players and the extra coins. Whenever the event would pay more than its prizes, they give both totals.
 
@@ -26,7 +27,7 @@
 - `alerts.test.ts`: "Nothing is paid until…" → "No prize is paid until…". `fairplay-duel-detection.test.ts`: `eventDeepCheck(…, true)` → no last argument. `account-data.test.ts`: the two new columns. `handbook.test.ts`: the rule above.
 - `events.test.ts`: "pay 1 prizes" → "pay 1 prize". Probe 2, N1 and F3: paid players who move up stay as paid → are owed the difference, and are paid it. N1, struck again: the event waits for a sign-off → is done by itself. Cleared across two sign-offs: one prize on the second card → as many as it shows.
 
-**Tests** on 4fd16679d (main merged in): server 4,264 passed; app and core 6,439 passed, 4 skipped; typecheck clean. The reviewer's race probe on 0ef11a7e3: 864 runs, and 480 more from a second difference waiting, all clean; the payment code hasn't changed since. `e2e/events.spec.ts` passed (16, phone and desktop) before the last admin-card change; this PR's run is its first on the final code.
+**Tests** on 8651e73d8 (main and #2015 merged in): server 4,311 passed; app, core and anticheat 6,626 passed, 4 skipped; typecheck clean. The reviewer's race probe on 0ef11a7e3: 864 runs, and 480 more from a second difference waiting, all clean; the payment code hasn't changed since. `e2e/events.spec.ts` passed (16, phone and desktop) before the last admin-card change; this PR's run is its first on the final code.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
