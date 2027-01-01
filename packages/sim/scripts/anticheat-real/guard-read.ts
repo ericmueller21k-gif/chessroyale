@@ -1,8 +1,7 @@
 /**
  * The way into review when a game's first moves may be prepared: the live rules on real players' games (their own, with their first moves
  * prepared, and with an engine's moves planted), beside the same review kept only when the later moves say so on their own (`GUARDS`: the
- * mixture's evidence over the newest games' moves past each game's first 4 or 8 counted moves, or past move 14), and beside the live rules
- * reading only those later moves. The devices' numbers. Prints rates only.
+ * mixture's evidence over the newest games' moves past each game's first 4 or 8 counted moves, or past move 14). The devices' numbers. Prints rates only.
  *
  *   ANTICHEAT_MONTH=2026-07 GUARD_SLOT=<i>/<n> npx tsx packages/sim/scripts/anticheat-real/guard-read.ts   (one part, to the cache)
  *   ANTICHEAT_MONTH=2026-07 npx tsx packages/sim/scripts/anticheat-real/guard-read.ts tables <n>
@@ -42,14 +41,17 @@ function readAll(p: Person, moves: DuelMove[][]): Out {
     const cut = moves.map(later);
     const ratios = cut.map((ms, i) => counted(ms).map((m) => valued(m, p.games[i]!.side.level)).map((v) => v.first / v.person[v.outcome]));
     const seconds = cut.map((ms, i) => counted(ms).map((m) => valued(m, p.games[i]!.side.level)).map((v) => v.other / v.person[v.outcome]));
-    const says = inputs.map((_, k) => {
-      let most = 0;
+    // (Worked out only where the live rules review: the guard can only take a review away.)
+    const kept = new Map<number, number>();
+    const says = (k: number) => {
+      let most = kept.get(k);
+      if (most !== undefined) return most;
+      most = 0;
       for (let n = 1; n <= Math.min(D.windowGames, k + 1); n++) most = Math.max(most, ...[ratios, seconds].map((rs) => mixtureFit(rs.slice(k - n + 1, k + 1).flat()).evidence));
+      kept.set(k, most);
       return most;
-    });
-    for (const b of BARS) out[`${name}: ${b}`] = first((k) => live[k]! && says[k]! >= b);
-    const alone = review(inputs.map((g, i) => ({ ...g, moves: cut[i]! })));
-    out[`${name} alone`] = first((k) => alone[k]!);
+    };
+    for (const b of BARS) out[`${name}: ${b}`] = first((k) => live[k]! && says(k) >= b);
   }
   return { first: out };
 }
