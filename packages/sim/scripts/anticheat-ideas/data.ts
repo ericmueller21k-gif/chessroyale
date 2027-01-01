@@ -283,6 +283,8 @@ async function batch(): Promise<void> {
     const up = steepest(g.map(rated));
     const band = BANDS.filter((x) => rated(g[0]!) >= x).length - 1;
     if (band < 0) continue;
+    // (HALF=1: only the half of the names a frozen fit never saw.)
+    if (process.env.HALF && splitOf(key.split("|")[0]!) !== Number(process.env.HALF)) continue;
     if (up.rise >= num("RISE", 100)) groups[BANDS.length]!.push({ key, set: "I", band, start: up.start });
     else groups[band]!.push({ key, set: "R", band, start: 0 });
   }
