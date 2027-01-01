@@ -10,8 +10,8 @@
 import { ADMIN, CONTROL } from "@chessroyale/core";
 import { randomToken, sha256, stmt, type Sql, type User } from "./accounts.ts";
 import { readCookie } from "./api.ts";
-import { refuse, type ControlCall, type ControlRoute, type Refused } from "./control.ts";
-import { devicesPage, signInPage } from "./control-page.ts";
+import { refuse, type ControlCall, type ControlRoute, type Refused } from "./control-call.ts";
+import { clientFile, devicesPage, signInPage } from "./control-page.ts";
 import { checkMade, checkSigned, toB64url, type PasskeyAsk, type PasskeyKey, type PasskeyMade, type PasskeySigned } from "./passkey.ts";
 
 /** The admin's own HunChess account, by the email Access knows them by. */
@@ -167,6 +167,7 @@ export const PASSKEY_ROUTES: readonly ControlRoute[] = [
   { method: "POST", path: "/api/control/sign-in/ask", kind: "note", door: true, you: (c) => ask(c, c.body.for === "setup" ? "setup" : "sign-in") },
   { method: "POST", path: "/api/control/sign-in", kind: "note", door: true, you: async (c) => ((await said(c.sql, c.user!.id, "sign-in", "", c.body.passkey as PasskeySigned, c.url, c.now)) ? signedIn(c) : refuse(400, NOT_KNOWN)) },
   { method: "POST", path: "/api/control/sign-in/setup", kind: "note", door: true, you: setUp },
+  { method: "GET", path: "/control/client.js", kind: "look", you: clientFile },
   { method: "GET", path: "/control/devices", kind: "look", you: async (c) => devicesPage((await keysOf(c.sql, c.user!.id)).map((k) => ({ id: k.id, name: k.name, addedAt: k.added_at, usedAt: k.used_at }))) },
   {
     method: "POST",

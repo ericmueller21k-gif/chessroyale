@@ -1,4 +1,4 @@
-import type { ControlRoute } from "./control.ts";
+import type { ControlRoute } from "./control-call.ts";
 import { PASSKEY_ROUTES } from "./control-passkeys.ts";
 
 /**

@@ -10,85 +10,16 @@
  * and a row without one refuses it. Someone who isn't let in is told "Not found", never which lock it was.
  */
 import { CONTROL } from "@chessroyale/core";
-import { accessCaller, type AccessEnv } from "./access.ts";
+import { accessCaller } from "./access.ts";
 import { d1Sql, ensureSchema, type Sql, type User } from "./accounts.ts";
-import { adminByToken, isAdmin, noEmails, type AdminEnv } from "./admin.ts";
-import { postLine, type AlertEnv } from "./alerts.ts";
+import { adminByToken, isAdmin, noEmails } from "./admin.ts";
+import { postLine } from "./alerts.ts";
 import { SESSION_COOKIE } from "./api.ts";
 import { readCapped } from "./body.ts";
+import { builtPage, plainHome } from "./control-page.ts";
 import { adminAccount, approved, controlToken } from "./control-passkeys.ts";
+import { Refused, type ControlEnv, type ControlRoute, type ControlWho } from "./control-call.ts";
 import { CONTROL_ROUTES } from "./control-routes.ts";
-
-export interface ControlEnv extends AdminEnv, AlertEnv, Pick<AccessEnv, "ACCESS_TEAM_DOMAIN"> {
-  /** The Control Room's own address, e.g. "control.example.com" (wrangler.jsonc). Empty: there is no Control Room. */
-  CONTROL_HOST?: string;
-  /** Its Access application's audience (AUD) tag. Empty: nobody gets in. */
-  CONTROL_ACCESS_AUD?: string;
-  /** The service tokens' client IDs: the director's, and the requests' helper's. Empty: that key doesn't exist. */
-  CONTROL_CLAUDE_CLIENT_ID?: string;
-  CONTROL_HELPER_CLIENT_ID?: string;
-  /** A Worker secret, there only while Eric sets up his first device or starts over (control-passkeys.ts). */
-  CONTROL_SETUP_CODE?: string;
-  /** "1": the whole Control Room is shut. */
-  PAUSE_CONTROL?: string;
-  /** The app's built files: the Control Room's own are under CONTROL_FILES. */
-  ASSETS?: Pick<Fetcher, "fetch">;
-}
-
-export type ControlWho = "you" | "claude" | "helper";
-
-/** What a row's function gets. */
-export interface ControlCall {
-  who: ControlWho;
-  /** For a log's "by": "admin:<email>", "claude" or "helper". */
-  by: string;
-  /** Eric's account; null for a program. */
-  user: User | null;
-  sql: Sql;
-  env: ControlEnv;
-  now: number;
-  url: URL;
-  /** The address's `:name` parts. */
-  params: Record<string, string>;
-  /** The JSON sent (an object); {} for a look. */
-  body: Record<string, unknown>;
-  request: Request;
-  /** A quiet line to Discord: what kind of thing happened, never a player's name. */
-  tell(line: string): void;
-}
-/** What a row's function answers: a page or a file (`Response`), `refuse(...)`, or an object, sent as JSON. */
-export type ControlDo = (c: ControlCall) => Promise<Response | Refused | object> | Response | Refused | object;
-
-export interface ControlRoute {
-  method: "GET" | "POST";
-  /** Under /control (pages) or /api/control/; ":name" is 1 to 64 letters, digits, - or _. */
-  path: string;
-  /**
-   * look: reads only (every GET, and only those). note: writes something that touches no account (a request, an answer). change: anything
-   * else, and Eric is asked for his passkey.
-   */
-  kind: "look" | "note" | "change";
-  /** What Eric's tap does. */
-  you?: ControlDo;
-  /** What the director's key does instead: a small thing done, a big one only prepared (it waits for Eric's tap). None: refused. */
-  claude?: ControlDo;
-  /** What a request's helper does: read a request, report on it. None: refused. */
-  helper?: ControlDo;
-  /** The body's most bytes, when more than CONTROL.bodyMax. */
-  bodyMax?: number;
-  /** Before the session: only the sign-in's own rows (control.test.ts lists them). */
-  door?: true;
-}
-
-export class Refused {
-  constructor(
-    readonly status: number,
-    readonly message: string,
-    readonly more: Record<string, unknown> = {},
-  ) {}
-}
-/** A refusal in plain words (`status` 400, 404, 409 or 429). */
-export const refuse = (status: number, message: string, more?: Record<string, unknown>) => new Refused(status, message, more);
 
 export const PASSKEY_HEADER = "x-control-passkey";
 const HEADERS = { "content-type": "application/json", "cache-control": "no-store", "cross-origin-resource-policy": "same-origin" };
@@ -164,16 +95,26 @@ export async function controlFront(request: Request, env: ControlEnv, opts: Cont
   return new Request(request, { headers });
 }
 
-/** The front end's own built files (the app's build puts them here): behind the same locks, and never on the game's address. */
-export const CONTROL_FILES = "/control/app/";
-
-/** A built file as it's answered here (a name there isn't gives the app's page, whose type gives it away: not found). */
-function controlFile(file: Response): Response {
-  if (!file.ok || /^text\/html/.test(file.headers.get("content-type") ?? "text/html")) return notFound();
-  const out = new Response(file.body, file);
-  out.headers.set("cache-control", "private, no-cache");
-  out.headers.set("cross-origin-resource-policy", "same-origin");
-  return out;
+/**
+ * The front end's own build (the app's dist/control/, src/control/): its files under /control/assets/, and its page for every other address
+ * under /control that no row has. Behind the same locks, and never on the game's address. The page gets the guard's script (`control`) and a
+ * policy that runs scripts from those two places alone. Before there's a build, the address shows a plain list of what's here.
+ */
+async function frontEnd(env: ControlEnv, url: URL): Promise<Response> {
+  const files = (path: string) => env.ASSETS?.fetch(new Request(url.origin + path));
+  if (url.pathname.startsWith("/control/assets/")) {
+    const file = await files(url.pathname);
+    // (A name there isn't is answered with a page: not found.)
+    if (!file?.ok || /^text\/html/.test(file.headers.get("content-type") ?? "text/html")) return notFound();
+    const out = new Response(file.body, file);
+    out.headers.set("cache-control", "private, no-cache");
+    out.headers.set("cross-origin-resource-policy", "same-origin");
+    return out;
+  }
+  const page = await files("/control/");
+  const html = page?.ok ? await page.text() : "";
+  // (With no build there, Cloudflare answers the game's page, which never runs here.)
+  return html.includes('src="/control/assets/') ? builtPage(html, url.origin) : url.pathname === "/control" ? plainHome() : notFound();
 }
 
 /** The row for an address, with its `:name` parts. */
@@ -195,14 +136,13 @@ export async function handleControl(request: Request, env: ControlEnv, opts: Con
   const now = opts.now ?? Date.now();
   const caller = env.DB ? await atTheDoor(request, env, url, now, opts.fetcher ?? fetch) : null;
   if (!caller || fromElsewhere(request, url, caller.who)) return notFound();
-  if (url.pathname.startsWith(CONTROL_FILES)) {
-    if (caller.who !== "you" || request.method !== "GET" || !env.ASSETS) return notFound();
+  const found = controlRoute(opts.routes ?? CONTROL_ROUTES, request.method, url.pathname);
+  if (!found && caller.who === "you" && request.method === "GET" && !url.pathname.startsWith("/api/")) {
     const sql = d1Sql(env.DB!);
     await ensureSchema(sql, env.DB!);
     const session = await inside(request, env, sql, url, caller.email, now);
-    return session instanceof Response ? notFound() : controlFile(await env.ASSETS.fetch(new Request(url.origin + url.pathname)));
+    return session instanceof Response ? session : frontEnd(env, url);
   }
-  const found = controlRoute(opts.routes ?? CONTROL_ROUTES, request.method, url.pathname);
   const run = found?.route[caller.who];
   if (!found || !run) return caller.who === "you" || !found ? notFound() : json({ message: "This key can't do that." }, 403);
   const { route, params } = found;
