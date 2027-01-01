@@ -480,11 +480,11 @@ async function backPart(sql: Sql, me: LedgerAccount, r: LedgerRow, bought: reado
 }
 
 /**
- * How much of an amount we gave is still there (coins: earned ones), `have` of it held now: what they used since is gone, and so is what Take
- * took (unless that was put back), and nothing they got since counts for it. Read from the ledger in the order it was written. `when`: no
- * change to it since this read, for the undo's guard. `took`: some of it went with Take.
+ * How much of an amount we gave is still there (coins: earned ones), `heldNow` of it held: what they used since is gone, and so is what an
+ * admin took (unless that was put back), and nothing they got since counts for it. Read from the ledger in the order it was written. `when`: no
+ * change to it since this read, for the undo's guard. `took`: an admin took some of it.
  */
-async function leftOf(sql: Sql, me: LedgerAccount, r: LedgerRow, have: number): Promise<{ left: number; when: Cond; took: boolean }> {
+async function leftOf(sql: Sql, me: LedgerAccount, r: LedgerRow, heldNow: () => Promise<number>): Promise<{ left: number; when: Cond; took: boolean }> {
   const mine = `account = ? AND (asset_kind = ? AND asset_id = ?${r.asset_kind === "coins" ? " OR asset_kind = 'purchase'" : ""})`;
   const params = [me.account, r.asset_kind, r.asset_id];
   const given = (await sql.first<{ n: number }>("SELECT MAX(rowid) AS n FROM ledger WHERE op_id = ?", r.op_id))!.n;
@@ -495,12 +495,14 @@ async function leftOf(sql: Sql, me: LedgerAccount, r: LedgerRow, have: number): 
     ...params,
     given,
   );
+  // (After the rows, so a change between the two reads is one the guard sees.)
+  const have = await heldNow();
   let held = have - since.reduce((a, x) => a + x.d, 0);
   let left = Math.min(r.delta, Math.max(0, held));
   const took = new Map<string, number>();
   for (const x of since) {
     held += x.d;
-    if (x.reason === "taken") {
+    if (x.reason === "taken" || x.reason === "admin-take") {
       took.set(x.op, Math.min(left, -x.d));
       left -= took.get(x.op)!;
     } else if (x.undoes !== null && took.has(x.undoes)) left += took.get(x.undoes)!;
@@ -549,13 +551,13 @@ async function unwindPart(sql: Sql, me: LedgerAccount, r: LedgerRow, bossRows: L
         used: NONE,
       };
     case "coins": {
-      const still = await leftOf(sql, me, r, (await coinSplit(sql, me.user)).earned);
+      const still = await leftOf(sql, me, r, async () => (await coinSplit(sql, me.user)).earned);
       return still.left ? some(still, coinsOut(me, still.left)) : none(still.took, "spent");
     }
     case "keys":
     case "token":
     case "series_crate": {
-      const still = await leftOf(sql, me, r, await held(sql, me.user, r.asset_kind, r.asset_id));
+      const still = await leftOf(sql, me, r, () => held(sql, me.user, r.asset_kind, r.asset_id));
       return still.left ? some(still, countOut(me, r.asset_kind, r.asset_id, still.left)) : none(still.took, "used");
     }
     case "boss_crate": {

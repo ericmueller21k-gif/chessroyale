@@ -6,6 +6,7 @@ import { openBossCrate } from "../src/boss-tokens.ts";
 import { catalog } from "../src/control-catalog.ts";
 import { CONTROL_LINES, decideWaiting, doAct, previewAct, previewUndo, readAct, undoAct, waitingForYou, type Actor, type Done } from "../src/control-acts.ts";
 import { accountStory } from "../src/control-story.ts";
+import { takeCoins } from "../src/payments-admin.ts";
 import { applyOp, leg, ledgerAccount, ledgerMismatches, moveCopiesStatements, newId } from "../src/ledger.ts";
 import { deleteLockerItems, lockerState, openCrate } from "../src/locker.ts";
 import { applySpend, coinSplit } from "../src/purchases.ts";
@@ -544,6 +545,43 @@ describe("only what we gave comes back out", () => {
     expect(await previewUndo(sql, you, gift, T0 + 2)).toMatchObject({ says: ["They lose 40 coins.", "The rest of the 100 coins was used or taken already."] });
     await undo(sql, you, take, T0 + 3);
     expect(await previewUndo(sql, you, gift, T0 + 4)).toMatchObject({ says: ["They lose 100 coins."] });
+  });
+  it("coins given, then taken on the payments page: an undo of the gift takes no more", async () => {
+    const { sql, ann } = await world();
+    const me = (await ledgerAccount(sql, ann))!;
+    await applyOp(sql, me, { id: "play:1", reason: "play", now: T0 - 2, legs: [leg.coins(ann, 500)] });
+    const gift = idOf(await act(sql, you, ann, coins(100)));
+    await takeCoins(sql, "boss@example.com", ann, { request: "take-form-0001", coins: "100", reason: "given by mistake" }, T0 + 1);
+    expect((await coinSplit(sql, ann)).coins).toBe(500);
+    expect(await undo(sql, you, gift, T0 + 2)).toMatchObject({ ok: false });
+    expect((await coinSplit(sql, ann)).coins).toBe(500);
+  });
+  it("a spend between the undo's own two reads is caught too", async () => {
+    const { sql, ann } = await world();
+    const me = (await ledgerAccount(sql, ann))!;
+    const gift = idOf(await act(sql, you, ann, coins(100)));
+    const spend = (id: string, now: number) => applySpend(sql, me, 100, (p) => ({ id, reason: "test", now, when: p.when, legs: p.legs }));
+    const look = await previewUndo(sql, you, gift, T0 + 1);
+    if (!look.ok) throw new Error(look.message);
+    await spend("spend:1", T0 + 1);
+    await applyOp(sql, me, { id: "play:1", reason: "play", now: T0 + 2, legs: [leg.coins(ann, 500)] });
+    // (Right before or right after the ledger's rows are read, whichever comes first.)
+    for (const after of [false, true]) {
+      let once = true;
+      const late: Sql = {
+        ...sql,
+        all: async (q: string, ...p: never[]) => {
+          const mine = once && q.includes("AS undoes");
+          if (mine) once = false;
+          if (mine && !after) await spend("spend:2", T0 + 3);
+          const rows = await sql.all(q, ...p);
+          if (mine && after) await spend("spend:3", T0 + 3);
+          return rows as never;
+        },
+      };
+      await undoAct(late, you, gift, { request: tap(), why: "by mistake", look: look.look }, T0 + 3);
+    }
+    expect((await coinSplit(sql, ann)).coins).toBe(300);
   });
   it("spent and earned between the look and the undo: it's asked again, and takes none of the earned ones", async () => {
     const { sql, ann } = await world();
