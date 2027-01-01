@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 01 00:00Z.** Control Room pictures (claude/control-look 61e90c6f, stills/) sent to Eric, 10 of them; the front end starts on his yes. It gets its own address and its own bundle; part 4's plan approved (kept private, by message only; its helper has my answers). Real screens: no "Sold" rows (players can't sell items), a profile link in place of a friend code, 50 gifts a day.
+  - #1995 has its reviewer's SHIP (d2d3ee84b): merge when green; its nits go to the next PR. fair-reviews' fix round df306e34b is with its reviewer; after #1995 merges it merges main in, then its PR.
+  - Duel decisions: a look at anybody pooled after 20 games if the full batch agrees (the case reader first, then a person); release on later moves alone at 33 to 1; lightest guard real players allow (4, 6, 8 moves side by side). The tutorial's detection picture prints the POOL's median with the share written out (40% of moves), no spikes, and ships only once those rules are live.
+
 - **Dec 31 23:59Z.** Opened #1999 (town far.* pictures, claude/lean-2-street 080602f92) and #2000 (Battle Tower sweep, claude/sweep-tower 1772cdb3c; asked its helper whether a kick note still comes when the climb can't be read). #1997 is at 9de06d3dc after main went in. All watched, with #1993, #1995 (needs its reviewer's SHIP), #1996, #1998 (when live: tell Eric, hunchess.com/?tutorial=duel). Main's run on 9404c071 canceled, 7c90a04d's covers it.
   - Detection picture (blank N's) sent to Eric; waits for his yes and the duel helper's medians (never-detected cheaters counted).
   - Crowd deep reads: the cost helper builds "a position read once a match" and "one search a move" as one PR after #1995; no paid limit goes to Eric before both numbers are in.
