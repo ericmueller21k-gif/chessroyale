@@ -18,6 +18,13 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 01 00:54Z. ERIC (00:46Z): more helpers on the anti-cheat now; PAUSE ALL BUT TWO at 02:57Z** (2 h 12 min after his message; weekly reset 03:00Z), resume the others as helpers finish. Scheduled: 02:40Z (push + handoffs into notes/PAUSED.md), 02:57Z (interrupt, never archive). Order of resuming: what ships soonest.
+  - Surge: brief notes/briefs/anticheat-surge.md, eight lanes J1 to J8 (ids in anticheat/README.md). J7 and J8 exist but wait for a free place (a limit on sessions open at once): send each one short message when helpers finish.
+  - ERIC (00:47Z): the tutorial shows real numbers in words ("about 3 games on average"), never "N". Sent to the climb helper and the duel helper (median over ALL test players of a kind).
+  - #1993 MERGED, main ce04f44d6. #2002 (Change a page try-out, 6fe0267b9) open. Archived: the five sweep/clean-up helpers, two reviewers.
+  - Control Room order: guard (in review) → player tools with a review of its own → part 1's pages PR (no waiting for part 3).
+  - Helper C: plain recaptures' answer times (logged only) beat real blunders; the 4 s by hand is assumed → J6's bench measures it. Helper B: a steering bot doesn't work; about 25 to 30 moves made without help tell a real 1400 from a real 2200.
+
 - **Jan 01 00:44Z.** #1998 (1 v 1 tutorial: how a move is checked) MERGED, main f71a0b141: when live, look, then tell Eric with hunchess.com/?tutorial=duel. Small matches' rank limit built (claude/anticheat-not-engines 0ece96ebc), reviewer session_01JuCWRvPhmVi5zN4HSUkVgA. Ideas helper's verdict: one idea works (`refit+move late`, top of notes/anticheat/ideas.md): next the duel helper's July check, then its own PR, logged first. Private bars list: by message only (transcript of this session); five values to start, code right before opening.
   - ERIC (00:43Z): somebody who cheats on a steady 20% of moves plays "exceptionally well in 1 out of every 5 moves", which no human does, above all on hard moves: can't we see that from normal games? Ideas helper tests it over 10 to 100 games, on hard moves, and as a mix by move. Owed to him: at how many games half of them are found.
 
