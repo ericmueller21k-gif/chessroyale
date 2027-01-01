@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 12:28Z. #2023 merged: the second reading is in main** (b0d551d69; 2,627 passed, 0 failed, 1 retry: town-controls:231 phone, a held run on a slow machine reached a home's strip, which turns the camera; given to the three-retries helper). Left for version 1: the proof's PR (8fde3fc42 or newer, reviewed SHIP), then main's whole run green.
+
 - **Jan 1, 12:22Z. Mixers getting back out of the pool:** by 20 games 0.1 to 0.9% (any of the top 3), 0.1 to 0.4% (best half), 6 to 9% (only 2nd or 3rd); without the second reading two thirds of the last kind would be out by 40. **For the lock PR:** few mixers are ever locked (about 1 in 10; none of the last kind). To settle: 77% of people's own moves out within 10 here, 22 of 97 in the two-game note. Helper on three retried tests: session_01JuCWRv4X71Ad7vQwvR6CLS (claude/three-retries).
 
 - **Jan 1, 12:08Z.** Main green: the whole run on 28d776a41 passed with no retry, and `check` on a426b0271 is green (its whole run 53134237320 going). #2023: 3 of 20 shards in, 0 failed.
