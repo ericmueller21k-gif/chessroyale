@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 14:55Z. The way out, step 1: even games barely help** (claude/way-out ef782fec4): out within 10 pool games 25 to 29% at every gap from 0 to 400 points, 20% at 600; today's spread 27%; 20 games 43 to 52%. The old 22 of 97 already assumed even games. What holds people: the release's 7 to 1 on about 8 counted moves a game (20 counted moves a game: 51% and 98%). Lower bar (even games): 29% at 7 to 1, 43% at 4, 57% at 2, cheaters not measured. **Now:** a release that also reads what the two-game rule reads; the 1 v 1 helper runs the cheaters' side on its files. Residents' mix and range rule dropped. Correct it with Eric: I'd said even games would help.
+
 - **Jan 1, 14:36Z.** 7d40bb853 is live. Main's whole run on it: 53151946747 (the older one on b286919c6 canceled, covered). **Way-out helper started:** session_01JuCWRsLn4mrfQC3WuwpS3V, claude/way-out, brief notes/briefs/way-out.md; measures first, nothing merges before the stamp.
 
 - **Jan 1, 14:31Z. #2026 and #2025 merged** (main 7d40bb853bfee682c78092ac66182ec42f68fbcc). #2025: 2,628 passed, 0 failed, 1 retry (bigboy:173, in SMALL). **Left for the stamp:** main's whole run on this sha green, live look, our host's program on it.
