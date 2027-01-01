@@ -20,10 +20,13 @@ Lanes: `ranked` (the rating math, ranks, pairing), the director (the game's rule
   "Reconnecting…" waits `WAKE.quietMs`, as in a 50 v 50 (`MatchLink.downShown`).
   Known limit: back online after the finished game is gone (`resultsKeepMinutes`, 10), it says "That game has ended.", not how.
 - Extra checks (Jan 1, an experiment; 2027-01-01-extra-checks.md): `checks-run.ts` (`DuelChecks`) runs one over a bot game: jump around (three
-  earlier positions, your own move again) or play it back (the last four moves, both sides), then two fast moves in the real game. It records
+  earlier positions, your own move again), play it back (the last four moves, both sides) or openings (your next move in three of them), then two fast moves in the real game. It records
   and judges nothing. `BotDuel.hold()` stands both clocks and `release()` gives the time back. Settings: `EXTRA_CHECKS`. Drawn from `checks.ts`'s
   view in `duel-game.tsx` and `CheckCard.tsx`. Only on the admins' bench (`bench/CheckTry.tsx`, times kept on the device) and in the scenes
-  `duel-check`, `duel-check-jump`; no queue, server or ranked game has one. Tests: `checks-run.test.ts`, `e2e/extra-checks.spec.ts`.
+  `duel-check`, `duel-check-jump`; no queue, server or ranked game has one. Tests: `checks-run.test.ts`, `checks-openings.test.ts`, `e2e/extra-checks.spec.ts`.
+  The openings (`checks-openings.ts`): your own lines first (the same move made `openSeen` times or more), then the popular set
+  (`data/opening-check.json`, built by `packages/chess/scripts/build-opening-check.ts`). The bench reads only the games played on it and adds made-up
+  lines, marked as such. Scene `duel-check-openings`.
 - **Looking back in play** (Dec 30; [2026-12-30-looking-back.md](../decisions/2026-12-30-looking-back.md)): `duel-back.ts` (`useLookBack`), used by `DuelPlay` for both screens: arrows by the phone's draw button, the arrow keys on a computer.
   The board takes nothing meanwhile, so the hook sounds the game's own moves and plays a waiting premove. Tests: `e2e/focus-mode.spec.ts`.
 - **The pieces taken** (Dec 30; [2026-12-30-captured-pieces.md](../decisions/2026-12-30-captured-pieces.md)): left of each clock on both screens and a computer's end page. `captures.ts` `takenIn` counts them from the moves (pure, for
