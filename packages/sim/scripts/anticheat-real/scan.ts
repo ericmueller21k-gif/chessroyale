@@ -115,6 +115,9 @@ function* frames(buf: Buffer, at: number, until = Infinity): Generator<string> {
 const MOVE =
   /\d+\.(?:\.\.)? (\S+?)[?!]* \{ (?:\[%eval ([^\]]+)\] )?\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\] \}/g;
 
+/** A copy that holds only itself: a piece cut from a longer string keeps the whole of it in memory (here a frame's text, about 35 MB a game kept). */
+const own = (s: string): string => Buffer.from(s, "utf8").toString("utf8");
+
 interface PlayerStat {
   games: number;
   evalGames: number;
@@ -190,11 +193,11 @@ export class Reader {
     if (!speed) return;
     this.seen++;
     this.bySpeed[speed]++;
-    const wt = h.WhiteTitle ?? "";
-    const bt = h.BlackTitle ?? "";
+    const wt = own(h.WhiteTitle ?? "");
+    const bt = own(h.BlackTitle ?? "");
     if (wt === "BOT" || bt === "BOT") return;
-    const w = h.White!;
-    const b = h.Black!;
+    const w = own(h.White!);
+    const b = own(h.Black!);
     const keepW = this.keep(w, wt, this.seen - 1);
     const keepB = this.keep(b, bt, this.seen - 1);
     if (!keepW && !keepB) return;
@@ -226,12 +229,12 @@ export class Reader {
     const ts = Math.round(
       Date.parse(`${d}T${h.UTCTime ?? "00:00:00"}Z`) / 1000,
     );
-    const id = (h.Site ?? "").slice(-8);
+    const id = own((h.Site ?? "").slice(-8));
     this.kept++;
     this.out([
       id,
       ts,
-      h.TimeControl!,
+      own(h.TimeControl!),
       w,
       b,
       welo,
@@ -239,7 +242,7 @@ export class Reader {
       wt,
       bt,
       res,
-      h.Termination ?? "",
+      own(h.Termination ?? ""),
       san.join(" "),
       clk,
       anyEval ? ev : null,

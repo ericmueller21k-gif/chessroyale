@@ -1,5 +1,7 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { FAIRPLAY } from "@chessroyale/core";
 import { keeper, usedTag, type Row } from "../scripts/anticheat-people/find.ts";
@@ -30,6 +32,24 @@ describe("the case reader's people", () => {
     };
     expect(places(["a", "b", "c"])).toEqual([0, 1, 2]);
     expect(places(["c"])).toEqual([2]);
+  });
+
+  it("keeps a game without the whole text it was cut from", () => {
+    setFlagsFromString("--expose-gc");
+    const gc = runInNewContext("gc") as () => void;
+    const heap = () => (gc(), process.memoryUsage().heapUsed / 1e6);
+    const moves = Array.from({ length: 20 }, (_, i) => `${Math.floor(i / 2) + 1}.${i % 2 ? ".." : ""} a3 { [%clk 0:03:00] }`).join(" ");
+    const kept: GameRec[] = [];
+    const before = heap();
+    for (let i = 0; i < 40; i++) {
+      const r = new Reader((rec) => kept.push(rec), false, true, () => true);
+      r.feed(`[Event "x"]\n[Site "https://lichess.org/aaaaaa${i + 10}"]\n[White "a-made-up-long-name-${i}"]\n[Black "another-made-up-name"]\n[Result "1-0"]\n[UTCDate "2026.06.01"]\n[UTCTime "00:00:00"]\n[WhiteElo "1500"]\n[BlackElo "1500"]\n[TimeControl "180+2"]\n[Termination "A longer reason than most"]\n\n${moves} 1-0\n\n${"x".repeat(3_000_000)}\n`);
+      r.flush();
+    }
+    expect(kept.length).toBe(40);
+    expect(kept[3]![3]).toBe("a-made-up-long-name-3");
+    // (40 texts of 3 MB: 120 MB when each kept game holds on to its own.)
+    expect(heap() - before).toBeLessThan(30);
   });
 
   it("reads each clock's rating against its own 50 games before, and a climber at the top of their rating too", () => {
