@@ -1,37 +1,73 @@
 # A whole season: every rule at once, over 90 days
 
-Branch `claude/anticheat-season`, scripts `packages/sim/scripts/fairplay-season-sim.ts` and `fairplay-season-report.ts`. Newest first. Everything here is simulated. No live rule is changed.
+Branch `claude/anticheat-season`; `packages/sim/scripts/fairplay-season-sim.ts`, tables `fairplay-season-report.ts`. Newest first. Everything here is simulated. No live rule is changed.
 
-## Jan 1: the crowd's deep check can't keep up, and two free fixes mend most of it
+## Jan 1: the crowd's deep check (50 v 50, raids and Squads share 500 searches a day)
 
-50 v 50 only, 1,000 players over 90 days, about 1.3 matches a player a day, every engine user cheating there, nobody deciding reviews. One seed so far, two more running: 12 every-move users a cell at 3%, 40 at 10%, so read the catch columns as directions.
+**Condition for every row with a fix: one search a position must be as good as today's one for every 8 legal moves. This sim can't tell. The cost helper checks it on real games.**
 
-**Searches a day per 1,000 players with no limit** (last 30 days, 3% engine users, human-like honest players). Today's limit is 500.
+**1. What decides the cost is how many real people share a room.** Searches a day per 1,000 players with no limit (3% engine users, about 1.3 matches a player a day, last 30 of 90 days; ranges over both kinds of honest player and 1 or 2 seeds):
 
-| | 100 real people in a room | 20 in a room |
+| | 100 real people in a room | 20 | 4 |
+|---|---|---|---|
+| Today | 39,000 to 49,000 | 42,000 to 52,000 | not run |
+| A position read once a match, kept for everyone in it | 2,300 to 2,800 | 8,300 to 9,500 | not run |
+| + one search a position | 460 to 570 | 1,700 to 1,900 | not run |
+| + the fairer review (`reviews.md`) | 320 to 450 | 1,100 to 1,300 | 4,100 to 4,500 |
+| + the cheaper watch: on watch, only matches scoring 2 or more | 270 to 350 | 490 to 670 | not run |
+
+- At 3 matches a day the fourth row is 820 to 910, 2,600 to 2,700 and 10,100 to 10,600.
+- Squads has small teams, so the last column is the nearest guide to it. I can't simulate Squads itself. 1 v 1 and the Weekly Cup are read on our own host, outside the 500.
+- The share of engine users hardly matters (today, full rooms: 41,600 at 1%, 44,900 at 10%, seed 1). Nearly all the reading is on honest people.
+
+**2. At 500 a day with 5,000 players** (60 days, 3% engine users, human-like honest players, rooms of 20, nobody deciding reviews):
+
+| | Every-move users out by 3 / 5 / 10 matches | Middle | Part-time users out | Honest pooled |
+|---|---|---|---|---|
+| Today (1 seed, 55 every-move users) | 7 / 9 / 27% | 41 | 0% | 0 of 4,852 |
+| Every fix but the cheaper watch (3 seeds, 170) | 41 / 63 / 95% | 4 | 17% | 0 of 14,556 |
+| **With the cheaper watch** (3 seeds, 172) | 41 / 76 / 98% | 4 | 17% | 0 |
+| The same with today's reading order (3 seeds, 172) | 38 / 74 / 95% | 4 | 13% | 1 |
+
+- **The cheaper watch: yes.**
+- **"The two highest-scoring matches first": not needed.** With the other fixes in, it's within chance of today's order. (The second and third rows use it.)
+- **Money alone is a poor fix:** under today's rules, 8,000 searches a day for 1,000 players still took a middle of 3 matches (one run, 12 such users, before the 15-minute limit below was modeled).
+- **The next limit is players a run.** The check runs every 15 minutes and reads at most 8 players. With every fix in, that binds before the 500 does. 40 a run showed no clear gain yet.
+
+## Jan 1: full seasons, both modes (first look, one seed, 2,000 players, 3% engine users, human-like honest players)
+
+| | Today | Everything together |
 |---|---|---|
-| Today | 43,000 | 45,000 |
-| A position read once a match, its answer kept for everyone in it | 2,800 | 8,700 |
-| That, and one search a position in place of one for every 8 legal moves | 560 | 1,700 |
-| Both, the fairer review (`reviews.md`), and on watch only matches scoring 2 or more | 270 | 490 |
+| 1 v 1 games against someone using an engine, per 100 honest games | 0.6 | 0.9 |
+| 50 v 50 matches with an engine user in the last 8, per 100 | 17 | 26 |
+| Every-move users out, middle day | 0 to 2 (24 of 24) | 0 to 1 (23 of 24) |
+| Part-time users out within 90 days | 23 of 36 | 12 of 36 |
+| Honest players ever in review | 16.5% | 0.1% |
+| Honest players ever pooled | 1 of 1,939 | 2 |
+| Honest players locked | 0 | 0 |
+| Cases reaching a person a day (honest) | 5.8 (5.4) | 0.2 (0) |
+| In the pool on a day; games there against a practice bot | 1.3; 89% | 1.4; 94% |
+| A pooled search's wait | 65 s (a bot comes) | 65 s |
+| 1 v 1 sides asked of the host / read, a day | 2,630 / 588 | 2,770 / 588 |
 
-- The share of engine users hardly matters (today's rules, full rooms: 41,600 at 1%, 45,000 at 10%). Nearly all the reading is on honest people on watch or in review.
-- Stockfish-like honest players cost up to about 15% more. More matches a day cost more in every row.
-- **At 500 a day** the middle every-move user is pooled after 7 to 51 matches today, and after 2 to 3 with no limit. With both fixes: 2 to 5. With the fairer review as well: 2 to 3.
-- A bigger limit alone is a poor fix: 2,000 a day still takes 5 matches, 8,000 takes 3.
-- The cheaper watch halves today's reading, but saves almost nothing by itself once answers are kept for the match.
-- Reading each unpooled player's two highest-scoring matches first looks better than today's order (10 of 12 pooled within 10 matches, against 7 of 12). Too few to call.
-- With a person deciding 10 cases a day, always rightly, 500 is enough for a middle of 3 matches: the person hides the problem.
-- **Not checked here:** whether one search is as good as five. That needs real positions (the cost helper).
+"Everything together": the 1 v 1 lane's 4-game way out and new lock, the fairer review, both search fixes, the cheaper watch, the two highest matches first.
+
+- **Everything together catches fewer part-time users, and honest people meet more of them.** Under today's rules 27 of the 47 caught were banned straight from review by my simulated person, who is always right. Real reviewers aren't, and they'd read about 13 honest cases for each engine user's. The fairer review sends that person almost nobody.
+- So the fairer review needs something else to find part-time users (the crowd's record, the case readers). Until then it trades their catch for honest people's peace. I'd still take it: 16.5% of honest players under review isn't livable.
+- **The same two with nobody deciding cases** are running now; that is the fair comparison for a system that runs by itself.
+- **The 1 v 1 host is short too:** about 4 to 5 times more sides get a place in the queue than one processor reads, at 2,000 players. Many are new accounts and fast risers that lapse after 3 days. Not split by kind yet.
+
+## Eric's question on the way out (3, 4, 6 or 8 games, then a person)
+
+Not answered yet here. It's in the GitHub runs, which the director starts after the pause. The 1 v 1 lane's own table on real games is in `duel.md`.
 
 ## How far to trust the sim
 
-- **The same as the server's own code for 598 of 600 players.** Four small seasons (150 players, 16 to 20 days, 20% engine users) were replayed through the real functions (`packages/server/scripts/season-parity.ts`), comparing each player's status at every step. The last 2 aren't traced.
-- The replay found two mistakes: a 1 v 1 game with no move past the book took a place in the 10-game window (the pool sim had it too, now fixed), and the crowd's reading was done once a slot where the server reads in small runs.
-- **Honest people are played two ways, and neither is a real person.** "Stockfish-like" reads more like an engine than people do, so it's the high end. "Human-like" picks as Maia does, which is the model the 1 v 1 check compares with, so it flatters that check. Honest rates come from real people's games, never from here.
-- **Assumptions:** six in ten players are there on day 0 and the rest join over the season. About 2 ranked 1 v 1 games and 1.3 crowd matches a day. In full seasons half of the engine users cheat in both modes and a quarter in each alone. Once pooled, a third use the engine more, a third the same, and a third stop.
-  A person decides 10 cases a day, always rightly, from the next day on. No reports, and nobody banned comes back on a new account. Preparation is modeled in 1 v 1 only, as known theory the check leaves out.
+- **Checked against the server's own code.** Four small seasons (150 players each, 12 days, 20% engine users) replayed through the real functions: 596 of 600 players had the same status at every step, and the crowd's searches agree to within 3 in about 5,900. The 4 look like ties in the reading order, since my matches end at the same instant; I haven't traced them.
+- **The replay found three mistakes of mine, fixed:** a 1 v 1 game with no move past the book took a place in the 10-game window (the pool sim had it too); the crowd's reading was done in one go where the server reads in small runs; and the 15-minute schedule was missing.
+- **Honest people are played two ways, and neither is a real person.** "Stockfish-like" reads more like an engine than people do, so it's the high end. "Human-like" picks as Maia does, the model the 1 v 1 check compares with, so it flatters that check. Honest rates come from real people's games, never from here.
+- **Assumptions:** six in ten players are there on day 0, the rest join over the season. About 2 ranked 1 v 1 games and 1.3 crowd matches a day. In full seasons half the engine users cheat in both modes and a quarter in each alone; in the crowd-only runs all do. Once pooled, a third use the engine more, a third the same, a third stop. A person decides 10 cases a day, always rightly, from the next day on. No reports, and nobody banned comes back. Preparation is modeled in 1 v 1 only, as known theory the check leaves out.
 
-## Next
+## Ready to open?
 
-Full seasons with both modes (2,000 players, 90 days, 1, 3 and 10% engine users): today's rules, each new way out of the pool, the fairer review, everything together with and without a person. They had to restart after the reading fix and go to GitHub's machines after 02:00 UTC.
+It would have to be true that part-time users are found without a person reading hundreds of honest cases, that the crowd's deep check keeps up with its players, and that real people's games show the honest rate holds with every rule on at once. The second is close, if one search proves as good. The first and the third aren't there yet.
