@@ -10,3 +10,5 @@ Calls made:
 - Running out on a fast move costs 5% of the starting time, once, and never takes a clock under 10 seconds.
 - A turn that ends before the check can begin makes the next wait a third as long, so somebody who always moves at once gets one too.
 - On the bench a check comes after 12 to 15 moves, so that trying it is quick.
+- Its words are in English only until Eric approves the look. They must be translated before any player sees them: the lines listed in
+  `no-english.test.ts`, and those in `checks-run.ts`, which that test can't see.
