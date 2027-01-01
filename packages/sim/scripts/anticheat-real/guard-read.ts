@@ -19,6 +19,7 @@ import { without } from "./release-rule.ts";
 const D = FAIRPLAY.duel;
 const LATER: Record<string, (ms: DuelMove[]) => DuelMove[]> = {
   "after 4": (ms) => without(ms, 4),
+  "after 6": (ms) => without(ms, 6),
   "after 8": (ms) => without(ms, 8),
   "after 12": (ms) => without(ms, 12),
   "past move 14": (ms) => ms.filter((m) => m.ply >= 28),

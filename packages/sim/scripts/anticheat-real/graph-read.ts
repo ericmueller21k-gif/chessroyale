@@ -8,16 +8,16 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { mulberry32 } from "@chessroyale/core";
-import { duelLevel } from "@chessroyale/anticheat";
 import { CACHE, fnv1a } from "./common.ts";
 import { gameInput, replay } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { addedEvidence, gameSum } from "./choice-model.ts";
 import { agrees } from "./life-read.ts";
-import { stayGame } from "./release-rule.ts";
 import { counted, own, plant, READS, valued } from "./adding-read.ts";
 
 const GAMES = 30;
+/** The counted moves of each game that can't make a review by themselves. */
+const CUTS = [4, 6, 8];
 /** Every rating Maia reads: all the players in one line. */
 const ALL = "all, under 2380";
 const BANDS: [string, number, number][] = [["800", 600, 1000], ["1500", 1350, 1650], ["2000", 1850, 2150], ["2500", 2400, 2600]];
@@ -35,7 +35,7 @@ interface Line {
   watch: number | null;
   review: number | null;
   /** The first review at which the later moves agree. */
-  agreed: number | null;
+  agreed: Record<string, number | null>;
   best: number[];
 }
 async function part(i: number, n: number): Promise<void> {
@@ -58,10 +58,11 @@ async function part(i: number, n: number): Promise<void> {
         return { ...g, input: { ...g.input, at: at + t * 3_600_000, id: String(t) } };
       });
       const r = replay(career.map((g) => g.input));
-      let agreed: number | null = null;
-      for (let t = r.review ?? GAMES; t < GAMES && agreed === null; t++) {
-        const w = career.slice(0, t + 1).map((g) => g.input);
-        if (duelLevel(w, w[t]!.rating, w[t]!.at + 1000).level === "review" && agrees(w.map(stayGame))) agreed = t;
+      const agreed: Line["agreed"] = Object.fromEntries(CUTS.map((c) => [c, null]));
+      for (let t = r.review ?? GAMES; t < GAMES && CUTS.some((c) => agreed[c] === null); t++) {
+        if (r.levels[t] !== "review") continue;
+        const w = career.slice(0, t + 1).map((g) => ({ input: g.input }));
+        for (const c of CUTS) if (agreed[c] === null && agrees(w, c)) agreed[c] = t;
       }
       for (const band of bands) out.push({ band, kind: k?.name ?? "honest", watch: r.watch, review: r.review, agreed, best: addedEvidence(career.map((g) => g.sum), read) });
     });
@@ -72,7 +73,7 @@ async function part(i: number, n: number): Promise<void> {
 function tables(n: number): void {
   const rows = Array.from({ length: n }, (_, i) => JSON.parse(readFileSync(CACHE + `graph-${i}of${n}.json`, "utf8")) as Line[]).flat();
   const bar = Number(process.env.GRAPH_BAR ?? Infinity);
-  console.log("| band | who | players | watch by 10 / 30, median | review by 10 / 30, median | review, later moves agreeing | prototype by 10 / 30, median |\n|---|---|---|---|---|---|---|");
+  console.log(`| band | who | players | watch by 10 / 30, median | review by 10 / 30, median | ${CUTS.map((c) => `review, moves after ${c} agreeing`).join(" | ")} | prototype by 10 / 30, median |\n|---|---|---|---|---|---|---|---|---|`);
   for (const band of [ALL, ...BANDS.map(([x]) => x)])
     for (const kind of new Set(["honest", ...rows.map((x) => x.kind)])) {
       const ls = rows.filter((r) => r.band === band && r.kind === kind);
@@ -83,7 +84,7 @@ function tables(n: number): void {
         const mid = s[Math.floor(s.length / 2)]!;
         return `${by(10)} / ${by(30)}, ${mid === Infinity ? "–" : mid}`;
       };
-      console.log(`| ${band} | ${kind} | ${ls.length} | ${cell((l) => l.watch)} | ${cell((l) => l.review)} | ${cell((l) => l.agreed)} | ${cell((l) => { const i = l.best.findIndex((e) => e >= bar); return i < 0 ? null : i; })} |`);
+      console.log(`| ${band} | ${kind} | ${ls.length} | ${cell((l) => l.watch)} | ${cell((l) => l.review)} | ${CUTS.map((c) => cell((l) => l.agreed[c]!)).join(" | ")} | ${cell((l) => { const i = l.best.findIndex((e) => e >= bar); return i < 0 ? null : i; })} |`);
     }
 }
 if (process.argv[1]?.endsWith("graph-read.ts")) {

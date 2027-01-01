@@ -14,7 +14,7 @@ import { CACHE, fnv1a } from "./common.ts";
 import { gameInput, replay } from "./analyze.ts";
 import { load, type Person } from "./choice-read.ts";
 import { counted, own, plant, PLANTS, PREPS, valued } from "./adding-read.ts";
-import { cleanStay, stayGame, type Read, type StayGame } from "./release-rule.ts";
+import { cleanStay, stayGame, without, type Read, type StayGame } from "./release-rule.ts";
 
 const D = FAIRPLAY.duel;
 const LIFE = 100;
@@ -32,6 +32,8 @@ interface Out {
   later?: number;
   /** Still in the pool after so many games of this stay: a person looks (left out: never). */
   cap?: number;
+  /** The counted moves of each game that can't bring anybody back by themselves (left out: 8). */
+  cut?: number;
   /** The second or third choice story's own bar (left out: the same). */
   other?: number;
 }
@@ -106,7 +108,7 @@ const TOGETHER = "together: ";
 for (const x of ["4 games 30 moves, then a person", "4 games 30 moves, 3.5 on later moves, then a person", "4 games 30 moves, never on later moves, then a person"]) LADDERS[TOGETHER + x] = LADDERS[x]!;
 for (const [x, later] of [["3.5", 3.5], ["never", Infinity]] as [string, number][])
   for (const cap of [20, 30]) LADDERS[`${TOGETHER}${x} on later moves, a person after ${cap} games`] = [{ ...e(4, 30), later, cap }];
-LADDERS[`${TOGETHER}3.5 on later moves, 2nd and 3rd choice at 1, then a person`] = [{ ...e(4, 30), later: 3.5, other: 1 }];
+for (const cut of [4, 6]) LADDERS[`${TOGETHER}3.5 on later moves, a person after 20 games, later from ${cut}`] = [{ ...e(4, 30), later: 3.5, cap: 20, cut }];
 /** What a game's moves after its first 8 counted ones must say by themselves, over the newest games, for a review to stand. */
 const AGREE = 3;
 const GRID: [string, Out][] = [3, 4, 6, 8].flatMap((g) => [20, 30, 40, 60].flatMap((m) => [1, 2].map((b): [string, Out] => [`${g} games, ${m} moves, ${b} toward a person`, e(g, m, b)])));
@@ -126,9 +128,9 @@ interface Row {
 }
 const fin = (x: number) => (x === Infinity ? null : x);
 
-/** Whether the newest games' later moves say an engine by themselves (guard-read.ts's "after 8: 3"). */
-export function agrees(w: readonly StayGame[]): boolean {
-  const vs = w.slice(-D.windowGames).map((g) => counted([...g.after[8].input.moves]).map((m) => valued(m, g.input.level!)));
+/** Whether the newest games' later moves say an engine by themselves (guard-read.ts's "after 8: 3", or after another number of counted moves). */
+export function agrees(w: readonly Pick<Read, "input">[], cut = 8): boolean {
+  const vs = w.slice(-D.windowGames).map((g) => counted(without([...g.input.moves], cut)).map((m) => valued(m, g.input.level!)));
   return [(v: ReturnType<typeof valued>) => v.first / v.person[v.outcome], (v: ReturnType<typeof valued>) => v.other / v.person[v.outcome]].some((f) => {
     const rs = vs.map((g) => g.map(f));
     return rs.some((_, i) => mixtureFit(rs.slice(i).flat()).evidence >= AGREE);
@@ -139,12 +141,12 @@ export function agrees(w: readonly StayGame[]): boolean {
 class Watched {
   private at = Infinity;
   private seen = 0;
-  constructor(readonly gs: readonly StayGame[], private readonly d: DuelSettings, private readonly guard = false) {}
+  constructor(readonly gs: readonly StayGame[], private readonly d: DuelSettings, private readonly guard?: number) {}
   by(k: number): number {
     while (this.at === Infinity && this.seen < k) {
       const gs = this.gs.slice(Math.max(0, ++this.seen - Math.max(D.windowGames, D.slow.games)), this.seen);
       const w = gs.map((g) => g.input);
-      if (duelLevel(w, w[0]!.rating, w.at(-1)!.at + 1, this.d).level === "review" && (!this.guard || agrees(gs))) this.at = this.seen;
+      if (duelLevel(w, w[0]!.rating, w.at(-1)!.at + 1, this.d).level === "review" && (!this.guard || agrees(gs, this.guard))) this.at = this.seen;
     }
     return this.at;
   }
@@ -152,7 +154,7 @@ class Watched {
 /** A player's nth stay in the pool and nth time out of it: the same games whatever the ladder, so the ladders differ only by their rules. */
 class Life {
   private readonly stays: { s: Stay; lock: Watched; nearly: number }[] = [];
-  private readonly outs: { ds: Drawn[]; back: Watched; guarded: Watched }[] = [];
+  private readonly outs: { ds: Drawn[]; back: Watched; guarded: Record<number, Watched> }[] = [];
   constructor(private readonly draw: (inPool: boolean) => Drawn) {}
   stay(n: number) {
     return (this.stays[n] ??= (() => {
@@ -165,7 +167,7 @@ class Life {
     return (this.outs[n] ??= (() => {
       const ds = Array.from({ length: LIFE }, () => this.draw(false));
       const gs = ds.map((d, t) => stamped(d.game, t));
-      return { ds, back: new Watched(gs, D), guarded: new Watched(gs, D, true) };
+      return { ds, back: new Watched(gs, D), guarded: Object.fromEntries([4, 6, 8].map((c) => [c, new Watched(gs, D, c)])) };
     })());
   }
   live(ladder: Out[], together: boolean): Row["life"][string] {
@@ -185,7 +187,7 @@ class Life {
       r.inside += k;
       t += k;
       const { ds, back, guarded } = this.out(r.stays++);
-      const until = Math.min((together ? guarded : back).by(LIFE - t), LIFE - t);
+      const until = Math.min((together ? guarded[rule.cut ?? 8]! : back).by(LIFE - t), LIFE - t);
       r.helpedOut += ds.slice(0, until).filter((d) => d.helped).length;
       t += until;
     }
