@@ -6,8 +6,7 @@
  */
 import { readFileSync } from "node:fs";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { duelExpected, duelHonest, duelMoveRatio, duelOutcome, duelScoredClasses, matchSignals, skipReason, type DuelMove, type FairMove } from "@chessroyale/anticheat";
-import { squadsEvidence, squadsTally } from "@chessroyale/anticheat";
+import { SQUADS_READ, duelExpected, duelHonest, duelMoveRatio, duelOutcome, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
 import type { RealMove } from "./real.ts";
 
 const rng = mulberry32(77);
@@ -69,7 +68,7 @@ const shareEvidence = (rs: readonly number[]) => {
   const top = Math.max(...logs);
   return top + Math.log(logs.reduce((t, x) => t + Math.exp(x - top), 0) / logs.length);
 };
-const WAYS = ["match scores", "tally, any level", "tally, later too", "tally, rating known", "Maia's prices"];
+const WAYS = ["match scores", "tally, any level", "tally, any level + later", "tally, rating known", "tally, rating known + later", "Maia's prices", "Maia's prices + later"];
 /** Every way's highest value over a player's matches so far (20 counted picks a match, as the simulation's Squads averages), after each look. */
 function look(ms: readonly Read[], elo: number, matches: number): number[] {
   const counted = ms.filter((m) => m.counted);
@@ -85,7 +84,8 @@ function look(ms: readonly Read[], elo: number, matches: number): number[] {
     t = squadsTally(now.map((x) => x.fair)).map((n, i) => n + t[i]!);
     const all = t.slice(0, 9).map((n, i) => n + t[9 + i]!);
     const later = t.slice(9);
-    [shareEvidence(ev), squadsEvidence(all), Math.min(squadsEvidence(all), squadsEvidence(later)), squadsEvidence(all, elo + 120), shareEvidence(counted.slice(0, m * 20).map((x) => x.ratio))].forEach((v, i) => (best[i] = Math.max(best[i]!, v)));
+    const [a, k, r] = [squadsEvidence(all), squadsEvidence(all, elo + 120), shareEvidence(counted.slice(0, m * 20).map((x) => x.ratio))];
+    [shareEvidence(ev), a, Math.min(a, squadsEvidence(later)), k, Math.min(k, squadsEvidence(later, elo + 120)), r, Math.min(r, shareEvidence(counted.slice(0, m * 20).filter((x) => x.fair.ply >= SQUADS_READ.later).map((x) => x.ratio)))].forEach((v, i) => (best[i] = Math.max(best[i]!, v)));
   }
   return best;
 }

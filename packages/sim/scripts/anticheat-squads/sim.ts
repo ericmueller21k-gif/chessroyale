@@ -9,8 +9,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { FAIRPLAY, mulberry32 } from "@chessroyale/core";
-import { duelMoveRatio, duelScoredClasses, matchSignals, skipReason, type DuelMove, type FairMove } from "@chessroyale/anticheat";
-import { squadsEvidence, squadsTally } from "@chessroyale/anticheat";
+import { SQUADS_READ, duelMoveRatio, duelScoredClasses, matchSignals, skipReason, type DuelMove, squadsEvidence, squadsTally, type FairMove } from "@chessroyale/anticheat";
 import type { BankGame } from "../fairplay-bank.ts";
 import type { DuelMaiaEntry } from "../fairplay-duel-maia.ts";
 
@@ -79,7 +78,7 @@ const KINDS: Kind[] = [
 interface Match {
   evidence: number | null;
   tally: number[];
-  maia: number[];
+  maia: { r: number; later: boolean }[];
   skipped: number;
   picks: number;
 }
@@ -88,7 +87,7 @@ function play(k: Kind, elo: number, top: number, ref: number | null): Match & { 
   // (Which squads go out when: half in round 1, a quarter in round 2. Relay alone on a board, Pairs with one partner, the final with three.)
   const rounds: [number, number][] = [[23, 0], ...(x > 0.5 ? [[37, 1] as [number, number]] : []), ...(x > 0.75 ? [[30, 3] as [number, number]] : [])];
   const moves: FairMove[] = [];
-  const maiaRatios: number[] = [];
+  const maiaRatios: Match["maia"] = [];
   let skipped = 0;
   for (const [count, others] of rounds) {
     const pool = games[Math.floor(rng() * games.length)]!;
@@ -114,7 +113,7 @@ function play(k: Kind, elo: number, top: number, ref: number | null): Match & { 
         else if (p.good.has(x)) sums[1]! += q;
       }
       const d: DuelMove = { ply: m.ply, move, best: m.best, loss: m.loss, rank: m.loss === 0 ? 1 : 2, bestExp: m.bestExp, gap: m.gap, near: p.nearBest, legal: m.legal, thinkMs: 0, human: [sums[0]! / all, sums[1]! / all] };
-      maiaRatios.push(duelMoveRatio(d, top).ratio);
+      maiaRatios.push({ r: duelMoveRatio(d, top).ratio, later: m.ply >= SQUADS_READ.later });
     }
   }
   const s = matchSignals(moves, ref);
@@ -128,7 +127,9 @@ const shareEvidence = (rs: readonly number[]) => {
   return top + Math.log(logs.reduce((t, x) => t + Math.exp(x - top), 0) / logs.length);
 };
 const plus = (a: number[], b: number[]) => a.map((x, i) => x + b[i]!);
-const WAYS = ["match scores (live numbers)", "tally, any level", "tally, later picks too", "tally, rating known", "Maia's prices, rating known"] as const;
+/** "+ later": the picks from move 15 on must say it too, by themselves (every lane's rule for prepared openings). */
+const WAYS = ["match scores (live numbers)", "tally, any level", "tally, any level + later", "tally, rating known", "tally, rating known + later", "Maia's prices", "Maia's prices + later"] as const;
+const both = (scores: number, a: number, aLater: number, k: number, kLater: number, m: number, mLater: number) => [scores, a, Math.min(a, aLater), k, Math.min(k, kLater), m, Math.min(m, mLater)];
 const LOOKS = [3, 5, 10, 20].filter((m) => m <= matches);
 const t0 = Date.now();
 let [picks, skipped, counted] = [0, 0, 0];
@@ -139,7 +140,7 @@ const people = KINDS.flatMap((k) =>
     const top = Math.min(2500, elo + 100 * gauss() + 120);
     const ev: number[] = [];
     let tally = new Array<number>(18).fill(0);
-    const ratios: number[] = [];
+    const ratios: Match["maia"] = [];
     const perfs: number[] = [];
     const best = WAYS.map(() => -Infinity);
     const out: number[][] = [];
@@ -156,7 +157,7 @@ const people = KINDS.flatMap((k) =>
       }
       const all = tally.slice(0, 9).map((c, i) => c + tally[9 + i]!);
       const later = tally.slice(9);
-      const now = m < 2 ? WAYS.map(() => 0) : [shareEvidence(ev.map(Math.exp)), squadsEvidence(all), Math.min(squadsEvidence(all), squadsEvidence(later)), squadsEvidence(all, top), shareEvidence(ratios)];
+      const now = m < 2 ? WAYS.map(() => 0) : both(shareEvidence(ev.map(Math.exp)), squadsEvidence(all), squadsEvidence(later), squadsEvidence(all, top), squadsEvidence(later, top), shareEvidence(ratios.map((x) => x.r)), shareEvidence(ratios.filter((x) => x.later).map((x) => x.r)));
       // (The highest so far: how a bar read after every match would see them.)
       now.forEach((v, i) => (best[i] = Math.max(best[i]!, v)));
       if (LOOKS.includes(m)) out.push([...best]);

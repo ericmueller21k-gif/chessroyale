@@ -36,7 +36,8 @@ export interface RealMove {
 const BANDS = [1000, 1200, 1400, 1600, 1800, 2000, 2200];
 const PER_BAND = 40;
 const GAMES = 14;
-const PER_PLAYER = 160;
+/** Counted picks read of each player: three Squads matches' worth, and a few more. */
+const PER_PLAYER = 64;
 interface Raw {
   white: boolean;
   elo: number;
@@ -89,15 +90,14 @@ async function choose(month: string, out: string, mb: number): Promise<void> {
 async function judge(file: string, out: string, w: number, n: number, minutes: number): Promise<void> {
   const players = JSON.parse(readFileSync(file, "utf8")) as Raw[][];
   const light = await createNodeEngine({ nodes: DEFAULT_SETTINGS.engineNodes, hashMb: DEFAULT_SETTINGS.engineHashMb });
-  const full = await createNodeEngine({ nodes: 100_000, hashMb: 32 }, STOCKFISH_FULL_BUILD);
+  const full = await createNodeEngine({ nodes: 50_000, hashMb: 32 }, STOCKFISH_FULL_BUILD);
   const maia = new HumanUciEngine(maiaProcess());
   if (!(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error ?? "no reason"}`);
   const t0 = Date.now();
-  const count = new Map<number, number>();
   let all = 0;
-  // (Game by game over all the players, so a run cut short still has some of everybody.)
-  for (let g = 0; g < GAMES; g++)
-    for (let p = w; p < players.length; p += n) {
+  for (let p = w; p < players.length; p += n) {
+    let count = 0;
+    for (let g = 0; g < GAMES && count < PER_PLAYER; g++) {
       const game = players[p]![g]!;
       const chess = new Chess();
       for (let ply = 0; ply < game.sans.length; ply++) {
@@ -112,15 +112,18 @@ async function judge(file: string, out: string, w: number, n: number, minutes: n
         }
         // (Every other move of theirs past the book: a Squads player makes one of their board's moves in two to four.)
         if ((ply % 2 === 0) !== game.white || ply < FAIRPLAY.signals.bookPlies || Math.floor(ply / 2) % 2 !== g % 2 || legal <= 1) continue;
-        if ((count.get(p) ?? 0) >= PER_PLAYER) break;
+        if (count >= PER_PLAYER) break;
         if (Date.now() - t0 > minutes * 60_000) {
-          console.log(`time: game ${g}, ${all} moves`);
+          console.log(`time: player ${p}, ${all} moves`);
           process.exit(0);
         }
         const move = m.from + m.to + (m.promotion ?? "");
         const top = (await light.topMoves(fen, DEFAULT_SETTINGS.botCandidateMoves)).map((x) => [x.move, x.expected] as [string, number]);
         const best = Math.max(...top.map((x) => x[1]));
         if (best >= 1 - FAIRPLAY.signals.decided || best <= FAIRPLAY.signals.decided) continue;
+        // (Only what fair play counts, its rule for an only move and a recapture asked at once: skipReason.)
+        const [first, second] = [...top].sort((x, y) => y[1] - x[1]);
+        if (!second || (first![1] - second[1]) * 100 >= FAIRPLAY.signals.onlyGap || first![0].slice(2, 4) === last?.to) continue;
         const mine = top.find((x) => x[0] === move)?.[1] ?? (await light.scoreMoves(fen, [move]))[0]!.expected;
         const e = (await full.topMoves(fen, 1))[0]!.move;
         const ans = await maia.candidates(fen, Math.min(2500, Math.max(1000, game.elo + 120)), null, { temperature: 0, topP: 1, multipv: 20 });
@@ -129,10 +132,11 @@ async function judge(file: string, out: string, w: number, n: number, minutes: n
         // (The planted move's own score, when the judge's list lacks it.)
         if (!top.some((x) => x[0] === e) && e !== move) row.top = [...top, ...(await light.scoreMoves(fen, [e])).map((x) => [x.move, x.expected] as [string, number])];
         appendFileSync(out, JSON.stringify(row) + "\n");
-        count.set(p, (count.get(p) ?? 0) + 1);
-        if (++all % 500 === 0) console.log(`game ${g}, ${all} moves, ${Math.round((Date.now() - t0) / 1000)} s`);
+        count++;
+        if (++all % 100 === 0) console.log(`player ${p}, ${all} moves, ${Math.round((Date.now() - t0) / 1000)} s`);
       }
     }
+  }
   console.log(`all: ${all} moves`);
 }
 
