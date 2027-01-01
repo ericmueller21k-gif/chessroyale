@@ -18,6 +18,8 @@ for f in glob.glob(B+'judged-*.jsonl'):
             e=sorted(j['scores'],key=lambda x:-x[1])
             if not .03<e[0][1]<.97: continue
             ma=dict(map(tuple,j['maia'])); mv=s['moves'][j['ply']]
+            # FULL=1: only where the judge's listed moves reach past `good`, so a move of Maia's it never scored is surely a mistake.
+            if __import__('os').environ.get('FULL') and j.get('m') and j['m']['legal']>8 and e[0][1]-min(x[1] for x in j['scores'][:8])<=GOOD/100: continue
             # The crowd lane's classes: the judge's best; a mistake (not in its top three and GOOD points or more down); the rest.
             ok={x[0] for i,x in enumerate(e) if 0<i<3 or (i and e[0][1]-x[1]<=GOOD/100)}; q0=ma.get(e[0][0],0); q1=sum(ma.get(x,0) for x in ok)
             T[w].append((0 if j['ply']<20 else 1 if j['ply']<28 else 2,q0+1e-5,max(1e-4,1-q0-q1),q1+1e-5,0 if mv==e[0][0] else 2 if mv in ok else 1,s['level'],s['level']-s['rating']))
