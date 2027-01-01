@@ -120,18 +120,18 @@ function ownLevel(v: Nums[]): number {
   }
   return d;
 }
-const later = (games: Nums[][]) => games.flatMap((g) => g.slice(CUT));
+const later = (games: Nums[][], cut = CUT) => games.flatMap((g) => g.slice(cut));
 const isHard = (x: Nums) => person(x)[0] <= HARD;
 /** Hard positions only, against the player's own level (worked out from all their other moves). */
-export function hardEvidence(games: Nums[][]): number {
-  const v = later(games);
+export function hardEvidence(games: Nums[][], cut = CUT): number {
+  const v = later(games, cut);
   const d = ownLevel(v.filter((x) => !isHard(x)));
   return shareEvidence(v.filter(isHard).map((x) => ratioAt(x, d)));
 }
 /** Every move of every game. Unless the moves past the games' first CUT say 20 to 1 by themselves, it says no more than they do. */
-export function allEvidence(games: Nums[][]): number {
-  const late = shareEvidence(later(games).map((x) => ratioAt(x)));
-  const all = shareEvidence(games.flatMap((g) => g.map((x, i) => (i < CUT ? x.today : ratioAt(x)))));
+export function allEvidence(games: Nums[][], cut = CUT): number {
+  const late = shareEvidence(later(games, cut).map((x) => ratioAt(x)));
+  const all = shareEvidence(games.flatMap((g) => g.map((x, i) => (i < cut ? x.today : ratioAt(x)))));
   return late >= Math.log(20) ? all : Math.min(all, late);
 }
 

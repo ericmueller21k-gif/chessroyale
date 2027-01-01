@@ -477,7 +477,9 @@ if (process.env.MOVES_OUT) {
       const lin = (w: readonly number[]) => w.reduce((t, c, i) => t + c * f[i]!, 0);
       const e0 = Math.min(0.98, sigm(lin(D.cheat.best)));
       const e1 = Math.max(e0 + 0.02 * (1 - e0), Math.min(0.98, sigm(lin(D.cheat.good))));
-      return { a: +lineOf(Mx.raw.plain.near, x).toFixed(4), b: +lineOf(Mx.raw.plain.ok, x).toFixed(4), e0: +e0.toFixed(4), g: +((e1 - e0) / (1 - e0)).toFixed(4), c: today(p, p.real).crit ? 1 : 0, own: side(p.real, Mx, p), eng: side((all && replaced(p.s, p.j, p.j.other![0]!)) || p.real, Mx, p) };
+      // (FINDS=1: what finds.ts reads, [ply, Maia's chance of the near-best moves, gap, near, expected, sixth best within a point, her likeliest move's chance, legal moves].)
+      const more = process.env.FINDS ? { f: [p.real.ply, p.real.human![0], p.real.gap ?? 100, p.real.near, p.real.bestExp, p.order[5] && (p.order[0]!.exp - p.order[5].exp) * 100 <= 1 ? 1 : 0, Math.max(0, ...p.maia.map((v) => v.p)), p.real.legal] } : {};
+      return { ...more, a: +lineOf(Mx.raw.plain.near, x).toFixed(4), b: +lineOf(Mx.raw.plain.ok, x).toFixed(4), e0: +e0.toFixed(4), g: +((e1 - e0) / (1 - e0)).toFixed(4), c: today(p, p.real).crit ? 1 : 0, own: side(p.real, Mx, p), eng: side((all && replaced(p.s, p.j, p.j.other![0]!)) || p.real, Mx, p) };
     })) };
   });
   writeFileSync(process.env.MOVES_OUT, out.map((x) => JSON.stringify(x)).join("\n") + "\n");
