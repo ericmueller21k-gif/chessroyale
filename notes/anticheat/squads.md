@@ -1,10 +1,9 @@
 # Squads' own evidence (J7)
 
-**Handoff (Jan 1, 05:20Z).** Branch `claude/anticheat-squads` at e60571269, with `main` (#2007, #2009) merged in. Not merged, nothing live.
-1. **The flat-position change is built** (match scores and the deep check only; `signals.flatMoves`, 0 turns it off). 1 v 1, the room record and `skipReason` are untouched.
-2. **Correction: it isn't the better detector I said it was.** At the same honest rate it finds about as many engine users as a higher watch bar. My first figures (11 of 207 honest matches to 1 of 161) refilled each match to 20 picks and never compared against a higher bar.
-3. **My advice: don't merge it as a detection gain.** It is worth having only if fewer honest people on watch is worth fewer engine users on watch. A watch costs the player nothing.
-4. **The Squads reading** is as it was (below). It keeps its own flat-position rule, whatever `flatMoves` says.
+**Handoff (Jan 1, 05:30Z).** Branch `claude/anticheat-squads` at 231768165: the Squads reading alone, nothing live.
+1. **The flat-position change is held and its code is off the branch** (director, 05:19Z). At the same honest rate it finds about as many engine users as a higher watch bar. My first figures (11 of 207 honest matches to 1 of 161) refilled each match to 20 picks and never made that comparison. The code, if it's ever wanted: commit e60571269. The script: `real-flat.ts`.
+2. **The Squads reading** is built and tested (below), with its own flat-position rule. Its wiring patch goes on once J1's join is in `main`.
+3. **Going now:** a watch bar just over 3 for 50 v 50 and Squads, on people this lane hasn't used.
 
 ## Flat positions, before and after (Jan 1)
 Real people (Lichess, March 2016), the same picks scored both ways at today's bars; the engine's moves are planted; no deep check. 20 picks a match in Squads, 12 in 50 v 50, where 49 others are played by Maia. % of matches on watch, in brackets % of people at review within those 3 to 5 matches.
