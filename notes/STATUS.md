@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 07:50Z. #2015, THE ANTI-CHEAT JOIN, IS MERGED AND LIVE** (main 79847e82f; its whole run on 7d6b959e0: 2,613 passed, 0/0; then a one-line join, `check` green). Main's run on it is still to be read.
+  - Coming as PRs, each by its helper from the new main: Weekly Cup (claude/anticheat-modes, merging main once more: two merge bases), J1's six follow-ups (claude/anticheat-full-file started again), not engines with N1 + N2 (reviewed SHIP), J7's Squads reading + wiring (needs a fresh reviewer), the judges' author's 1 v 1 re-score (claude/anticheat-judges started again).
+  - The two-game rule: 1 v 1 helper building; asked where it stands.
+
 - **Jan 1, 07:15Z.** #2014 (judges) MERGED (main fa7d1531c; 2,609 passed, 0/0), live, looked at. Left: #2015's last shards, then J1 pushes bca6d583a + main. Weekly Cup's author merges the join into its branch (clash in fairplay-duel.ts), PR after #2015. J4's odd half done and sealed (claude/anticheat-honest-edge bd7fce9bf790), waits for "final".
 
 - **Jan 1, 07:02Z. Calls:** the crowd watch bar stays at 3 (J7's patch notes/patches/watch-just-over-3 NOT taken: it frees as many light engine users as honest people). **Squads today sends 14 of 92 honest people to review in about 19 matches** (before the deep check): the Squads reading lands next after #2015 (J7 readies reading + wiring; needs a fresh reviewer). J1's join waits locally at bca6d583a for "push".
