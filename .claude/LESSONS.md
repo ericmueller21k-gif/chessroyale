@@ -349,7 +349,9 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 ## Tests
 
 - **The tests' database refuses what D1 wouldn't keep** (Dec 22): D1 stores `Infinity` and `NaN` as NULL without an error. Bind a finite
-  number, and use `memoryDb` (`packages/server/test/memory-db.ts`), which throws on them, over a stand-in of the test's own.
+  number, and use `memoryDb` (`packages/server/test/memory-db.ts`), which throws on them, over a stand-in of the test's own. It throws on a
+  `LIKE` or `GLOB` pattern over 50 bytes too (Dec 31, [story](../docs/history/lessons.md#the-pattern-two-bytes-too-long-dec-31-2026)): match
+  the start of a stored sentence with `substr(…) = …`.
 
 - **Two flaky solo tests: leftover pages, the test's own thinking, the engine's first line** (Oct 6, [story](../docs/history/lessons.md#two-flaky-solo-tests-leftover-pages-the-tests-own-thinking-the-engines-first-line-oct-6-2026)):
   - A test that opens a context uses `test` from `e2e/helpers.ts`. A page left open keeps playing.

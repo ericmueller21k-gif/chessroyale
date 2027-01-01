@@ -20,7 +20,7 @@ const NONE: readonly string[] = [];
 /** `premove`: your seat's premoves on the live board. */
 export function useLookBack(session: DuelSession, snap: DuelSnapshot, premove: PremoveSeat | undefined) {
   // (Not until both first moves are made: the line counts down the seconds left for yours.)
-  const can = snap.phase === "play" && !snap.end && snap.firstMoveBy === null && !snap.loading;
+  const can = snap.phase === "play" && !snap.end && snap.firstMoveBy === null && !snap.loading && !snap.check;
   const view = useHistoryView(can ? snap.moves : NONE);
   const looking = can && view.browsing;
   const toMove: Color = snap.moves.length % 2 ? "b" : "w";

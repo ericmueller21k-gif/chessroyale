@@ -128,3 +128,5 @@ or adjective goes before `{piece}`: "{piece} eingefroren", "Getroffen: {piece}."
 at every key size against English. A few labels are a shorter word than the best one because the best one doesn't fit its box.
 
 Dec 30, your own public profile: the tab "Viewing public profile" is "Öffentliches Profil", the link "View private profile" is "Privates Profil". "Viewing" is left out: the tab has two short lines on a phone. The friend button on a public profile, for its 149 px on a small phone: "Cancel Request" is "Zurückziehen", "Tap again to remove" is "Nochmal tippen".
+
+Dec 31, the contact form (`handbook.topic…`, `handbook.ask…`): du; "Meine Daten" for "My privacy", as the button is narrow.

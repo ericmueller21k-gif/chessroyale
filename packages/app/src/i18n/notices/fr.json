@@ -75,6 +75,7 @@
   "notices.leftEarly": "Vous avez quitté cette partie avant son début.",
   "notices.leftOut": "Vous avez quitté cette partie après votre élimination.",
   "notices.leftKicked": "Vous avez été retiré du groupe.",
+  "notices.kickedFloorLife": "Exclu du groupe : vous perdez une vie.",
   "notices.leftAfk": "Vous avez été retiré de cette partie pour absence ({n} coups manqués) : elle compte comme une défaite.",
   "notices.leftResigned": "Vous avez abandonné cette partie.",
   "notices.matchEnded": "Cette partie est terminée.",

@@ -18,7 +18,8 @@
     // (Every /admin/* path reaches the Worker first; index.ts's own list of admin pages decides which are its, the rest are the app's, so
     // a new admin page needs only that list: the Payments tab, Dec 2, was served the app until it was added here too.)
     // (/tracks/*: the soundtrack's songs, some of them only for admins yet: soundtrack.ts.)
-    "run_worker_first": ["/api/*", "/admin/*", "/tracks/*"]
+    // (/control: the Control Room, on its own address only: control.ts.)
+    "run_worker_first": ["/api/*", "/admin/*", "/tracks/*", "/control", "/control/*"]
   },
   "durable_objects": {
     "bindings": [
@@ -102,7 +103,14 @@
     "RESIDENTS_PLAY": "1",
     // The health view's one service token (access.ts; the review of the residents' server, m6): the ops scripts' token, the same one
     // as TEST_ACCOUNTS_CLIENT_ID. Without it any service token Access admits could read the view, the residents' included.
-    "OPS_ACCESS_CLIENT_ID": "52123888a4a289d33abe0914337ccd90.access"
+    "OPS_ACCESS_CLIENT_ID": "52123888a4a289d33abe0914337ccd90.access",
+    // The Control Room (packages/server/src/control.ts; docs/areas/control-room.md): its own address, its Access application's AUD tag and
+    // the client IDs of the two programs' service tokens (identifiers, not secrets). While the first two are empty it's shut to everyone.
+    // To open it: the Access application first, then these two and its address in `routes` above, in one PR.
+    "CONTROL_HOST": "",
+    "CONTROL_ACCESS_AUD": "",
+    "CONTROL_CLAUDE_CLIENT_ID": "",
+    "CONTROL_HELPER_CLIENT_ID": ""
   },
   // Fair play's deep re-check of flagged players' moves (packages/server/src/fairplay-deep.ts), and old errors and
   // player reports deleted (problems.ts).

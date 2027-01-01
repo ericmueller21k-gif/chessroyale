@@ -13,7 +13,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   (`components/TrialEnded.tsx`), mid-battle too. Everything else shows greyed with the sign-up prompt (`signup-prompt.ts`), and a guest's
   end screen is one line, "Sign in to see your results.", with Sign up and Sign in. **The guest gate** (`guest-gate.ts`, in `index.ts`
   after the ban gate, before every `/api/*` route and WebSocket): a request without a signed-in session reaches only what core's
-  `guestMayCall` names (`/api/auth/…`, `/api/me`, `/api/status`, `/api/problems` with errors only, an invite's GET `/api/lobby/CODE`) and
+  `guestMayCall` names (`/api/auth/…`, `/api/me`, `/api/status`, `/api/problems` with errors only, `/api/contact`, an invite's GET `/api/lobby/CODE`) and
   the machines' routes (Stripe's webhook, `/api/admin/…`); every other answers 403 `{message: GUEST_LINES.account, signUp: true}`. Its
   session read is the ban gate's, kept (`ban-gate.ts` `sessionSignedIn`). The app asks nothing else (`account.ts` `api`), never polls the
   live line or calls the engine server for a guest, and never sends or keeps a guest's result. A guest session from before Dec 14 is
@@ -266,7 +266,7 @@ Lane: `hub`. What a profile shows is on [hub.md](hub.md).
   emptied before launch, ROADMAP.md), or the e2e's key): POST `{name}` makes `<name>@test.hunchess` (`users.test` = 1; a real account's
   address: 409) and signs a script in as it (not an admin's own browser), GET lists their fair play, DELETE removes them all as any deleted
   account (results re-keyed, ledger kept), fair play's file too. They play as anyone (nothing granted), are left out of the "Top N%" and 1 v
-  1's top places, and their reports never count toward a review. `scripts/cheater-demo.ts` plays with them ([fairplay.md](fairplay.md)).
+  1's top places, and their cheating reports never ask for the deep check. `scripts/cheater-demo.ts` plays with them ([fairplay.md](fairplay.md)).
 - **An admin's 1 v 1 test ladder** (Dec 12; `test-ladder.ts`, [ranked.md](ranked.md)): `users.test_ladder` 1 while an admin has it on for their own
   account (`GET`/`POST /api/admin/test-ladder`, `/reset`: an admin's fresh session, as every admin route); off clears it and their 1 v 1 rank.
 - **Residents** (Nov 25; `residents.ts`, [the decision](../decisions/2026-11-25-residents-server.md)): `/api/admin/residents` (an admin, the e2e's

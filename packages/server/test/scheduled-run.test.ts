@@ -6,7 +6,8 @@ vi.mock("../src/fairplay-engine.ts", () => ({ containerSearch: () => engineSearc
 
 import { FAIRPLAY, GUEST, OPS } from "@chessroyale/core";
 import worker from "../src/index.ts";
-import { databaseDown } from "../src/accounts.ts";
+import { createGuest, databaseDown, recordResult, signInWithIdentity } from "../src/accounts.ts";
+import { caseOf, raiseCase, reportPlayer } from "../src/fairplay.ts";
 import { bossGuardRun } from "../src/fairplay-bosses.ts";
 import { deepCheckRun, type DeepSearch } from "../src/fairplay-deep.ts";
 import { duelRun } from "../src/fairplay-duel.ts";
@@ -71,6 +72,17 @@ describe("the 15-minute scheduled run's D1 queries", { timeout: 60_000 }, () => 
     expect(before).toEqual(NONE);
     // (The short jobs' work was all done in the first run or the next.)
     expect(await w.sql.first("SELECT (SELECT COUNT(*) FROM refunds WHERE status = 'pending') AS refunds, (SELECT COUNT(*) FROM rank_protection WHERE paid_at IS NULL) AS owed")).toEqual({ refunds: 0, owed: 0 });
+  });
+
+  it("a cheating report made during a match since ended gets its place, and a case on the rules that ended is let go", async () => {
+    const w = await world();
+    const [ann, bo] = await Promise.all(["ann", "bo"].map(async (n) => (await signInWithIdentity(w.sql, (await createGuest(w.sql, 1000, n)).user, "email", `${n}@example.com`, {}, 1000))));
+    await reportPlayer(w.sql, ann!, bo!.id, "Cheating", "QWERT", NOW - 60_000);
+    for (const u of [ann!, bo!]) await recordResult(w.sql, u.id, { mode: "crowd", online: true, placement: 3, players: 100, lobby: "QWERT", ranked: true }, NOW - 1000);
+    await raiseCase(w.sql, ann!.id, "review", "detection", "a match scored 9.1", NOW - 86_400_000);
+    await run(w.d1);
+    expect(await w.sql.all("SELECT user_id FROM fairplay_log WHERE by = 'reports'")).toEqual([{ user_id: bo!.id }]);
+    expect((await caseOf(w.sql, ann!.id))?.status).toBe("closed");
   });
 
   it("fair play's answers are the same with a small count of queries as with a full one: only a run later", async () => {

@@ -1761,6 +1761,13 @@ export class LobbyCore {
   private resendPhase(id: string) {
     const last = this.r.last[id];
     if (!last) return;
+    this.resendLast(id, last);
+    // (Out, no board of their own: the boards to watch, as they first came after it. Without them a page loaded again said "Connecting…"
+    // until the next message, up to a whole move: Dec 31.)
+    if ((last.t === "round" || last.t === "reveal") && !last.board) this.sendSpectate(id);
+  }
+
+  private resendLast(id: string, last: Outgoing) {
     const round = this.r.round;
     if (last.t !== "round" || !round || round.key !== last.key || (this.r.phase !== "play" && this.r.phase !== "scoring")) return this.send(id, last, false);
     const back: RoundBack = {
@@ -3587,9 +3594,14 @@ export class LobbyCore {
   /**
    * The battle lost on time at its one clock's end, wherever the battle was (his move asked of the engine server or a device, a step, a
    * moment): nothing that was waiting is heard any more (as hisNoResult), the bank is emptied, and the battle finishes as lost on time
-   * (nextRound: his blizzard's scene on every screen, then the results with `timeout`).
+   * (nextRound: his blizzard's scene on every screen, then the results with `timeout`). Unless the engine server had owed his move, or
+   * your move's scores, for over SNOWMAN_MATCH.owedMs at 0:00: that wait ran the clock out, not you, so there's no result (Dec 31).
    */
   private matchClockEnd() {
+    const owed = this.runner!.matchClockEndsAt()! - SNOWMAN_MATCH.owedMs;
+    const { phase, refScore, recluse1 } = this.r;
+    if (phase === "scoring" && refScore?.lockedAt !== undefined && refScore.lockedAt < owed) return this.refereeNoResult();
+    if (phase === "boss" && recluse1 && !recluse1.once && recluse1.since < owed) return this.hisNoResult();
     // (The bank emptied: nextRound finds the battle over on time and finishes it, his scene first if he has one.)
     this.runner!.syncMatchClock(this.io.now());
     this.lostOnTime();
@@ -6657,7 +6669,7 @@ export class LobbyCore {
       // (With the last position: the headline's "by checkmate" and move number, for a page that comes back at the end.)
       ...(rework ? { podium: rework.podium, slots: this.slots() } : {}),
       ...(this.settings.mode === "crowd" ? { gameWinner: runner.gameWinner() } : {}),
-      ...(runner.boss?.result ? { bossResult: runner.boss.result } : {}),
+      ...(runner.boss?.result ? { bossResult: runner.boss.result, boss: this.bossViewSent() } : {}),
       // (The Hidden Boss's bullet clock ran out: he won on time. Read in the same event as the battle ended.)
       ...(runner.bossTimedOut ? { timeout: true } : {}),
       ...(runner.bossCarrotWin ? { carrots: true } : {}),

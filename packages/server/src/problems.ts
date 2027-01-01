@@ -449,7 +449,7 @@ export async function saveReport(sql: Sql, p: Report, account: string | null, no
 }
 
 /** The only requests we take: JSON (a form can't send it) from this site's own pages, when the browser says. */
-function crossSite(request: Request): Response | null {
+export function crossSite(request: Request): Response | null {
   if (!/^application\/json\b/i.test(request.headers.get("content-type") ?? "")) return json({ message: "Send JSON" }, 415);
   const site = request.headers.get("sec-fetch-site");
   if (site !== null && site !== "same-origin") return json({ message: "Not from here" }, 403);

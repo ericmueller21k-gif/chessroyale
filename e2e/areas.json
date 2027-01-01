@@ -224,6 +224,15 @@
     "e2e/long-play-probe.d.ts"
   ],
   "areas": {
+    "The Control Room's guard (Jan 1): Eric's private page's locks, its passkeys and its rows": {
+      "paths": [
+        "packages/server/src/control*.ts",
+        "packages/server/src/passkey.ts"
+      ],
+      "specs": [
+        "e2e/control-lock.spec.ts"
+      ]
+    },
     "fit": {
       "about": "A computer window that isn't a real size, fitted to one in a frame (Dec 30): only this spec's windows are, in the e2e's build.",
       "paths": ["packages/app/src/fit/**"],
@@ -270,8 +279,8 @@
       "specs": ["e2e/languages.spec.ts", "e2e/languages-match.spec.ts", "e2e/languages-shop.spec.ts", "e2e/languages-coins.spec.ts", "e2e/languages-places.spec.ts", "e2e/install.spec.ts", "e2e/home-layout.spec.ts"]
     },
     "The sizes page and the scenes (Dec 13): /sizes (admins), ?scene= (every end page, the 1 v 1's start, home, the shop…), ?device=touch in its frames": {
-      "paths": ["packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/sizes/**", "scripts/key-sizes.mjs"],
-      "specs": ["e2e/sizes.spec.ts"]
+      "paths": ["packages/app/src/scenes.ts", "packages/app/src/scene-views.tsx", "packages/app/src/sizes/**", "packages/app/src/change/**", "scripts/key-sizes.mjs"],
+      "specs": ["e2e/sizes.spec.ts", "e2e/change-page.spec.ts"]
     },
     "XP and levels (Nov 9): the XP box on every result screen, the level on home and the profiles; the server's grant": {
       "paths": ["packages/app/src/pixel-type.ts", "packages/server/src/xp.ts", "packages/chess/src/solo-check.ts", "packages/server/src/play-coins.ts", "packages/server/src/coin-boost.ts", "packages/server/src/rewards.ts", "packages/app/src/xp.ts", "packages/app/src/components/XpResult.tsx", "packages/app/src/components/RewardBox.tsx", "packages/app/src/reward-words.ts", "packages/app/src/components/PageLayer.tsx"],
@@ -1004,6 +1013,10 @@
       "paths": ["packages/app/src/colosseum/**"],
       "specs": ["e2e/colosseum.spec.ts"]
     },
+    "fair play's bench, for admins (/bench)": {
+      "paths": ["packages/app/src/bench/**", "scripts/bench-read.ts", "docs/fairplay-bench.md"],
+      "specs": ["e2e/bench.spec.ts"]
+    },
     "Rush, a prototype for admins (/rush)": {
       "paths": ["packages/app/src/rush/**", "packages/chess/src/rush/**", "docs/areas/rush.md", "scripts/bake-rush.ts", "scripts/rush-sounds.ts"],
       "specs": ["e2e/front-door.spec.ts", "e2e/rush.spec.ts", "e2e/rush-hands.spec.ts", "e2e/rush-cards.spec.ts"]
@@ -1069,6 +1082,10 @@
     "the HunChess Handbook (the FAQ and the legal pages, Dec 1)": {
       "paths": ["packages/app/src/handbook/**", "packages/app/src/screens/Handbook.tsx", "packages/app/src/screens/Legal.tsx", "packages/app/internal/**", "packages/app/scripts/internal-handbook.ts"],
       "specs": ["e2e/handbook.spec.ts", "e2e/landing.spec.ts", "e2e/languages.spec.ts", "e2e/languages-match.spec.ts", "e2e/languages-shop.spec.ts", "e2e/languages-coins.spec.ts", "e2e/languages-places.spec.ts"]
+    },
+    "the form at /contact and the admins' Needs you (Dec 31)": {
+      "paths": ["packages/app/src/components/ContactForm.tsx", "packages/server/src/contact.ts", "packages/server/src/needs.ts", "packages/server/src/needs-admin.ts"],
+      "specs": ["e2e/contact.spec.ts"]
     },
     "the landing page, signing up and signing in": {
       "paths": ["packages/app/src/screens/Landing.tsx", "packages/app/src/landing-slides.ts", "packages/app/src/components/LandingIcons.tsx", "packages/server/src/funnel.ts", "packages/server/src/throwaway-emails.ts", "packages/server/src/throwaway-domains.ts", "packages/app/src/components/SignIn.tsx", "packages/app/src/components/TurnstileCheck.tsx", "packages/app/src/components/ConfirmEmail.tsx", "packages/app/src/components/PasswordCard.tsx", "packages/app/src/components/ClosedCard.tsx", "packages/app/src/screens/PickName.tsx", "packages/app/src/components/SupportCode.tsx", "packages/app/src/support-code.ts", "packages/server/src/support-code.ts", "packages/app/src/keyboard-room.ts", "packages/server/src/passwords.ts", "packages/server/src/common-passwords.ts", "packages/server/src/names.ts", "packages/server/src/typed-emails.ts", "packages/server/src/code-mail.ts", "packages/server/src/signed-in.ts", "packages/server/src/closings.ts", "packages/app/public/media/**", "packages/app/src/rest-words.ts"],
@@ -1201,6 +1218,7 @@
         "packages/app/src/components/ChatNotice.tsx",
         "packages/app/src/components/GlobalChat.tsx", "packages/app/src/components/ChatSheet.tsx", "packages/app/src/components/ChatOptIn.tsx", "packages/app/src/chat-emoji.tsx", "packages/app/src/chat-on.ts", "packages/app/src/say-words.ts",
         "packages/server/src/chat-mod.ts",
+        "packages/server/src/chat-reports.ts",
         "packages/server/src/chat-report.ts",
         "packages/server/src/global-chat.ts",
         "packages/server/src/global-chat-api.ts",
@@ -1240,6 +1258,10 @@
         "e2e/squads-watch.spec.ts",
         "e2e/vote-hint.spec.ts", "e2e/search-home.spec.ts"
       ]
+    },
+    "a 1 v 1's extra checks (Jan 1, an experiment: the scenes and the bench's try-out)": {
+      "paths": ["packages/app/src/checks.ts", "packages/app/src/checks-run.ts", "packages/app/src/checks-scene.tsx", "packages/app/src/checks-openings.ts", "packages/chess/data/opening-check.json", "packages/app/src/components/CheckCard.tsx", "packages/app/src/components/check-card.css", "packages/app/src/components/CheckSwitch.tsx", "packages/app/src/bench/CheckTry.tsx", "packages/app/src/duel.ts", "packages/app/src/screens/duel-game.tsx"],
+      "specs": ["e2e/extra-checks.spec.ts"]
     },
     "Ranked 1 v 1": {
       "paths": [

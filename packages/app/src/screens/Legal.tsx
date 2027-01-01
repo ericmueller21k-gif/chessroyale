@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
-import { CHAT_MOD, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PASSWORD, PAYMENTS, PLAYER_AGE, RANKED_1V1, SHOP, SIGN_IN, SUPPORT_EMAIL, TRADES, TUTORIAL, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
+import { CHAT_MOD, CONTACT_FORM, FAIRPLAY, FRIENDS, GUEST, LEAVES, OPS, PASSWORD, PAYMENTS, PLAYER_AGE, RANKED_1V1, SHOP, SIGN_IN, SUPPORT_EMAIL, TRADES, TUTORIAL, WELCOME_GIFT, XP, dollars } from "@chessroyale/core";
+import { ContactForm } from "../components/ContactForm.tsx";
 import { countryNames, exceptRegions } from "../handbook/content.ts";
 
 /**
@@ -14,7 +15,7 @@ import { countryNames, exceptRegions } from "../handbook/content.ts";
 /** The contact address (core's SUPPORT_EMAIL, the ban screen's too). */
 export const CONTACT = SUPPORT_EMAIL;
 /** (The day TUTORIAL.live turns on, this becomes that day's date: the tutorials' sentence, below, shows from then. Until then only admins have their rows.) */
-export const UPDATED = "December 30, 2026";
+export const UPDATED = "December 31, 2026";
 
 /** How long a sale's record is kept after its account is deleted, in years from the sale (tax records; PAYMENTS.salesKeepYears, erased by the server since Dec 3). */
 export const SALES_KEEP_YEARS = PAYMENTS.salesKeepYears;
@@ -63,9 +64,10 @@ export function Privacy() {
       <h3>In short</h3>
       <ul>
         <li>There are no ads, no ad tracking and no analytics services, and we never sell your data.</li>
-        <li>Guests play without an account, so we never get their email, and nothing they play is stored on our servers.</li>
+        <li>Guests play without an account, so we get their email only if they write to us, and nothing they play is stored on our servers.</li>
         <li>
-          We email you to sign you in, about your account's security and about any fair-play decision on your account. Anything else we
+          We email you to sign you in, about your account's security, about any fair-play decision on your account and to answer you when you
+          write to us. Anything else we
           send only if you turn it on in Settings: news about your account, fair play and game updates, and news about events, sponsors
           and offers. Both start off, and every one of those emails has a link to stop them. We never share or sell your email address, and
           sponsors' offers come from us.
@@ -281,6 +283,19 @@ export function Privacy() {
         kept={`${OPS.store.keepDays} days.`}
       />
 
+      <Item
+        title="Messages to us"
+        what={
+          <p>
+            What you write in the form at <a href="#hb-contact">Contact</a>, its topic, when you sent it, the language you use the game in, your
+            account if you're signed in, the email address you type if the form asks for one, and our answer. If you write about fair play, we may also
+            send your newest matches for a fresh check.
+          </p>
+        }
+        why="to answer you, and to look back at what we told you if you write again."
+        kept={`until we answer, and then ${CONTACT_FORM.keepDays} days. Spam is deleted ${CONTACT_FORM.spamDays} days after we close it.`}
+      />
+
       <h3>What other players see</h3>
       <p>
         Your profile shows your name, icon, the items you wear, when you joined, when you were last online (unless you hide it in
@@ -294,7 +309,7 @@ export function Privacy() {
       <h3>Why we're allowed to</h3>
       <p>
         For EU and UK players, the legal bases are these. Running the game and your account is needed to provide what you asked for.
-        Keeping matches fair, stopping cheating and ban dodging, testing the game, fixing bugs, keeping the servers safe and showing your country's flag in
+        Keeping matches fair, stopping cheating and ban dodging, answering what you write to us, testing the game, fixing bugs, keeping the servers safe and showing your country's flag in
         1 v 1 games are our legitimate interests, and every player's; they never override your rights, and you can object (below). We also keep what the law requires. Nothing
         is based on consent, because there are no ads, no ad tracking and no analytics services.
       </p>
@@ -678,16 +693,17 @@ export function Terms() {
 export function Contact() {
   return (
     <>
+      <ContactForm />
       <p>
-        Email <Mail /> about anything: a purchase, a refund, your account, a ban, your data or these pages. A person reads and answers
-        every email.
+        Write to us about anything: a purchase, a refund, your account, a ban, your data or these pages. You can also email <Mail />. A person
+        reads and answers every message.
       </p>
       <ul>
         <li>
           <strong>About a purchase,</strong> give its order number (it's in Purchases) and what went wrong.
         </li>
         <li>
-          <strong>About your account,</strong> write from the email address you sign in with, or tell us you sign in with Google.
+          <strong>About your account,</strong> sign in before you write to us here, or email us from the address you sign in with.
         </li>
         <li>
           <strong>Never send</strong> your card number or a sign-in code. We'll never ask for them.

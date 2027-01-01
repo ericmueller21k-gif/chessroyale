@@ -9,7 +9,7 @@ import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql,
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { handleAdmin, caseDetail } from "../src/admin.ts";
 import { heldLines, matchLinesFrom, parseHeld, type ChatReportEnv } from "../src/chat-report.ts";
-import { chatReportsWaiting } from "../src/alerts.ts";
+import { chatReportsWaiting } from "../src/chat-reports.ts";
 import { pruneChatMod } from "../src/chat-mod.ts";
 import { holdTyped } from "../src/typed-chat.ts";
 import { decide, reportPlayer } from "../src/fairplay.ts";

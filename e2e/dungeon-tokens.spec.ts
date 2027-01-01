@@ -709,6 +709,11 @@ test("the Abominable Snowman's clock (a 20 s test clock): your move goes straigh
   expect(ice.frames).toBeGreaterThan(10);
   expect(ice.whole).toBe(ice.frames);
   expect(ice.ice).toBeGreaterThanOrEqual(8);
+  // (A page loaded again at the end still says who won and how, with the two figures: Dec 31, only "Defeat" and a trophy were left.)
+  await page.reload();
+  await expect(page.getByText(/won on time\./)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("The Abominable Snowman wins", { exact: true })).toBeVisible();
+  await expect(page.locator(".trophy")).toHaveCount(0);
 });
 
 /** Each side column's place, and whether it is the very element marked before (`mark`: mark them now). */

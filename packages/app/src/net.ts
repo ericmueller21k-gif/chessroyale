@@ -10,6 +10,7 @@ import { showBanNotice } from "./components/FairPlay.tsx";
 import { forgetHiddenFight } from "./town/hidden-fight.ts";
 import { BOSS_BRAIN, BOSS_POWERS, CRYSTAL_BALL, DEFAULT_SETTINGS, LEAVING, SERVER_LINES, WAKE, stackEndMs, stackSliding, stackTapMs, heldVotes, isMidgameVote, mulberry32, type MatchmakingType, botChoose, botLeanFor, botThinkMs as thinkMs, castPregameVote, type Augment, type ItemLook, type SantaHats, type Settings, type SlamPiece } from "@chessroyale/core";
 import {
+  EngineGone,
   legalMoves,
   toSan,
   type BoardScore,
@@ -801,7 +802,12 @@ export class NetMatch implements GameView {
     const began = this.working.get(what);
     if (began !== undefined && at - began < WAKE.sameWorkMs) return;
     this.working.set(what, at);
-    void run().finally(() => this.working.get(what) === at && this.working.delete(what));
+    void run()
+      // (Refused by an engine given up, uci.ts `gone`: nothing is sent, and the lobby asks another device.)
+      .catch((e: unknown) => {
+        if (!(e instanceof EngineGone)) throw e;
+      })
+      .finally(() => this.working.get(what) === at && this.working.delete(what));
   }
 
   private onMessage(m: ServerMessage) {
@@ -1204,6 +1210,8 @@ export class NetMatch implements GameView {
         this.unscored = !!m.unscored;
         this.unaudited = !!m.unaudited;
         this.partied = !!m.partied;
+        // (A page loaded after the end: nothing else tells it who the boss was, so it couldn't say who won, or how. Dec 31.)
+        if (m.boss && !this.boss) this.setBoss(m.boss);
         return this.showResults(m);
     }
   }
@@ -1495,7 +1503,8 @@ export class NetMatch implements GameView {
       let next = 0;
       await Promise.all(
         engines.map(async (engine) => {
-          while (next < list.length) {
+          // (An engine given up, uci.ts `gone`, takes no more: it would refuse the rest at once.)
+          while (next < list.length && !engine.gone) {
             const job = list[next++]!;
             // (No answer: the lobby gives the job to someone else, or has the engine server do it.)
             await work(engine, job).catch(() => undefined);
@@ -1572,7 +1581,7 @@ export class NetMatch implements GameView {
     let next = 0;
     await Promise.all(
       engines.map(async (engine) => {
-        while (next < jobs.length) {
+        while (next < jobs.length && !engine.gone) {
           const i = next++;
           const job = jobs[i]!;
           // Boss battle: the judge plays by the crowd's rules: only the moves allowed this turn (a power's limits; the
@@ -1633,6 +1642,7 @@ export class NetMatch implements GameView {
         }
       }),
     );
+    if (next < jobs.length) throw new EngineGone("no engine left to score with");
     this.scoringMs.push(performance.now() - t);
     this.send({ t: "scores", key, boards: out });
   }

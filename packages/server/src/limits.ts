@@ -1,4 +1,4 @@
-import { CAPACITY, OPS } from "@chessroyale/core";
+import { CAPACITY, CONTACT_FORM, OPS } from "@chessroyale/core";
 
 /**
  * Rate limits on the API (CAPACITY.rateLimits): requests per window per address, per account (its session) and, for
@@ -99,15 +99,16 @@ const P = OPS.endpoint;
 const problemLimits = {
   errors: [new RateLimiter(P.errors.perIp.limit, P.errors.perIp.windowMs), new RateLimiter(P.errors.perUser.limit, P.errors.perUser.windowMs)],
   report: [new RateLimiter(P.reports.perIp.limit, P.reports.perIp.windowMs), new RateLimiter(P.reports.perUser.limit, P.reports.perUser.windowMs)],
+  contact: [new RateLimiter(CONTACT_FORM.perIp.limit, CONTACT_FORM.perIp.windowMs), new RateLimiter(CONTACT_FORM.perUser.limit, CONTACT_FORM.perUser.windowMs)],
 } as const;
 
 /**
- * POST /api/problems (problems.ts): error reports and player reports, each with their own limits per address and per
- * account (OPS.endpoint), on top of the API's. Null if this one may go ahead, else how long to wait. The address is
+ * POST /api/problems (problems.ts) and /api/contact (contact.ts): error reports, player reports and messages to us, each with their own limits per address and per
+ * account (OPS.endpoint, CONTACT_FORM), on top of the API's. Null if this one may go ahead, else how long to wait. The address is
  * only a key in this instance's memory, never stored. The account is counted only for a cookie shaped like a session
  * token (isSessionToken) and only once the address is let through (a refused request uses up nothing).
  */
-export function problemLimited(kind: "errors" | "report", req: { ip: string | null; session: string | null }, now: number): number | null {
+export function problemLimited(kind: "errors" | "report" | "contact", req: { ip: string | null; session: string | null }, now: number): number | null {
   const [perIp, perUser] = problemLimits[kind];
   if (req.ip) {
     const r = perIp.hit(req.ip, now);

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { t as shown } from "../src/i18n/index.ts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CHROMAS, TRADES, TRACKERS, FORGE_LINES, BOSS_ROSTER, BUY_LINES, CLAW, CROWD_MIDGAME, CROWD_VOTES, LADDER, LEAVES, MODE_RANKS, PAYMENTS, PLAY_COINS, RANKED_1V1, SHOP, SOLO_PAY, SQUADS, SUPPORT_EMAIL, WEEKLY_CUP, XP, adminFirst, BOSS_ADMIN_FIRST, BOSS_CRATES, controlLabel, dollars, isPlayable, keyPrice, offerLine, offerPrice, shopBossCrates, zoneControl } from "@chessroyale/core";
 import { clockLabel } from "@chessroyale/chess/squads";
 import { CREDITS, HANDBOOK_DEFAULTS, HANDBOOK_INTRO, handbookAnchors, handbookPage, handbookPlainText, handbookSections, scoresheets } from "../src/handbook/content.ts";
@@ -11,6 +11,9 @@ import { OLD_FAQ_IDS, PAGE_PATHS, handbookPathOf, handbookTarget } from "../src/
 import { powersLine } from "../src/power-words.ts";
 import { COIN_WORDS, count, gamesOfPlay, price } from "../src/payments.ts";
 import { Contact, Privacy, SALES_KEEP_YEARS, Terms, Updated } from "../src/screens/Legal.tsx";
+
+// (The form keeps state, which needs a real page: e2e/contact.spec.ts. The words around it are read here.)
+vi.mock("../src/components/ContactForm.tsx", () => ({ ContactForm: () => null }));
 
 /**
  * The HunChess Handbook (Eric, Dec 1; docs/decisions/2026-12-01-handbook.md): Chess first first, then the live modes, bosses, fair
@@ -409,9 +412,10 @@ describe("buying coins (payments PR 11, Dec 2): prices, refunds, the terms' part
     expect(t).toContain("none of it comes from other companies, except when you open the checkout for coins");
   });
 
-  it("Contact: the one address, what to include, never a card number or a sign-in code; email only, with no postal address or phone (Eric, Dec 2)", () => {
+  it("Contact: the one address, what to include, never a card number or a sign-in code; the form and email only, with no postal address or phone (Eric, Dec 2; the form, Dec 31)", () => {
     const t = legal(Contact);
-    expect(t).toContain(`Email ${SUPPORT_EMAIL} about anything`);
+    expect(t).toContain("Write to us about anything");
+    expect(t).toContain(`You can also email ${SUPPORT_EMAIL}.`);
     expect(t).toContain("give its order number");
     expect(t).toContain("Never send your card number or a sign-in code.");
     expect(t).toContain("HunChess is run by HunChess LLC.");
