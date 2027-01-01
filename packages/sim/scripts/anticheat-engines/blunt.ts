@@ -53,7 +53,7 @@ function game(id: string, who: string | null, skipEasy: boolean): Count {
   for (const j of judged.get(id)!.plies) {
     const x = w.get(j.ply);
     if (x) {
-      if (x.legal <= 1 || (skipEasy && (x.why === "only" || x.why === "recapture"))) continue;
+      if (x.legal <= 1 || x.why === "lost" || (skipEasy && (x.why === "only" || x.why === "recapture"))) continue;
       const top = x.scores[0]!;
       const move = who === null ? x.played : who === WHO[0] ? top[0] : x.at[who]!;
       const it = x.scores.find((y) => y[0] === move)!;

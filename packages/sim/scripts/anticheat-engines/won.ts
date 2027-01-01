@@ -24,7 +24,7 @@ export type Scored = [move: string, expected: number, cp: number | null, mate: n
 export interface WonPly {
   ply: number;
   /** `open`: the quick pre-search called it won, our judge's full search doesn't (the game would count it). */
-  why: "won" | "open" | "only" | "recapture";
+  why: "won" | "open" | "only" | "recapture" | "lost";
   played: string;
   legal: number;
   scores: Scored[];
@@ -34,7 +34,9 @@ export interface WonPly {
 const GAMES = Number(process.env.GAMES ?? 2);
 /** JUDGE=1: every later game, with our judge alone and the move they played (own-<slot>.jsonl): what honest people do over many games. */
 const ALONE = !!process.env.JUDGE;
-const OUT = ALONE ? "own" : "won";
+/** LOST=1: the first games' lost positions with every engine (lost-<slot>.jsonl), no Maia. JUDGE=1 takes the lost ones with the won. */
+const LOST = !!process.env.LOST;
+const OUT = ALONE ? "own" : LOST ? "lost" : "won";
 
 const rows = <T>(re: RegExp): T[] => readdirSync(DIR).filter((f) => re.test(f)).flatMap((f) => readFileSync(DIR + f, "utf8").split("\n").filter(Boolean).flatMap((l) => {
   try {
@@ -61,12 +63,14 @@ async function main(slot: number, slots: number): Promise<void> {
     return searchLines(out).map((x) => [x.move, Math.round(x.expected * 1e4) / 1e4, x.mate === undefined ? (cp.get(x.move) ?? null) : null, x.mate ?? null]);
   };
   const maia = new HumanUciEngine(maiaProcess());
-  if (!ALONE && !(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
+  if (!ALONE && !LOST && !(await maia.init(180_000))) throw new Error(`Maia didn't load: ${maia.error}`);
   const full = await createNodeEngine({ nodes: OTHER_NODES, hashMb: 32 }, STOCKFISH_FULL_BUILD);
   const all = ALONE ? [] : (await engines()).filter((e) => !e.kind.every || (e.close(), false));
   const judged = new Map(rows<{ key: string; g: string; plies: (Judged & { other?: string[] })[] }>(/^judged-\d+\.jsonl$/).map((x) => [x.key + ":" + x.g, x.plies]));
-  const done = new Set(rows<{ key: string; g: string }>(ALONE ? /^own-\d+\.jsonl$/ : /^won-\d+\.jsonl$/).map((x) => x.key + ":" + x.g));
+  const done = new Set(rows<{ key: string; g: string }>(new RegExp(`^${OUT}-\\d+\\.jsonl$`)).map((x) => x.key + ":" + x.g));
   const mine = rows<Side>(/^sides\.jsonl$/).filter((x) => (ALONE ? x.n >= GAMES && x.split === 1 : x.n < GAMES) && !x.above && judged.has(x.key + ":" + x.g) && !done.has(x.key + ":" + x.g) && (fnv1a(x.key) >>> 8) % slots === slot);
+  // (Everybody's earlier games first, so a stop leaves every player read equally far.)
+  if (ALONE) mine.sort((a, b) => a.n - b.n);
   const t0 = Date.now();
   let n = 0;
   for (const [i, side] of mine.entries()) {
@@ -77,12 +81,15 @@ async function main(slot: number, slots: number): Promise<void> {
       const real = duelMove(side, j);
       const skip = real ? duelSkip(real) : null;
       if (!j.decided && skip !== "decided" && skip !== "only" && skip !== "recapture") continue;
-      if (skip === "decided" && real!.bestExp < 0.5) continue;
+      if (skip === "decided" && real!.bestExp < 0.5 && !ALONE && !LOST) continue;
+      if (LOST && (skip === "only" || skip === "recapture" || (real && real.bestExp >= 0.5))) continue;
       const fen = fens[j.ply]!;
       const played = side.moves[j.ply]!;
       const top = await score(fen, 8);
-      if (!top.length || (skip !== "only" && skip !== "recapture" && top[0]![1] < 0.5)) continue;
-      const likely: { move: string; p: number }[] = ALONE ? [] : j.maia?.map(([move, p]) => ({ move, p })) ?? (await maia.candidates(fen, side.level, null, { temperature: 0, topP: 1, multipv: 20 }))?.moves ?? [];
+      if (!top.length) continue;
+      const lost = skip !== "only" && skip !== "recapture" && top[0]![1] < 0.5;
+      if ((lost && !ALONE && !LOST) || (LOST && !lost)) continue;
+      const likely: { move: string; p: number }[] = ALONE || LOST ? [] : j.maia?.map(([move, p]) => ({ move, p })) ?? (await maia.candidates(fen, side.level, null, { temperature: 0, topP: 1, multipv: 20 }))?.moves ?? [];
       const at: Record<string, string> = ALONE ? {} : { "Stockfish 19, full network": j.other?.[0] ?? (await full.topMovesAt(fen, 3, OTHER_NODES))[0]!.move };
       for (const e of all) if (!e.dead) at[e.kind.name] = (await e.best(fen))[0]!;
       const have = new Set(top.map((x) => x[0]));
@@ -90,7 +97,7 @@ async function main(slot: number, slots: number): Promise<void> {
       const rest = missing.length ? await score(fen, missing.length, missing) : [];
       // (Stockfish now and then leaves an asked move out: asked about alone.)
       for (const m of missing) if (!rest.some((x) => x[0] === m)) rest.push(...(await score(fen, 1, [m])));
-      plies.push({ ply: j.ply, why: skip === "only" || skip === "recapture" ? skip : top[0]![1] >= 1 - FAIRPLAY.signals.decided ? "won" : "open", played, legal: new Chess(fen).moves().length, scores: [...top, ...rest], maia: likely.map((c: { move: string; p: number }) => [c.move, Math.round(c.p * 1e4) / 1e4]), at });
+      plies.push({ ply: j.ply, why: skip === "only" || skip === "recapture" ? skip : top[0]![1] <= FAIRPLAY.signals.decided ? "lost" : top[0]![1] >= 1 - FAIRPLAY.signals.decided ? "won" : "open", played, legal: new Chess(fen).moves().length, scores: [...top, ...rest], maia: likely.map((c: { move: string; p: number }) => [c.move, Math.round(c.p * 1e4) / 1e4]), at });
       n++;
     }
     appendFileSync(DIR + `${OUT}-${slot}.jsonl`, JSON.stringify({ key: side.key, g: side.g, plies }) + "\n");
