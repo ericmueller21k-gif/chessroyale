@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 1, 18:17Z. #2029's full run is green** (f199a4594: 2,630 passed, 0 failed, 0 retries; merges cleanly). Still a draft, **held for Eric's answer**. On his yes: merge, live look, then the follow-up (claude/anticheat-judges 6bfa51d87).
+
 - **Jan 1, 18:10Z. HOLD: no anti-cheat change merges until Eric answers** (#2029 included, even when green). He asked how an honest player ever gets flagged, how Chess.com and Lichess compare, and wants to give input "before we do anything". Told him: 0 of 1,135 honest people moved by the main check; 4 in 1,000 is a projection to 100 games, not a count; "honest" means not banned by Lichess. Asked: OK to move people after two very suspicious games, with the faster way out beside it? Measuring (the spikes trial) goes on.
 - **The re-score's follow-up is built** (session_01JuCWRtWVkafY8ikhuYHd1q): 28cd638f3 on claude/anticheat-judges (D3, D4, F5, F7); 6bfa51d87 adds the release that waits for our program's drawn moves (48 h per game at most), with #2029 inside. After #2029: main in, retest, an independent look, then its PR.
 - #2028 is live, 0 errors.
