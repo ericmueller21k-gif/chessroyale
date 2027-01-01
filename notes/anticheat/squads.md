@@ -1,6 +1,6 @@
 # Squads' own evidence (J7)
 
-**Handoff (Jan 1, 08:45Z).** Branch `claude/anticheat-squads` at b13725d2a, on main with #2015 in it: the Squads reading, wired into the full file. Logged only. Ready for its review.
+**Handoff (Jan 1, 08:10Z).** Branch `claude/anticheat-squads` at 94f8bcb70, on main with #2015 in it: the Squads reading, wired into the full file. Logged only. Ready for its review.
 1. **It doesn't lower today's honest reviews by itself.** Reviews in Squads still open on the match scores. What it gives now is a second, better opinion on the case page.
 2. **The rule that would lower them** (not built; the director's call): in Squads, a review opens only while the reading is above 0. Next section.
 3. The flat-position change is held (director, 05:19Z): code at commit e60571269, script `real-flat.ts`.
