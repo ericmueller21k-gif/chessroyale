@@ -151,8 +151,8 @@ export interface PartyRecord {
   invited?: { uid: string; name: string; from: string; expiresAt: number }[];
   /** A 50 v 50 party's search stopped (its leader's Cancel, or nobody left in it) with a matchmaker's ticket: out of its line (L5). */
   dropTickets?: string[];
-  /** A 50 v 50 party's last search stopped because everyone was away (`awayStopMs`): its screen says so until the next Find match (N5). */
-  awayStopped?: true;
+  /** A 50 v 50 party's last search stopped because everyone was away (`awayStopMs`): its screen says so until the next Find match (N5). When it stopped (true: before Jan 2). */
+  awayStopped?: number | true;
   /** Kicked: their tokens and accounts, never back in. */
   kicked?: string[];
   kickedUsers?: string[];
@@ -267,7 +267,7 @@ export class PartyCore {
       state: noSeat ? "open" : this.r.state,
       ...(placed ? { placed } : {}),
       ...(this.r.state === "queueing" && this.r.busy ? { busy: { ...this.r.busy } } : {}),
-      ...(crowd && this.r.awayStopped && this.r.state === "open" ? { stopped: "away" as const } : {}),
+      ...(crowd && this.r.awayStopped && this.r.state === "open" ? { stopped: "away" as const, ...(this.r.awayStopped === true ? {} : { stoppedAt: this.r.awayStopped }) } : {}),
     };
   }
 
@@ -383,7 +383,7 @@ export class PartyCore {
     const now = this.io.now();
     if (!this.r.members.every((m) => !m.connected && now - (m.goneAt ?? 0) >= CROWD_PARTY.awayStopMs)) return false;
     this.stopSearch();
-    this.r.awayStopped = true;
+    this.r.awayStopped = now;
     return true;
   }
 

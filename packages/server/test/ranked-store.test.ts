@@ -696,7 +696,7 @@ describe("leaving early (ranked's leave rules, L1, Nov 9)", () => {
       t += GAP;
       await recordDuel(sql, game(a.id, b.id, "0-1", { reason: "resign", moves: ["e2e4", "e7e5"], startedAt: t - MIN, endedAt: t, conduct: { w: "leave" } }));
     }
-    expect(await rankedLeaves(sql, a.id, t)).toMatchObject({ marks: 3, delaySec: LEAVES.delayed[0]!.waitSec, lockedUntil: null, dodged: null });
+    expect(await rankedLeaves(sql, a.id, t)).toMatchObject({ marks: 3, delaySec: LEAVES.delayed[0]!.waitSec, lockedUntil: null, dodged: null, lastAt: t });
     for (let i = 0; i < 18; i++) {
       t += GAP;
       await recordDuel(sql, game(a.id, b.id, "1/2-1/2", { startedAt: t - 6 * MIN, endedAt: t }));

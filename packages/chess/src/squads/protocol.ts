@@ -516,8 +516,9 @@ export interface NetParty {
    * un-readies everyone.
    */
   tower?: { plan: NetTowerPlan; open: boolean; floor?: true; closed?: true; at?: NetTowerFloorAt };
-  /** A 50 v 50 party whose last search stopped because everyone was away (CROWD_PARTY.awayStopMs); gone at the next Find match. */
+  /** A 50 v 50 party whose last search stopped because everyone was away (CROWD_PARTY.awayStopMs); gone at the next Find match. `stoppedAt`: when, so each shows once. */
   stopped?: "away";
+  stoppedAt?: number;
 }
 
 /**

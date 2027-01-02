@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { QUESTS } from "@chessroyale/core";
-import { account, forgerNoticeSeen } from "../account.ts";
+import { account } from "../account.ts";
 import { ForgeCrateArt } from "../components/Items.tsx";
 import { play } from "../sound.ts";
 import { num, t } from "../i18n/index.ts";
@@ -18,11 +18,11 @@ import "./item-forger.css";
  * seen: `forge_crates.seen_at`); the crate's own opening does too, wherever it's opened, once its item has shown (Dec 30, Crates.tsx). Home shows it: after the quests card closes in the same visit, or by itself as home's one pop-up of a visit.
  */
 export const ItemForgerDone = worded(ForgerDone, ["scoresheets"], null);
-function ForgerDone({ onOpen, onGo, shut = account().profile?.locker?.scoresheets?.crate?.status === "ready" }: { onOpen: () => void; onGo: () => void; /** The Forge Crate isn't opened yet (a scene's says so itself). */ shut?: boolean }) {
+function ForgerDone({ one, onOpen, onGo, shut = account().profile?.locker?.scoresheets?.crate?.status === "ready" }: { /** Its turn on home (seen-once.ts); a scene has none. */ one?: { box: (e: HTMLElement | null) => void; close: () => void }; onOpen: () => void; onGo: () => void; /** The Forge Crate isn't opened yet (a scene's says so itself). */ shut?: boolean }) {
   const go = useRef<HTMLButtonElement>(null);
   const close = () => {
     play("menuClose");
-    void forgerNoticeSeen();
+    one?.close();
   };
   // (A layout effect, as the other notices': Escape closes it from its first frame, and the first button has the focus.)
   useLayoutEffect(() => {
@@ -34,7 +34,7 @@ function ForgerDone({ onOpen, onGo, shut = account().profile?.locker?.scoresheet
   const F = QUESTS.forger;
   return (
     <div class="locker-dialog-back" onClick={close}>
-      <div class="ff-window locker-dialog fg-first-done" role="dialog" aria-modal="true" aria-labelledby="fg-first-title" data-testid="forger-done" onClick={(e) => e.stopPropagation()}>
+      <div class="ff-window locker-dialog fg-first-done" role="dialog" aria-modal="true" aria-labelledby="fg-first-title" data-testid="forger-done" ref={one?.box} onClick={(e) => e.stopPropagation()}>
         <h2 id="fg-first-title" class="ff-title">
           {t("scoresheets.questDone")}
         </h2>

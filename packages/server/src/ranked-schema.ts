@@ -312,6 +312,6 @@ export async function rankedLeaves(sql: Sql, userId: string, now: number, mode: 
   const standing = leaveStanding(marks, games, now);
   // (Before placements are done there are no rank points to take: what a dodge now would cost says so.)
   const nextDodge = (row?.ladder ?? null) === null ? { ...standing.nextDodge, rp: 0 } : standing.nextDodge;
-  return { ...standing, nextDodge, dodged: fresh ? { at: last!.at, rp: last!.rp } : null };
+  return { ...standing, nextDodge, dodged: fresh ? { at: last!.at, rp: last!.rp } : null, lastAt: marks[0]?.at ?? null };
 }
 

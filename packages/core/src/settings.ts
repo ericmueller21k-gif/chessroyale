@@ -4553,6 +4553,8 @@ export const FRONT_DOOR = {
    */
   landingSlideMs: 5_000,
   landingSwipePx: 40,
+  /** An information pop-up is seen for good once it has been on the screen this long in all (app: seen-once.ts; Eric, Jan 1). */
+  noticeSeenMs: 3_000,
   /** Online = seen (any request from the app) within this long. */
   onlineWindowMs: 60_000,
   /** The live line refreshes this often while a front-door screen is open… */

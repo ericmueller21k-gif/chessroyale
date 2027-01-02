@@ -46,7 +46,8 @@ import { TutorialsLink } from "../tutorial/TutorialsLink.tsx";
 import { QuestsBarIcon, QuestsDot, QuestsOverlay } from "../components/QuestsOverlay.tsx";
 import { BotLevelBox } from "../components/BotLevelBox.tsx";
 import { otherNoticeUp, questCountdowns, questsForYou, useQuests } from "../quests.ts";
-import { account, askForEmailCode, limitedGuest, mustSignInToPlayOnline, needsEmailForRanked } from "../account.ts";
+import { useSeenOnce } from "../seen-once.ts";
+import { account, askForEmailCode, forgerNoticeSeen, limitedGuest, mustSignInToPlayOnline, needsEmailForRanked } from "../account.ts";
 import { guestMayMeet } from "@chessroyale/core";
 import { goSignUp, guestTap } from "../signup-prompt.ts";
 
@@ -541,26 +542,33 @@ function LeavesLine({ otherwise, mode = "1v1" }: { otherwise: ComponentChildren;
 
 /** A short note at the top of the home screen ("That match has ended"), with "See your result" when there is one. */
 export interface HomeNotice {
+  /** The event it's about: it shows once for each (seen-once.ts). */
+  id: string;
   text: string;
   /** Your result in it: opens your profile at that match. */
   onSeeResult?: () => void;
-  onDismiss: () => void;
+  onDismiss?: () => void;
 }
 
-export function Notice({ notice }: { notice: HomeNotice }) {
+/** `one`: its turn on this screen (`useSeenOnce`). */
+export function Notice({ notice, one }: { notice: HomeNotice; one: Pick<ReturnType<typeof useSeenOnce>, "box" | "close"> }) {
+  const seen = (then?: () => void) => () => {
+    one.close();
+    then?.();
+  };
   return (
-    <div class="fd-notice" role="status">
+    <div class="fd-notice" role="status" ref={one.box}>
       <svg class="fd-notice-flag" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
         <path d="M5 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
         <path d="M5 4h13l-2.5 4.5L18 13H5z" fill="currentColor" />
       </svg>
       <span class="fd-notice-text">{notice.text}</span>
       {notice.onSeeResult && (
-        <FdButton primary class="small fd-notice-go" onClick={notice.onSeeResult}>
+        <FdButton primary class="small fd-notice-go" onClick={seen(notice.onSeeResult)}>
           {t("home.seeResult")}
         </FdButton>
       )}
-      <button type="button" class="fd-icon-btn fd-notice-x" aria-label={t("common.dismiss")} onClick={notice.onDismiss}>
+      <button type="button" class="fd-icon-btn fd-notice-x" aria-label={t("common.dismiss")} onClick={seen(notice.onDismiss)}>
         ✕
       </button>
     </div>
@@ -621,7 +629,7 @@ export function HomeScreen({
   error,
   joinCode,
   onInviteClosed,
-  notice,
+  notices,
   onlineLocked,
   onPlay,
   onSolo,
@@ -672,7 +680,8 @@ export function HomeScreen({
   /** That form was closed: the invite is no longer in hand. */
   onInviteClosed?: () => void;
   /** A lobby you opened has closed: the note (and your result, if you played). */
-  notice?: HomeNotice;
+  /** What there is to say, the first that matters most: one at a time. */
+  notices: readonly HomeNotice[];
   /** Online play needs signing in, and you're a guest: PLAY plays bots. */
   onlineLocked?: boolean;
   /** PLAY (50 v 50) or a raid's queue, Default or Bots off. */
@@ -944,6 +953,9 @@ export function HomeScreen({
   const look = profile?.locker?.look;
   const name = profile?.user.name ?? t("common.player");
   const queueing = queue !== undefined && queue !== null;
+  // (One note at a time, and each once: here or on the Boss raid screen, never in the queue.)
+  const oneNotice = useSeenOnce(queueing ? [] : notices.map((n) => n.id), queueing ? "queue" : raid ? "raid" : "home");
+  const notice = notices.find((n) => n.id === oneNotice.up);
   // Searching while you browse (Eric, Nov 10: "the exact container ... that would be lit up, but everything else below it would be
   // gray"): home's rows show it, so the bar on other pages stands aside here.
   const searching = !!search && !queueing && !raid;
@@ -997,8 +1009,15 @@ export function HomeScreen({
     quests.close();
     setQuestsClosed(true);
   }, [quests.close]);
-  const forgerUp =
-    profile?.locker?.scoresheets?.crate?.notice === true && !forgeCrate && !tourUp && !inHand && !queueing && !quests.open && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
+  const forgerClear = !tourUp && !inHand && !queueing && !quests.open;
+  const forgerDue = profile?.locker?.scoresheets?.crate?.notice === true && forgerClear && !forgeCrate && quests.settled && !otherNoticeUp() && (questsClosed || popupFree("forger"));
+  const forger = useSeenOnce(forgerDue ? ["forger"] : [], forgerClear, () => void forgerNoticeSeen());
+  const forgerUp = forgerClear && !forgeCrate && forger.up !== null;
+  // (Opened, the crate takes its pop-up with it; an opening that failed goes back to it.)
+  const closeForgeCrate = () => {
+    setForgeCrate(false);
+    if (account().profile?.locker?.scoresheets?.crate?.status !== "ready") forger.close();
+  };
   const toSmith = () => {
     goToRoom("shop", "aside");
     onChessTown();
@@ -1163,8 +1182,8 @@ export function HomeScreen({
       {/* (The Welcome Crate earned, Nov 6: its one-time notice; WelcomeNotice.tsx.) */}
       <WelcomeNotice held={tourUp || inHand} onShop={onShop} />
       {/* (The Item Forger done, Dec 17: its one-time pop-up; scoresheets/ItemForger.tsx.) */}
-      {forgerUp && <ItemForgerDone onOpen={() => setForgeCrate(true)} onGo={toSmith} />}
-      {forgeCrate && <ForgeCrateOpening onClose={() => setForgeCrate(false)} toSmith={toSmith} />}
+      {forgerUp && <ItemForgerDone one={forger} onOpen={() => setForgeCrate(true)} onGo={toSmith} />}
+      {forgeCrate && <ForgeCrateOpening onClose={closeForgeCrate} toSmith={toSmith} />}
       {cut.reward && <CutRewardCard reward={cut.reward} onClose={cut.close} />}
       {/* (Each with its own step in the history, as a page layer's: the phone's back gesture closes it, Dec 3.) */}
       {chatSheet && !computer && (
@@ -1222,7 +1241,7 @@ export function HomeScreen({
           <span class="fd-head-spacer" />
         </header>
         {/* (Why you're here: a match that closed while this screen was where you'd come back to, as on home.) */}
-        {notice && <Notice notice={notice} />}
+        {notice && <Notice notice={notice} one={oneNotice} />}
         {/* The character select (Eric, Oct 16): the tiles, the stage; the ways to play under it. */}
         <BossSelect value={pick} difficulty={difficulty} name={name} look={look} onPick={pickTile} onDifficulty={pickDifficulty} seats={full ? undefined : seats} onSeat={full ? undefined : onSeat} seatsOff={seatsOff} fit={!full} />
         <div class="rd-options">
@@ -1525,7 +1544,7 @@ export function HomeScreen({
         </div>
       </header>
       <LiveLine live={live} />
-      {notice && <Notice notice={notice} />}
+      {notice && <Notice notice={notice} one={oneNotice} />}
       <div class="fd-home-main">
         {hero}
         <div class="fd-play-col">

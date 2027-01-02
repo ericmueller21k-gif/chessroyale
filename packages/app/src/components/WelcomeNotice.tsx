@@ -4,6 +4,7 @@ import { WELCOME_GIFT, welcomeOpens } from "@chessroyale/core";
 import { welcomeNoticeSeen } from "../account.ts";
 import { useAccount } from "../screens/Profile.tsx";
 import { play } from "../sound.ts";
+import { useSeenOnce } from "../seen-once.ts";
 import { popupFree, takePopup } from "../first-games.ts";
 import { CapsuleArt } from "./CapsuleArt.tsx";
 import { HunchessCrateArt } from "./Items.tsx";
@@ -11,8 +12,8 @@ import { HunchessCrateArt } from "./Items.tsx";
 /**
  * The one-time "You earned a Welcome Crate!" notice (Eric, Nov 6; server/welcome.ts): when the server says your Welcome Crate is
  * earned and its notice not seen, a box in the boss token's look (TokenBox: the locker's dialog, `role="dialog"`), the gold-and-black
- * crate in it, "Thank you for being an early tester!" and OK. OK (or Escape, or a tap outside) closes it for good (the server keeps
- * that it was seen). Shown on home alone, where the pop-ups take turns (first-games.ts), never over a result (Dec 23): a game's XP
+ * crate in it, "Thank you for being an early tester!" and OK. OK (or Escape, or a tap outside) closes it for good, and so do
+ * three seconds on the screen, from the next home on (seen-once.ts; the server keeps that it was seen). Shown on home alone, where the pop-ups take turns (first-games.ts), never over a result (Dec 23): a game's XP
  * reads your account again (xp.ts), so home knows of a crate it earned.
  *
  * Nov 27 (Eric: "a golden ride beta crate is given when you open the game for the first time on the main page, and it says go to your
@@ -23,10 +24,16 @@ import { HunchessCrateArt } from "./Items.tsx";
  */
 export function WelcomeNotice({ held = false, onShop }: { held?: boolean; onShop: (tab: "crates") => void }) {
   const profile = useAccount().profile;
-  const welcome = profile?.locker?.welcome;
+  const now = profile?.locker?.welcome;
   // (`held`: home's walkthrough is open over it. It waits, unseen and with no Escape of its own, until that closes; review of #1012, S4.)
   // (One of home's pop-ups, so it waits for a first finished game and for a visit no other pop-up has taken: first-games.ts.)
-  const due = welcome?.notice === true && welcome.status !== "locked" && !held && popupFree("welcome");
+  const asked = now?.notice === true && now.status !== "locked" && !held && popupFree("welcome");
+  const one = useSeenOnce(asked ? ["welcome"] : [], held, () => void welcomeNoticeSeen());
+  const due = !held && one.up !== null;
+  // (Its words stay as it came up: once seen, the server's answer may already be about the next crate.)
+  const shown = useRef(now);
+  if (asked) shown.current = now;
+  const welcome = shown.current;
   // (The first crate's notice while the second is still to earn; both earned: the second's words.)
   const first = welcome?.next === WELCOME_GIFT.milestones[1];
   // (Dec 21: the first names the Welcome Champion Capsule too, when one came with it: one notice for both.)
@@ -37,7 +44,7 @@ export function WelcomeNotice({ held = false, onShop }: { held?: boolean; onShop
   const ok = useRef<HTMLButtonElement>(null);
   const close = () => {
     play("menuClose");
-    void welcomeNoticeSeen();
+    one.close();
   };
   // (A layout effect, as the token box's: an Escape the moment it shows closes it.)
   useLayoutEffect(() => {
@@ -51,7 +58,7 @@ export function WelcomeNotice({ held = false, onShop }: { held?: boolean; onShop
   if (!due) return null;
   return (
     <div class="locker-dialog-back" onClick={close}>
-      <div class="ff-window locker-dialog gamble-dialog token-box welcome-notice" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div class="ff-window locker-dialog gamble-dialog token-box welcome-notice" role="dialog" aria-modal="true" aria-label={title} ref={one.box} onClick={(e) => e.stopPropagation()}>
         <span class={`welcome-notice-art${both ? " both" : ""}`}>
           <HunchessCrateArt />
           {both && <CapsuleArt />}

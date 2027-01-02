@@ -30,6 +30,7 @@ import { RankEmblem } from "../components/RankEmblem.tsx";
 import { Coin as CoinIcon } from "../components/Coin.tsx";
 import { ItemArt } from "../components/Items.tsx";
 import { account, api, failureOf, type AccountFailure } from "../account.ts";
+import { STAYS, useSeenOnce } from "../seen-once.ts";
 import { AccountTrouble, PAGE_TROUBLE } from "../components/AccountTrouble.tsx";
 import { useAskAgain } from "../ask-again.ts";
 import {
@@ -542,7 +543,8 @@ export function EventsPopup({
 
 /**
  * A prize you won, once it's paid (a pop-up note over home: it pushes nothing): "You won 12,000 coins in the Weekly Cup (2nd)." 1st's
- * says the secret chest is yours too, with Open it here (its ride shown in the note). OK closes it for good.
+ * says the secret chest is yours too, with Open it here (its ride shown in the note). OK closes it for good, and so do
+ * three seconds on the screen, from the next home on (seen-once.ts).
  */
 export function PrizeNote({ list }: { list: CupList | null }) {
   const [closed, setClosed] = useState(false);
@@ -554,8 +556,15 @@ export function PrizeNote({ list }: { list: CupList | null }) {
     seed: number;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const p = list?.prizes[0];
-  if (!p || closed) return null;
+  const due = list?.prizes[0];
+  // (A chest still to open is opened only here, so that one waits for you.)
+  const chest = due?.chest && list?.chest === "ready";
+  const one = useSeenOnce(due ? [`${chest ? STAYS : ""}prize:${due.event}`] : [], null, () => void seenPrizes());
+  // (Seen, it's gone from the list: what it's showing is kept.)
+  const shown = useRef(due);
+  if (due) shown.current = due;
+  const p = shown.current;
+  if (!p || one.up === null || closed) return null;
   const open = async () => {
     try {
       const r = await api<{
@@ -574,7 +583,7 @@ export function PrizeNote({ list }: { list: CupList | null }) {
     }
   };
   return (
-    <div class="fd-notice ev-prize-note" role="status">
+    <div class="fd-notice ev-prize-note" role="status" ref={one.box}>
       <div class="ev-prize-note-body">
         {p.chest ? <SecretChest size={40} /> : <GoldPile size={44} />}
         <span>
@@ -609,7 +618,7 @@ export function PrizeNote({ list }: { list: CupList | null }) {
           class="fd-btn small"
           onClick={() => {
             setClosed(true);
-            void seenPrizes();
+            one.close();
           }}
         >
           {t("common.ok")}
