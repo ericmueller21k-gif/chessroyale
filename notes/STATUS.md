@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 05:30Z: main's full run on 542e3b2a3 (#2036) read**: 2,659 passed, 0 failed, 1 retry (ranked-1v1:1002 desktop, `meet()`'s 5 s: SMALL.md, last line; goes with the five test fixes).
+  Main's run on 67ac5701a (#2037; e2e run 53252246412) still going: read it when it ends.
+
 - **Jan 2, 05:10Z: #2037 (the lobby size test) MERGED**, 67ac5701a36450115fda35b742106eb6be19df7f. It also fixed solo-resume.test's "a bot's power-up pick" (a pick can show up to 50 ms before its mark; the test
   now waits for the mark; 400 runs: failed before, clean after). #2036 LIVE, looked at, Eric told. The lobby save helper (session_01JuCWRspa9sv2JH4kreQHK7) is archived; its branch stays.
   Still to read: main's full runs on 542e3b2a3 and on this merge. Nothing else in flight; #2029 and the five test fixes wait for Eric.

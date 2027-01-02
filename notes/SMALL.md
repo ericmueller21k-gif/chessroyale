@@ -52,3 +52,7 @@
 - **hopper.spec.ts:154 (phone), a second try on main's run of 177c31790 (Jan 1, run 53209884950, shard 16):** `.pm-carrot` not seen on the pull that ended the race (move 5; his spin came right after and its
   prize was right; the first try has no trace). Not proven: read how long the pull's moment is on screen before the spin's takes its place (`POWER_FX.carrot`, Hopper.tsx:129, the moments' order), and have the test
   read the event itself (`powers.events`) or the longer-lived sign for that last pull.
+- **ranked-1v1.spec.ts:133, `meet()`'s wait for "Finding opponent…" (Jan 2), with the five guard tests (claude/test-retries-guards), once Eric says yes:** it has the default 5 s, where `inGame`
+  beside it has 30. Main's run on 542e3b2a3 (shard 17, :1002 desktop) needed a second try. That first try wasn't recorded; in the second, on the same loaded machine, the same step took 2.1 and 3.0 s: the account
+  answered in 72 ms and the page took 2.7 s more to draw and ask for a game. So most likely a slow page, not a search that never started. Fix: `{ timeout: 30_000 }`. It waits for Eric because
+  the guard "two players: one tap to queue…" uses `meet()` too.
