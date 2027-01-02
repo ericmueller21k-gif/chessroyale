@@ -6,13 +6,15 @@ No live rule is changed.
 ## Step 2b (Jan 2, 00:20Z): reading each move better doesn't save spikes. Dead by the kill line.
 
 **In short**
-- **No reading gets half of the 4-games-in-5 spike users under 25 games at 1 honest person in 1,000.** The best one takes 35 to 40 games for an
-  engine on its list, and 75 to 144 for the same engines at a depth that isn't on it.
+- **No reading gets half of the 4-games-in-5 spike users under 25 games at 1 honest person in 1,000.** The full list takes 35 to 40 games for an
+  engine on it (a short list 26), and 75 to 144 for the same engines at a depth that isn't on it.
 - **Even somebody who knew the exact engine and depth** would need 16 to 36 games past each game's first 8 moves, and is over 25 for 4 of the 9 Stockfish
   settings. So there's little room for any better reading.
-- **A longer list isn't better.** It matches the cheater more often, and honest people too: with 2 settings on the list the bar is 22, with 7 it's 33.
-- **The deep check is the steadiest off the list** (half found in 70 to 120 games, where our judge takes over 200), and a search three times as long
-  adds almost nothing to it.
+- **A short list comes closest, and only for its own engines.** With 2 settings on the list (Stockfish 19 at 60,000, Stockfish 16 at 250,000) half are
+  found in 26 games, a hair over the line, and the version left out takes over 100. The pass set beforehand needs both. A longer list matches
+  honest people more often too: the bar goes from 22 to 33.
+- **The deep check is better than our judge, and still far from the line:** half found in 57 to 180 games, where our judge takes over 200. A search
+  three times as long adds almost nothing to it. Off the list, it and the list can't be told apart: the ranges overlap.
 - **An older engine of another family (Ethereal) gets past all of them:** over 200 games by every reading.
 
 ### 1. Games until half are found, at 1 honest person in 1,000 over 100 games (range: the bar with other honest people drawn)
@@ -26,9 +28,9 @@ No live rule is changed.
 | The exact engine known (nobody has this) | 19 (15 to 24) | 16 (13 to 19) | 22 (17 to 26) | 36 (18 to 72) | 30 (15 to 38) | 19 (15 to 22) |
 
 - The deep check has no list, so "on" and "off" mean nothing to it.
-- **Within 20 games:** our judge finds 1%, the deep check 4 to 7%, the list 2 to 12%, the exact engine known 10 to 66%.
-- **A whole version left out** (all its settings), read by the others: 65 to 152 games counted once, 82 to over 200 one engine at a time.
-- **At 4 in 1,000:** the list one engine at a time needs 25 to 28 games on the list and 40 to 59 off it; the fitted deep check 38 to 57.
+- **Within 20 games:** our judge finds 1%, the deep check 3 to 8%, the list 1 to 12%, the exact engine known 10 to 66%.
+- **A whole version left out** (all its settings), read by the others: 65 to 167 games counted once, 82 to over 200 one engine at a time.
+- **At 4 in 1,000:** the list one engine at a time needs 25 to 29 games on the list and 40 to 59 off it; the fitted deep check 38 to 73.
 
 ### 2. What a game adds (natural log): a spike user's, and an honest person's
 | Read by | Stockfish 19, 60,000 | Stockfish 19, 300,000 (off) | Honest | Bar |
@@ -69,11 +71,17 @@ noticed players doesn't bring the games down either (38 for the best, from 35).
   takes 27 games, and without the top 3 it takes 22. If some of them are cheaters nobody caught, the list is better than it looks for engines on it.
   Off the list it would still miss the line.
 - **Without the evening-out of repeated games** every row is far worse (the best takes 110). That step favors the idea.
-- The last runner was stopped at 3.5 hours, so the deep check has its own number for 91% of the moves read, and our judge's stands in for the
-  rest. The deep rows are a little too slow because of it, not by enough to matter.
+- **The deep rows are rough.** The table has a deep number for 91% of the moves read, and our judge's stands in for the rest: one runner couldn't
+  download its games (its 3 missing shards were run on the helper's machine) and the last was stopped at 3.5 hours. How much that matters was
+  tested. On the 146 people with at least 95% of their numbers, the fitted deep check takes 64 to over 200 games over the nine
+  Stockfish settings. At 86% of the moves it took 163 for Stockfish 19 at 60,000, where the table says 90. So its place moves a lot, and it's never near 25.
+- On only the 11 people with 99% of their numbers, some rows fall under 25 games, our judge's among them. Eleven people can't set a bar at
+  1 in 1,000, so that isn't evidence.
+- **The deep rows of the table can't be remade exactly.** The 3 shards run on the helper's machine (1,778 positions) were overwritten by mistake
+  after the table was made. The other readings don't use them.
 - Cheaters are made from real people's games, with spikes placed at random. Somebody who picks the hard moments would be easier to see.
 
-Scripts: `spikes-ask.ts` (the runners), `spikes-moves.ts`, table in `spikes-moves.txt`. 38,046 positions, 268 people, 10 games each.
+Scripts: `spikes-ask.ts` (the runners), `spikes-moves.ts`, tables in `spikes-moves.txt` (the second is the 146 people, `DEEP=0.95`; the third is the short list). 38,046 positions, 268 people, 10 games each.
 
 ## Step 2a (Jan 1): 3 moves in 10, and honest people read too low
 

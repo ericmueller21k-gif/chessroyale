@@ -53,7 +53,7 @@ function placeOf(x: Spot, a: Asked | undefined, deep: Deep | undefined): Place |
   if (y) for (const [mv, o] of move) { o.deep = inGroup(y.deep, o.m, mv); o.more = inGroup(y.more, o.m, mv); }
   return { at: x.at, own: x.own.move, choice, move };
 }
-const all: One[] = people().filter((p) => p.set === "300" || p.set === "246").flatMap((p, i) => {
+const everybody: One[] = people().filter((p) => p.set === "300" || p.set === "246").flatMap((p, i) => {
   const games = p.games.filter((g) => g.spots.length && g.spots.every((x) => x.best)).slice(0, GAMES).flatMap((g): Game[] => {
     const a = asked.get(`${p.id.split(":")[1]}|${g.n}`);
     if (asked.size && !a && g.spots.length > CUT) return [];
@@ -62,6 +62,9 @@ const all: One[] = people().filter((p) => p.set === "300" || p.set === "246").fl
   });
   return games.length === GAMES ? [{ id: p.id, kinds: p.kinds, games, half: (i % 2) as 0 | 1 }] : [];
 });
+/** The share of a person's moves the deep check has a number for. DEEP=0.95 reads only people with at least that. */
+const deepShare = (p: One) => mean(p.games.flatMap((g) => g.places.flatMap((x) => [...x.move.values()].map((m) => +!!m.deep))));
+const all = process.env.DEEP ? everybody.filter((p) => deepShare(p) >= Number(process.env.DEEP)) : everybody;
 
 // --- the readings ----------------------------------------------------------------------------------------------------------------
 /** What a move adds (natural log), one number an engine for a reading that keeps them apart. */
