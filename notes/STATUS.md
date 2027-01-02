@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 03:05Z.** Helper "Lobby save under 2 MB" (session_01JuCWRspa9sv2JH4kreQHK7, claude/lobby-save-size, brief lobby-save-size.md) started: one message at the end, then full lane with an independent review.
+  Main: 55d939ec8 red only for the unlucky coordinates test (fixed in #2035); 6b1c3230e 23 parts clean, 5 going; 9235dfbac waiting.
+
+
 - **Jan 2, 02:37Z. #2033 LIVE and told** (his friend reloads; ranked 1 v 1 needs a confirmed email). #2034 live and told. **#2035 (the Cup's chest; the coordinates test's 24 draws) MERGED.** Main's full run on 6b1c3230e going; #2034's had one unlucky test
   (12 black draws in a row), fixed in #2035. Nothing else is in flight; anti-cheat waits for Eric's input (#2029 held, still merges cleanly).
 
