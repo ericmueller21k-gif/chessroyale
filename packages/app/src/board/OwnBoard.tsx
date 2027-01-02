@@ -688,14 +688,21 @@ function BoardLayer({ fen, orientation, lastMove, interactive, moves, arrows, sm
       size(parseFloat(cs.width), parseFloat(cs.height));
     };
     fit();
-    addEventListener("resize", fit);
     const watch = new ResizeObserver((entries) => {
       const r = entries[entries.length - 1]!.contentRect;
       size(r.width, r.height);
     });
     watch.observe(root);
+    // (Watched anew on each resize, so the observer always has the last word: what `fit` measures can be a page half rearranged, and a board
+    // that then ends at the width it had before the resize was no change to the observer. It stayed drawn at 256 px in a place of 440. Jan 2.)
+    const resized = () => {
+      fit();
+      watch.unobserve(root);
+      watch.observe(root);
+    };
+    addEventListener("resize", resized);
     return () => {
-      removeEventListener("resize", fit);
+      removeEventListener("resize", resized);
       watch.disconnect();
     };
   }, []);

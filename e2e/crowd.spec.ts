@@ -548,7 +548,8 @@ test("\"Turn on chat?\" opened in a match stays open as the match moves on, unti
   }
   await ask.getByRole("button", { name: "Not now" }).click();
   await expect(ask).toBeHidden();
-  await expect(page.locator(".qtype-lock:visible").first()).toBeVisible();
+  // (The screen between stages, "You're out", has no chat: answered there, the field is back with the next board. Jan 2.)
+  await expect(page.locator(".qtype-lock:visible").first()).toBeVisible({ timeout: 30_000 });
 });
 
 test("a miss's words on a computer: whole on one line, above the chat (Dec 24)", async ({ page }) => {
