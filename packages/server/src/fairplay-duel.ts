@@ -1555,7 +1555,8 @@ export async function duelRelevel(sql: Sql, userId: string, now: number): Promis
  * or, for a player 1 v 1 pooled (the row's `mode`), the release once their pool games say a person's moves and not an engine's (setCase
  * undoes the pool's rating changes). Neither after `release.personAfterGames` games read: a person looks (notePooled). A second pooling is never released on its own, and a locked player's games aren't read.
  * Read at the rating they had when pooled. The newest `release.read` pool games since the pooling are read, however old, so short games
- * can be passed over and a player who plays rarely still gets out (the delta review's D1).
+ * can be passed over and a player who plays rarely still gets out (the delta review's D1). Never released while a pool game that has ended
+ * isn't settled: it would be older than the decision, and never read. Each settling reads them again (settleGame).
  */
 async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<"none" | "lock" | "release"> {
   const pool = await adoptPool(sql, userId, c.updated_at, now);
@@ -1572,6 +1573,13 @@ async function poolAct(sql: Sql, userId: string, c: Case, now: number): Promise<
     return "lock";
   }
   if (read.action === "release") {
+    const unsettled = await sql.first(
+      "SELECT 1 AS n FROM ranked_1v1_games WHERE (white_id = ?1 OR black_id = ?1) AND ended_at > ?2 AND ended_at <= ?3 AND fair_at IS NULL AND pre IS NOT NULL LIMIT 1",
+      userId,
+      Math.max(pool.since, now - FAIRPLAY.anticheat.release.settleHours * 3_600_000),
+      now,
+    );
+    if (unsettled) return "none";
     await poolLeft(sql, userId, c.decided_at ?? 0, now);
     return (await setCase(sql, userId, "watch", "anticheat", read.why, now, null, null, c)) === "set" ? "release" : "none";
   }

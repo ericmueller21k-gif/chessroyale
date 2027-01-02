@@ -14,7 +14,8 @@ What happens to someone who uses an engine in ranked 1 v 1. Each step was seen o
    them. XP and coins stay the same.
 5. **The prize hold.** A moved player's Weekly Cup prize waits while the others are paid. Until all are paid every winner reads "Checking".
 6. **The lock.** Still on an engine in the pool, past twice the usual bars: they stay until a person decides.
-7. **The way out.** Pool games that read as a person's (4 or more, 30 counted moves, 7 to 1) let them go, with their old 1 v 1 record back.
+7. **The way out.** Pool games that read as a person's, by 7 to 1, let them go with their old 1 v 1 record back: after 5 games at the soonest, and
+   15 counted moves with no game that leans to an engine, or 30.
 
 Nothing a player can read says any of this. The test compares every answer and message the cheaters got with the honest players'.
 
@@ -43,8 +44,10 @@ moved. Together they move about 4 honest people in 1,000 by mistake over 100 gam
 ## Its limits
 
 - **Weak or old engines, and an engine on a few moves a game,** are caught much less often. Someone who mixes choices is seldom locked.
-- **Short, one-sided games say little:** 1 to 3 moves each for the lock and the way out. So getting out takes time: in simulated pool games 22 of
-  97 honest players were out within 10 games, 35 of 86 within 20 (when a person looks) and 65 of 72 within 40.
+- **Short, one-sided games say little:** 1 to 3 moves each for the lock and the way out. In the one test on unread people, of
+  the 21 likeliest to be moved by mistake 95% were out within 10 pool games and all within 20; on half-length games, 76% and 93%. Hardly any improvers
+  were in it, and nobody prepared or titled. Made-up players were slower under the rule before (22 of 97 within 10) and haven't been run since.
+- **Someone on an engine for 3 moves in 10** is seldom moved at all. Once moved, about half are out within 20 pool games: 54%, and 47% before.
 - **An honest player can be noticed** after about 1 game in 130 (both readings together), mostly games where few of their moves can be read.
 - **The Weekly Cup** pairs moved players with everyone, and a friend can see that a moved player is missing from the leaderboard.
 
