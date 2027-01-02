@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 04:45Z: #2036 (the board's resize) MERGED**, 542e3b2a333089edb68e9573ffd6323a068fdb68 (2,660/0/0); live look and one line to Eric when deployed. **#2037 open**: the lobby size
+  test alone (3f6dc96c2, light); merge on green. Main's full run on 542e3b2a3 being watched. #2029 still merges cleanly, held for Eric.
+
 - **Lobby save size: settled, no match was at risk.** Measured worst case 1.6 MB (nobody able to score all match; a usual 50 v 50 is 0.66 MB). Cloudflare's Limits page (its "source
   of truth") says 8 MB a value, the architecture page 2 MB: it fits under both. So no stored-data change: after #2036 merges, take ONLY the size test, commit a47b30e01 of
   claude/lobby-save-size (light lane, its own small PR, with a short decision note). The storing fix (28c6ba96f) stays on the branch, unmerged, in case matches ever get longer.
