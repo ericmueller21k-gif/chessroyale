@@ -350,6 +350,32 @@ test("a resize: the first frame drawn has the rows around the board where they s
     }
 });
 
+/** (The side menu round a computer's battle takes its labels once the page is together, and the board moves over for them: the figures are measured after it.) */
+test("a battle opens with the figures beside the board at their size and place from the first frame drawn", { tag: "@phone-only" }, async ({ browser }) => {
+  for (const size of KEY_SIZES.filter((s) => s.width >= 900 && !s.mobile)) {
+    const page = await (await browser.newContext({ viewport: { width: size.width, height: size.height }, isMobile: false, hasTouch: false, reducedMotion: "reduce" })).newPage();
+    await page.addInitScript(() => {
+      localStorage.setItem("hunchess.tutorial.dismissed", "1");
+      const seen: string[] = ((window as any).__seen = []);
+      const read = () => {
+        const at = [".boss-dock > .you-pawn", ".boss-dock > .gk-unit", ".boss-side .boss-char"].map((q) => {
+          const r = document.querySelector(q)?.getBoundingClientRect();
+          return r?.width ? [r.x, r.y, r.width, r.height].map(Math.round).join(" ") : "";
+        });
+        if (at.every(Boolean) && seen.at(-1) !== at.join(", ")) seen.push(at.join(", "));
+        requestAnimationFrame(read);
+      };
+      requestAnimationFrame(read);
+    });
+    await page.goto("/?scene=boss-play");
+    await expect.poll(() => page.evaluate(() => (window as any).__seen.length), { timeout: 60_000 }).toBeGreaterThan(0);
+    // (Past the last time they're measured as the battle opens, 1.2 s in: BossCharacter.tsx watchSides.)
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate(() => (window as any).__seen), `${size.name}: your pawn, the champion and the boss, one place each`).toHaveLength(1);
+    await page.context().close();
+  }
+});
+
 /** (board-layout.spec.ts holds this online too, with whichever boss its raid draws.) */
 test("a raid in a small window against Babur, whose bar is the tallest: the scoreboard under the board keeps its rows' room", { tag: "@phone-only" }, async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 900, height: 700 }, isMobile: false, hasTouch: false, reducedMotion: "reduce" })).newPage();

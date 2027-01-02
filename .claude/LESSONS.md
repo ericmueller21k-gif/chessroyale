@@ -852,3 +852,7 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
 - **A `ResizeObserver` says nothing when a size ends where it began.** Something also measured on `resize` can keep a width from a page half
   rearranged, and the observer won't correct it. After measuring early, unobserve and observe again, so the final size is always reported
   (Jan 2: a raid's board drawn at 256 px in a place of 440; `docs/decisions/2027-01-02-board-resize.md`).
+- **A place measured in a layout effect is measured before the page round it is done.** A parent's layout effect runs after its children's, and the side
+  menu takes its labels in one, which moves a computer's board 76 px. What measures where it stands as it mounts measures again in a microtask, before the first
+  frame (Jan 2: your pawn and the champion drawn at 1.7, then 1.55; `docs/decisions/2027-01-02-side-figures-first-frame.md`). Check the first frame, not
+  only the settled page.

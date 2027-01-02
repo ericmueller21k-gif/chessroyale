@@ -1241,7 +1241,7 @@ below):
   drawing at rest and where each beat ends is `SIDE_REACH` / `KING_REACH` (measured by a test). BossSide sets `--side-s`, `--side-d`,
   `--side-room` (the boss's words fit it), `--king-k`, `--first-d` and `--king-room` (the God King's words and menu fit it) on the
   arena around the screen, which stays as the battle's screens take turns, so each new screen draws its figures and words in place
-  from its first frame (Nov 15; they were on the screen, set after its words had fitted themselves); the God King's frame past the window's
+  from its first frame (Nov 15; they were on the screen, set after its words had fitted themselves); the battle's very first screen measures twice before it's drawn, the second time with the side menu's labels in (`watchSides`, Jan 2: `docs/decisions/2027-01-02-side-figures-first-frame.md`); the God King's frame past the window's
   edge is clipped (`.gm-main`), never scrolled to. The mirror (your pawn's middle as far from the board as the boss's) gave way to this:
   each side by its own room. A tower party's floor and the Hidden Boss's room keep 2 and their places. The board, a phone and 900 to 1099 px are unchanged.
   Decision: [2026-11-04-bigger-side-figures.md](../decisions/2026-11-04-bigger-side-figures.md).
