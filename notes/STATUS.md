@@ -18,6 +18,12 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 00:20Z.** Eric (321, 322): open everything to players for his friend, "the first kind of real tester". PR #2033 (draft): six bosses, the Holiday Dungeon,
+  Auto chess against people, the blacksmith. The friend's 50,000 coins are in (done once; NEVER again; his ledger row's reason is "beta tester", so what he gets from then on never trades).
+  Eric (322): information pop-ups show once (X, or 3 s on screen): brief `seen-once.md`, branch claude/seen-once. He also wants it plain early in the 50 v 50 tutorial that you're scored on your own moves:
+  one line added in #2033. Next: merge #2033 on green, live look, tell Eric his friend just reloads.
+
+
 - **23:30Z Jan 1: #2032 merged** (a4bf007cc: pawn button, Visit, the walkthrough's two picture cards); its own run 27 green, 0 flaky. Main's run on 177c31790: 2,630 passed, 0 failed, one second try
   (hopper.spec:154, SMALL.md). **Eric's friend (not an admin) has no Dash on his map**: told Eric why (six bosses are admins only) and asked, last line of the reply: turn on the six bosses, Holiday Dungeon,
   Auto chess vs people, blacksmith for everyone? Waiting for his yes.
