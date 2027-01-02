@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CAPACITY, ACTIVITIES, ACTIVITY_LINES, FRIENDS, type Activity, type FriendsState } from "@chessroyale/core";
 import type { NetChatLine } from "@chessroyale/chess";
 import { loadAccount } from "../src/account.ts";
-import { friendToast, onFriendsChange, friendsTrouble, friendsBadge, friendsState, friendsStatus, saveFriendSettings, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, toastOnScreen } from "../src/friends.ts";
+import { friendToast, onFriendsChange, friendsTrouble, friendsBadge, friendsState, friendsStatus, saveFriendSettings, hideToast, inviteMode, invitePlayer, inviteToast, isBlocked, joinInvite, loadFriends, openInvites, relationTo, setInviteHost, visitFriend, toastOnScreen } from "../src/friends.ts";
 import { GlobalChatStore } from "../src/global-chat.ts";
 import { MatchChat } from "../src/chat.ts";
 
@@ -32,6 +32,8 @@ let failLoads = 0;
 /** The servers' "busy" for every list load, and how many were asked. */
 let busyLoads = false;
 let busyAsks = 0;
+/** Who's online now, as the light refresh is told (what the list said may be older). */
+let online: Record<string, { online: boolean; busy: boolean; doing?: Activity; at?: { c: number; r: number } }> = {};
 /** The server's time in its next answers (none: an older server's, which sends none). */
 let serverNow: number | undefined;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -42,6 +44,7 @@ vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
   if (path.startsWith("/api/me")) return json({ user: { id: meId, name: "Me", icon: "♟", signedIn: false, email: null, google: false }, stats: {}, rating: null, recent: [] });
   if (path === "/api/friends/invite" && refuseInvites) return json({ message: "This player isn't taking invites right now." }, 403);
   if (path === "/api/friends/settings") friends = { ...friends, settings: { ...friends.settings, ...(JSON.parse(String(init?.body)) as object) } };
+  if (path === "/api/friends/online") return json({ online });
   if (path === "/api/friends" && busyLoads) {
     busyAsks++;
     return json({ busy: true, message: "Servers are busy. Try again in a moment." }, 503);
@@ -250,6 +253,29 @@ describe("friends in the app", () => {
     expect(joined).toEqual(["crowd:ABCDE"]);
     await vi.waitFor(() => expect(posted).toEqual([{ path: "/api/friends/dismiss", body: { id: "f1", joined: true } }]));
     expect(inviteToast()).toBeNull();
+  });
+
+  it("Visit asks where your friend is as you tap, a list load on its way or not (Jan 2): gone home since, it says so and you stay", async () => {
+    const was = friends;
+    const visited: unknown[] = [];
+    setInviteHost({ target: () => null, canCreate: () => false, canVisit: () => true, visit: (at: unknown) => void visited.push(at) } as unknown as Parameters<typeof setInviteHost>[0]);
+    friends = { ...friends, friends: [{ ...friend("f1", "Fay"), doing: "town", at: { c: 3, r: 4 } } as FriendsState["friends"][number], friend("f2", "Gus", false)] };
+    await loadFriends();
+    // (The list asked for while Fay was still in the town, its answer slow.)
+    let release = () => {};
+    holdLoad = new Promise<void>((r) => (release = r));
+    const slow = loadFriends();
+    online = { f1: { online: true, busy: false, doing: "home" } };
+    await expect(visitFriend("f1")).rejects.toThrow("Fay isn't in Chess Town anymore.");
+    expect(visited).toEqual([]);
+    online = { f1: { online: true, busy: false, doing: "town", at: { c: 9, r: 8 } } };
+    await visitFriend("f1");
+    expect(visited).toEqual([{ c: 9, r: 8 }]);
+    release();
+    await slow;
+    friends = was;
+    await loadFriends();
+    setInviteHost(null);
   });
 
   it("in Chess Town, Stay at 'Leave Chess Town?' (Eric, Nov 13): an invite's Join keeps the invite; a Challenge makes nothing and sends nothing", async () => {

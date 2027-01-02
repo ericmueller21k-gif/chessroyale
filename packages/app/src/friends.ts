@@ -273,10 +273,13 @@ function refresh() {
   else if (trouble) void loadFriends();
 }
 
-/** Who's online among your friends, into the list (its refresh while it's on screen: lighter than the whole list). */
-async function refreshOnline(): Promise<void> {
+/**
+ * Who's online among your friends, into the list (its refresh while it's on screen: lighter than the whole list). Skipped while the whole
+ * list is on its way, but for a tap that needs to know now (Visit): that one may have been asked before your friend moved on.
+ */
+async function refreshOnline(tapped = false): Promise<void> {
   // (Nobody to ask about: no friends, or all of them hide it.)
-  if (!state || inFlight || !state.friends.some((f) => !f.hidden)) return;
+  if (!state || (inFlight && !tapped) || !state.friends.some((f) => !f.hidden)) return;
   try {
     const res = await fetch("/api/friends/online", { credentials: "same-origin" });
     const body = res.ok ? ((await res.json()) as { online?: Record<string, { online: boolean; busy: boolean; doing?: Activity; at?: TownSquare }> }) : null;
@@ -410,7 +413,7 @@ export const canVisit = (f: FriendEntry): boolean => !!host?.canVisit() && f.onl
 
 /** To a friend in Chess Town (Eric, Jan 1: "you should be able to go to the town they're in"): where they are now, asked as you tap. */
 export async function visitFriend(uid: string): Promise<void> {
-  await refreshOnline();
+  await refreshOnline(true);
   const f = state?.friends.find((x) => x.id === uid);
   if (!f?.at) throw new Error(t("friends.leftTown", { name: f?.name ?? "" }));
   if (host?.canVisit()) host.visit(f.at);
