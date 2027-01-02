@@ -112,6 +112,8 @@ Lane: the director (every screen draws it; a boss's powers draw over it). How ea
     never stretched to its row's height (Safari would keep it as the window shrinks, Dec 24), measured without transforms (a board in a turning or jolting row keeps its size) and written on the wrap as
     `--board-width` (read as `--board-size`, styles.css): **everything drawn over the squares sizes and places itself
     in eighths of `--board-size`**, never in % of the wrap.
+    On a window's resize it's measured at once (`fit`), then again by its observer, watched anew so it always answers: the first measure
+    can be a page half rearranged, the side menu still with its labels (Jan 2: `docs/decisions/2027-01-02-board-resize.md`; `e2e/board-edges.spec.ts`).
   - **How big a screen makes it on a computer** (Eric, Oct 29: "the way that they do the large chessboard" on chess.com;
     docs/decisions/2026-10-29-desktop-board-size.md; `packages/app/src/board-size.css`, loaded after styles.css): every game
     screen with a chessboard sizes it by the **window's height less the room the screen needs above and below it**

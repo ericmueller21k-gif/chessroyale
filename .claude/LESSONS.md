@@ -849,3 +849,6 @@ Tests check *what* ends up on the screen, not *how it gets there*, nor how long 
   `docs/decisions/2026-12-28-song-list-by-hash.md`).
 - **A box measured around a turned drawing isn't the drawing.** When something starts to turn or tip, look for the tests that read its box and
   measure its outline while it's turned (Dec 28: the knocked-over pawn; `docs/decisions/2026-12-28-last-stand-turned-pawn.md`).
+- **A `ResizeObserver` says nothing when a size ends where it began.** Something also measured on `resize` can keep a width from a page half
+  rearranged, and the observer won't correct it. After measuring early, unobserve and observe again, so the final size is always reported
+  (Jan 2: a raid's board drawn at 256 px in a place of 440; `docs/decisions/2027-01-02-board-resize.md`).

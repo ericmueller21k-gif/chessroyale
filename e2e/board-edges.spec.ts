@@ -292,6 +292,24 @@ for (const [scene, board, upTo] of [
     await Promise.all([run(), run(), run()]);
   });
 
+/**
+ * A resize the board measures half-way through the page's rearranging, which then ends at the width it had before (Jan 2, main 6b1c3230): from
+ * 1023 to 1024 px the side menu comes in, for a moment with its labels, and against Timber the board and his bar stayed 256 px in a place of 440.
+ */
+test("a resize that ends at the same width: the board and the boss's bar fill the board's place, not one it had on the way", { tag: "@phone-only" }, async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 1023, height: 710 }, isMobile: false, hasTouch: false, reducedMotion: "reduce" })).newPage();
+  await page.addInitScript(() => localStorage.setItem("hunchess.tutorial.dismissed", "1"));
+  await page.goto("/?scene=raid-play&boss=timber&all");
+  await expect(page.locator(`.board-area ${BOARD_SEL.container} piece`).first()).toBeVisible({ timeout: 60_000 });
+  const widths = () => page.evaluate((c) => [".board-area .board-wrap", `.board-area ${c}`, ".boss-bar"].map((q) => Math.round(document.querySelector(q)!.getBoundingClientRect().width)), BOARD_SEL.container);
+  const before = await settled(page, widths);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.waitForTimeout(500);
+  const after = await widths();
+  expect(after[0], "its place is as wide at both sizes (if the layout changes, pick two sizes where it is)").toBe(before[0]);
+  expect(after).toEqual(before);
+});
+
 /** Turning a phone or resizing a window: the first frame of the new size has everything around the board at the board's new width (Dec 31). */
 test("a resize: the first frame drawn has the rows around the board where they stay", { tag: "@phone-only" }, async ({ browser }) => {
   test.setTimeout(3 * 60_000);

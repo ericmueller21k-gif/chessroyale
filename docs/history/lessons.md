@@ -1938,3 +1938,11 @@ Fair play found its own log lines with `LIKE '<the line's first words> %'`. The 
 50,000, so more than 10,000 tests passed. On D1 the first report would have been written, and then every read of that player's log would have failed, their
 match results with it. An independent reviewer ran the code on wrangler's local D1 and found it before it merged. The tests' database now refuses such
 a pattern, and the line is found by its first characters instead.
+
+## The board that kept a half-way size (Jan 2, 2027)
+
+On Jan 2, main's full run failed twice on the small-window raid check. Both tries had met Timber, who had just been opened to everyone, and the words in his
+bar lay on top of each other. It looked like Timber's bar. It was the board: from 1023 to 1024 px wide the side menu comes in, for a moment with
+its labels, and the board measured its place on the `resize` event in that moment, at 256 px. Its place then ended at 440 px, the width it had before, so the
+`ResizeObserver` had no change to report, and the board and everything sized by it stayed at 256. Other bosses' boards end at a different width there, so the
+observer had corrected them. Recording every box through the failing test's own steps showed it; changing Timber's styles would have hidden it.
