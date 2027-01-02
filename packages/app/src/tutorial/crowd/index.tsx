@@ -81,7 +81,7 @@ const bringPodium = () => {
 };
 
 const steps: Step<CrowdDemo>[] = [
-  { id: "shrink", before: (d) => d.arrive(), say: say("shrink"), vars: (d) => ({ players: d.totalPlayers, side: side(d) }) },
+  { id: "shrink", before: (d) => d.arrive(), say: say("shrink", "shrinkScore"), vars: (d) => ({ players: d.totalPlayers, side: side(d) }) },
   ...vote("vote-pick", "majority", (d) => d.othersVote(), "votePick", ["votePickWon", "voteNone"], () => ({})),
   ...vote("vote-start", "normal", nextVote(1), "voteStart", ["voteStartWon"], () => ({}), undefined, NAMES),
   ...vote("vote-speed", "blitz", nextVote(2), "voteSpeed", ["voteSpeedWon"], (d) => ({ minutes: d.settings.timeBankSeconds / 60, seconds: d.settings.timeIncrementSeconds }), (d) => d.voteOver()),

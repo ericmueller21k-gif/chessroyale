@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SOLO_PAY, XP, bossCrateOf, isPickableBossCrate, itemChance, levelOf, pickableBossCrates, waitLine, xpDayStart, type XpGrant } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, SOLO_PAY, XP, bossCrateOf, isPickableBossCrate, itemChance, levelOf, pickableBossCrates, waitLine, xpDayStart, type XpGrant } from "@chessroyale/core";
 import { START_FEN, applyMove, type SoloLog } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, recordResult, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -207,20 +207,34 @@ describe("level rewards: XP.levelCrates Winter Crates and XP.levelKeys keys ever
   });
 });
 
+/** Runs `f` with `ids` in the game for admins first (BOSS_ADMIN_FIRST), and the list as it was after. */
+const withAdminFirst = async <T>(ids: readonly string[], f: () => Promise<T>): Promise<T> => {
+  const admins = BOSS_ADMIN_FIRST as string[];
+  const was = [...admins];
+  admins.push(...ids);
+  try {
+    return await f();
+  } finally {
+    admins.splice(0, admins.length, ...was);
+  }
+};
+
 describe("a level's boss crate: picked among the live bosses, once a pick", () => {
   it("refused without a pick; picked once per request (a retry, and twice at once); only a live boss's; then it opens as a boss crate", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
     const babur = bossCrateOf("tiger")!;
     expect(pickableBossCrates().map((c) => c.id)).toContain(babur.id);
-    // (A boss in the game for admins first, Timber: not one to pick.)
-    expect(isPickableBossCrate(bossCrateOf("timber")!.id)).toBe(false);
+    // (Timber, live since Jan 1: one to pick. While a boss is in the game for admins first, not.)
+    const timber = bossCrateOf("timber")!.id;
+    expect(isPickableBossCrate(timber)).toBe(true);
+    await withAdminFirst(["timber"], async () => expect(isPickableBossCrate(timber)).toBe(false));
     expect(await pickBossCrate(sql, ann.id, babur.id, "pick-request-1", T0)).toEqual({ ok: false, message: NO_PICK });
     // (From level 19, a game that reaches 20: its pick. Since Dec 3 a game pays the level it reaches and only 2 from before it.)
     await setTestXp(sql, ann.id, 9_400, T0);
     await grantXp(sql, ann.id, game("lobby:AAAAA:1", 14));
     expect((await holdings(sql, ann.id)).picks).toBe(1);
-    expect(await pickBossCrate(sql, ann.id, bossCrateOf("timber")!.id, "pick-request-2", T0)).toEqual({ ok: false, message: "No such crate." });
+    await withAdminFirst(["timber"], async () => expect(await pickBossCrate(sql, ann.id, timber, "pick-request-2", T0)).toEqual({ ok: false, message: "No such crate." }));
     const picks = await Promise.all([1, 2, 3].map(() => pickBossCrate(sql, ann.id, babur.id, "pick-request-3", T0)));
     expect(picks).toEqual([1, 2, 3].map(() => ({ ok: true, crate: babur.id })));
     const after = await lockerState(sql, ann.id);

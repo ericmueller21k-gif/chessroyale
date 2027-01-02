@@ -172,7 +172,7 @@ async function world() {
     for (const [m, p, b] of r.first ?? []) {
       const a = await ask(m, p, me, b && (fill(b, me) as Record<string, unknown>));
       expect(a.status, `${nameOf(r)}: first ${m} ${p}: ${a.text.slice(0, 200)}`).toBe(200);
-      if (p === "/api/quests") things.quest = (a.body as { quests: { id: string }[] }).quests[0]!.id;
+      if (p === "/api/quests") things.quest = (a.body as { quests: { id: string; canReroll: boolean }[] }).quests.find((q) => q.canReroll)!.id;
     }
   };
   /** Someone the row lets in. */

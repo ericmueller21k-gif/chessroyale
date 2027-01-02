@@ -54,6 +54,7 @@ const measure = (page: Page) =>
       status: box(".boss-next")!,
       statusText: document.querySelector(".boss-next")?.textContent ?? "",
       prop: box(".boss-prop"),
+      inProp: box(".boss-prop > *"),
       propOutline: getComputedStyle(document.querySelector(".boss-prop")!).outlineStyle,
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     };
@@ -117,7 +118,10 @@ PLAYABLE.forEach((def) => {
       const prop = m.prop!;
       expect(prop, `${at}: the prop's slot`).toBeTruthy();
       expect(m.propOutline, `${at}: ?barslot=1 outlines it`).toBe("dashed");
-      expect(prop.y, `${at}: under the status`).toBeGreaterThanOrEqual(m.status.b - 1);
+      // (On a computer, Timber's workshop and Dash's tally stand in the middle of the bar's height, between his bars and the status: what's
+      // drawn is clear of the status instead.)
+      if (desktop() && prop.y < m.status.b - 1) expect(m.inProp!.r, `${at}: clear of the status`).toBeLessThanOrEqual(m.status.x);
+      else expect(prop.y, `${at}: under the status`).toBeGreaterThanOrEqual(m.status.b - 1);
       expect(prop.x, `${at}: clear of the column`).toBeGreaterThanOrEqual(m.column.r - 1);
       expect(m.bar.r - prop.r, `${at}: at the bar's right`).toBeLessThanOrEqual(12);
       expect(prop.b, `${at}: inside the bar`).toBeLessThanOrEqual(m.bar.b);

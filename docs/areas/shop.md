@@ -85,7 +85,7 @@ inventory only while they're friends. Both sides' open trades count toward `open
   and day, not `DISTINCT` over the time).
 - **Scoresheets' screens** (Dec 17, part 2): the Inventory's tile carries a mark on a copy with etchings, which never stacks; its preview
   shows the Scoresheet plate; a crate's reveal shows its etching; each crate's odds panel has an "Etchings" row. [scoresheets.md](scoresheets.md)
-- **Scoresheets** (Dec 17, part 1 of 4, behind `TRACKERS.enabled`: admins only; [scoresheets.md](scoresheets.md)): etchings on a copy
+- **Scoresheets** (Dec 17, part 1 of 4, behind `TRACKERS.enabled`: on for everyone since Jan 1; [scoresheets.md](scoresheets.md)): etchings on a copy
   that count what its owner does in games. The Forge (`POST /api/shop/forge`, 500 coins, earned first, a random tier) and its use
   (`POST /api/locker/forge`); a crate or boss crate opening's forgeable item (Legendary, Mythic, rides, top-spin wins; never Welcome or
   HunChess rides, the Cup's chest item, admin or residents' copies) has a 25% chance of its own etching, stored with it (`etching` in the
@@ -429,7 +429,7 @@ inventory only while they're friends. Both sides' open trades count toward `open
     party, a Battle Tower party's floor and the Hidden Boss's room (Dec 4, until our server plays their bosses), a boss raid on your own; [2026-12-03-solo-pays-little.md](../decisions/2026-12-03-solo-pays-little.md)): the solo finish
     still counts (the town chat's line) and answers no token; the room skips `countBossBattle` for `soloPayRoom`. Per account, over a **rolling 24 hours**: the first
     counted battle with no token in the window always drops one; after that 25% a battle, up to 3 in the window. Which boss's token:
-    one of the live bosses (`dropBosses`: playable for players, not the Hidden Boss, not Timber while he's admins first, not one resting),
+    one of the live bosses (`dropBosses`: playable for players, not the Hidden Boss, not one in the game for admins first (none since Jan 1), not one resting),
     each as likely. Where sign-in is set up, only signed-in accounts earn them; locally and in e2e (no sign-in) guests do.
   - **Decided by the server only.** An online battle by its match room: `LobbyCore` counts each person's picks that went in (`picked`,
     at each turn's lock) and knows when the match began; `bossBattleSpan` gives their moves and time (to the end, or to when they left),
@@ -452,7 +452,9 @@ inventory only while they're friends. Both sides' open trades count toward `open
   - **The token pictures** are the drawings from `claude/boss-art` (`scripts/boss-art/out/token-<name>/`), copied into
     `components/tokens/` (only their import lines changed, and the `!`s the app's typecheck asks for), one chunk loaded the first time a
     token shows (`TokenArt.tsx`: 40 × 40 crisp; `animate` plays its idle, the result box's; a plain gold coin for a boss with none). Every
-    live boss, Timber, Dash, Birdie (Nov 23, from `claude/boss-art` at 0746234e) and Bramble (Dec 28) have one (Dash's is the art's `TOKEN_BLITZ`).
+    boss a player can meet has one (`test/token-words.test.ts`): the art branch's, Birdie's (Nov 23, from `claude/boss-art` at 0746234e), and
+    Bramble's (Dec 28), Don Dough's and Chandy's (Jan 2), drawn here (Dash's is the art's `TOKEN_BLITZ`). Every coin's middle is
+    the same navy.
   - **The crates** (`BOSS_CRATES` in core's crates.ts, beside `CRATES` but never in it, so the Crates tab can't open one free; Timber's and
     Dash's, Nov 3, and Birdie's, Nov 23, listed to admins and whoever holds one while they're in the game for admins first, and not in the FAQ; Dash's ride
     is Cheetah Shoes; Bramble's since Dec 28, for admins first too): Babur's

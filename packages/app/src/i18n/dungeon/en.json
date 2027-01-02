@@ -25,7 +25,7 @@
   "dungeon.startOverAsk": "Start over?",
   "dungeon.startOverNote": "You go back to the start of the dungeon, and this run is lost.",
   "dungeon.noLoad": "The dungeon couldn't load on this device.",
-  "dungeon.adminsOnly": "This page is for admins only.",
+  "dungeon.signIn": "Sign in to enter the dungeon.",
   "dungeon.alwaysFree": "always free",
   "dungeon.unlimited": "unlimited",
   "dungeon.yourTokens": "Your tokens",

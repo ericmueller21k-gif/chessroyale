@@ -1,5 +1,6 @@
 {
   "tutorial.crowd.shrink": "This is 50 v 50. {players} players play one game of chess, as two teams of {side}.",
+  "tutorial.crowd.shrinkScore": "You're scored on how good your own moves are, so you can do well even if your team loses.",
   "tutorial.crowd.votePick": "I'll get to how it works in a moment. First, put your pawn on the lit spot.",
   "tutorial.crowd.votePickWon": "Looks like this one will be {option}. Your team's top pick usually gets played.",
   "tutorial.crowd.voteNone": "Both teams vote. If you don't, your pawn goes along with the winner.",

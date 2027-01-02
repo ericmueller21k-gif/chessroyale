@@ -7,7 +7,7 @@ import { BOSS_DIFFICULTY, SOLO_PARTY, botLook, guestMayMeet, hiddenBosses, menuB
 import { limitedGuest } from "../account.ts";
 import { adminTools } from "../admin-tools.ts";
 import { DressedPawn } from "./FrontDoor.tsx";
-import { rowSizes, SAY_AT, SAY_AT_DEFAULT, SELECT_SOUND, SELECT_TINT, selectLine, STAGE_MIN_SW, STAGE_RISE, STAGE_TILE_MIN, TILE_GAP, TILE_RATIO, TILES_PER_ROW } from "../characters/boss-select.ts";
+import { rowSizes, SAY_AT, SAY_AT_DEFAULT, SELECT_SOUND, SELECT_TINT, selectLine, STAGE_MIN_SW, STAGE_RISE, STAGE_SHORT_H, STAGE_TILE_MIN, STAGE_TILE_SHORT, TILE_GAP, TILE_RATIO, TILES_PER_ROW } from "../characters/boss-select.ts";
 import { isPaused, useServerStatus } from "../status.ts";
 import { playOnTap, warmSounds } from "../sound.ts";
 import { NORMAL, Voice, VoiceBubble } from "../speech.tsx";
@@ -201,10 +201,14 @@ export function BossSelect({
       const rowsNow = new Set([...tiles.querySelectorAll<HTMLElement>(".bs-tile")].map((t) => Math.round(t.getBoundingClientRect().top))).size;
       const w = tile?.offsetWidth ?? 0;
       const short = STAGE_MIN_SW * per - room;
+      // (A short phone with the browser's bars showing: at STAGE_TILE_MIN there'd be no room for a figure at all, so the tiles are
+      // STAGE_TILE_SHORT there, whoever is picked, and nothing moves from one boss to the next. Jan 1.)
+      const low = innerHeight < STAGE_SHORT_H && w < 2 * STAGE_TILE_MIN;
+      const least = low ? STAGE_TILE_SHORT : STAGE_TILE_MIN;
       if (cap) tiles.style.setProperty("--bs-cap", cap);
-      if (short > 0 && w > STAGE_TILE_MIN && rowsNow) {
+      if ((short > 0 || low) && w > least && rowsNow) {
         // (Each row gives up its share; a tile's height is its width (TILE_RATIO 1).)
-        const capped = Math.max(STAGE_TILE_MIN, Math.floor(w - short / rowsNow / TILE_RATIO));
+        const capped = low ? least : Math.max(least, Math.floor(w - short / rowsNow / TILE_RATIO));
         set(tiles, "--bs-cap", `${capped}px`);
         set(sel, "--bs-fit", `${Math.floor((room + (w - capped) * TILE_RATIO * rowsNow) / per)}px`);
       } else {
@@ -285,7 +289,7 @@ export function BossSelect({
           </div>
         ))}
       </div>
-      <section ref={sayStage} class={`bs-stage${dark ? " bs-dark" : ""}`} aria-label={t("home.yourStage")} style={{ "--bs-rise-cqi": rise ? STAGE_RISE : 0 }}>
+      <section ref={sayStage} class={`bs-stage${dark || lockedIds.has(value) ? " bs-dark" : ""}`} aria-label={t("home.yourStage")} style={{ "--bs-rise-cqi": rise ? STAGE_RISE : 0 }}>
         <div class="bs-say">
           <VoiceBubble voice={selectVoice} class="bc-bubble bs-bubble" />
         </div>

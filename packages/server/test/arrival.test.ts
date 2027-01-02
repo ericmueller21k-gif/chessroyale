@@ -103,9 +103,11 @@ describe("what an arrival asks of D1", () => {
     ["GET", "/api/status", 1, 1],
     // (Two more since Jan 1, in the same trips: the tutorials are on, so the Welcome Chest and the tutorials' crates are read for everyone. A
     // new account's first ask makes them twice, for its gifts are written in between.)
-    ["POST", "/api/me?settle=1", 33, 19],
+    // (And three more, in the same trip: the blacksmith is open, so your etchings, forges and Forge Crate are read with the locker.)
+    ["POST", "/api/me?settle=1", 36, 22],
     ["GET", "/api/events", 3, 3],
-    ["GET", "/api/quests", 9, 3],
+    // (One more the first time, since Jan 1: the Item Forger is dealt, once per account.)
+    ["GET", "/api/quests", 10, 3],
     ["GET", "/api/friends", 4, 4],
     ["GET", "/api/tower", 4, 4],
     ["GET", "/api/live?doing=home", 1, 1],
@@ -115,7 +117,8 @@ describe("what an arrival asks of D1", () => {
     // PLAY, and a lobby looked at before it's joined (its socket's reads: looks-from-locker.test.ts).
     ["POST", "/api/play", 6, 6],
     ["POST", "/api/squads/play", 6, 6],
-    ["POST", "/api/1v1/play", 12, 12],
+    // (One more since Jan 1: the etchings on what you wear, for the other player to see.)
+    ["POST", "/api/1v1/play", 13, 13],
     ["POST", "/api/1v1/play?ticket=abcdefgh-1234", 7, 7],
     ["POST", "/api/autochess/play", 7, 7],
     ["GET", "/api/lobby/ABCDE", 1, 1],
@@ -141,7 +144,7 @@ describe("what an arrival asks of D1", () => {
     await call("POST", "/api/me?settle=1", who);
     newInstance("full", who);
     await call("POST", "/api/me?settle=1", who);
-    expect([n.statements, n.trips].join("/")).toBe("20/3");
+    expect([n.statements, n.trips].join("/")).toBe("23/3");
   });
   it("the calls home waits on, in trips: the session's read, then one more", async () => {
     const { db, call, n } = await world();

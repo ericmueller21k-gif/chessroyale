@@ -22,7 +22,7 @@ const HOME_FILE: Record<HomeId, string> = { clown: "boingo", pig: "wrangler", sm
 
 /** A town with nobody wandering off on their own. */
 function still(seat: Parameters<typeof createTown>[2] = null): Town {
-  const t = createTown(0, undefined, seat, BOTS.length);
+  const t = createTown(0, undefined, seat, TOWN_BOTS.length);
   t.nextBotAt = Infinity;
   return t;
 }
@@ -74,12 +74,13 @@ describe("town square: the bots (Oct 27)", () => {
     }
   });
 
-  it("the fourteen sidekicks, one a boss, each its sprite with idle, walk, sit and wave; easier bosses' kids lower", () => {
+  it("the ladder's fourteen sidekicks and Timber's and Dash's, one a boss, each its sprite with idle, walk, sit and wave; easier bosses' kids lower", () => {
     const kids = BOTS.filter((b) => isSprite(b.look));
     expect(kids).toHaveLength(14);
     expect(new Set(kids.map((b) => b.boss)).size).toBe(14);
     // (Every home with a boss out front: the Hidden Boss's walk-up has nobody there, and no kid: world.ts hasFigure.)
-    for (const h of HOMES.filter(hasFigure)) expect(kids.some((b) => b.boss === h.id), h.id).toBe(true);
+    // (Don Dough, Chandy, Birdie and Bramble have homes and no kid.)
+    for (const h of HOMES.filter((h) => hasFigure(h) && !["zebra", "chandy", "birdie", "bramble"].includes(h.id))) expect([...kids, ...ADMIN_BOTS].some((b) => b.boss === h.id), h.id).toBe(true);
     for (const b of kids) {
       if (!isSprite(b.look)) continue;
       expect(b.look.sprite.id).toBe(`sidekick-${HOME_FILE[b.boss!]}`);
@@ -120,7 +121,7 @@ describe("town square: the bots (Oct 27)", () => {
     }
   }, 60_000);
 
-  it("Rivet, Timber's kid (Nov 3): in an admin's town only, after the ladder, at 1650 (Timber's sim between Moo & Moon's and Puddles'); a player's town has the ladder alone", () => {
+  it("Rivet, Timber's kid (Nov 3; in everyone's town since Jan 1): after the ladder, at 1650 (Timber's sim between Moo & Moon's and Puddles')", () => {
     expect(ADMIN_BOTS).toHaveLength(2);
     const rivet = ADMIN_BOTS[0]!;
     expect([rivet.name, rivet.rating, rivet.boss]).toEqual(["Rivet", 1650, "timber"]);
@@ -129,13 +130,13 @@ describe("town square: the bots (Oct 27)", () => {
     const rung = (n: string) => BOTS.find((b) => b.name === n)!.rating;
     expect(rivet.rating).toBeGreaterThan(rung("Twinkle"));
     expect(rivet.rating).toBeLessThan(rung("Drizzle"));
-    // (These tests run as a player: no Timber's home, so no Rivet; the ladder's indexes are the town's.)
-    expect(HOMES.some((h) => h.id === "timber")).toBe(false);
-    expect(TOWN_BOTS).toEqual(BOTS);
-    expect(sidekickText(rivet)).toBeNull();
+    // (These tests run as a player. The ladder's indexes are the town's: the two come after it.)
+    expect(HOMES.some((h) => h.id === "timber")).toBe(true);
+    expect(TOWN_BOTS).toEqual([...BOTS, ...ADMIN_BOTS]);
+    expect(sidekickText(rivet)).toBe("Timber's sidekick");
   });
 
-  it("Tick, Dash's kid (Nov 3): in an admin's town only, after Rivet, at 1850 (Dash's sim, 0.15, ties Sawyer's under Puddles'): between Bishop Bo and Chip; his baked sheet's frames", () => {
+  it("Tick, Dash's kid (Nov 3; in everyone's town since Jan 1): after Rivet, at 1850 (Dash's sim, 0.15, ties Sawyer's under Puddles'): between Bishop Bo and Chip; his baked sheet's frames", () => {
     const tick = ADMIN_BOTS[1]!;
     expect([tick.name, tick.rating, tick.boss]).toEqual(["Tick", 1850, "dash"]);
     expect(isSprite(tick.look) && tick.look.sprite).toBe(SIDEKICK_SHEETS.blitz);
@@ -149,10 +150,9 @@ describe("town square: the bots (Oct 27)", () => {
     expect(tick.rating).toBeGreaterThan(rung("Bishop Bo"));
     expect(tick.rating).toBeLessThan(rung("Chip"));
     expect(BOTS.some((b) => b.rating === tick.rating)).toBe(false);
-    // (A player's town: no Dash's home, so no Tick.)
-    expect(HOMES.some((h) => h.id === "dash")).toBe(false);
-    expect(TOWN_BOTS).not.toContain(tick);
-    expect(sidekickText(tick)).toBeNull();
+    expect(HOMES.some((h) => h.id === "dash")).toBe(true);
+    expect(TOWN_BOTS).toContain(tick);
+    expect(sidekickText(tick)).toBe("Dash's sidekick");
   });
 
   it("a sidekick's card says whose it is ('Hollow's sidekick'); a pawn's says nothing more", () => {
@@ -205,11 +205,11 @@ describe("town square: the bots (Oct 27)", () => {
     expect(botLabel(tess)).toBe("Tempo Tess (bot)");
     expect(ratingText(tess)).toBe("Rating 1500");
     expect(words("town.playAtTable", { name: botLabel(tess), rating: tess.rating })).toBe("Play Tempo Tess (bot) · 1500");
-    // Each bot in the square: its name tag, its entry in BOTS and its look (one field, BOTS' own).
-    expect(t.bots.map((p) => p.name)).toEqual(BOTS.map(botLabel));
+    // Each bot in the square: its name tag, its entry in TOWN_BOTS and its look (one field, BOTS' own).
+    expect(t.bots.map((p) => p.name)).toEqual(TOWN_BOTS.map(botLabel));
     t.bots.forEach((p, i) => {
-      expect(p.bot).toBe(BOTS[i]);
-      expect(p.look).toBe(BOTS[i]!.look);
+      expect(p.bot).toBe(TOWN_BOTS[i]);
+      expect(p.look).toBe(TOWN_BOTS[i]!.look);
     });
     expect(t.you.bot).toBeNull();
   });
@@ -375,7 +375,7 @@ describe("town square: the bots take turns (Oct 28, Eric: ten out, one goes home
     const out = () => t.bots.filter((b) => !b.home);
     expect(out()).toHaveLength(10);
     for (const b of t.bots) expect(t.all.includes(b.walker), b.name).toBe(!b.home);
-    expect(t.homeQueue).toHaveLength(10);
+    expect(t.homeQueue).toHaveLength(12);
     expect(t.homeQueue.every((b) => b.home)).toBe(true);
     const log = run(t, 0, 30 * MIN, undefined, 100, () => {
       // Ten in the world (near the square or on their way), a walker each, apart where they stop.
@@ -617,7 +617,7 @@ describe("town square: back from a game with a bot", () => {
   it("a seat as the address carries it, and back (a ranked game's, Nov 27: nobody across, \"1.0\"); anything else is none", () => {
     for (const s of [{ table: 0, stool: 0, bot: 0 }, { table: 9, stool: 1, bot: 5 }, { table: 1, stool: 0, bot: null }] as const) expect(seatOf(seatText(s))).toEqual(s);
     expect(seatText({ table: 1, stool: 0, bot: null })).toBe("1.0");
-    for (const bad of [null, "", "6.2.1", "12.0.1", "1.0.20", "a.b.c", "1.", "1.0."]) expect(seatOf(bad)).toBeNull();
+    for (const bad of [null, "", "6.2.1", "12.0.1", "1.0.22", "a.b.c", "1.", "1.0."]) expect(seatOf(bad)).toBeNull();
   });
 
   it("back from a ranked game found at a table (Nov 27): you sit on your stool there, nobody across, every bot where it would be", () => {

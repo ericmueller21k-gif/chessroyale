@@ -100,6 +100,7 @@ import { breadcrumbs, noteWhere } from "./problems.ts";
 import { useWakeLock } from "./wake-lock.ts";
 import { debugSwitch, queuePool, spareSwitch, testParams, testSwitchesAllowed, unlimitedSwitch } from "./test-switches.ts";
 import type { FightAsk, FightResult } from "./dungeon-tokens/DungeonTokens.tsx";
+import { dungeonOpen } from "./town/dungeon-gate.ts";
 import { forgetHiddenFight, keptHiddenFight } from "./town/hidden-fight.ts";
 import { keepFightResult, keepMazeMatch, keptFightResult, keptMazeMatch, type KeptMazeMatch } from "./dungeon-tokens/kept-result.ts";
 import { SANTA_ASK_KEEP_MS, SANTA_PRIZE_LINES, SANTA_REFUSED_LINES, askSantaMatch, santaJustUnlocked, santaPrizeLine, santaPrizeNow, type SantaFought } from "./dungeon/holiday/santa-match-net.ts";
@@ -191,7 +192,7 @@ const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["aut
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
 /** Every line the maze's end card can say of the Claus Crate: the card keeps room for the longest from its first frame. */
-/** The token dungeon (Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). */
+/** The token dungeon (Dec 18; for anyone signed in while it's open, /dungeon-tokens: docs/areas/dungeon-tokens.md). */
 const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx"), ["dungeon"]).screen("DungeonTokensScreen", pageLoading);
 /** A solo start as a reload keeps it (startSolo's own words; stale.ts `setStart`). */
 type SoloStart = { mode?: ModeChoiceId; fill?: boolean; botLevel?: number | "random"; party?: readonly SoloBot[]; matchChallenges?: MatchChallengesOption };
@@ -725,7 +726,7 @@ export function App() {
   /** The town's own step in the history (below); the dungeon's too. */
   const TOWN_STEP = { townStep: true };
   /**
-   * The token dungeon (/dungeon-tokens, admins only, Dec 18: docs/areas/dungeon-tokens.md). A minion's fight is a solo boss battle; leaving
+   * The token dungeon (/dungeon-tokens, Dec 18: docs/areas/dungeon-tokens.md). A minion's fight is a solo boss battle; leaving
    * its result puts you back in the dungeon with the result (`dungeonResult`).
    */
   const [dungeonTokens, setDungeonTokens] = useState(() => location.pathname === "/dungeon-tokens");
@@ -3878,8 +3879,9 @@ export function App() {
   };
   // Watching a ranked game from the town (its table's Spectate, Nov 27): the town is left meanwhile; Back to town puts you where you stood.
   if (!match && watching) return <DuelWatch session={watching.session} onBack={backFromWatch} />;
-  // The dungeon is for admins and the test switches for now (docs/areas/dungeon-tokens.md): its page, and the town gate's Enter with it.
-  const dungeonAllowed = testSwitchesAllowed();
+  // The dungeon is for anyone signed in while it's open (docs/areas/dungeon-gate.md), and always for admins and the test switches: its page,
+  // and the town gate's Enter with it.
+  const dungeonAllowed = testSwitchesAllowed() || (!!profile && dungeonOpen(null, new Date()));
   // (Opened once the account is known, as the splash below waits: the maze's run is the account's, and another's is never shown. #1522.)
   if (!match && dungeonTokens && (config === null || (config.accounts && !profile))) return pageLoading;
   const maze = showingMaze && (

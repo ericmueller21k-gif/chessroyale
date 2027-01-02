@@ -25,7 +25,7 @@
   "dungeon.startOverAsk": "¿Empezar de nuevo?",
   "dungeon.startOverNote": "Vuelves al inicio de la mazmorra y pierdes este recorrido.",
   "dungeon.noLoad": "La mazmorra no pudo cargarse en este dispositivo.",
-  "dungeon.adminsOnly": "Esta página es solo para administradores.",
+  "dungeon.signIn": "Inicia sesión para entrar en la mazmorra.",
   "dungeon.alwaysFree": "siempre gratis",
   "dungeon.unlimited": "sin límite",
   "dungeon.yourTokens": "Tus fichas",

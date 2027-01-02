@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_CLOCK, BOSS_POWERS, BOSS_ROSTER, CROWD_MISSES, DASH_HANG_ON, DASH_STALL, DASH_TAP, TIMEOUT_MOVE, adminFirst, bossClockSettings, isPlayable, menuBosses, mulberry32, type BossPowerState, type PowerEvent, type Settings } from "@chessroyale/core";
+import { BOSS_CLOCK, BOSS_POWERS, BOSS_ROSTER, CROWD_MISSES, DASH_HANG_ON, DASH_STALL, DASH_TAP, TIMEOUT_MOVE, adminFirst, bossClockSettings, isPlayable, menuBosses, mulberry32, type BossPowerState, type PowerEvent, type Settings } from "@chessroyale/core";
 import { DASH_ANIM, DASH_FX, MatchRunner, START_FEN, timeoutChoices, applyMove, inCheck, pieceAt, stallMove, stallPausedMs, stallPlan, stallTimeline, dashView, nextBeat, extraMoveCandidates, passTurn, POWER_FX, boardPieces, botRushCorrect, bossThinkMs, chooseRush, dashMoveClock, flagMove, legalMoves, rushFen, rushHeld, rushJudge, rushKeep, rushMovesLeft, rushTimeline, scrambleLeft, scrambleOn, scrambleSecondsOf, slappedClock, DASH, hangOnTimeline, popOffMs } from "../src/index.ts";
 import { KIT_OPENING, crowdPick, fakeEngine, kitSettings } from "./boss-kit-lib.ts";
 import { dashBattle } from "../src/bosses/dash.ts";
@@ -32,14 +32,12 @@ async function crowdMove(r: MatchRunner, inTime = true) {
 }
 
 describe("Dash: his roster line and numbers", () => {
-  it("is on the roster, admins first (never at random or for a player until his id leaves BOSS_ADMIN_FIRST), Eric's numbers", () => {
+  it("is on the roster, met by everyone, Eric's numbers", () => {
     const d = BOSS_ROSTER.find((b) => b.id === "dash")!;
     expect(d).toMatchObject({ name: "Dash", kit: "Dash", offset: -250, powers: { passive: "clockslap", ultimate: "scramble" } });
-    expect(BOSS_ADMIN_FIRST).toContain("dash");
-    expect(adminFirst(d)).toBe(true);
-    expect(isPlayable(d)).toBe(false);
-    expect(menuBosses({ admin: false, raid: true }).some((b) => b.id === "dash")).toBe(false);
-    expect(menuBosses({ admin: true, raid: true }).some((b) => b.id === "dash")).toBe(true);
+    expect(adminFirst(d)).toBe(false);
+    expect(isPlayable(d)).toBe(true);
+    for (const admin of [false, true]) for (const raid of [false, true]) expect(menuBosses({ admin, raid }).filter((b) => b.id === "dash")).toHaveLength(1);
     // (Eric, Nov 26: 3 moves of 5 seconds the first time, 3 moves of 3 seconds the second; was his 5 moves of 3 seconds. The sim's: 30 s
     // a slap off the bank, the usual meter. His flag is every mode's timeout move since Dec 2: timeout-move.test.ts.)
     expect([S.scrambleMoves, S.scrambleSeconds, S.slapBankSeconds, S.slapMoveSeconds, S.slapMoveMin, S.rageSpeed.dash]).toEqual([3, [5, 3], 30, 6, 8, 1]);

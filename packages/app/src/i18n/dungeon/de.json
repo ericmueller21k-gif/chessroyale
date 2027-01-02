@@ -25,7 +25,7 @@
   "dungeon.startOverAsk": "Neu starten?",
   "dungeon.startOverNote": "Du kehrst an den Anfang des Dungeons zurück, und dieser Run ist verloren.",
   "dungeon.noLoad": "Der Dungeon konnte auf diesem Gerät nicht geladen werden.",
-  "dungeon.adminsOnly": "Diese Seite ist nur für Admins.",
+  "dungeon.signIn": "Melde dich an, um den Dungeon zu betreten.",
   "dungeon.alwaysFree": "immer kostenlos",
   "dungeon.unlimited": "unbegrenzt",
   "dungeon.yourTokens": "Deine Token",

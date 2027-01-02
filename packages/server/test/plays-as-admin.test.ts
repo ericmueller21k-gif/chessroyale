@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ADMIN, TRACKERS, TRADES, TUTORIAL, isAdminCopy } from "@chessroyale/core";
+import { ADMIN, AUTOCHESS_PVP, TRACKERS, TRADES, TUTORIAL, isAdminCopy } from "@chessroyale/core";
 import { SQUADS_PROTOCOL } from "@chessroyale/chess/squads";
 import { createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { isAdmin, playsAsAdmin, seenAsPlayer, testSwitchesOn } from "../src/admin.ts";
@@ -194,7 +194,34 @@ describe("an admin's rolls, buys and lists", () => {
     ["Auto chess: what you wear", "/api/autochess/play", {}, "wornLook", (a) => a[2]],
     ["a trade: its copies", "/api/trades/0123456789abcdef01234567", undefined, "oneTrade", (a) => a[4]],
   ];
-  it.each(places)("%s", async (_what, path, body, fn, admin) => {
+  /** What an admin gets that every player gets too while its switch is on: the etchings and the Item Forger (TRACKERS.enabled). */
+  const EVERYONES = ["a crate: its etching", "a boss crate: its etching", "the quests: the Item Forger"];
+  const trackers = TRACKERS as { enabled: boolean };
+  const pvp = AUTOCHESS_PVP as { live: boolean };
+  const shipped = [trackers.enabled, pvp.live] as const;
+  afterEach(() => void ([trackers.enabled, pvp.live] = shipped));
+  /** Both off: the admins' alone, as the code still has it. */
+  const closed = () => void (trackers.enabled = pvp.live = false);
+
+  it.each(places.filter(([what]) => EVERYONES.includes(what)))("%s: everyone's, in both views", async (_what, path, body, fn, admin) => {
+    for (const c of [w.tools, w.player, w.ann.cookie, `${w.ann.cookie}; ${ON}`]) {
+      calls.delete(fn);
+      await w.call(c, path, body);
+      expect(calls.has(fn) && !!admin(calls.get(fn)!), c).toBe(true);
+    }
+  });
+  it("Auto chess: what you wear, an admin's with their tools on alone", async () => {
+    for (const [c, admin] of [[w.tools, true], [w.player, false], [w.ann.cookie, false], [`${w.ann.cookie}; ${ON}`, false]] as const) {
+      calls.delete("wornLook");
+      expect((await w.call(c, "/api/autochess/play", {})).status).toBe(200);
+      expect(calls.get("wornLook")![2]).toBe(admin);
+    }
+  });
+  /** The rest as shipped, then every one with both switched off. */
+  const OFF_TOO = "the blacksmith and Auto chess switched off";
+  const ADMINS_ONLY = places.filter(([what, , , fn]) => !EVERYONES.includes(what) && fn !== "wornLook");
+  it.each([...ADMINS_ONLY.map((p) => [...p, "as shipped"] as const), ...places.map((p) => [...p, OFF_TOO] as const)])("%s", async (_what, path, body, fn, admin, when) => {
+    if (when === OFF_TOO) closed();
     const asked = async (cookie: string) => {
       calls.delete(fn);
       await w.call(cookie, path, body);
@@ -234,12 +261,20 @@ describe("an admin's rolls, buys and lists", () => {
     await w.sql.run("UPDATE users SET test_ladder = NULL");
   });
 
-  it("what isn't open to players yet: Auto chess, the scoresheets, trading; and what is: the tutorials' crates", async () => {
-    expect([TRACKERS.enabled, TUTORIAL.live, TRADES.enabled]).toEqual([false, true, false]);
-    const open = async (c: string) => [(await w.call(c, "/api/autochess/open")).body.open, (await w.call(c, "/api/trades")).body.off, (await w.call(c, "/api/locker/open", { crate: "welcome-chest" })).status !== 404];
-    expect(await open(w.tools)).toEqual([true, false, true]);
-    expect(await open(w.player)).toEqual([false, true, true]);
-    expect(await open(w.ann.cookie)).toEqual([false, true, true]);
+  it("what isn't open to players yet: trading; and what is: Auto chess, the scoresheets, the tutorials' crates", async () => {
+    expect([TRACKERS.enabled, TUTORIAL.live, TRADES.enabled]).toEqual([true, true, false]);
+    const open = async (c: string) => [
+      (await w.call(c, "/api/autochess/open")).body.open,
+      !!((await w.call(c, "/api/locker")).body as { scoresheets?: unknown }).scoresheets,
+      (await w.call(c, "/api/trades")).body.off,
+      (await w.call(c, "/api/locker/open", { crate: "welcome-chest" })).status !== 404,
+    ];
+    expect(await open(w.tools)).toEqual([true, true, false, true]);
+    for (const c of [w.player, w.ann.cookie]) expect(await open(c)).toEqual([true, true, true, true]);
+    // (Switched off: an admin's with their tools on alone.)
+    closed();
+    expect(await open(w.tools)).toEqual([true, true, false, true]);
+    for (const c of [w.player, w.ann.cookie]) expect(await open(c)).toEqual([false, false, true, true]);
   });
 
   it("the ladder's own row, and a public profile: your own as you wear it, an admin's worn copy still shown to others", async () => {

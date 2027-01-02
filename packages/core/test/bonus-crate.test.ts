@@ -1,6 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import { BOSS_ADMIN_FIRST, BOSS_CRATES, CRATES, CRATE_BONUS, WELCOME_CRATE_ID, bonusOddsLine, bonusPool, mulberry32, rollBonus } from "@chessroyale/core";
 
+/** Runs `f` with `ids` in the game for admins first (BOSS_ADMIN_FIRST), and the list as it was after. */
+const withAdminFirst = (ids: readonly string[], f: () => void): void => {
+  const admins = BOSS_ADMIN_FIRST as string[];
+  const was = [...admins];
+  admins.push(...ids);
+  try {
+    f();
+  } finally {
+    admins.splice(0, admins.length, ...was);
+  }
+};
+
 /**
  * The bonus crate (Eric, Nov 24; docs/decisions/2026-11-24-bonus-crate.md): 25% of openings also give a crate, any crate evenly (retired
  * ones too; not the Welcome Crate; not an admins-first boss's, except to an admin). It opens itself (Dec 23), so no key comes with it.
@@ -11,17 +23,22 @@ describe("the bonus crate: the rule", () => {
   });
 
   it("the pool is built from the lists: every series crate and every boss's crate, but not an admins-first boss's (except to an admin), never the Welcome Crate", () => {
-    const ids = bonusPool().map((c) => c.id);
-    const live = BOSS_CRATES.filter((c) => !BOSS_ADMIN_FIRST.includes(c.boss));
-    expect(ids).toEqual([...CRATES.map((c) => c.id), ...live.map((c) => c.id)]);
-    // (Today: Beta and Winter, and the boss crates of every boss out for everyone; Timber's, Dash's and Birdie's are admins first.)
-    for (const id of ["beta-001", "winter-1", "boss-tiger", "boss-clown", "boss-gingerbread"]) expect(ids).toContain(id);
-    for (const id of ["boss-timber", "boss-dash", "boss-birdie", WELCOME_CRATE_ID]) expect(ids).not.toContain(id);
-    // An admin's: every crate there is.
-    expect(bonusPool(true).map((c) => c.id)).toEqual([...CRATES, ...BOSS_CRATES].map((c) => c.id));
-    expect(bonusPool(true).map((c) => c.id)).not.toContain(WELCOME_CRATE_ID);
-    // No crate twice.
-    expect(new Set(ids).size).toBe(ids.length);
+    const check = (hidden: readonly string[]) => {
+      const ids = bonusPool().map((c) => c.id);
+      const live = BOSS_CRATES.filter((c) => !BOSS_ADMIN_FIRST.includes(c.boss));
+      expect(ids).toEqual([...CRATES.map((c) => c.id), ...live.map((c) => c.id)]);
+      for (const id of ["beta-001", "winter-1", "boss-tiger", "boss-clown", "boss-gingerbread"]) expect(ids).toContain(id);
+      for (const id of ["boss-timber", "boss-dash", "boss-birdie"]) expect(ids.includes(id), id).toBe(!hidden.includes(id));
+      expect(ids).not.toContain(WELCOME_CRATE_ID);
+      // An admin's: every crate there is.
+      expect(bonusPool(true).map((c) => c.id)).toEqual([...CRATES, ...BOSS_CRATES].map((c) => c.id));
+      expect(bonusPool(true).map((c) => c.id)).not.toContain(WELCOME_CRATE_ID);
+      // No crate twice.
+      expect(new Set(ids).size).toBe(ids.length);
+    };
+    // (Today every boss with a crate is out for everyone, Timber, Dash and Birdie too since Jan 1; then with those three admins first.)
+    check([]);
+    withAdminFirst(["timber", "dash", "birdie"], () => check(["boss-timber", "boss-dash", "boss-birdie"]));
   });
 });
 
@@ -46,21 +63,27 @@ describe("the bonus crate: the odds", () => {
   });
 
   it("an admin's pool has the admins-first crates too, each equally likely", () => {
-    const seen = new Set<string>();
-    for (let s = 1; s <= 4000; s++) {
-      const b = rollBonus(mulberry32(s), { admin: true, force: true });
-      seen.add(b!.id);
-    }
-    expect([...seen].sort()).toEqual(bonusPool(true).map((c) => c.id).sort());
+    withAdminFirst(["timber", "dash", "birdie"], () => {
+      const seen = new Set<string>();
+      for (let s = 1; s <= 4000; s++) {
+        const b = rollBonus(mulberry32(s), { admin: true, force: true });
+        seen.add(b!.id);
+      }
+      expect([...seen].sort()).toEqual(bonusPool(true).map((c) => c.id).sort());
+      expect(seen).toContain("boss-birdie");
+    });
   });
 
   it("the test switch: `true` always gives one (its crate rolled); a crate's id gives that one; an id outside the pool is as `true`", () => {
     for (let s = 1; s <= 200; s++) expect(rollBonus(mulberry32(s), { force: true })).not.toBeNull();
     expect(rollBonus(mulberry32(7), { force: "winter-1" })!.id).toBe("winter-1");
     expect(rollBonus(mulberry32(7), { force: "boss-tiger" })!.id).toBe("boss-tiger");
-    // (Birdie's crate is admins first: a player's switch can't name it; an admin's can.)
-    expect(rollBonus(mulberry32(7), { force: "boss-birdie" })!.id).not.toBe("boss-birdie");
-    expect(rollBonus(mulberry32(7), { force: "boss-birdie", admin: true })!.id).toBe("boss-birdie");
+    expect(rollBonus(mulberry32(7), { force: "boss-birdie" })!.id).toBe("boss-birdie");
+    // (While a boss is admins first, a player's switch can't name its crate; an admin's can.)
+    withAdminFirst(["birdie"], () => {
+      expect(rollBonus(mulberry32(7), { force: "boss-birdie" })!.id).not.toBe("boss-birdie");
+      expect(rollBonus(mulberry32(7), { force: "boss-birdie", admin: true })!.id).toBe("boss-birdie");
+    });
   });
 
   it("the same seed rolls the same bonus (the server's roll is the item's own stream, so a seed replays the whole opening)", () => {

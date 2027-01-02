@@ -1,4 +1,4 @@
-# The token maze (the dungeon's movement; `/dungeon-tokens`, admins only for now)
+# The token maze (the dungeon's movement; `/dungeon-tokens`, for anyone signed in while the dungeon is open)
 
 **Since Dec 26 you run through it** (Eric: "You just click on a square to run to it"; settings `HOLIDAY_DUNGEON.walk` "run"): see Running below. The rest of
 this page's rules on tokens, the roll, presents, pickups and lives are the older way, whole behind "tokens" (`?walk=tokens`, a test switch kept for the tab).
@@ -40,7 +40,7 @@ The bar (`.dt-top`) holds Back, the title and Start over, which asks first. The 
 The run (your tile, tokens, life, beaten minions, opened presents, the tiles seen, the tiles walked, your last move's way, the lit piece and its seed, the pieces picked up, a fight waiting) is kept on the device under
 `hunchess.tokenMaze.<maze id>.v1`, so the maze can unmount during the match and pick up where it was. A signed-in player's run is also
 saved on the server at checkpoints (see Saving below). Today App.tsx is the host:
-`DungeonTokensScreen` at `/dungeon-tokens` (where the test switches count: admins live), `startSolo("raid", { dungeon: ask })`, and the
+`DungeonTokensScreen` at `/dungeon-tokens` (`dungeonAllowed`: signed in while it's open, and where the test switches count), `startSolo("raid", { dungeon: ask })`, and the
 result's "Back to the dungeon" (its only button: no Play again, Eric, Dec 19; also Leave) hands `result` back. Back from a fight (a `result` for the fight waiting), the maze
 opens under black (`.dt-cover`), which fades off over `DUNGEON_TOKENS.coverOutMs` once the world has drawn its first frame
 (`data-drawn="1"` on `.dt-root`) and the server has answered (Saving). A fight waiting as the maze opens with no result for it (the page loaded again) starts again then.

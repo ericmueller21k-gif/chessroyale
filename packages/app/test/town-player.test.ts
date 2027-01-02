@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../src/town/admin-town.ts", () => ({ ADMIN_TOWN: false }));
 
 const { BOSS_ADMIN_FIRST } = await import("@chessroyale/core");
+// (None is for admins first since Jan 1: these six are put back in the list here, before the town is built, so the next new boss's rule stays checked.)
+(BOSS_ADMIN_FIRST as string[]).push("timber", "dash", "zebra", "chandy", "birdie", "bramble");
 const { N } = await import("../src/town/camera.ts");
 const { PLAN_HOMES, STREET_BUILDINGS, STREET_HOMES, STREET_LOTS } = await import("../src/town/street.ts");
 const { streetBoxes } = await import("../src/town/boxes.ts");
@@ -17,7 +19,7 @@ const HOMED = BOSS_ADMIN_FIRST.filter((id) => PLAN_HOMES.some((l) => l.id === lo
 
 describe("a player's town: the street town without the admin-first homes (Nov 13)", () => {
   it("has every home but the admin-first ones, each on its lot", () => {
-    expect(BOSS_ADMIN_FIRST.length).toBeGreaterThan(0);
+    expect(HOMED.length).toBeGreaterThanOrEqual(5);
     for (const id of BOSS_ADMIN_FIRST) expect(HOMES.some((h) => h.id === id), id).toBe(false);
     expect(HOMES.length).toBe(PLAN_HOMES.length - HOMED.length);
     expect(STREET_HOMES.map((l) => l.id).sort()).toEqual(HOMES.map((h) => lotId(h.id)).sort());

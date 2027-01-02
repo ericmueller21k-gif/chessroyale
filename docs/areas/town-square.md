@@ -14,7 +14,7 @@ behind Cloudflare Access like the rest of the site). Phone and computer; **on a 
 code is gone** ([2026-11-13-street-town-for-everyone.md](../decisions/2026-11-13-street-town-for-everyone.md)): its 46 × 46 map, park,
 lamps, start (22, 17), zoom-out camera, drag-to-pan and Colosseum picture. Much of "How it works" below tells the old town's story (its
 layout, its camera); where it and "The street town" differ, the street town is how it works now. `ADMIN_TOWN` (`town/admin-town.ts`) still
-gates the admin-first bosses' homes (core's `BOSS_ADMIN_FIRST`: Timber's, Dash's, Rolling Dough): in a player's town their lots are left out
+gates the admin-first bosses' homes (core's `BOSS_ADMIN_FIRST`; none since Jan 1, so every home is in everyone's town): in a player's town their lots are left out
 before the rows are laid (`street.ts lotHere`), so each row fills the place with look-alike fronts. Test: `packages/app/test/town-player.test.ts`.
 ## How it works
 
@@ -703,7 +703,7 @@ column, on up to two smaller lines in the bar's same height, the full name as it
 [2026-11-02-building-interiors.md](../decisions/2026-11-02-building-interiors.md), [2026-11-02-shop-zoom.md](../decisions/2026-11-02-shop-zoom.md)
 and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.md) (the art's, on `claude/boss-art`).
 
-- **Timber's Lumber Lodge and Rivet (Nov 3): an admin's town only.** Timber is in the game for admins first (core's
+- **Timber's Lumber Lodge and Rivet (Nov 3): in everyone's town since Jan 1.** Until then Timber was in the game for admins first (core's
   `BOSS_ADMIN_FIRST`: only on an admin's boss select), so his home, his roaming, his chatter and his kid are too: `ALL_HOMES` has the
   fifteen, `HOMES` this town's (`town/admin-town.ts` `ADMIN_TOWN`: your profile's `admin`, read once as the town's code loads;
   `TownPage` waits for your account first, up to 3 s). In a player's town its plot is open ground. The lodge stands at (11, 32),
@@ -720,7 +720,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
   keeps the shop on the workbench (`lift` 26); no crate yet, so his Talk closes his card and he says one of the room's `says` lines in a bubble (ShopRoom's
   crate-less keeper's line, `__shopKeeperSay()`). His intro (`intros/sawyer.ts`): the tape out, his line, the snap, his `rev`,
   the table's pop, his spinning blades' wipe. Tests `shop-sawyer.test.ts`, `e2e/sawyer-home.spec.ts`.
-- **Dash's Kicks and Tick (Nov 3): an admin's town only,** exactly as Timber's lodge and Rivet (Dash is in `BOSS_ADMIN_FIRST` too).
+- **Dash's Kicks and Tick (Nov 3): in everyone's town since Jan 1,** exactly as Timber's lodge and Rivet (Dash was in `BOSS_ADMIN_FIRST` too).
   His sneaker store (`houses/blitz.ts`, the art branch's `house-blitz`, 144 × 134: charcoal brick, a neon sneaker on the roof, the
   hanging pair on a wire to a pole on its own plot's east column) stands at (4, 34), beside the lodge in the west: the best of the
   little open ground left (7.1 to 7.6 squares from Boingo's, Moo & Moon's, the lodge and Big Boy's; the map's 8 to 10 fits nowhere
@@ -843,7 +843,7 @@ and [2026-11-02-bigger-showpieces.md](../decisions/2026-11-02-bigger-showpieces.
 - **Boingo's Funhouse (Nov 6).** Everyone's town. A 24 x 24 arcade (`shops/boingo-art.ts`, `RoomArt.n`) in `CLOWN_PALETTE` under an arcade ceiling of bulbs (`roof: "arcade"`): a 3-level net climb with a spiral slide and a ball pit, the spinning light game, roll-ball lanes, the squirt race (5 clown players, knights racing on a loop), the
   prize counter (the clown attendant `characters/sidekicks/funkeeper.ts`, "Shopkeeper"; "Boingo's Boss Crate" with Boingo's Pogo) and the pogo under a spotlight with its price sign (`pogoSign()`, the crate's price). **The claw machine** (19, 7): the kit model `town/kit/models/claw-cabinet.ts` placed by `shops/claw-cabinet.ts`, its claw posed
   from the play (`claw/view.ts`); walking up glides the camera in (`SHOP_FEEL.claw`), its coin slot opens `openClawMachine()`. His challenge (Dec 17, `shops/intros/clown.ts`): two honks with his line; the park table drops onto his mat and bounces in, a boing each landing; his pie swing; the default wipe (his slide whistle). docs/decisions/2026-11-06-boingo-home.md, 2026-12-17-boingo-intro.md.
-- **Rolling Dough (Nov 11), an admin's town only** (`zebra` in `BOSS_ADMIN_FIRST`; no town boss: `hasTownBoss`). **Out front, a stand-in**
+- **Rolling Dough (Nov 11; in everyone's town since Jan 1)** (no town boss: `hasTownBoss`). **Out front, a stand-in**
   (`STAND_IN` in `world.ts`: the "Bakery guard", the flat-cap guard's drawing, on the home's rest square, never roaming or talking on his
   own; in today's town beside its door): his card is his name, a line row kept two lines high and **Talk** ("the boss is inside", one of
   `ZEBRA_OUTSIDE_LINES` at random). Front room (`shops/zebra-art.ts`): a tapped guard and the counter zebra's Talk say he's in the back
@@ -1150,7 +1150,7 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
   large map's bag and his pacing), `board-colors.spec.ts` ("the town shop's board keeper"). Unit `town-shop.test.ts` ("out front").
   [2026-12-02-town-shop.md](../decisions/2026-12-02-town-shop.md)
 
-## Chandy's Swamp (Nov 16; an admin's town only, as Chandy is admins first)
+## Chandy's Swamp (Nov 16; in everyone's town since Jan 1)
 
 - **Front** (`houses/chandy.ts`, 144 × 170): cypresses as tall as the row houses, a pond between going back to a far bank half way up
   (paler far off, ripples closer together), a wood behind whose canopy closes the lot off, its boardwalk the door; Meadow Street 26-29.
@@ -1159,7 +1159,7 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 - **Room** (`shops/chandy-art.ts`): roof `sky` (the town's sky as it loads, `LIT_ROOMS`), water floor, the battle spot hidden as `ring-` water tiles; `RoomArt.wade` hides feet under the surface with a ripple and spray (one canvas, no loop), on foot and on every ride alike: one fixed depth cuts a ride's foot too (Eric, Nov 16; `__shopRide().wading`). The frog keeps the stand (`swampkeeper`).
 - **Rise** (`shops/intros/chandy.ts`): the post, then the platform (`Prop.wet`, `flat`) lifting you both through the timeline's `lift` (no wading once lifted), the crates, his point and fire, his `rise` storm (water from the foot). His rules are in (docs/decisions/2026-11-16-chandy-rules.md): Challenge alone plays the rise into his battle. e2e `chandy-home.spec.ts`; unit `shop-chandy.test.ts`.
 
-## Birdie's Station (Nov 23; an admin's town only, as Birdie is admins first; [decision](../decisions/2026-11-23-birdie-home.md))
+## Birdie's Station (Nov 23; in everyone's town since Jan 1; [decision](../decisions/2026-11-23-birdie-home.md))
 
 - **Front** (`houses/birdie.ts`, the art as drawn, 144 × 250): a little train station, a big nest on its roof; Meadow Street 16-19 (the lamp at 20 moved to 21). Birdie roams out front (`BIRDIE_TOWN`); a tap plays his `hello`.
 - **Lobby** (`shops/birdie-art.ts`; round 4 since Nov 23, [decision](../decisions/2026-11-23-birdie-lobby-4.md)): the art's one 12 × 12 picture (`birdie-lobby-art.ts`, round 4 as drawn) cut into the room's pieces at their feet, drawn back pixel for pixel but where the room moved things (`shop-birdie.test.ts`). Floor tiles: the art's floor and the crossing's tracks (row 7, cols 2-9, under the table). The bar's raised top is cut into its two arms (`counter-arm-w`, `counter-arm-e`: one piece each, 1 × 3, rows 1-3) and the front run (`counter`). An arm is a counter (`RoomArt.counters`, `SHOP_BIRDIE_COUNTERS`; ShopRoom `drawCounter`): its bottom card stands at its south row like any piece, and the rows above recede north a square every 37, in 4-row slices each standing at its own depth, so it reads as one counter with one straight top edge at the run's height and one side face, from every camera. A side the camera sees past gets each slice's edge columns down a card's height as its face. Its slices are drawn once into a canvas of its own the second frame the view rests, then drawn from it while the view stays (as the room's back is). It is sorted with its north row's pieces, so the stools against it and the feeders on it draw over it, as the art drew them (fix round, Nov 23: cut a piece a row, the arms showed as three stepped slabs). The bartender pigeon (`birdiebartender`) behind the run, his scoop dipping in the vat beside him (moved up beside him so its heap shows) and pouring into the run's feeder (moved under the pour). The split-flap board is written by the game (`shops/flap-board.ts`, `RoomArt.flaps`, `SHOP_FEEL.flaps`): this town's buildings, never the walk-up; a row flips every 7 s, the page every 30 s, only the moving flaps drawn (`__shopFlaps()`).
@@ -1169,12 +1169,12 @@ exception: about 7 squares from Ginger's igloo (`town-camera.test.ts`).
 - **Challenge** (`shops/intros/birdie.ts`): the table and its stools (`ring-` floor) are the battle spot, the table and its flat top there from the walk in (the `top` prop: `paintTable` without pieces); his hello with his line, the pieces' pop, the default wipe (his toot). e2e `birdie-home.spec.ts`.
 - **His crate** (Nov 23, [decision](../decisions/2026-11-23-birdie-ride-crate.md)): the bartender's Talk opens Birdie's Boss Crate, his Train first, as every Shopkeeper's. Since Nov 23 the crate stands on the bar's run before his talk squares, the room's own (`SHOP_BIRDIE_CRATE`, `SHOP_BIRDIE_CRATE_AT` in `birdie-art.ts`; ShopRoom's `crateAt` as Babur's on his counter; [decision](../decisions/2026-11-23-birdie-crate-bar.md)): the houses kit's crate in his navy, burgundy and gold, a gold diamond on its front, his feather on the lid, the same slow glint; the card and its pop-up show it, in the same 90 × 81 box. Unit `shop-birdie.test.ts`; e2e `shop.spec.ts`.
 
-## Bramble's Honey Tree (Dec 28; an admin's town only, as Bramble is admins first; [decision](../decisions/2026-12-28-bramble-home.md))
+## Bramble's Honey Tree (Dec 28; in everyone's town since Jan 1; [decision](../decisions/2026-12-28-bramble-home.md))
 
 - **Front** (`houses/bramble.ts`, `houses/honey-kit.ts`): a hollow tree with a round door, on Meadow Street 45-48. The street's lamp at 44 is gone, as no square near it was clear of a home's front. He rests at 48, right of the door: his sign is low at the front left.
 - **Room** (`shops/bramble-art.ts`): the inside of the tree, its back wall one picture cut into a piece a square; the bee (`bramblebee`) keeps the counter, on a step so it shows over it, and sells his crate.
 - **Challenge** (`shops/intros/bramble.ts`): the stump table and its stools are the battle spot; his line, the pieces' pop, his God King attack, the default wipe. e2e `boss-challenge.spec.ts`; his crate's card `shop.spec.ts`.
-- **Opening him to players** (take `bramble` out of `BOSS_ADMIN_FIRST`): the players' Handbook then brings the line on a boss with more than one ride back by itself (`severalRides`, handbook/content.ts). Check that it reads right.
+- **Open to players since Jan 1:** the Handbook has its line on a boss with more than one ride back (`severalRides`, handbook/content.ts): his crate has two.
 
 ## Challenging a boss (Nov 2: Pokémon-gym style)
 
@@ -1279,7 +1279,7 @@ standing where the chair blocks are"): [2026-11-02-challenge-pacing.md](../decis
   loaded intro's `boss.head`), not over his frame's head room. Eric: it was a name tag's size, far above his head. A phone's stays about
   as before (11 to 13 px), just over his head; it stays in the view. Decision: [2026-11-04-battle-desktop-fixes.md](../decisions/2026-11-04-battle-desktop-fixes.md).
 - **Which bosses.** Those in `BOSS_INTROS` (`town/shops/challenge.ts`): every boss whose home has an inside (`SHOPS`): Alfil (his own
-  intro, `custom: true`), Big Boy (his own, Nov 2), Timber (his own, Nov 3; in an admin's town only while he's in the game for admins
+  intro, `custom: true`), Big Boy (his own, Nov 2), Timber (his own, Nov 3; in an admin's town only while he was in the game for admins
   first), Hollow (his own, Nov 3, everyone's), Wrangler (his own, Nov 4, everyone's: below), Grex (his own, Nov 4, everyone's: below), Ginger (his own, Nov 5, everyone's: above), Folio (its own, Nov 5, everyone's: above; its transition the crumple), Dash (his own, Nov 5, in an admin's town only: above; no God
   King attack was drawn for him, so he stands in his idle through the swing's beat, turned to you by his intro's `facesLeft`), Babur
   and Puddles (their own, Dec 17: below). Every

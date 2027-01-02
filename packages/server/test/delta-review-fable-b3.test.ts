@@ -292,7 +292,8 @@ describe("delta review of PR #611's fixes, turned around", () => {
   });
 
   it("D1 (E1): a phone that says `maiaReady` without loading anything still checks his Maia moves, but its lie doesn't play against the host's Maia move", () => {
-    const L = raid({ server: true });
+    // (Wrangler: his first move is a free one, so there is another to lie with; some bosses' first is forced.)
+    const L = raid({ server: true, settings: { bossId: "pig" } });
     join(L, "Host", "computer");
     join(L, "Phone A", "phone");
     join(L, "Phone B", "phone");

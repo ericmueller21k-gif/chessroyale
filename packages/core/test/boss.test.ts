@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_DIFFICULTY, BOSS_LEVEL, ENGINE_MAX_ELO, BOSS_ROSTER, bossLevelBase, bossLevelNow, bossRatingShown, bossDef, bossIdFromLink, bossInText, bossStrength, bossThreat, chooseBoss, crowdFinalBoss, isPlayable, playableBosses, type BossDef } from "../src/index.ts";
+import { BOSS_ADMIN_FIRST, BOSS_DIFFICULTY, BOSS_LEVEL, ENGINE_MAX_ELO, BOSS_ROSTER, adminFirst, adminFirstBosses, bossLevelBase, bossLevelNow, bossRatingShown, bossDef, bossIdFromLink, bossInText, bossStrength, bossThreat, chooseBoss, crowdFinalBoss, isPlayable, menuBosses, playableBosses, type BossDef } from "../src/index.ts";
 
 describe("the boss template: who can be met", () => {
   it("only a boss with a complete character and its powers is playable", () => {
@@ -11,8 +11,8 @@ describe("the boss template: who can be met", () => {
     expect(playableBosses([base, { ...base, id: "y", kit: null }, { ...base, id: "z", powers: null }]).map((b) => b.id)).toEqual(["x"]);
   });
 
-  it("today: Ginger (Freeze), Boingo the Clown, Grex (Fire), Hollow (Darkness), Big Boy (toy blocks, the Big Bounce), Sawyer (saw cuts, the board saw), Wrangler (the lasso drag, the showdown), Alfil (Tusks, the Mammoth Slam), Chub & Chirp (Leapfrog, the Carrot Patch), Smudgy (Camouflage, Repaint), Moo & Moon (Moonbeam, the Full Moon), Puddles (Seeds, Watering), Babur (Balloons, Hoops) and Folio (Draft, Crease)", () => {
-    expect(playableBosses().map((b) => b.id).sort()).toEqual(["alfil", "bigboy", "clown", "folio", "gardener", "gingerbread", "grex", "hollow", "hopper", "moo", "pig", "sawyer", "smudgy", "tiger"]);
+  it("today: Ginger (Freeze), Boingo the Clown, Grex (Fire), Hollow (Darkness), Big Boy (toy blocks, the Big Bounce), Sawyer (saw cuts, the board saw), Wrangler (the lasso drag, the showdown), Alfil (Tusks, the Mammoth Slam), Chub & Chirp (Leapfrog, the Carrot Patch), Smudgy (Camouflage, Repaint), Moo & Moon (Moonbeam, the Full Moon), Puddles (Seeds, Watering), Babur (Balloons, Hoops), Folio (Draft, Crease), and since Jan 1 Timber, Dash, Don Dough, Chandy, Birdie and Bramble (their own tests)", () => {
+    expect(playableBosses().map((b) => b.id).sort()).toEqual(["alfil", "bigboy", "birdie", "bramble", "chandy", "clown", "dash", "folio", "gardener", "gingerbread", "grex", "hollow", "hopper", "moo", "pig", "sawyer", "smudgy", "tiger", "timber", "zebra"]);
     expect(BOSS_ROSTER.find((b) => b.id === "tiger")).toMatchObject({ name: "Babur", icon: "🐯", kit: "Tiger", offset: -250, powers: { passive: "balloons", ultimate: "hoops" } });
     expect(BOSS_ROSTER.find((b) => b.id === "gardener")).toMatchObject({ name: "Puddles", icon: "🦛", kit: "Gardener", offset: -250, powers: { passive: "seeds", ultimate: "water" } });
     expect(BOSS_ROSTER.find((b) => b.id === "moo")).toMatchObject({ name: "Moo & Moon", icon: "🐄", kit: "Moo", offset: -240, powers: { passive: "moonbeam", ultimate: "fullmoon" } });
@@ -26,6 +26,26 @@ describe("the boss template: who can be met", () => {
     expect(BOSS_ROSTER.find((b) => b.id === "grex")).toMatchObject({ name: "Grex", kit: "Jefferson", powers: { passive: "sparkler", ultimate: "candle" } });
     expect(BOSS_ROSTER.find((b) => b.id === "gingerbread")!.powers).toEqual({ passive: "freeze", ultimate: "blizzard" });
     expect(BOSS_ROSTER.find((b) => b.id === "clown")!.powers).toEqual({ passive: "pie", ultimate: "funhouse" });
+  });
+
+  it("a boss in the game for admins first (BOSS_ADMIN_FIRST; nobody today): on an admin's menus alone, never at random nor by a player's pick; out of the list, met by everyone", () => {
+    const admins = BOSS_ADMIN_FIRST as string[];
+    const was = [...admins];
+    const def = bossDef("timber")!;
+    const on = (admin: boolean, raid: boolean) => menuBosses({ admin, raid }).filter((b) => b.id === "timber").length;
+    const all = playableBosses().map((b) => b.id);
+    admins.push("timber");
+    try {
+      expect([adminFirst(def), isPlayable(def)]).toEqual([true, false]);
+      expect([on(false, true), on(false, false), on(true, true), on(true, false)]).toEqual([0, 0, 1, 1]);
+      expect(adminFirstBosses().map((b) => b.id)).toContain("timber");
+      expect(playableBosses().map((b) => b.id)).toEqual(all.filter((id) => id !== "timber"));
+      for (let i = 0; i < 100; i++) for (const wanted of [null, "timber"]) expect(chooseBoss(i / 100, wanted).id).not.toBe("timber");
+    } finally {
+      admins.splice(0, admins.length, ...was);
+    }
+    expect([adminFirst(def), isPlayable(def), chooseBoss(0, "timber").id]).toEqual([false, true, "timber"]);
+    expect([on(false, true), on(false, false), on(true, true), on(true, false)]).toEqual([1, 1, 1, 1]);
   });
 
   it("the Crowd's boss final meets the roster's crowdFinal boss (the Hidden Boss, hidden from players elsewhere), if it has its character and powers; none marked: none (a random playable one)", () => {
@@ -61,7 +81,7 @@ describe("the boss template: who can be met", () => {
       // A picked boss that isn't playable is never met.
       expect(isPlayable(chooseBoss(i / 100, "golem"))).toBe(true);
     }
-    expect(seen).toEqual(new Set(["alfil", "bigboy", "clown", "folio", "gardener", "gingerbread", "grex", "hollow", "hopper", "moo", "pig", "sawyer", "smudgy", "tiger"]));
+    expect(seen).toEqual(new Set(["alfil", "bigboy", "birdie", "bramble", "chandy", "clown", "dash", "folio", "gardener", "gingerbread", "grex", "hollow", "hopper", "moo", "pig", "sawyer", "smudgy", "tiger", "timber", "zebra"]));
     expect(chooseBoss(0.99, "clown", "clown").id).toBe("clown");
     // With one playable boss, it's met even if it was the last one.
     const one: BossDef[] = [{ id: "a", name: "A", icon: "a", kit: "A", offset: 0, powers: { passive: "pie", ultimate: "funhouse" } }];

@@ -272,7 +272,8 @@ describe("delta review 2 of PR #611, turned around", () => {
   });
 
   it("P2 (N1): a phone host whose Maia never loads: no brain to anyone, any phone checks, and a checker's \"Maia played it\" isn't heard: the better move plays every time", () => {
-    const L = raid({ server: true });
+    // (Wrangler: his first move is a free one, so there is another to lie with; some bosses' first is forced.)
+    const L = raid({ server: true, settings: { bossId: "pig" } });
     // (A lobby of phones: the host is the first; nobody's Maia loaded but the liar's word.)
     for (const n of ["Host", "Phone A", "Phone B", "Liar"]) join(L, n, "phone");
     ready(L, ["p1", "p2", "p3", "p4"], true);

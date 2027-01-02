@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BATTLE_TOWER,
+  BOSS_ADMIN_FIRST,
   BOSS_BRAIN,
   BOSS_ROSTER,
   ENGINE_MAX_ELO,
@@ -35,10 +36,10 @@ const climb = (seed: number, pool: readonly string[], to?: number): TowerRun => 
   while (run.status === "open" && (to === undefined || run.floors.length < to)) run = finishFloor(run, "won", pool);
   return run;
 };
-/** The pool once the bosses in the game for admins first are live (18: Dash, and his `apart` pair with Smudgy, in it). */
 /** The deck's bosses: the pool but the bosses of their own floors (the Stranger's 10, 30 and 50: his floors are chess stranger.test.ts's). */
 const OWN = Object.values(BATTLE_TOWER.bossFloors);
 const deckPool = towerPool().filter((id) => !OWN.includes(id));
+/** The pool once the bosses in the game for admins first are live (today's own: nobody is; Dash and his `apart` pair, Smudgy, in it). */
 const fullPool = [...deckPool, ...adminFirstBosses().map((b) => b.id)];
 
 describe("the tower: floors and strength", () => {
@@ -151,8 +152,17 @@ describe("the tower: the pool and the deal", () => {
   it("the pool: every playable boss, then the bosses of their own floors (the Stranger, live since Nov 27), never the hidden one nor one in the game for admins first, never one resting", () => {
     const pool = towerPool();
     expect(pool).toEqual([...playableBosses().map((b) => b.id), ...OWN.filter((id, i) => OWN.indexOf(id) === i)]);
-    expect(pool.length).toBe(15);
-    for (const id of [...hiddenBosses(), ...adminFirstBosses()].map((b) => b.id)) expect(pool).not.toContain(id);
+    expect(pool.length).toBe(21);
+    for (const id of hiddenBosses().map((b) => b.id)) expect(pool).not.toContain(id);
+    const admins = BOSS_ADMIN_FIRST as string[];
+    const was = [...admins];
+    admins.push("timber", "dash");
+    try {
+      expect(adminFirstBosses().map((b) => b.id)).toEqual(expect.arrayContaining(["timber", "dash"]));
+      expect(towerPool()).toEqual(pool.filter((id) => id !== "timber" && id !== "dash"));
+    } finally {
+      admins.splice(0, admins.length, ...was);
+    }
     for (const id of pool) expect(BOSS_ROSTER.find((b) => b.id === id)!.powers).not.toBeNull();
     expect(towerPool(["moo", "clown"])).toEqual(pool.filter((id) => id !== "moo" && id !== "clown"));
     // (Every one resting: the whole deck, as every mode (rosterWithout): the ways in close first. A boss of his own floors resting is left

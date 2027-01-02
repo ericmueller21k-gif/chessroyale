@@ -7,7 +7,7 @@ import { test, asAdmin, bossAloneFromHome, openBossRaid, submitMove, watchFrames
 import { phase, quiet, recordFrames, recorded, tap, yourMove } from "./boss-battle.ts";
 
 /**
- * Bramble, the honey bear (id bramble, admins first; docs/decisions/2026-12-27-bramble-rules.md and 2026-12-27-bramble-wired.md), played
+ * Bramble, the honey bear (id bramble; docs/decisions/2026-12-27-bramble-rules.md and 2026-12-27-bramble-wired.md), played
  * alone as an admin, the state read from the game and what the page draws read every frame:
  * - A bubble beside him, then over the board as your turn begins: one that pops (`?balloon=fakequeen`) and one that lands
  *   (`?balloon=pawn`), both flying the same way; his pawn drawn only once the bubble touches its square.
@@ -99,14 +99,11 @@ async function move(page: Page, uci: string) {
 /** The looks at a run of phases in the order they were first drawn. */
 const order = (rec: readonly Seen[], of: (s: Seen) => string | null) => rec.map(of).filter((v, i, a): v is string => !!v && v !== a[i - 1]);
 
-test("Bramble is in the game for admins first: no tile for a player, his tile for an admin", { tag: "@phone-only" }, async ({ page }) => {
+test("Bramble is for everyone since Jan 1: his tile on a player's Boss raid screen", { tag: "@phone-only" }, async ({ page }) => {
   await page.goto("/?debug&mode=raid");
   await openBossRaid(page);
   const tiles = page.getByRole("radiogroup", { name: "Bosses" });
   await expect(tiles.getByRole("radio", { name: "Folio", exact: true })).toBeVisible();
-  await expect(tiles.getByRole("radio", { name: "Bramble", exact: true })).toHaveCount(0);
-  await asAdmin(page);
-  await page.reload();
   await expect(tiles.getByRole("radio", { name: "Bramble", exact: true })).toBeVisible();
 });
 

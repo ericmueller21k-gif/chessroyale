@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_CRATES, BOSS_TOKENS, RAID_SETTINGS, TOKEN_WINDOW_MS, battleCounts, bossCrateOf, dropBosses, itemChance, dropsToken } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, BOSS_CRATES, BOSS_TOKENS, RAID_SETTINGS, TOKEN_WINDOW_MS, battleCounts, bossCrateOf, dropBosses, itemChance, dropsToken } from "@chessroyale/core";
 import { legalMoves } from "@chessroyale/chess";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql } from "../src/accounts.ts";
 import { handleAccountApi } from "../src/api.ts";
@@ -15,6 +15,18 @@ import { soloLog } from "./solo-log.ts";
  * the drop rule over the rolling window, what counts as a battle (10 of your moves or 5 minutes: the match room's count, the
  * server's clock for solo), the purchase as one transaction (both ways, not enough, twice at once), and admins' test grants.
  */
+
+/** Runs `f` with `ids` in the game for admins first (BOSS_ADMIN_FIRST), and the list as it was after. */
+const withAdminFirst = (ids: readonly string[], f: () => void): void => {
+  const admins = BOSS_ADMIN_FIRST as string[];
+  const was = [...admins];
+  admins.push(...ids);
+  try {
+    f();
+  } finally {
+    admins.splice(0, admins.length, ...was);
+  }
+};
 
 const MIN = 60_000;
 const T0 = 10 * 86_400_000;
@@ -98,9 +110,9 @@ describe("the drop rule", () => {
     const live = dropBosses().map((b) => b.id);
     expect(live).toContain("tiger");
     expect(live).not.toContain("recluse");
-    expect(live).not.toContain("timber");
-    // (Birdie, Nov 23: in the game for admins first, so his tokens drop for nobody until he's live.)
-    expect(live).not.toContain("birdie");
+    // (Timber and Birdie, live since Jan 1; while a boss is in the game for admins first, its tokens drop for nobody.)
+    expect(live).toEqual(expect.arrayContaining(["timber", "birdie"]));
+    withAdminFirst(["timber", "birdie"], () => expect(dropBosses().map((b) => b.id)).toEqual(live.filter((id) => id !== "timber" && id !== "birdie")));
     const { sql, id } = await account();
     // The boss pick is the second roll, spread evenly over the list.
     expect(await countBossBattle(sql, id, T0, { battle: "AAAAA", rng: rolls(0.5, 0) })).toBe(live[0]);

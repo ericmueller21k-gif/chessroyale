@@ -3,6 +3,7 @@
  * to black. The part (tutorial/boss/) runs these steps before its own, which begin on that black. The figure's drawing and the town are
  * scene.ts and place.ts; the screen is TownView.tsx. Nothing here talks to a server.
  */
+import { loadWords } from "../../i18n/index.ts";
 import type { LoadedIntro } from "../../town/shops/intro.ts";
 import type { LoadedRoom, ShopRoom } from "../../town/shops/ShopRoom.tsx";
 import { play, warmSounds } from "../../sound.ts";
@@ -67,7 +68,7 @@ const canDraw = ((): boolean => {
 let hollowRoom: Promise<HollowRoom | null> | null = null;
 /** Hollow's cave and his challenge, as the town loads them: fetched while you walk. Null: it didn't load, and the part goes on without it. */
 const loadHollow = (): Promise<HollowRoom | null> =>
-  (hollowRoom ??= Promise.all([import("../../town/shops/ShopRoom.tsx"), import("../../town/shops/intro.ts")])
+  (hollowRoom ??= Promise.all([import("../../town/shops/ShopRoom.tsx"), import("../../town/shops/intro.ts"), loadWords(["town"])])
     .then(async ([r, i]) => {
       const [room, intro] = await Promise.all([r.loadRoom("hollow"), i.loadIntro("hollow")]);
       return intro ? { room, intro, View: r.ShopRoom } : null;

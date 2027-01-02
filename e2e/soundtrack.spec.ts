@@ -5,7 +5,9 @@ import { asServerAdmin, asSignedIn, named, pageAccountId, playAsGuest, test } fr
 
 /** The soundtrack (/soundtrack; Eric, Dec 30; docs/areas/soundtrack.md): the songs play and download, and one a player hasn't met is never shown. */
 
-const HIDDEN = ["Hidden Boss", "The Stranger", "Santa", "The Holiday Dungeon", "Timber", "Bramble"];
+// (Until Jan 1, 2027, Santa, the Holiday Dungeon and the six bosses for admins first too: in the game for everyone since.)
+const HIDDEN = ["Hidden Boss", "The Stranger"];
+const MET = ["Santa", "The Holiday Dungeon", "Timber", "Dash", "Don Dough", "Chandy", "Birdie", "Bramble"];
 const player = (page: Page) => page.locator(".st-player audio").evaluate((a: HTMLAudioElement) => ({ src: new URL(a.src).pathname, paused: a.paused, at: a.currentTime, long: a.duration }));
 
 /** The page from Settings' row, as the installed app reaches it; the song's element kept, so a test can ask about it once the page has gone. */
@@ -29,6 +31,7 @@ test("a player: every song they've met, one playing at a time, seeking, a song a
   await expect(rows.first()).toContainText("Chess Town");
   const list = (await (await page.request.get("/tracks/list.json")).json()) as { songs: { id: string; name: string }[]; zipBytes: number };
   await expect(rows).toHaveCount(list.songs.length);
+  for (const name of MET) await expect(rows.getByText(name, { exact: true })).toBeVisible();
   for (const name of HIDDEN) await expect(page.locator("main")).not.toContainText(name);
 
   // One player: a song plays, another takes its place, and its own button pauses it.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BATTLE_TOWER, BOSS_ADMIN_FIRST, BOSS_POWERS, bossDef, isPlayable, mulberry32, type BossPowerState, type BossState, type BrambleState, type Settings } from "@chessroyale/core";
+import { BATTLE_TOWER, BOSS_POWERS, adminFirst, bossDef, isPlayable, menuBosses, mulberry32, type BossPowerState, type BossState, type BrambleState, type Settings } from "@chessroyale/core";
 import {
   BRAMBLE_BEATS,
   MatchRunner,
@@ -80,11 +80,12 @@ async function crowd(r: MatchRunner, move?: string) {
 const anyMove = (r: MatchRunner) => (r.bossAllowed() ?? legalMoves(fenOf(r)))[0]!;
 
 describe("Bramble on the roster", () => {
-  it("has his two powers, his kit and his rules, is met by admins alone, and is one of the bosses that add pieces", () => {
+  it("has his two powers, his kit and his rules, is met by everyone, and is one of the bosses that add pieces", () => {
     const def = bossDef("bramble")!;
     expect(def).toMatchObject({ name: "Bramble", kit: "Bramble", powers: { passive: "honey", ultimate: "honeycomb" } });
-    expect(isPlayable(def)).toBe(false);
-    expect(BOSS_ADMIN_FIRST).toContain("bramble");
+    expect(isPlayable(def)).toBe(true);
+    expect(adminFirst(def)).toBe(false);
+    for (const admin of [false, true]) for (const raid of [false, true]) expect(menuBosses({ admin, raid }).filter((b) => b.id === "bramble")).toHaveLength(1);
     expect(bossRules({ id: "bramble" })?.id).toBe("bramble");
     expect(BATTLE_TOWER.addsPieces).toContain("bramble");
   });

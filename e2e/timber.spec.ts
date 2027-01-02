@@ -50,15 +50,11 @@ const strip = (page: Page) => page.locator(".ws-strip").getAttribute("data-prog"
 const pawns = (fen: string, color: "w" | "b") => fen.split(" ")[0]!.split("").filter((c) => c === (color === "w" ? "P" : "p")).length;
 
 test.describe("Timber", () => {
-  test("admins first: no tile for a player; an admin's Boss raid screen has his tile", { tag: "@phone-only" }, async ({ page }) => {
+  test("for everyone since Jan 1: a player's Boss raid screen has his tile", { tag: "@phone-only" }, async ({ page }) => {
     await page.goto("/?debug&mode=raid");
     await openBossRaid(page);
     const tiles = page.getByRole("radiogroup", { name: "Bosses" });
     await expect(tiles.getByRole("radio", { name: "Folio", exact: true })).toBeVisible();
-    await expect(tiles.getByRole("radio", { name: "Timber", exact: true })).toHaveCount(0);
-    await asAdmin(page);
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
     await expect(tiles.getByRole("radio", { name: "Timber", exact: true })).toBeVisible();
   });
 

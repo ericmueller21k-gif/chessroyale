@@ -3317,18 +3317,14 @@ export const BOSS_POWERS = {
 
 /**
  * Bosses in the game for admins first (Eric, Nov 1: Timber "admins first"): complete and playable, but only an admin meets
- * them (the boss select, Boss alone and a Solo raid), until Eric says go. **To put one live for everyone, take its id out of
+ * them (the boss select, Boss alone and a Solo raid), until Eric says go. **None since Jan 1, 2027** (Eric: "all those things that you mentioned should be visible to him"). **To put one live for everyone, take its id out of
  * this list** (core boss.ts's `adminFirst`; nothing else changes).
  */
 // (Nov 13: "recluse", the Hidden Boss, was here for a day, so his walk-up was an admin's only; Eric, Nov 13: "It doesn't need to be admin
 // only... the site is behind Cloudflare": out again, his building, rooms and challenge for everyone signed in. His Boss Battle tile
 // stays locked: he's `adminOnly` in the roster, met only from his room and the Crowd's final.)
-// (Nov 16: "chandy": his home, Chandy's Swamp, came first, in an admin's town only, as Timber's and Dash's did; then his rules
-// (docs/decisions/2026-11-16-chandy-rules.md): in the roster now, an admin's in every mode until Eric says go.)
-// (Nov 23: "birdie": his rules, art and the fall's cutscene wiring, his armored power and the cutscene's art still to come: an admin's
-// in every mode until Eric says go, as Chandy.)
 // (Nov 27: "stranger" was here until his ultimate, the Storm of Two Worlds, landed the same day: live for everyone since.)
-export const BOSS_ADMIN_FIRST: readonly string[] = ["timber", "dash", "zebra", "chandy", "birdie", "bramble"];
+export const BOSS_ADMIN_FIRST: readonly string[] = [];
 
 /**
  * How Sawyer's split pawn looks (packages/app/src/components/Sawyer.tsx). Looks only: the rules, the engine and the
@@ -6195,7 +6191,7 @@ export const TRADES = {
  */
 export const TRACKERS = {
   /** The switch. Off: only admin accounts buy and use forges and see etchings counted; crate openings roll none for anyone else. */
-  enabled: false,
+  enabled: true,
   /** The Forge's one price, in coins (earned coins first, as every coin buy). */
   forgePrice: 500,
   /** The Forge's tier odds, out of 100 (a paid random reward: shown wherever it's sold, as crates' odds are). Also a crate etching's. */
@@ -9238,15 +9234,15 @@ export const SNOW: { readonly from: string; readonly until: string } = { from: "
  * The Holiday Dungeon's days (Eric's brief, Dec 17: "open for 60 days from launch, then closes and the gateway goes back to normal";
  * docs/decisions/2026-12-17-holiday-dungeon-plan.md, "The entrance in Chess Town"; town/dungeon-gate.ts). The west gate in Chess Town
  * wears its holiday dress and opens its card from `from` to `until`, both days included, by the date in Central time ("YYYY-MM-DD"
- * each, as `SNOW`'s); either empty: the gate is plain for everyone. `/town?dungeon=1` or `?dungeon=0` forces it either way (for Eric
- * and the tests). `from` stays empty until launch, so each part of the dungeon can merge as it is ready. At launch set both, `until`
- * 59 days after `from` (60 days, both included). `name`: what its card calls it.
+ * each, as `SNOW`'s); `from` empty: the gate is plain for everyone; `until` empty: open with no last day, and
+ * its card shows no clock. `/town?dungeon=1` or `?dungeon=0` forces it either way (for Eric and the tests). Open since Jan 1 for the
+ * playtesters (Eric). At launch set both, `until` 59 days after `from` (60 days, both included). `name`: what its card calls it.
  *
  * `walk`: how you move through its maze (docs/decisions/2026-12-26-dungeon-simple-walk.md). "run": you run as in Chess Town (a tap, the
  * arrow keys, the on-screen arrows), with no pieces, no presents and no lives. "tokens": a move a time, each on a piece's token. The test
  * switch `?walk=tokens` or `?walk=run` picks either (the app's test-switches.ts `dungeonWalk`).
  */
-export const HOLIDAY_DUNGEON: { readonly name: string; readonly from: string; readonly until: string; readonly walk: "run" | "tokens" } = { name: "Holiday Dungeon", from: "", until: "", walk: "run" };
+export const HOLIDAY_DUNGEON: { readonly name: string; readonly from: string; readonly until: string; readonly walk: "run" | "tokens" } = { name: "Holiday Dungeon", from: "2027-01-01", until: "", walk: "run" };
 
 /**
  * The Hidden Boss's music (Nov 13; docs/decisions/2026-11-13-hidden-boss-music.md; the handoff's README, "The Hidden Boss"): one
@@ -9791,7 +9787,7 @@ export const AUTOCHESS: AutoChessSettings = {
  * - `fightRetrySeconds`: a fight the server was stopped in the middle of working out (a deploy) starts again after this.
  */
 export const AUTOCHESS_PVP = {
-  live: false,
+  live: true,
   joinSeconds: 20,
   goneSeconds: 60,
   resultSeconds: 12,

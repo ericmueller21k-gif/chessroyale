@@ -231,7 +231,7 @@ const testSeed = (): number | undefined => {
 
 /** The admins' page (/dungeon-tokens): the Holiday Dungeon's maze. */
 export function DungeonTokensScreen(props: { allowed: boolean } & Omit<TokenMazeProps, "maze">) {
-  if (!props.allowed) return <p class="dt-refused">{t("dungeon.adminsOnly")}</p>;
+  if (!props.allowed) return <p class="dt-refused">{t("dungeon.signIn")}</p>;
   const { allowed: _, ...rest } = props;
   return <TokenMaze maze={HOLIDAY_MAZE} {...rest} />;
 }

@@ -13,7 +13,7 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
 
 ## How it works today
 
-- **Behind `TRACKERS.enabled`** (false): only admins buy and use forges, and only admins' crate openings roll an etching. Counting runs
+- **On for everyone since Jan 1, 2027** (`TRACKERS.enabled`). Off, only admins buy and use forges, and only admins' crate openings roll an etching. Counting runs
   for everyone, but only an etched copy counts, so while it's off only admins' copies do. Players see the walrus and his window, its
   button greyed ("The blacksmith isn't open yet."); every other screen shows etchings only where they exist (admins' copies).
 - **The screens** (part 2, Dec 17; the approved mockups):

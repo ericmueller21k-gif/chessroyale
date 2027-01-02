@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bossCrateOf, dropBosses } from "@chessroyale/core";
+import { bossCrateOf, dropBosses, playableBosses } from "@chessroyale/core";
 import { tokenGotLine, tokenSpendLine } from "../src/boss-tokens.ts";
+import { TOKEN_ART } from "../src/components/tokens/index.ts";
 import { LANGUAGES, loadLang, loadWords } from "../src/i18n/index.ts";
 
 /** The result screen's token box: what it says, in English and in the player's language (Dec 30: it was English in every one). */
@@ -30,4 +31,9 @@ describe("the token box's words", () => {
       }
     }
   });
+});
+
+/** (Jan 2: Don Dough's and Chandy's were plain coins with a letter when the two opened to players.) */
+it("every boss a player can meet has a drawn token", () => {
+  expect(playableBosses().map((b) => b.id).filter((id) => !TOKEN_ART[id])).toEqual([]);
 });

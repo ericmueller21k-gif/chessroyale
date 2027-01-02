@@ -61,15 +61,11 @@ const offTheLumps = (_: string, m: Move, powers: any) => !((powers?.zebra?.lumps
 const zebraOf = (page: Page) => page.evaluate(() => (window as any).match.boss.powers.zebra as { lumps: { n: number; piece: string; square: string; left: number; slot: number }[]; drops: number; rise: { n: number; square: string; piece: string } | null; gold: string[] });
 
 test.describe("Don Dough", () => {
-  test("admins first: no tile for a player; an admin's Boss raid screen has his tile", { tag: "@phone-only" }, async ({ page }) => {
+  test("for everyone since Jan 1: a player's Boss raid screen has his tile", { tag: "@phone-only" }, async ({ page }) => {
     await page.goto("/?debug&mode=raid");
     await openBossRaid(page);
     const tiles = page.getByRole("radiogroup", { name: "Bosses" });
     await expect(tiles.getByRole("radio", { name: "Folio", exact: true })).toBeVisible();
-    await expect(tiles.getByRole("radio", { name: "Don Dough", exact: true })).toHaveCount(0);
-    await asAdmin(page);
-    await page.reload();
-    await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
     await expect(tiles.getByRole("radio", { name: "Don Dough", exact: true })).toBeVisible();
   });
 

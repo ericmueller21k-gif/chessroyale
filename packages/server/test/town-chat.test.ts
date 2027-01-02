@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BOSS_TOKENS, FAIRPLAY, TOWN_CHAT } from "@chessroyale/core";
+import { BOSS_ADMIN_FIRST, BOSS_TOKENS, FAIRPLAY, TOWN_CHAT } from "@chessroyale/core";
 import { createGuest, createSession, ensureSchema, signInWithIdentity, type Sql, type User } from "../src/accounts.ts";
 import { forgetSecrets, handleAccountApi } from "../src/api.ts";
 import { handleAdmin } from "../src/admin.ts";
@@ -398,15 +398,27 @@ describe("town chat: the API", () => {
     await start(guest.token, "alfil");
     expect((await texts()).length).toBe(2);
     // A boss in the game for admins first (Timber, BOSS_ADMIN_FIRST): his challenge and its finish post nothing (Nov 3).
-    const b4 = await start(a.token, "timber");
+    const admins = BOSS_ADMIN_FIRST as string[];
+    const was = [...admins];
+    admins.push("timber", "dash");
+    try {
+      const b4 = await start(a.token, "timber");
+      await played(a.user.id);
+      await finish(a.token, b4, { outcome: "won", moves: 30 });
+      expect((await texts()).length).toBe(2);
+      // Dash's too (his challenge from his home since Nov 3).
+      const b5 = await start(a.token, "dash");
+      await played(a.user.id);
+      await finish(a.token, b5, { outcome: "lost", moves: 25 });
+      expect((await texts()).length).toBe(2);
+    } finally {
+      admins.splice(0, admins.length, ...was);
+    }
+    // Out of the list, as Timber is since Jan 1: his finish posts as any boss's.
+    const b6 = await start(a.token, "timber");
     await played(a.user.id);
-    await finish(a.token, b4, { outcome: "won", moves: 30 });
-    expect((await texts()).length).toBe(2);
-    // Dash's too (admins first; his challenge from his home since Nov 3).
-    const b5 = await start(a.token, "dash");
-    await played(a.user.id);
-    await finish(a.token, b5, { outcome: "lost", moves: 25 });
-    expect((await texts()).length).toBe(2);
+    await finish(a.token, b6, { outcome: "won", moves: 30 });
+    expect((await texts()).slice(2)).toEqual(["Ann beat Timber in 30 moves!"]);
     // The lines read as the server's own (no name), with the challenger's account behind them (Dec 4: it was empty).
     const read = await live(await call("/api/live?town=0", a.token));
     expect(read.town!.lines.every((l) => l.from === a.user.id && l.name === "")).toBe(true);

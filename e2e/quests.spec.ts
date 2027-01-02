@@ -290,14 +290,14 @@ test.describe("the day's first home visit", () => {
   test("signed in: the overlay opens by itself, once a day on this device (a guest's day never opens it)", async ({ page }) => {
     await page.goto("/");
     await expect(entry(page)).toBeEnabled({ timeout: 20_000 });
-    // (A guest: no first-visit overlay.)
-    await expect.poll(async () => (await answer(page)).quests.length, { timeout: 20_000 }).toBe(3);
+    // (A guest: no first-visit overlay. Four quests, the Item Forger the fourth: everyone's since Jan 1.)
+    await expect.poll(async () => (await answer(page)).quests.length, { timeout: 20_000 }).toBe(4);
     await page.waitForTimeout(1_000);
     await expect(dialog(page)).toHaveCount(0);
     await asSignedIn(page);
     await page.reload();
     await expect(dialog(page)).toBeVisible({ timeout: 20_000 });
-    await expect(dialog(page).locator(".qo-row")).toHaveCount(3);
+    await expect(dialog(page).locator(".qo-row")).toHaveCount(4);
     await dialog(page).getByRole("button", { name: "Got it" }).click();
     // The same day again: not by itself (the button still opens it).
     const seen = page.waitForResponse((r) => r.url().endsWith("/api/quests"));

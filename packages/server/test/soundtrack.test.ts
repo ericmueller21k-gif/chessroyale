@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { crc32 } from "node:zlib";
 import { ADMIN, BOSS_ADMIN_FIRST, CAPACITY } from "@chessroyale/core";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createGuest, createSession, ensureSchema, signInWithIdentity } from "../src/accounts.ts";
 import { BAN_HEADER } from "../src/ban-gate.ts";
 import { decide } from "../src/fairplay.ts";
@@ -52,7 +52,12 @@ describe("the soundtrack", () => {
     }
   });
 
-  it("a song a player hasn't met is an admin's alone: not listed, and its files answer as ones that were never there", async () => {
+  // (As it is today; then with a new boss in the game for admins first (BOSS_ADMIN_FIRST), the last of the players' songs.)
+  it.each([{ first: [] as string[] }, { first: ["bramble"] }])("a song a player hasn't met is an admin's alone: not listed, and its files answer as ones that were never there (admins first: $first)", async ({ first }) => {
+    const admins = BOSS_ADMIN_FIRST as string[];
+    const was = [...admins];
+    admins.push(...first);
+    onTestFinished(() => void admins.splice(0, admins.length, ...was));
     const ask = await setUp();
     const listed = async (as: "player" | "admin") => ((await (await ask("/tracks/list.json", as)).json()) as { songs: Song[] }).songs.map((s) => s.id);
     expect(await listed("admin")).toEqual(songs.map((s) => s.id));
@@ -63,7 +68,9 @@ describe("the soundtrack", () => {
     const seen = { cookie: `hc_session=${ask.who.admin}; ${ADMIN.viewCookie}=0` };
     expect(((await (await ask("/tracks/list.json", "admin", seen)).json()) as { songs: Song[] }).songs.map((s) => s.id)).toEqual(out);
     expect([(await ask("/tracks/hidden-boss.mp3", "admin", seen)).status, (await ask("/tracks/hidden-boss.mp3", "admin")).status]).toEqual([(await ask("/tracks/hidden-boss.mp3", "player")).status, 200]);
-    for (const id of ["hidden-boss", "hidden-boss-prelude", "stranger", "santa", "dungeon-holiday", ...BOSS_ADMIN_FIRST]) expect(out).not.toContain(id);
+    for (const id of ["hidden-boss", "hidden-boss-prelude", "stranger", ...BOSS_ADMIN_FIRST]) expect(out).not.toContain(id);
+    // (The dungeon's two from its first day, Jan 1, on: the test below has the days before it.)
+    for (const id of ["santa", "dungeon-holiday", "timber"]) expect(out).toContain(id);
     // (Their numbers run on from 1: a gap would say a song is missing.)
     expect(songs.filter((s) => out.includes(s.id)).map((s) => s.n)).toEqual(out.map((_, i) => i + 1));
     const never = await ask("/tracks/no-such-song.mp3", "player");

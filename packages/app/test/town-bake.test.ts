@@ -131,8 +131,8 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       // The sidekicks' frames (phase 1c): every frame of every sheet this town shows is a picture of its own, the sheet's pixels
       // exactly (the device used to fetch the sheet and cut it), on a file of that sidekick's that this town fetches. Named by the
       // sheet's name in SIDEKICK_SHEETS: Rivet's is `timber`, whatever his art's id (an admin's town never drew him until this).
-      expect(want.sheets.length).toBeGreaterThanOrEqual(14);
-      expect(want.sheets.includes("timber"), "Rivet, Timber's kid: in an admin's town only").toBe(kind === "admin");
+      expect(want.sheets.length).toBeGreaterThanOrEqual(16);
+      expect(want.sheets.includes("timber"), "Rivet, Timber's kid: in everyone's town since Jan 1").toBe(true);
       let frames = 0;
       for (const id of want.sheets) {
         const sheet = (SIDEKICK_SHEETS as Record<string, SidekickSheet>)[id]!;
@@ -203,8 +203,9 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
       expect([its.length > 0, its.filter((t) => String(t) !== "admin")], id).toEqual([true, []]);
     }
     for (const g of [FULL, SHARED, "sidekick:boingo"]) expect(groupsOf("player").has(g), g).toBe(true);
-    // (Rivet's and Tick's frames, the admins-first bosses' kids: an admin's files.)
-    for (const g of ["sidekick:timber", "sidekick:blitz"]) expect([groupsOf("admin").has(g), groupsOf("player").has(g)], g).toEqual([true, false]);
+    // (Rivet's and Tick's frames, Timber's and Dash's kids: everyone's since Jan 1, with their bosses' homes.)
+    for (const g of ["sidekick:timber", "sidekick:blitz"]) expect([groupsOf("admin").has(g), groupsOf("player").has(g)], g).toEqual([true, true]);
+    for (const id of ["timber", "dash", "zebra", "chandy", "birdie", "bramble"]) for (const n of [`house-${id}#0`, `${id}#0`].filter((n) => manifest.pictures[n])) expect(String(manifest.files[manifest.pictures[n]![0]]!.towns), n).toContain("player");
     // The printed totals are the files'.
     expect(baked.totals.bytes).toBe(manifest.files.reduce((s, f) => s + f.bytes, 0));
     expect(baked.totals.files).toBe(manifest.files.length);
@@ -270,8 +271,8 @@ describe("the build bakes Chess Town's pictures (Nov 28, phase 1a)", () => {
     // (36 since Nov 29, a page a district: fewer than the 48 of a page a group's, so no more requests and decodes under the loading card.)
     expect(fetched.length).toBeGreaterThan(20);
     expect(fetched.length, "a player's town's files").toBeLessThan(48);
-    // (14 kids, and the shop's sign pawn since Dec 17, facing right and left: shop-penguin.ts.)
-    expect(fetched.filter((f) => f.group.startsWith("sidekick:")).length).toBe(16);
+    // (16 kids, and the shop's sign pawn since Dec 17, facing right and left: shop-penguin.ts.)
+    expect(fetched.filter((f) => f.group.startsWith("sidekick:")).length).toBe(18);
     expect(fetched.filter((f) => !f.towns.includes("player"))).toEqual([]);
     // (The bake's inputs, for the dev server: the list's module and a house's among them.)
     expect(baked.inputs.some((p) => p.endsWith("/src/town/pictures.ts")) && baked.inputs.some((p) => p.includes("/src/town/houses/"))).toBe(true);

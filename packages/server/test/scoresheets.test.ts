@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FORGE_CRATE_ID, FORGE_LINES, ITEM_SLOTS, TRACKERS, TRADE_LINES, WEEKLY_CUP, WELCOME_CRATE_ID, forgeCrateItems, forgeable, itemDef, shortOfCoins, tierEtchings, tradeDay } from "@chessroyale/core";
 import { createGuest, ensureSchema, grantReward, publicProfile, type Sql } from "../src/accounts.ts";
 import { accountDownload, deleteAccount } from "../src/account-data.ts";
@@ -13,8 +13,14 @@ import { memoryDb } from "./memory-db.ts";
 /**
  * Scoresheets' server side (Dec 17; docs/areas/scoresheets.md): the Forge's buy (earned coins first, its tier stored with it, once per
  * request) and use (core placeForge, once per forge, guarded on the copy as read), a crate opening's own etching, trades' holds, a deleted
- * copy or account, and the counts by game with a ban's take-back and the schedule's fold. TRACKERS.enabled is off: admins only.
+ * copy or account, and the counts by game with a ban's take-back and the schedule's fold. TRACKERS.enabled is on since Jan 1: everyone's;
+ * off (`closed`): admins only.
  */
+const trackers = TRACKERS as { enabled: boolean };
+const shipped = trackers.enabled;
+/** The switch off, for the rest of one test. */
+const closed = () => void (trackers.enabled = false);
+afterEach(() => void (trackers.enabled = shipped));
 const T0 = Date.UTC(2026, 11, 17, 12, 0);
 const DAY = 86_400_000;
 /** Draws in order, then `rest` for ever: a roll a test chooses. */
@@ -90,8 +96,20 @@ describe("buying a Forge (the walrus's one buy)", () => {
     await copy(sql, ann, "fire-ice-crown");
     expect(await buyForge(sql, { id: ann, resident: 1 }, "tap-forge-0004", T0, true)).toMatchObject({ ok: false, message: FORGE_LINES.noForgeable });
   });
+  it("open to a player who isn't an admin: bought for the same coins, then used on their copy", async () => {
+    expect(TRACKERS.enabled).toBe(true);
+    const { sql, ids } = await world();
+    const ann = ids[0]!;
+    const cane = await copy(sql, ann);
+    await grantReward(sql, ann, TRACKERS.forgePrice + 40, 0, undefined, T0);
+    const r = await buyForge(sql, { id: ann }, "tap-forge-0006", T0, false, draws(0.99, 0.95));
+    if (!r.ok) throw new Error(r.message);
+    expect([r.forge.tier, r.coins]).toEqual(["platinum", 40]);
+    expect(await useForge(sql, { id: ann }, { forge: r.forge.id, item: cane, replace: [] }, T0, false)).toMatchObject({ ok: true, item: cane, etching: { tier: "platinum", slot: 1 }, forges: [] });
+    expect(await ledgerMismatches(sql, ann)).toEqual([]);
+  });
   it("behind TRACKERS.enabled: off, a player who isn't an admin is refused", async () => {
-    expect(TRACKERS.enabled).toBe(false);
+    closed();
     const { sql, ids } = await world();
     await copy(sql, ids[0]!);
     await grantReward(sql, ids[0]!, 2000, 0, undefined, T0);
@@ -214,7 +232,9 @@ describe("a crate opening's own etching", () => {
     if (!r.ok) throw new Error(r.message);
     expect((await on(sql, ann, r.item.id)).map((e) => [e.slot, e.tier])).toEqual([[0, "silver"]]);
     expect(await openCrate(sql, ann, "winter-1", {}, T0 + 1, true, "open-req-0001", { etch: true, rng: () => 0.99 })).toEqual(r);
-    // The locker shows it (an admin's, while the switch is off).
+    // The locker shows it (an admin's alone, while the switch is off).
+    expect((await lockerState(sql, ann, false)).scoresheets?.etchings[r.item.id]).toHaveLength(1);
+    closed();
     expect((await lockerState(sql, ann, true)).scoresheets?.etchings[r.item.id]).toHaveLength(1);
     expect((await lockerState(sql, ann, false)).scoresheets).toBeUndefined();
   });
@@ -359,6 +379,8 @@ describe("the screens' reads (part 2, Dec 17): the picker's blocks, a profile's 
     expect(Object.keys(l.scoresheets!.blocks)).not.toContain(cane);
     // (The items answered as ever: no crate or top spin on them.)
     expect(Object.keys(l.items.find((i) => i.id === cane)!).sort()).toEqual(["blemish", "color", "def", "id", "seed"]);
+    expect((await lockerState(sql, ann, false)).scoresheets).toEqual(l.scoresheets);
+    closed();
     expect((await lockerState(sql, ann, false)).scoresheets).toBeUndefined();
   });
   it("a profile answers the etchings on what they wear, by slot, where scoresheets are open to them; nothing for a slot without any", async () => {
@@ -372,6 +394,9 @@ describe("the screens' reads (part 2, Dec 17): the picker's blocks, a profile's 
     const p = await publicProfile(sql, ann, T0, admin);
     expect(Object.keys(p!.etchings ?? {})).toEqual(["weapon"]);
     expect(p!.etchings!.weapon).toEqual(await on(sql, ann, cane));
+    expect((await publicProfile(sql, ann, T0))!.etchings).toEqual(p!.etchings);
+    closed();
+    expect(Object.keys((await publicProfile(sql, ann, T0, admin))!.etchings ?? {})).toEqual(["weapon"]);
     expect((await publicProfile(sql, ann, T0))!.etchings).toBeUndefined();
   });
   it("one trade answers the etchings on its copies and theirs you can ask for, only where scoresheets are open to you", async () => {
@@ -382,7 +407,10 @@ describe("the screens' reads (part 2, Dec 17): the picker's blocks, a profile's 
     await useForge(sql, { id: bo }, { forge: await forgeOf(sql, bo, "silver", T0 - 40 * DAY), item: theirs, replace: [] }, T0 - 40 * DAY, true, () => 0);
     const t = await openTrade(sql, ann, bo, { now: T0, sessionAt: T0 - 7 * DAY, isAdmin: () => true });
     if (!t.ok) throw new Error(t.message);
-    expect((await oneTrade(sql, ann, t.trade.id, T0, true))!.etchings).toEqual({ [theirs]: await on(sql, bo, theirs) });
+    const both = { [theirs]: await on(sql, bo, theirs) };
+    for (const admin of [true, false]) expect((await oneTrade(sql, ann, t.trade.id, T0, admin))!.etchings).toEqual(both);
+    closed();
+    expect((await oneTrade(sql, ann, t.trade.id, T0, true))!.etchings).toEqual(both);
     expect((await oneTrade(sql, ann, t.trade.id, T0, false))!.etchings).toBeUndefined();
   });
 });
@@ -433,10 +461,14 @@ describe("the Forge Crate (the Item Forger quest's, part 4)", () => {
 
   it("refused with none, and where scoresheets aren't open to the account; its pop-up closes for good", async () => {
     const { sql, ann, bo } = await holder();
-    expect(await openForgeCrate(sql, bo, T0, true)).toEqual({ ok: false, status: 400, message: NO_FORGE_CRATE });
+    for (const admin of [true, false]) expect(await openForgeCrate(sql, bo, T0, admin)).toEqual({ ok: false, status: 400, message: NO_FORGE_CRATE });
+    closed();
     expect(await openForgeCrate(sql, ann, T0, false)).toEqual({ ok: false, status: 403, message: FORGE_LINES.off });
     await seenForgeCrate(sql, ann, T0 + 5);
     expect((await lockerState(sql, ann, true)).scoresheets?.crate).toEqual({ status: "ready", notice: false });
+    // (Open to everyone: a player who isn't an admin opens theirs.)
+    trackers.enabled = true;
+    expect(await openForgeCrate(sql, ann, T0 + 6, false)).toMatchObject({ ok: true, again: false });
   });
 
   it("its copy is never tradeable: a trade refuses it, however long it's held", async () => {
@@ -473,8 +505,10 @@ describe("a 1 v 1's players carry their worn etchings (part 3, Dec 17: the pop a
     const { sql, ann } = await dressed();
     const { etchings, forged } = (await duelEntrant(sql, { id: ann, name: "Ann" }, T0, true)).player;
     expect({ etchings, forged }).toEqual({ etchings: ROOKS, forged: FORGED });
-    // (TRACKERS.enabled is off: anyone but an admin has none sent.)
-    expect(TRACKERS.enabled).toBe(false);
+    // (A player who isn't an admin, by their own read: the same.)
+    expect((await duelEntrant(sql, { id: ann, name: "Ann" }, T0, false)).player).toMatchObject({ etchings: ROOKS, forged: FORGED });
+    // (TRACKERS.enabled off: anyone but an admin has none sent.)
+    closed();
     const player = (await duelEntrant(sql, { id: ann, name: "Ann" }, T0, false)).player;
     expect(player).not.toHaveProperty("etchings");
     expect(player).not.toHaveProperty("forged");

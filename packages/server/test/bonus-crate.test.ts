@@ -15,6 +15,17 @@ import { memoryDb, stockCrates } from "./memory-db.ts";
  * Bonus crates held from before stay: held under their crate's id with a "bonus:" prefix, opening after the ordinary ones, never rolling.
  */
 const T0 = Date.UTC(2026, 10, 24, 12, 0);
+/** Runs `f` with `ids` in the game for admins first (BOSS_ADMIN_FIRST), and the list as it was after. */
+const withAdminFirst = async <T>(ids: readonly string[], f: () => Promise<T>): Promise<T> => {
+  const admins = BOSS_ADMIN_FIRST as string[];
+  const was = [...admins];
+  admins.push(...ids);
+  try {
+    return await f();
+  } finally {
+    admins.splice(0, admins.length, ...was);
+  }
+};
 let n = 0;
 const rid = () => `bonus-test-${String(++n).padStart(4, "0")}`;
 
@@ -206,14 +217,18 @@ describe("the bonus crate: the odds and the pool", () => {
   it("an admins-first boss's crate: a player's switch can't name it (another crate comes); an admin's can", async () => {
     const { sql } = await world();
     const ann = await signedIn(sql, "ann@example.com");
-    await stockCrates(sql, ann.id, "winter-1", 2);
+    await stockCrates(sql, ann.id, "winter-1", 3);
     const birdie = "boss-birdie";
-    expect(BOSS_ADMIN_FIRST).toContain("birdie");
-    const p = await openCrate(sql, ann.id, "winter-1", {}, T0, false, rid(), { bonus: force(birdie) });
-    expect(p.ok && p.opened?.crate).toBeTruthy();
-    expect(p.ok && p.opened?.crate).not.toBe(birdie);
-    const a = await openCrate(sql, ann.id, "winter-1", {}, T0, true, rid(), { bonus: force(birdie) });
-    expect(a.ok && a.opened?.crate).toBe(birdie);
+    await withAdminFirst(["birdie"], async () => {
+      const p = await openCrate(sql, ann.id, "winter-1", {}, T0, false, rid(), { bonus: force(birdie) });
+      expect(p.ok && p.opened?.crate).toBeTruthy();
+      expect(p.ok && p.opened?.crate).not.toBe(birdie);
+      const a = await openCrate(sql, ann.id, "winter-1", {}, T0, true, rid(), { bonus: force(birdie) });
+      expect(a.ok && a.opened?.crate).toBe(birdie);
+    });
+    // (Out of the list, as he is since Jan 1: a player's may be his.)
+    const live = await openCrate(sql, ann.id, "winter-1", {}, T0, false, rid(), { bonus: force(birdie) });
+    expect(live.ok && live.opened?.crate).toBe(birdie);
   });
 });
 
