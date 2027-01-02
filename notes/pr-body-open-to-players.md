@@ -12,6 +12,7 @@ Eric, Jan 1: his friend, the first playtester, should see what admins see, witho
 - Don Dough's and Chandy's tiles blended into them in the dark theme: now gold and blue, from their own palettes.
 - The boss tutorial loads the shop's words before its room opens.
 - Two lines wrapped in translation with Bramble's two rides and the etching odds: shorter in Spanish, French, Portuguese and Russian.
+- Don Dough's and Chandy's boss tokens were plain coins with a letter on Shop & crates > Crates: drawn now, like the other 18.
 
 **Still off:** trading, real-money coins, Rush.
 
@@ -31,6 +32,7 @@ Eric, Jan 1: his friend, the first playtester, should see what admins see, witho
 - boss-select.spec, a computer's two rows with 24 tiles: cards 90 px or more → 70 (the size admins already saw).
 - boss-bar-same.spec: learns Eric's two recorded exceptions, Bramble over his bar (Dec 28) and Chandy's rifle a little over his (Nov 18), 6 px at most at rest.
 - boss-bar.spec, a computer: Timber's and Dash's own strip stands mid-bar, clear of the status (was: every strip under the status).
+- town.spec, the arrow keys: column 24 → 24, or 25 if someone stands there (two more sidekicks live in the town, and one stood at 24, 28).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
