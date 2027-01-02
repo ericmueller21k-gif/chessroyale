@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 06:40Z: main's run on 67ac5701a (#2037) read**: 2,658 passed, 0 failed, 2 retries, both with their cause found and fixed in one PR (side figures, body `notes/pr-body-side-figures.md`):
+  (1) board-edges hidden-four: a REAL glitch, a Boss Battle at 1920 px opened with the pawn and champion too big, then a snap (measured before the side menu's labels); (2) town.spec arrow keys: a bot still
+  walking into the lane. Merge on green, live look, one line to Eric.
+
 - **Jan 2, 05:30Z: main's full run on 542e3b2a3 (#2036) read**: 2,659 passed, 0 failed, 1 retry (ranked-1v1:1002 desktop, `meet()`'s 5 s: SMALL.md, last line; goes with the five test fixes).
   Main's run on 67ac5701a (#2037; e2e run 53252246412) still going: read it when it ends.
 
