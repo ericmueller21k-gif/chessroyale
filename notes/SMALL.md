@@ -56,3 +56,6 @@
   beside it has 30. Main's run on 542e3b2a3 (shard 17, :1002 desktop) needed a second try. That first try wasn't recorded; in the second, on the same loaded machine, the same step took 2.1 and 3.0 s: the account
   answered in 72 ms and the page took 2.7 s more to draw and ask for a game. So most likely a slow page, not a search that never started. Fix: `{ timeout: 30_000 }`. It waits for Eric because
   the guard "two players: one tap to queue…" uses `meet()` too.
+- **pawn-size.spec.ts:30, `zoomTo` (Jan 2; a guard, so with the five once Eric says yes):** waits 10 s for the camera's zoom to be exactly the target; on a loaded machine the easing was 0.0017 away when
+  time ran out (main's run on 6c3be1187, shard 20, :102 desktop). Fix: 30 s, still exact.
+- **friends.spec.ts "Visit" (Jan 2):** on the same loaded machine, "In Chess Town" took 54 of its 60 s on the second try. If it ever times out there, look at why the town takes that long on a computer first.

@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 07:55Z: main's full run on 6c3be1187 (#2038) read**: 2,659 passed, 0 failed, 2 retries. (1) friends.spec "Visit": a REAL small bug (a tap while the list loads used an old square), fixed in
+  the PR "Visit asks where your friend is as you tap" (body `notes/pr-body-visit-asks.md`); (2) pawn-size `zoomTo`'s 10 s on a loaded machine: a guard, in SMALL.md for Eric's yes.
+
 - **Jan 2, 07:00Z: #2038 (the side figures' first frame) MERGED and LIVE**, 6c3be11876b4e5a7b07010cc087cbdbd0ef8621e; recorded on the live site at 1920 x 1080: one size and place from the first frame.
   Eric told. Main's full run on it being watched. Nothing else in flight; #2029 (the faster way out), all anti-cheat work and the five test fixes (six with meet()'s wait) wait for Eric.
 
