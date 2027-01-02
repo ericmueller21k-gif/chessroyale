@@ -29,13 +29,20 @@ describe("the boss select", () => {
     for (const id of [...Object.keys(SELECT_SOUND), ...Object.keys(SELECT_LINES)]) expect(BOSS_ROSTER.some((b) => b.id === id), id).toBe(true);
   });
 
-  it("uses each boss's own lines (until Eric approves new ones), except the Hidden Boss's two, Eric's, Chub & Chirp's, from their lines' draft, and Folio's (Dec 5)", () => {
+  // (Written for the select alone, while these four were for admins first; open to players since Jan 1.)
+  const FOR_SELECT: Record<string, string[]> = {
+    dash: ["Yo yo yo! Dash in the building, cuz!"],
+    chandy: ["One shot. That's all I need."],
+    birdie: ["All aboard!", "Next stop: checkmate!"],
+    bramble: ["We left the circus at night. I stopped for snacks twice.", "I kept the hat. It's polite to dress up for company.", "The tiger said run, so I pedaled. Slowly."],
+  };
+  it("uses each boss's own lines (until Eric approves new ones), except the Hidden Boss's two, Eric's, Chub & Chirp's, from their lines' draft, Folio's (Dec 5), and six written for the select (Dash, Chandy, Birdie, Bramble)", () => {
     for (const b of menuBosses({ admin: false, raid: true })) {
       // (Chub & Chirp's are the draft's `CHC-select` lines, as written: docs/decisions/2026-10-18-hopper-wired.md.)
       // (Folio's are its own too since Dec 5, written for outside a match so its visit never repeats one: characters/said.ts.)
       if (b.id === "hopper" || b.id === "folio") continue;
       const own = new Set(Object.values(bossKit(b.name)!.lines).flat());
-      for (const l of SELECT_LINES[b.id]!) expect(own.has(l), `${b.id}: "${l}"`).toBe(true);
+      expect(SELECT_LINES[b.id]!.filter((l) => !own.has(l)), b.id).toEqual(FOR_SELECT[b.id] ?? []);
     }
     expect(SELECT_LINES.recluse).toEqual(["Team up on me. It wouldn't be the first time anyone did that.", "You're not ready to fight me yet.", "Show me one move you didn't copy."]);
     expect(SELECT_LINES.hopper).toEqual(["Chub and Chirp! Best friends!", "He's Chirp. I'm Chub. We hop.", "Got any carrots?"]);
@@ -105,10 +112,9 @@ describe("the boss select", () => {
   it("shares the tiles out over as few rows as it takes, evenly, the longer rows first (docs/decisions/2026-10-23-boss-select-sf.md)", () => {
     const per = TILES_PER_ROW;
     expect(per).toBe(6);
-    // Today's sixteen tiles (fourteen bosses, the Hidden Boss's and "?"): two rows of six and the rest below (Nov 12, Eric: six a row).
-    expect(all.length + 1).toBe(16);
-    expect(rowSizes(all.length + 1, per)).toEqual([6, 6, 4]);
-    // The admins' nineteen (Dash, Timber and Don Dough admin-first): a fourth row of one (Nov 12, Eric: it still fits with no scroll).
+    // Today's twenty-two tiles (twenty bosses, the Hidden Boss's and "?"; sixteen until Jan 1): six a row (Nov 12, Eric).
+    expect(all.length + 1).toBe(22);
+    expect(rowSizes(all.length + 1, per)).toEqual([6, 6, 6, 4]);
     expect(rowSizes(19, per)).toEqual([6, 6, 6, 1]);
     expect(rowSizes(14, per)).toEqual([6, 6, 2]);
     expect(rowSizes(15, per)).toEqual([6, 6, 3]);
@@ -192,6 +198,7 @@ describe("the boss select", () => {
     // The gradient's two ends in each theme, worked out as the stylesheet's color-mix does.
     const themes = { dark, light };
     const ends = (tint: string, at: number) => ({ hi: mix(tint, get("bs-mix-hi", at), get("bs-base-hi", at)), lo: mix(tint, get("bs-mix-lo", at), get("bs-base-lo", at)) });
+    const ACROSS: Record<string, string> = { timber: "#2f8f9d", dash: "#5a3f8e", bramble: "#2f8f7a" };
     for (const b of tiled) {
       if (b.id === "recluse") {
         expect(SELECT_TINT[b.id], "the Hidden Boss's tile is always dark").toBeUndefined();
@@ -199,9 +206,10 @@ describe("the boss select", () => {
       }
       const tint = SELECT_TINT[b.id];
       expect(tint, b.id).toMatch(/^#[0-9a-f]{6}$/);
-      // (A color of the boss's own palette.)
+      // (A color of the boss's own palette, or one across the wheel from it, as boss-select.ts says beside each of these three.)
       const palette = Object.values(bossKit(b.name)!.ch.palette).map((c) => c.slice(0, 7).toLowerCase());
-      expect(palette, `${b.id}: ${tint} is one of its colors`).toContain(tint);
+      if (ACROSS[b.id]) expect(tint, b.id).toBe(ACROSS[b.id]);
+      else expect(palette, `${b.id}: ${tint} is one of its colors`).toContain(tint);
       // The figure's pixels (not its dark outline: a ring of every shape) against the background's two ends: how many are close to it.
       const { img, kit } = framed(b);
       // (Its halo is a ring of every shape too: Folio's, #3b3530, is a little lighter than the others', which the sum below leaves out.)

@@ -74,7 +74,12 @@
    "notice": true,
    "capsule": {}
   },
-  "tutorialCrates": []
+  "tutorialCrates": [],
+  "scoresheets": {
+   "etchings": {},
+   "forges": [],
+   "blocks": {}
+  }
  },
  "stats": {
   "all": {
@@ -311,7 +316,12 @@
    "notice": true,
    "capsule": {}
   },
-  "tutorialCrates": []
+  "tutorialCrates": [],
+  "scoresheets": {
+   "etchings": {},
+   "forges": [],
+   "blocks": {}
+  }
  },
  "stats": {
   "all": {
@@ -608,7 +618,16 @@
    "item": "it1-full",
    "capsule": {}
   },
-  "tutorialCrates": []
+  "tutorialCrates": [],
+  "scoresheets": {
+   "etchings": {},
+   "forges": [],
+   "blocks": {
+    "it3-full": "board",
+    "it2-full": "tier",
+    "it0-full": "tier"
+   }
+  }
  },
  "stats": {
   "all": {
@@ -1092,7 +1111,16 @@
    "item": "it1-full",
    "capsule": {}
   },
-  "tutorialCrates": []
+  "tutorialCrates": [],
+  "scoresheets": {
+   "etchings": {},
+   "forges": [],
+   "blocks": {
+    "it3-full": "board",
+    "it2-full": "tier",
+    "it0-full": "tier"
+   }
+  }
  },
  "stats": {
   "all": {

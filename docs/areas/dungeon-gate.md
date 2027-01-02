@@ -7,6 +7,8 @@ Colosseum. This page covers the gate only. The maze behind it is `dungeon-tokens
 
 ## When it is open
 
+**Open since Jan 1, 2027, for the playtesters** (Eric): `from` is set and `until` is empty, which means open with no last day and no countdown.
+
 - `HOLIDAY_DUNGEON` in `packages/core/src/settings.ts`: `name`, `from`, `until` (dates in Central time, both days included). Both dates
   are empty for now, so players see the plain gate until launch.
 - Wherever the dungeon's page is allowed (admins, a server with `TEST_SWITCHES` on, the local dev server: `testSwitchesAllowed`, the same
@@ -87,5 +89,5 @@ per frame.
 ## Still to do
 
 - Show progress on the card ("3 of 8 won") once the dungeon's saving is on main.
-- At launch, open the dungeon's page to everyone in the one place that answers for it and for Enter (`App.tsx`, `dungeonAllowed`).
+- At launch, set both of `HOLIDAY_DUNGEON`'s dates (60 days). The page is already open to anyone signed in while the dungeon is (`App.tsx`, `dungeonAllowed`).
 - Set `HOLIDAY_DUNGEON`'s dates at launch.

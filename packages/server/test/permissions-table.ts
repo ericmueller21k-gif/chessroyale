@@ -198,7 +198,7 @@ export const ROUTES: Row[] = [
   { method: "POST", path: "/api/shop/key", who: "player", body: { request: "request-key-1", price: "@keyPrice" }, fields: { request: requestId(), price: shownPrice } },
   { method: "POST", path: "/api/shop/crate", who: "player", body: { offer: "boss", request: "request-crate-1", price: "@cratePrice" }, fields: { offer: field("one of the shop's crate offers", none("That isn't on sale yet.")), request: requestId(), price: shownPrice } },
   { method: "POST", path: "/api/shop/champion", who: "player", body: { request: "request-champ-1", price: "@championPrice", champions: "@champions" }, fields: { request: requestId(), price: shownPrice, champions: shownChampions } },
-  { method: "POST", path: "/api/shop/forge", who: "player", body: { request: "request-forge-1", price: 1 }, ok: 403 },
+  { method: "POST", path: "/api/shop/forge", who: "player", body: { request: "request-forge-1", price: 1 }, ok: 409, fields: { request: requestId(), price: shownPrice } },
   { method: "POST", path: "/api/shop/boss-crate", who: "player", body: { crate: "@bossCrate", way: "tokens", request: "request-bcrate-1" }, ok: 400, fields: { crate: field("a boss's crate", none("No such crate.")) } },
   { method: "POST", path: "/api/shop/claw", who: "player", body: { boss: "@boss", request: "request-claw-1" }, ok: 400, fields: { boss: field("a boss with a crate", none("No such crate.")), request: requestId(400, "No play to make.") } },
   {
@@ -220,7 +220,7 @@ export const ROUTES: Row[] = [
   { method: "POST", path: "/api/locker/welcome/seen", who: "player", body: {} },
   { method: "POST", path: "/api/locker/equip", who: "player", body: { slot: "head", item: null }, fields: { slot: field("one of the locker's slots", none("No such slot.")), item: field("an item you own for that slot, or null", refused([true, 5, "x", LONG, {}], 400, null)) } },
   { method: "POST", path: "/api/locker/delete", who: "player", body: { items: ["x"] }, fields: { items: field("a list of your items' ids", refused([null, true, 5, "x", [], [null], {}], 400, "No such items.")) } },
-  { method: "POST", path: "/api/locker/forge", who: "player", by: "boss", body: { forge: "x", item: "x", replace: [] }, others: [403, null], ok: 409, fields: { forge: field("a Forge of yours", refused([...NOT_TEXT, "", LONG], 400, null)), item: field("a copy of yours", refused([...NOT_TEXT, "", LONG], 400, null)) } },
+  { method: "POST", path: "/api/locker/forge", who: "player", body: { forge: "x", item: "x", replace: [] }, ok: 409, fields: { forge: field("a Forge of yours", refused([...NOT_TEXT, "", LONG], 400, null)), item: field("a copy of yours", refused([...NOT_TEXT, "", LONG], 400, null)) } },
   { method: "POST", path: "/api/locker/grant", who: "admin", body: { keys: 1, request: "request-grant-1" }, stale: "in", fields: { keys: field("a whole number from 1 (more than a grant's most is cut to it)", refused([true, "x", -1, 0, TOO_BIG, {}], 400, "Nothing to give."), unread([1e300])) } },
   { method: "POST", path: "/api/locker/grant/snowman", who: "admin", body: {}, stale: "in" },
 
@@ -397,7 +397,7 @@ export const ROUTES: Row[] = [
   { method: "GET", path: "/api/1v1/game/:lobby", who: "player" },
   { method: "GET", path: "/api/1v1/game/:lobby/ws", who: "player", ok: 426 },
   { method: "GET", path: "/api/autochess/open", who: "player" },
-  { method: "POST", path: "/api/autochess/play", who: "tester", body: {}, others: [403, SERVER_LINES.autochessClosed], fields: { "?invite": field("an invite's code", unread(["x", LONG])) } },
+  { method: "POST", path: "/api/autochess/play", who: "player", body: {}, fields: { "?invite": field("an invite's code", unread(["x", LONG])) } },
   { method: "POST", path: "/api/autochess/cancel?ticket=ticket-0001", who: "player", body: {} },
   { method: "GET", path: "/api/autochess/game/:lobby", who: "owner", others: [403, SERVER_LINES.othersGame] },
   { method: "GET", path: "/api/autochess/game/:lobby/ws", who: "player", ok: 426 },

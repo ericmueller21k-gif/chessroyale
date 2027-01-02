@@ -36,10 +36,11 @@ const idle: Anim = lazyAnim(() => ({
   loop: true,
   frames: A.idle!.frames.map((f, i) => (i >= 4 && i <= 8 ? as(A.idle!, i, i + 8) : i >= 20 && i <= 24 ? as(A.idle!, i, i - 8) : (i >= 9 && i <= 11) || (i >= 25 && i <= 27) ? as(A.idle!, i, i % 4) : noCue(f))),
 }));
-/** His thinking without the drumming on the clock: each tap drawn as the frame before it; his yawn kept. */
+/** His thinking without the drumming on the clock: each tap drawn as the frame before it; his yawn kept, with no
+ * sound (Eric, Oct 10: as your move lands, only the board's knock is heard). */
 const thinking: Anim = lazyAnim(() => ({
   loop: true,
-  frames: A.thinking!.frames.map((f, i) => (i % 2 === 1 && !(i >= 12 && i <= 15) ? as(A.thinking!, i, i - 1) : f)),
+  frames: A.thinking!.frames.map((f, i) => (i % 2 === 1 && !(i >= 12 && i <= 15) ? as(A.thinking!, i, i - 1) : noCue(f))),
 }));
 /** Rattled without the nervous taps on the clock: each tap drawn as the frame before it (the sweat and the shake kept). */
 const rattled: Anim = lazyAnim(() => ({

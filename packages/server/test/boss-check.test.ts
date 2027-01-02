@@ -246,7 +246,8 @@ describe("the boss's move, played by two devices with one seed (the review's lyi
 
   it("a weak boss's move is asked with the easy stand-in's rating, the same to the host and the checker; one in the bridge band isn't (Dec 23)", () => {
     const asked = (settings: Partial<Settings>) => {
-      const L = raid({ server: true, settings });
+      // (Hollow: a boss 100 under the lobby's strength, which the ratings below are of.)
+      const L = raid({ server: true, settings: { bossId: "hollow", ...settings } });
       twoPeople(L);
       untilBoss(L);
       return ["p1", "p2"].map((id) => L.last(id, "bossRequest")!.easy);

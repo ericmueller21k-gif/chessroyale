@@ -292,6 +292,8 @@ test("his locked card: a tap shows him and how to unlock him, every way to play 
   await expect(locked).toHaveClass(/bs-locked/);
   await locked.click();
   await expect(page.locator(".bs-name")).toHaveText("The Stranger");
+  // (On the stage a silhouette while he's locked. Eric, Jan 1.)
+  await expect(page.locator(".bs-stage.bs-dark .bs-sprite")).toBeVisible();
   // (Every way to play: shown, greyed and locked, never hidden.)
   const alone = page.getByRole("main").getByRole("button", { name: /^Boss alone/ });
   await expect(alone).toBeVisible();

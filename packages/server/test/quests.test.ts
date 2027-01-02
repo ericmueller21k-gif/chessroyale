@@ -527,12 +527,15 @@ describe("the API", () => {
     const ann = await signedIn(sql, "ann@example.com");
     const cookie = `hc_session=${await createSession(sql, ann.id, Date.now())}`;
     const got = await call(d1, cookie, "/api/quests");
-    expect([got.status, (got.body.quests as unknown[]).length, (got.body.quests as { canReroll: boolean }[]).map((q) => q.canReroll)]).toEqual([200, 3, [true, true, false]]);
-    const daily = (got.body.quests as { id: string }[])[0]!.id;
+    expect([got.status, (got.body.quests as unknown[]).length, (got.body.quests as { canReroll: boolean }[]).map((q) => q.canReroll)]).toEqual([200, 4, [false, true, true, false]]);
+    // (The Item Forger first, everyone's since Jan 1: never swapped.)
+    const [forger, { id: daily }] = got.body.quests as [{ id: string; name: string }, { id: string }];
+    expect(forger.name).toBe(QUESTS.forger.name);
+    expect((await call(d1, cookie, "/api/quests/reroll", { quest: forger.id })).status).toBe(409);
     const r = await call(d1, cookie, "/api/quests/reroll", { quest: daily });
-    expect([r.status, r.body.ok, ((r.body.quests as { quests: { canReroll: boolean }[] }).quests).map((q) => q.canReroll)]).toEqual([200, true, [false, true, false]]);
+    expect([r.status, r.body.ok, ((r.body.quests as { quests: { canReroll: boolean }[] }).quests).map((q) => q.canReroll)]).toEqual([200, true, [false, false, true, false]]);
     expect((await call(d1, cookie, "/api/quests/reroll", { quest: daily })).status).toBe(409);
-    const fresh = (r.body.quests as { quests: { id: string }[] }).quests[0]!.id;
+    const fresh = (r.body.quests as { quests: { id: string }[] }).quests[1]!.id;
     expect((await call(d1, cookie, "/api/quests/reroll", { quest: fresh })).status).toBe(409);
     expect((await call(d1, cookie, "/api/quests/test", { quests: [{ kind: "warm-up", progress: 2 }] })).status).toBe(403);
     const t = await call(d1, cookie, "/api/quests/test", { quests: [{ kind: "warm-up", progress: 2 }, { kind: "regular" }] }, { TEST_SWITCHES: "1" });

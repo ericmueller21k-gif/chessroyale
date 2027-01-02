@@ -331,11 +331,11 @@ describe("the split-flap board (flap-board.ts)", () => {
 });
 
 describe("Birdie's Boss Crate and his Train (Nov 23)", () => {
-  it("the bartender sells it as every Shopkeeper does: his Train first (a Mythic ride), the boss crates' price; admins first, as he is", () => {
+  it("the bartender sells it as every Shopkeeper does: his Train first (a Mythic ride), the boss crates' price; for everyone, as he is since Jan 1", () => {
     const crate = bossCrateOf("birdie")!;
     expect(BOSS_CRATES).toContain(crate);
     expect([crate.id, crate.name, crate.ride, def.crate]).toEqual(["boss-birdie", "Birdie's Boss Crate", "birdie-train", "Birdie's Boss Crate"]);
-    expect(adminFirst({ id: crate.boss })).toBe(true);
+    expect(adminFirst({ id: crate.boss })).toBe(false);
     expect(itemDef("birdie-train")).toMatchObject({ name: "Birdie's Train", tier: "mythic", slot: "ride" });
     expect(def.prizes).toEqual(["birdie-train"]);
     expect(prizeRows(def)[0]).toMatchObject({ id: "birdie-train", name: "Birdie's Train", kind: "Mythic ride" });

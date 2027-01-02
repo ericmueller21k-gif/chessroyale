@@ -71,11 +71,11 @@ describe("when the Holiday Dungeon is open (settings.ts HOLIDAY_DUNGEON; `?dunge
     const tsx = readFileSync(new URL("../src/town/Town.tsx", import.meta.url), "utf8");
     expect(tsx).toMatch(/useState\(\(\) => gateDress\(dungeonAsked\(\), new Date\(\), HOLIDAY_DUNGEON, testSwitchesAllowed\(\)\)\)/);
   });
-  it("the setting: named as Eric named it; its dates are both empty (not launched: the gate plain for everyone) or 60 days, both included", () => {
+  it("the setting: named as Eric named it; its dates are both empty (the gate plain for everyone), a first day alone (open since Jan 1 for the playtesters, no countdown) or 60 days, both included", () => {
     expect(HOLIDAY_DUNGEON.name).toBe("Holiday Dungeon");
-    expect(!HOLIDAY_DUNGEON.from).toBe(!HOLIDAY_DUNGEON.until);
+    expect(!HOLIDAY_DUNGEON.from && !!HOLIDAY_DUNGEON.until, "a last day with no first").toBe(false);
     if (HOLIDAY_DUNGEON.from) {
-      expect(dungeonDaysLeft(noon(HOLIDAY_DUNGEON.from))).toBe(59);
+      expect(dungeonDaysLeft(noon(HOLIDAY_DUNGEON.from))).toBe(HOLIDAY_DUNGEON.until ? 59 : null);
       expect(dungeonOpen(null, noon(HOLIDAY_DUNGEON.from))).toBe(true);
     } else expect(dungeonOpen(null, new Date())).toBe(false);
   });
@@ -235,7 +235,7 @@ describe("the gate's card (Town.tsx; town.css)", () => {
   it("the app gives the gate its way in only where the dungeon's page is allowed, and the maze's Back puts you back in the town where you stood", () => {
     const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
     // One answer for the page and for Enter: Enter can never open a page that then refuses you.
-    expect(app).toMatch(/const dungeonAllowed = testSwitchesAllowed\(\);/);
+    expect(app).toMatch(/const dungeonAllowed = testSwitchesAllowed\(\) \|\| \(!!profile && dungeonOpen\(null, new Date\(\)\)\);/);
     expect(app).toMatch(/<DungeonTokensScreen\s+allowed=\{dungeonAllowed\}/);
     expect(app).toMatch(/onDungeon=\{dungeonAllowed \? enterDungeon : undefined\}/);
     expect(app.slice(app.indexOf("<DungeonTokensScreen"))).toMatch(/^[^>]*[\s\S]*?onLeave=\{\(\) => askLeaveMaze\(townLive\.current\.maze!\)\}/);

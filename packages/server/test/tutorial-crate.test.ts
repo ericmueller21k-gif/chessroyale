@@ -72,7 +72,8 @@ describe("opening one", () => {
     // (No crate, key, token, coin or bonus comes or goes with it.)
     const { items: _i, ...after } = await lockerState(sql, id);
     const { items: _j, ...was } = before;
-    expect(after).toEqual(was);
+    // (Scoresheets, open to players since Jan 1, say why it can't be etched.)
+    expect(after).toEqual({ ...was, scoresheets: { ...was.scoresheets, blocks: { [r.item.id]: "welcome" } } });
     expect(await ledgerMismatches(sql, id)).toEqual([]);
     for (const part of TUTORIAL.parts) await play(part);
     for (const part of TUTORIAL.parts) expect((await openTutorialCrate(sql, id, part, T0 + PLAYED)).ok).toBe(true);

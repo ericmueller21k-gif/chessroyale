@@ -94,9 +94,12 @@ describe("the buy pop-ups' odds", () => {
   it("the rarest item: a crate's own least likely, and over every crate it may be", () => {
     const least = (id: string) => Math.min(...crateDef(id)!.items.map((i) => itemChance(crateDef(id)!, i)));
     for (const [offer, id] of Object.entries(SHOP.cardCrates) as [CrateOffer, string][]) expect(offerOdds(offer).rarest.chance).toBeCloseTo(least(id), 12);
-    // (A boss's ride comes only from that boss's crate, one of the pool.)
+    // (A boss's ride comes only from that boss's crate, one of the pool. Bramble's gold unicycle, his crate's second ride, is the rarest.)
     const pool = shopBossCrates();
-    expect(offerOdds("boss").rarest).toEqual({ chance: expect.closeTo(itemChance(pool[0]!, pool[0]!.ride) / pool.length, 9), items: pool.length });
+    const rides = pool.flatMap((c) => c.rides.map((id) => itemChance(c, id) / pool.length));
+    const least1 = Math.min(...rides);
+    expect(offerOdds("boss").rarest).toEqual({ chance: expect.closeTo(least1, 9), items: rides.filter((x) => Math.abs(x - least1) < 1e-12).length });
+    expect(offerOdds("boss").rarest.items).toBe(1);
   });
   it("the Crate Key shows one row of gems for every crate it opens, so they must all have the same odds", () => {
     const all = keyOdds();
@@ -117,7 +120,7 @@ describe("the full cost", () => {
     expect(row(crateFacts("gift", offerPrice, false).rows, "Crate and its key")).toBe(String(both));
     expect(row(crateFacts("gift", (o) => offerPrice(o) + 10, false).rows, "Crate and its key")).toBe(String(both + 20));
     expect(row(crateFacts("key", offerPrice, false).rows, "Crate and its key")).toBe(String(both));
-    for (const o of ["boss", "bundle"] as const) expect(crateFacts(o, offerPrice, true).rows.map((r) => r.name)).toEqual(["Rarest items", "Bonus item", "To buy these coins"]);
+    for (const [o, rarest] of [["boss", "Rarest item"], ["bundle", "Rarest items"]] as const) expect(crateFacts(o, offerPrice, true).rows.map((r) => r.name)).toEqual([rarest, "Bonus item", "To buy these coins"]);
   });
   it("dollars show only while coins are sold (PAYMENTS.live)", () => {
     const rows = (sold?: boolean) => JSON.stringify([crateFacts("gift", offerPrice, sold).rows, crateFacts("boss", offerPrice, sold).rows, championFacts([], SHOP.champions.roll, 500, sold).rows, forgeRows(500, sold)]);

@@ -26,7 +26,7 @@ const text = (id: string) => plainText(page.sections.find((s) => s.id === id)!.b
 
 describe("the Handbook's contents", () => {
   it("Chess first comes first, then the modes, bosses, fair play, crates, XP, prices and refunds; the privacy policy, the terms and Contact close it", () => {
-    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", ...(TRADES.enabled ? ["trades"] : []), "xp", "prices", "refunds", "privacy", "terms", "contact"]);
+    expect(page.toc.map((t) => t.id)).toEqual(["chess-first", "ranked", "crowd", "squads", "weekly-cup", "bosses", "fair-play", "crates", ...(TRACKERS.enabled ? ["scoresheets"] : []), ...(TRADES.enabled ? ["trades"] : []), "xp", "prices", "refunds", "privacy", "terms", "contact"]);
   });
 
   it("Chess first is the director's text for Eric (Dec 1) with Rank Protection's (Dec 2) and AntiCheat's two points under their own headings (Dec 3: the landing's Read more opens them), at most 410 words, and names no engine or signal", () => {
@@ -498,7 +498,7 @@ describe("friend trades (Dec 16): the Handbook's Trades and the terms' lines, on
     T.enabled = true;
     try {
       const sections = handbookSections().map((s) => s.id);
-      expect(sections.slice(sections.indexOf("crates"), sections.indexOf("crates") + 3)).toEqual(["crates", "trades", "xp"]);
+      expect(sections.slice(sections.indexOf("crates"), sections.indexOf("xp") + 1)).toEqual(["crates", ...(TRACKERS.enabled ? ["scoresheets"] : []), "trades", "xp"]);
       const s = plainText(parse(handbookSections().find((x) => x.id === "trades")!.body));
       expect(s).toContain("Trades are final. We can't undo a trade.");
       expect(s).toContain("Selling items for real money isn't allowed. Anything you agree to outside HunChess is between you and the other player. We can't see it, and we can't refund or reverse it");

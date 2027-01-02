@@ -1109,7 +1109,8 @@ describe("lobby: Crowd mode", () => {
   });
 
   it("the champion's save on a Battle Tower party's floor (Eric, Dec 23): everyone sees it, he gets up again with his charges, and the strike still works", () => {
-    const L = setup({ ...RAID_SETTINGS, lastStandFromMove: 0, towerFloor: 3 });
+    // (Hollow: no power of his has changed the board by then, where the save never comes.)
+    const L = setup({ ...RAID_SETTINGS, lastStandFromMove: 0, towerFloor: 3, bossId: "hollow" });
     L.core.connect(undefined, "Ann", "computer", false, 1500);
     L.core.connect(undefined, "Bo", "phone", false, 1500);
     L.core.message("p1", { t: "start" });
@@ -1139,7 +1140,8 @@ describe("lobby: Crowd mode", () => {
   it("the God King's Last Stand online: everyone sees it, the clock waits for it, then the crowd picks again without the blunder", () => {
     // (On the battle's first move: the first-five-moves rule, lastStandFromMove, off here; it's lastStandDue's, the
     // same runner online and solo: last-stand.test.ts.)
-    const L = setup({ ...RAID_SETTINGS, lastStandFromMove: 0 });
+    // (Hollow: no power of his has changed the board by then, where the Last Stand never comes.)
+    const L = setup({ ...RAID_SETTINGS, lastStandFromMove: 0, bossId: "hollow" });
     L.core.connect(undefined, "Ann", "computer", false, 1500);
     L.core.connect(undefined, "Bo", "phone", false, 1500);
     L.core.message("p1", { t: "start" });

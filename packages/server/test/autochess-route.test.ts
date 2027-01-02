@@ -13,14 +13,23 @@ vi.mock("@cloudflare/containers", () => ({ Container: class {}, getContainer: ()
 const { default: worker } = await import("../src/index.ts");
 
 /**
- * Who gets into Auto chess against people while AUTOCHESS_PVP.live is false (index.ts autochessRoute), through the whole Worker with the
- * test switches off: admins and beta testers only, and an admin is still held to a ban, the pause and the blocks. Each of these fails without its guard.
+ * Who gets into Auto chess against people (index.ts autochessRoute), through the whole Worker with the test switches off: every signed-in
+ * player since Jan 1 (AUTOCHESS_PVP.live), and while it's off admins and beta testers only (`closed`). Anyone is still held to a ban, the
+ * pause and the blocks. Each of these fails without its guard.
  */
 
 const ctx = { waitUntil: (p: Promise<unknown>) => void p.catch(() => undefined), passThroughOnException() {} } as unknown as ExecutionContext;
 const now = Date.now();
 
-afterEach(() => void vi.unstubAllGlobals());
+const pvp = AUTOCHESS_PVP as { live: boolean };
+const shipped = pvp.live;
+/** The switch off, for one test: open to admins and beta testers only. */
+const closed = () => void (pvp.live = false);
+
+afterEach(() => {
+  pvp.live = shipped;
+  vi.unstubAllGlobals();
+});
 
 async function world() {
   forgetSecrets();
@@ -68,14 +77,28 @@ it("a game's address says it is open to its own players only, so anyone else's a
 });
 
 describe("who may search", () => {
-  it("not someone signed out, nor a player: with a ticket or without, the queue is never asked", async () => {
+  it("any signed-in player, whose app needs no mark for it; not someone signed out, with a ticket or without", async () => {
+    expect(AUTOCHESS_PVP.live).toBe(true);
+    const w = await world();
+    const ann = await w.account("ann@example.com");
+    for (const ticket of ["", "ticket-0001"]) expect((await w.play(null, { ticket })).status, `signed out ${ticket}`).toBe(403);
+    expect(w.asked).toEqual([]);
+    expect(await w.open(ann.token)).toEqual([true, undefined]);
+    expect(await w.open(null)).not.toContain(true);
+    for (const ticket of ["", "ticket-0001"]) expect(await w.play(ann.token, { ticket })).toMatchObject({ status: 200, body: { searching: true } });
+    expect(w.asked.map((a) => [a.ticket, a.info?.uid])).toEqual([[null, ann.id], ["ticket-0001", undefined]]);
+  });
+
+  it("switched off: not someone signed out, nor a player: with a ticket or without, the queue is never asked", async () => {
+    closed();
     const w = await world();
     const ann = await w.account("ann@example.com");
     for (const token of [null, ann.token]) for (const ticket of ["", "ticket-0001"]) expect((await w.play(token, { ticket })).status, `${token ? "a player" : "signed out"} ${ticket}`).toBe(403);
     expect(w.asked).toEqual([]);
   });
 
-  it("an admin, on their own account, with everyone they blocked and everyone who blocked them", async () => {
+  it("switched off: an admin, on their own account, with everyone they blocked and everyone who blocked them", async () => {
+    closed();
     const w = await world();
     const [boss, ann, bob, cy] = [await w.account("boss@example.com"), await w.account("ann@example.com"), await w.account("bob@example.com"), await w.account("cy@example.com")];
     for (const [by, whom] of [[boss, ann], [bob, boss], [cy, ann]] as const) await w.sql.run("INSERT INTO blocks (user_id, blocked_id, at) VALUES (?, ?, ?)", by.id, whom.id, now);
@@ -87,7 +110,8 @@ describe("who may search", () => {
     expect(w.asked[1]!.ticket).toBe("ticket-0001");
   });
 
-  it("a beta tester, whose app is told so, until an admin removes them; an address waiting for its account lets nobody in", async () => {
+  it("switched off: a beta tester, whose app is told so, until an admin removes them; an address waiting for its account lets nobody in", async () => {
+    closed();
     const w = await world();
     const [ann, bob] = [await w.account("ann@example.com"), await w.account("bob@example.com")];
     await addTester(w.sql, "ann@example.com", 100, "", now);
@@ -152,7 +176,8 @@ describe("inviting a friend", () => {
     return { ...w, ann, bob, cy, di, ask, rows };
   }
 
-  it("a friend who may play is invited, by a code of the server's; they accept by it, and nobody else can", async () => {
+  it("a friend who may play is invited, by a code of the server's; they accept by it, and nobody else can (switched off: testers)", async () => {
+    closed();
     const w = await friends();
     expect(await w.ask(w.ann, `friend=${w.bob.id}&code=ZZZZZ`)).toMatchObject({ status: 200, body: { searching: true } });
     const [row] = await w.rows();
@@ -174,6 +199,7 @@ describe("inviting a friend", () => {
   });
 
   it("every refusal is the same words at the same speed, stores nothing and asks no queue: not let in, no friend, not taking invites, a block, just invited, the hour's cap", async () => {
+    closed();
     const w = await friends();
     const no = { status: 409, body: { message: "They can't take this invite right now." }, slow: true };
     expect(await w.ask(w.ann, `friend=${w.cy.id}`), "not let in").toEqual(no);
@@ -195,7 +221,27 @@ describe("inviting a friend", () => {
     expect(w.asked).toHaveLength(1);
   }, 20_000);
 
-  it("nobody who isn't let in themselves; and the friends' own invites never make one", async () => {
+  it("open to everyone: a player who is no tester is invited and accepts, and invites too; someone signed out doesn't", async () => {
+    const w = await friends();
+    expect((await w.ask(w.ann, `friend=${w.cy.id}`)).status).toBe(200);
+    const [row] = await w.rows();
+    expect(row).toMatchObject({ from_id: w.ann.id, to_id: w.cy.id, kind: "autochess" });
+    const invites = () => w.asked.splice(0).map((a) => (a.info as unknown as { invite: unknown }).invite);
+    expect(invites()).toEqual([{ code: row!.code, friend: w.cy.id }]);
+    // (Ann no longer a tester: nobody needs to be one now.)
+    await w.sql.batch(forgetTester(cond("user_id = ?", w.ann.id)));
+    expect((await w.ask(w.bob, `invite=${row!.code}`)).body).toEqual({ ended: "ended" });
+    expect((await w.ask({ token: "" }, `invite=${row!.code}`)).status).toBe(403);
+    expect(invites()).toEqual([]);
+    expect((await w.ask(w.cy, `invite=${row!.code}`)).status).toBe(200);
+    expect(invites()).toEqual([{ code: row!.code, friend: w.ann.id, accepts: true }]);
+    const other = await friends();
+    expect((await other.ask(other.cy, `friend=${other.ann.id}`)).status).toBe(200);
+    expect(await other.ask(other.cy, `friend=${other.di.id}`), "no friend").toMatchObject({ status: 409, slow: true });
+  });
+
+  it("switched off: nobody who isn't let in themselves; and the friends' own invites never make one", async () => {
+    closed();
     const w = await friends();
     expect((await w.ask(w.cy, `friend=${w.ann.id}`)).status).toBe(403);
     const res = await worker.fetch(new Request("https://hunchess.com/api/friends/invite", { method: "POST", headers: { cookie: `hc_session=${w.ann.token}`, "content-type": "application/json" }, body: JSON.stringify({ id: w.bob.id, kind: "autochess", code: "AAAAA" }) }), w.env as never, ctx);

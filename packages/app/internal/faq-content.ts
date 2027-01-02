@@ -245,7 +245,7 @@ export const FAQ_DEFAULTS: FaqSources = {
   crates: CRATES,
   mythicCrate: MYTHIC_CRATE,
   clausCrate: CLAUS_CRATE,
-  // (Not the crate of a boss in the game for admins first, Timber's: his block shows once he's live for everyone.)
+  // (Not the crate of a boss in the game for admins first: none since Jan 1.)
   bossCrates: BOSS_CRATES.filter((c) => !adminFirst({ id: c.boss })),
   bossTokens: BOSS_TOKENS,
   crateBonus: CRATE_BONUS,
@@ -1027,7 +1027,6 @@ Plays from the game so far. A paper crane folded from a page of handwriting. It 
 - **Crease** (ultimate): when the rage meter fills, the warning shows a faint line on the board: where the crease will fall. As your next turn begins, the board is creased along that line (between two files, or two rows) for ${n(p.creaseTurns, "turn")}: none of your pieces may move across it, knights included, and no castling whose king or rook would cross it. Folio folds the board toward itself: its own pieces cross it freely. Attacks still cross it, so checks and pins work as usual. The engine picks the line when the warning shows: the one that costs you nearest ${num(p.creaseLossMin)} to ${num(p.creaseLossMax)} pawns as the board stands then, never more. It never picks a line that leaves you without a move, takes away your mate in one or hands Folio one, and it checks that again as the crease falls: if the board has changed so that it would, the crease doesn't fall. While it holds, if every move you have crosses it (say, your only way out of check), it lifts for that turn, as Sawyer's board saw does.
 - **Revision** (once a battle): when your move punishes a blunder of Folio's (its move cost it ${n(p.revisionDrop, "pawn")} or more against its best, and your reply found it), it crosses out both moves: the board goes back to before its move, it plays the engine's best move there instead, and you move again. Your picks on the crossed-out move keep their points. Never before turn ${p.revisionFrom}, and never after a move that ends the battle. It only ever rewrites its own mistake, never yours.`,
 
-  // (Timber is in the game for admins first, BOSS_ADMIN_FIRST: his block shows in the FAQ once he's live for everyone.)
   timber: (p, b) => {
     const c = p.workshopCosts;
     return `
@@ -1036,7 +1035,6 @@ Plays from the game so far. A beaver builder in an orange hard hat, planks on hi
 - **Scraps** (passive): his workshop, the strip in his bar, builds a pawn (${num(c.p)} scraps), a knight (${num(c.n)}), a bishop (${num(c.b)}), a rook (${num(c.r)}) and a queen (${num(c.q)}). He gets a scrap every ${num(p.scrapEverySec)} seconds of real time, whoever's turn it is, and ${num(p.scrapsPerCapture)} more for every piece of yours he takes; each scrap goes to one of the pieces not yet finished, at random. Online the server's clock counts; playing alone, it counts only while the game is on your screen. At the end of his turn, one finished piece, the first finished that he could have in a real game (never a ninth pawn, nor an extra piece beyond what his missing pawns could have promoted into: while he has his whole army, nothing can drop), is dropped onto an empty square of his half of the board: never one you attack, never a pawn on the last row, never a check, never a mate in one for either side, never leaving you without a move, and never one that would put him more than ${n(p.workshopLeadMax, "pawn")} ahead of you on material (he rebuilds what he lost): it waits. One a turn, at most ${n(p.workshopDropMax, "piece")} a battle; then his workshop closes. A finished piece's slot starts again from none. On a Battle Tower floor with other bosses, only one boss's power that adds pieces is on: the first of them in the turn order. Behind another such boss his workshop drops nothing on that floor.
 - **Gnaw** (ultimate): on his turn after the warning, he plays his move, then gnaws one of your pawns, at random: it's gone, and makes ${n(p.gnawScraps, "scrap")} for his workshop. Never a pawn whose going would put your king in check or leave you without a move. If you have no pawns, there's nothing to gnaw. At most ${n(p.maxUltimates["timber"] ?? 0, "Gnaw")} a battle: after that his rage meter stays empty.`;
   },
-  // (Don Dough is in the game for admins first, BOSS_ADMIN_FIRST: his block shows in the FAQ once he's live for everyone.)
   bramble: (p, b) => {
     const s = p.bramble;
     return `
@@ -1062,7 +1060,6 @@ Your time is the clock at the right of the box under the board: alone or in a pa
 - **Scramble Rush** (once a battle, never before move ${num(p.dashScramble.from)}, warned a turn ahead: "Next turn: Scramble Rush"): "1.00" counts down to "0.00" over ${n(p.dashScramble.countdownMs / 1000, "second")} while his copies race across the board, moving ${n(p.dashScramble.pieces, "piece")} of yours and ${num(p.dashScramble.pieces)} of his (never a king). Then you have ${n(p.dashScramble.placeMs / 1000, "second")} to drag or tap them back, each piece at most ${n(p.dashScramble.movesPerPiece, "time")}: a green edge where one is right, a red edge where it isn't. Fewer than ${num(p.dashScramble.needCorrect)} of the ${num(p.dashScramble.pieces * 2)} back (solo, yours alone; online with a crowd, on average) and he plays an extra move at once: the move list shows both of his moves. Either way the board goes back exactly as it was: only the screen showed them moved.
 - **Out of time** against him isn't lost on time: ${timeoutWords()} is played for you instead (in a group Boss Battle, only if nobody picked in time). Your bank can run down to nothing; each move then has just its extra seconds. On Boss Battle's clock (alone, in a party or in the tower) only the first ${countWords(TIMEOUT_MOVE.safeAllowed)} get the safe move and later ones a move at random; the dock counts them ("Out of time: a safe move was played (1 of ${CROWD_MISSES.allowed})"), and running out more than ${n(CROWD_MISSES.allowed, "time")} removes you for being away, which loses the battle. In a raid every one gets the safe move.
 - **"Hang on"** (once a battle, just a joke): right after one of your moves he jumps onto the middle of the board, puts your piece back, smacks his clock faster and faster while your clock seems to run, then says sorry, gives your time back and puts your piece where you played it. Your move stands, and none of your time goes.`,
-  // (Chandy is in the game for admins first, BOSS_ADMIN_FIRST: his block shows in the FAQ once he's live for everyone.)
   chandy: (p, b) => {
     const c = p.chandy;
     return `

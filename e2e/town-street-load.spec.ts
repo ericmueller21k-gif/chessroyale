@@ -259,10 +259,10 @@ test.describe(() => {
       expect(paint.pictures.files, "files fetched").toBe(pngs.length);
       expect(paint.pictures.files, "files fetched").toBeGreaterThan(20);
       expect(pngs.filter((n) => n.includes(kind === "admin" ? ".player." : ".admin.")), "files only the other town draws").toEqual([]);
-      // (The ladder's fourteen and the shop's penguin, both ways (Dec 17); an admin's town has Rivet's and Tick's too, the admins-first bosses' kids.)
-      expect(pngs.filter((n) => n.startsWith("sidekick-")).length, "the sidekicks' frames: a file each").toBe(kind === "admin" ? 18 : 16);
+      // (The ladder's fourteen, Rivet and Tick (Timber's and Dash's kids: everyone's since Jan 1) and the shop's penguin, both ways (Dec 17).)
+      expect(pngs.filter((n) => n.startsWith("sidekick-")).length, "the sidekicks' frames: a file each").toBe(18);
       expect(pngs.filter((n) => n.startsWith("sidekick-shoppenguin")).length, "the shop's penguin, both ways").toBe(2);
-      expect(pngs.filter((n) => n.startsWith("sidekick-timber.")).length, "Rivet's, Timber's kid").toBe(kind === "admin" ? 1 : 0);
+      expect(pngs.filter((n) => n.startsWith("sidekick-timber.")).length, "Rivet's, Timber's kid").toBe(1);
       if (kind === "player") await expect.poll(saved, { message: "the town this device saved before, let go" }).toEqual({ pictures: false, tops: false });
       // (Every picture it draws is in them: 1,530 a player's at phase 3.)
       expect((await page.evaluate(() => (window as unknown as P).__townPictureSum())).n, "pictures the town draws").toBeGreaterThan(1400);

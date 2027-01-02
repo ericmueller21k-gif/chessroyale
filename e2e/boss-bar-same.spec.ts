@@ -379,9 +379,15 @@ test("every playable boss's phone bar: one bar and one figure box for all, the f
       // clear of the name column, under the HUD's text.
       expect.soft(p.minX, `${who}: 2 px inside the bar's left edge`).toBeGreaterThanOrEqual(s.bar.x + BAR_CLEAR);
       expect.soft(p.maxX, `${who}: inside the bar's right edge`).toBeLessThanOrEqual(s.bar.r - BAR_CLEAR);
-      expect.soft(p.minY, `${who}: not above the bar's top`).toBeGreaterThanOrEqual(s.bar.y);
+      // (Eric's two exceptions: Bramble's hat and wheel rise over his bar (Dec 28, kits.ts barOver), and Chandy's rifle "a little bit above"
+      // his (Nov 18, barProps; at most 6 px at rest).)
+      const kit = BOSS_KITS[PLAYABLE.find((d) => d.id === id)!.kit!]!;
+      const over = kit.barOver ? kit.barOver * (kit.barScale ?? 1) : kit.barProps ? 6 : 0;
+      expect.soft(p.minY, `${who}: not above the bar's top${over ? ` by more than ${Math.round(over)} px` : ""}`).toBeGreaterThanOrEqual(s.bar.y - over);
       expect.soft(p.maxX, `${who}: 2 px clear of the name column`).toBeLessThanOrEqual(s.name.x - NAME_CLEAR);
-      expect.soft(p.minY, `${who}: never covers the "BOSS · move N" text`).toBeGreaterThanOrEqual(s.hudText!.b + 1);
+      // (Over his bar, Bramble is beside the text, which starts level with his name: clear of it sideways.)
+      if (kit.barOver) expect.soft(p.maxX, `${who}: never covers the "BOSS · move N" text beside him`).toBeLessThanOrEqual(s.hudText!.x - 1);
+      else expect.soft(p.minY, `${who}: never covers the "BOSS · move N" text`).toBeGreaterThanOrEqual(s.hudText!.b + 1);
       // (Inside the bar's bottom edge: its 6 px padding under the feet holds a figure's feet drawn under its baseline, Ginger's and Hollow's
       // 4 px at their size since Nov 12, as tall as the bar; was 2 px clear of it.)
       expect.soft(p.maxY, `${who}: nothing of the figure below the bar`).toBeLessThanOrEqual(s.bar.b + 0.5);

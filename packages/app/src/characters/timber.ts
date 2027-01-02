@@ -862,7 +862,8 @@ const entrance: Anim = lazyAnim(() => ({
   ],
 }));
 
-/** Thinking (loop): sizing up the board like a job: a paw on his chin, eyes narrowed, one shut to sight along it; the tail taps. */
+/** Thinking (loop): sizing up the board like a job: a paw on his chin, eyes narrowed, one shut to sight along it; the tail
+ * taps, with no sound (Eric, Oct 10: as your move lands, only the board's knock is heard). */
 const CHIN: Pose = { armL: { h: [23, 40] }, front: true };
 const thinking: Anim = lazyAnim(() => ({
   loop: true,
@@ -876,7 +877,7 @@ const thinking: Anim = lazyAnim(() => ({
       armL: { h: [23, 40 - (i % 6 === 2 ? 1 : 0)] },
       tail: [-8, -8, -8, -8, -8, -14, -20, 0, -8, -8, -14, -4][i],
       dust: i === 7 ? 0 : i === 8 ? 1 : undefined,
-    }, { cue: i === 7 ? "tap" : undefined }),
+    }),
   ),
 }));
 

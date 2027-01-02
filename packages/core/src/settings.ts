@@ -3317,16 +3317,12 @@ export const BOSS_POWERS = {
 
 /**
  * Bosses in the game for admins first (Eric, Nov 1: Timber "admins first"): complete and playable, but only an admin meets
- * them (the boss select, Boss alone and a Solo raid), until Eric says go. **To put one live for everyone, take its id out of
+ * them (the boss select, Boss alone and a Solo raid), until Eric says go. **None since Jan 1, 2027** (Eric: "all those things that you mentioned should be visible to him"). **To put one live for everyone, take its id out of
  * this list** (core boss.ts's `adminFirst`; nothing else changes).
  */
 // (Nov 13: "recluse", the Hidden Boss, was here for a day, so his walk-up was an admin's only; Eric, Nov 13: "It doesn't need to be admin
 // only... the site is behind Cloudflare": out again, his building, rooms and challenge for everyone signed in. His Boss Battle tile
 // stays locked: he's `adminOnly` in the roster, met only from his room and the Crowd's final.)
-// (Nov 16: "chandy": his home, Chandy's Swamp, came first, in an admin's town only, as Timber's and Dash's did; then his rules
-// (docs/decisions/2026-11-16-chandy-rules.md): in the roster now, an admin's in every mode until Eric says go.)
-// (Nov 23: "birdie": his rules, art and the fall's cutscene wiring, his armored power and the cutscene's art still to come: an admin's
-// in every mode until Eric says go, as Chandy.)
 // (Nov 27: "stranger" was here until his ultimate, the Storm of Two Worlds, landed the same day: live for everyone since.)
 export const BOSS_ADMIN_FIRST: readonly string[] = [];
 

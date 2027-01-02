@@ -191,7 +191,7 @@ const AutoChessScreen = lazyGroup(() => import("./screens/AutoChess.tsx"), ["aut
 /** How long the maze's wipe waits for Santa's refereed match to come up before it lifts anyway (ms). */
 const SANTA_JOIN_WAIT_MS = 12_000;
 /** Every line the maze's end card can say of the Claus Crate: the card keeps room for the longest from its first frame. */
-/** The token dungeon (Dec 18; admins only at /dungeon-tokens: docs/areas/dungeon-tokens.md). */
+/** The token dungeon (Dec 18; for anyone signed in while it's open, /dungeon-tokens: docs/areas/dungeon-tokens.md). */
 const DungeonTokensScreen = lazyGroup(() => import("./dungeon-tokens/DungeonTokens.tsx"), ["dungeon"]).screen("DungeonTokensScreen", pageLoading);
 /** A solo start as a reload keeps it (startSolo's own words; stale.ts `setStart`). */
 type SoloStart = { mode?: ModeChoiceId; fill?: boolean; botLevel?: number | "random"; party?: readonly SoloBot[]; matchChallenges?: MatchChallengesOption };
@@ -711,7 +711,7 @@ export function App() {
   /** The town's own step in the history (below); the dungeon's too. */
   const TOWN_STEP = { townStep: true };
   /**
-   * The token dungeon (/dungeon-tokens, admins only, Dec 18: docs/areas/dungeon-tokens.md). A minion's fight is a solo boss battle; leaving
+   * The token dungeon (/dungeon-tokens, Dec 18: docs/areas/dungeon-tokens.md). A minion's fight is a solo boss battle; leaving
    * its result puts you back in the dungeon with the result (`dungeonResult`).
    */
   const [dungeonTokens, setDungeonTokens] = useState(() => location.pathname === "/dungeon-tokens");

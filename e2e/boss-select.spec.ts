@@ -45,7 +45,7 @@ test("the tiles and the stage: a tap drops the boss on, plays its sound once and
   await page.goto("/?mode=raid");
   await expect(page.getByRole("heading", { name: "Boss Battle", exact: true })).toBeVisible();
   const tiles = page.getByRole("radiogroup", { name: "Bosses" }).getByRole("radio");
-  // The bosses you can meet (Folio the last), the Stranger's card, the Hidden Boss's tile, then "?".
+  // The bosses you can meet (Bramble the last; six more since Jan 1), the Stranger's card, the Hidden Boss's tile, then "?".
   await expect(tiles).toHaveCount(GUEST_TILES);
   await expect(tiles.last()).toHaveAccessibleName("Random boss");
   await expect(tiles.nth(9)).toHaveAccessibleName("Smudgy");
@@ -53,10 +53,11 @@ test("the tiles and the stage: a tap drops the boss on, plays its sound once and
   await expect(tiles.nth(11)).toHaveAccessibleName("Puddles");
   await expect(tiles.nth(12)).toHaveAccessibleName("Babur");
   await expect(tiles.nth(13)).toHaveAccessibleName("Folio");
-  await expect(tiles.nth(14)).toHaveAccessibleName(/^Locked boss: The Stranger\./);
+  for (const [i, name] of ["Timber", "Dash", "Don Dough", "Chandy", "Birdie", "Bramble"].entries()) await expect(tiles.nth(14 + i)).toHaveAccessibleName(name);
+  await expect(tiles.nth(20)).toHaveAccessibleName(/^Locked boss: The Stranger\./);
   // (Santa's card after his, Dec 21: unlocked by his dungeon match.)
-  await expect(tiles.nth(15)).toHaveAccessibleName("Locked boss: Santa. Beat him in the Holiday Dungeon");
-  await expect(tiles.nth(16)).toHaveAccessibleName("Locked boss");
+  await expect(tiles.nth(21)).toHaveAccessibleName("Locked boss: Santa. Beat him in the Holiday Dungeon");
+  await expect(tiles.nth(22)).toHaveAccessibleName("Locked boss");
 
   // Boingo: his idle on the stage, his name and strength, his pie's splat once, one of his lines in his bubble.
   await tile(page, "Boingo the Clown").click();
@@ -501,18 +502,21 @@ for (const scheme of ["light", "dark"] as const) {
       const top = g.rows[0]!.y - g.head.b;
       expect(top, `${at}: top buffer`).toBeGreaterThanOrEqual(8);
       expect(top, `${at}: top buffer`).toBeLessThanOrEqual(12);
-      // A phone: nearly the screen's width. A computer: the middle column's width, two rows of eight (cards 90 px or more, not capped).
+      // A phone: nearly the screen's width. A computer: the middle column's width, two rows (cards 70 px or more with all 24 tiles since Jan 1; 90 with sixteen), not capped.
       // Either way a 10 px buffer each side (a tile's corner is the edge).
-      if (desktop()) expect(t0.w, `${at}: cards 90 px or more`).toBeGreaterThanOrEqual(90);
+      if (desktop()) expect(t0.w, `${at}: cards 70 px or more`).toBeGreaterThanOrEqual(70);
       expect(left, `${at}: left buffer`).toBeGreaterThanOrEqual(8);
       expect(left, `${at}: left buffer`).toBeLessThanOrEqual(12);
       expect(right, `${at}: right buffer`).toBeGreaterThanOrEqual(8);
       expect(right, `${at}: right buffer`).toBeLessThanOrEqual(12);
 
-      // Bigger than the first grid, every tile a 44 px target (its width at mid-height: a slant narrower than its box).
+      // Bigger than the first grid, every tile a 44 px target (its width at mid-height: a slant narrower than its box). (A computer's two rows
+      // hold twelve each since Jan 1, a 70 px card checked above, so this is the phone's.)
       const [bw, bh] = TILE_BEFORE[w!]!;
-      expect(t0.w, `${at}: wider than the first grid's (${bw})`).toBeGreaterThanOrEqual(bw * 1.15);
-      expect(t0.h, `${at}: taller than the first grid's (${bh})`).toBeGreaterThanOrEqual(bh * 1.15);
+      if (!desktop() || w! < 1280) {
+        expect(t0.w, `${at}: wider than the first grid's (${bw})`).toBeGreaterThanOrEqual(bw * 1.15);
+        expect(t0.h, `${at}: taller than the first grid's (${bh})`).toBeGreaterThanOrEqual(bh * 1.15);
+      }
       expect(t0.h, `${at}: 44 px high`).toBeGreaterThanOrEqual(44);
       expect(t0.w - slant, `${at}: 44 px wide at mid-height`).toBeGreaterThanOrEqual(44);
 

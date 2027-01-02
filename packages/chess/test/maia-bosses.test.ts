@@ -145,6 +145,11 @@ describe("every boss on the Maia path", () => {
             expect(id).toBe("alfil");
             expect(maia.asks.at(-1)!.fen).toBe(fen);
             played.special++;
+          } else if (note.why === "lock") {
+            // Chandy's hunt: Maia was asked, and its pick gave way to a move toward his locks (Stockfish's, scored by its search).
+            expect(id).toBe("chandy");
+            expect(maia.asks.at(-1)!.fen).toBe(fen);
+            played.special++;
           } else if (note.why === "power") {
             // Wrangler's moves after his showdown's duel: the engine's best, as its search scored them; Moo's moves during
             // his Full Moon: the engine at full strength. Maia not asked.

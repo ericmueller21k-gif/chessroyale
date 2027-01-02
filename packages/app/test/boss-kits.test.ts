@@ -6,7 +6,7 @@ import type { Beat } from "../src/characters/boss-beats.ts";
 /** Every moment a boss character plays (characters/boss-beats.ts). */
 const BEATS: Beat[] = ["entrance", "idle", "thinking", "move", "capture", "hurt", "check", "smug", "rattled", "defeat", "victory", "strike"];
 /** The animation each power's moment plays (BossPowers.tsx). */
-const POWER_ANIMS: Record<string, string> = { freeze: "freezeCast", blizzard: "blizzard", pie: "pieThrow", funhouse: "funhouse", sparkler: "ignite", candle: "romanCandle", dark: "darkCast", lightsout: "lightsOut", blocks: "toss", bounce: "bigBounce", cuts: "sawDown", boardsaw: "boardSaw", drag: "lasso", showdown: "windup", tusks: "tusksCast", slam: "mammothSlam", leapfrog: "leapfrog", carrotpatch: "carrotPatch", camouflage: "camouflage", repaint: "repaint", moonbeam: "moonbeam", fullmoon: "fullMoon", seeds: "plant", water: "water", balloons: "place", hoops: "hoops", draft: "check", crease: "move" };
+const POWER_ANIMS: Record<string, string> = { freeze: "freezeCast", blizzard: "blizzard", pie: "pieThrow", funhouse: "funhouse", sparkler: "ignite", candle: "romanCandle", dark: "darkCast", lightsout: "lightsOut", blocks: "toss", bounce: "bigBounce", cuts: "sawDown", boardsaw: "boardSaw", drag: "lasso", showdown: "windup", tusks: "tusksCast", slam: "mammothSlam", leapfrog: "leapfrog", carrotpatch: "carrotPatch", camouflage: "camouflage", repaint: "repaint", moonbeam: "moonbeam", fullmoon: "fullMoon", seeds: "plant", water: "water", balloons: "place", hoops: "hoops", draft: "check", crease: "move", scraps: "build", gnaw: "gnaw", clockslap: "clockSlap", scramble: "timeScramble", dough: "drop", goldplate: "goldPlate", lockon: "fire", dodge: "aim", train: "signal", fall: "fall", honey: "blow", honeycomb: "sweep" };
 
 describe("the playable rule: a complete character and its powers", () => {
   it("every boss that can be met has a complete character kit: every moment, its powers' moments, lines and a portrait", () => {
@@ -24,7 +24,7 @@ describe("the playable rule: a complete character and its powers", () => {
 
   it("a boss with a kit but no powers, or powers but no kit, is never playable", () => {
     // (A boss hidden from players, the Hidden Boss, is never playable either: only an admin meets him, in Boss alone.)
-    // (Nor one in the game for admins first, BOSS_ADMIN_FIRST: Timber, until Eric says go. Nor one unlocked by a win, the Stranger: his
+    // (Nor one in the game for admins first, BOSS_ADMIN_FIRST: none since Jan 1. Nor one unlocked by a win, the Stranger: his
     // card, locked until won, never picked at random.)
     // (Nor a dungeon's own boss, Santa, Dec 18: met only where his dungeon starts his match.)
     for (const b of BOSS_ROSTER) expect(isPlayable(b)).toBe(b.kit !== null && b.powers !== null && !b.adminOnly && !adminFirst(b) && !b.unlock && !b.dungeon);

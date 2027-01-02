@@ -619,7 +619,7 @@ describe("the chatter table (placeholders until real players chat)", () => {
     for (let i = 0; i < 400; i++) expect(pickChatter(() => i / 400).name).not.toBe("Hidden Boss");
   });
 
-  it("picks anyone but the one who spoke last, a line of theirs, and reaches all 28", () => {
+  it("picks anyone but the one who spoke last, a line of theirs, and reaches all 32 (Timber, Dash and their kids since Jan 1)", () => {
     const seen = new Set<string>();
     let last: string | null = null;
     for (let i = 0; i < 280; i++) {
@@ -631,7 +631,7 @@ describe("the chatter table (placeholders until real players chat)", () => {
       seen.add(`${c.kind}:${c.name}`);
       last = c.name;
     }
-    expect(seen.size).toBe(28);
+    expect(seen.size).toBe(32);
   });
 
   it("speaks every 20 to 45 seconds, at random", () => {

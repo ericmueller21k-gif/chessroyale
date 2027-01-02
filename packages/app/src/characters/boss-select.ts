@@ -163,6 +163,9 @@ export const STAGE_MIN_SW = 110;
 
 /** The smallest a tile shrinks to for the stage, px: a phone's (about 57 at 360 px wide). Smaller tiles never shrink. */
 export const STAGE_TILE_MIN = 60;
+/** On a screen shorter than the smallest key size (STAGE_SHORT_H: a short phone with the browser's bars showing) the tiles are this. */
+export const STAGE_TILE_SHORT = 44;
+export const STAGE_SHORT_H = 640;
 
 /**
  * Tiles to a row, on a phone and a computer alike (Eric, Oct 23: "just 5 per row, and it doesn't matter if you're on a
@@ -266,10 +269,11 @@ export const SELECT_TINT: Readonly<Record<string, string>> = {
   timber: "#2f8f9d",
   // (A deep violet, across the wheel from his gold fur and orange cap and away from his teal jacket.)
   dash: "#5a3f8e",
-  // (A bakery pink, across from his white fur and dark stripes; his vest's maroon stays clear of it.)
-  zebra: "#d9667a",
-  // (A deep berry, across the wheel from his green and away from his rifle's cyan.)
-  chandy: "#8a3a52",
+  // (His Gold Plate's gold: his white fur and dark stripes stand clear on it in both themes. The bakery pink before it, until Jan 1, was
+  // close to 41% of him in the dark one.)
+  zebra: "#ffd23a",
+  // (His scope's deeper blue: apart from his green in both themes. The berry before it, until Jan 1, was close to 23% of him in the dark one.)
+  chandy: "#129cc3",
   // (His cap's blue: apart from his brown and the train's yellow.)
   birdie: "#4a60a8",
   // (A forest blue-green, across from his amber honey and away from his brown fur.)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_POWERS, BOSS_ROSTER, WORKSHOP_PIECES, adminFirst, isPlayable, menuBosses, mulberry32, type BossPowerState } from "@chessroyale/core";
+import { BOSS_POWERS, BOSS_ROSTER, WORKSHOP_PIECES, adminFirst, isPlayable, menuBosses, mulberry32, type BossPowerState } from "@chessroyale/core";
 import {
   MatchRunner,
   POWER_FX,
@@ -70,16 +70,12 @@ function onPosition(r: MatchRunner, fen: string, crowd: "w" | "b", patch: Partia
 const QUIET_B = "r1bqkb1r/pp3pp1/2p1pn2/3p4/3P4/2P1PN2/PP3PPP/RNBQKB1R b KQkq - 0 6";
 
 describe("Timber's sheet", () => {
-  it("is on the roster with Scraps and Gnaw, admins first", () => {
+  it("is on the roster with Scraps and Gnaw, met by everyone", () => {
     const def = BOSS_ROSTER.find((d) => d.id === "timber")!;
     expect(def).toMatchObject({ name: "Timber", kit: "Timber", powers: { passive: "scraps", ultimate: "gnaw" } });
-    expect(BOSS_ADMIN_FIRST).toContain("timber");
-    expect(adminFirst(def)).toBe(true);
-    expect(isPlayable(def)).toBe(false);
-    expect(menuBosses({ admin: false, raid: true }).some((d) => d.id === "timber")).toBe(false);
-    expect(menuBosses({ admin: false, raid: false }).some((d) => d.id === "timber")).toBe(false);
-    expect(menuBosses({ admin: true, raid: true }).some((d) => d.id === "timber")).toBe(true);
-    expect(menuBosses({ admin: true, raid: false }).some((d) => d.id === "timber")).toBe(true);
+    expect(adminFirst(def)).toBe(false);
+    expect(isPlayable(def)).toBe(true);
+    for (const admin of [false, true]) for (const raid of [false, true]) expect(menuBosses({ admin, raid }).filter((b) => b.id === "timber")).toHaveLength(1);
   });
 
   it("has Eric's numbers: a scrap every 15 s, 2 a capture, 8 a Gnaw; pawn 2, knight 4, bishop 4, rook 6, queen 12 (the cap: the sim's)", () => {

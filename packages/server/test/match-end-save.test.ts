@@ -48,10 +48,10 @@ const gain = (fen: string, moves: string[]) => {
 };
 
 /** A raid of `n` people played to its end in memory (the boss's worst moves, the crowd's best captures): its record. */
-function raidToTheEnd(n: number): { core: LobbyCore; rec: LobbyRecord; ids: string[] } {
+function raidToTheEnd(n: number, bossId?: string): { core: LobbyCore; rec: LobbyRecord; ids: string[] } {
   let now = 1_000_000;
   const inbox = new Map<string, Msg[]>();
-  const settings: Partial<Settings> = { ...RAID_SETTINGS, raidOpening: true };
+  const settings: Partial<Settings> = { ...RAID_SETTINGS, raidOpening: true, ...(bossId ? { bossId } : {}) };
   const core = new LobbyCore(newLobbyRecord("ABCDE", now), { now: () => now, send: (id, msg) => inbox.set(id, [...(inbox.get(id) ?? []), { ...msg, now } as Msg]) }, library, mulberry32(7), {
     ...DEFAULT_SETTINGS,
     boardIntroSeconds: 0,
@@ -153,8 +153,8 @@ async function lobbyOn(db: D1Database, rec: LobbyRecord) {
   return lobby as { record: LobbyRecord; queueResults(core: LobbyCore, rec: LobbyRecord): void; writeResults(): Promise<boolean> };
 }
 
-async function world(n: number) {
-  const { core, rec, ids } = raidToTheEnd(n);
+async function world(n: number, bossId?: string) {
+  const { core, rec, ids } = raidToTheEnd(n, bossId);
   // (One device scored and played the boss in this raid (unvouched): taken as a checked match's, so fair play's rows are written.)
   delete rec.unvouched;
   const { sql, d1, db } = memoryDb();
@@ -255,7 +255,8 @@ describe("a match's end: saved once, a few players a wake, a failure kept and re
   });
 
   it("a raid nobody else joined pays as a device's game (SOLO_PAY, the director's call 1, Dec 3; Dec 5: up to 30 coins a day): XP, its coins from the day's 30, no bonus or boss token, its level waits; a raid of two pays both as ever", async () => {
-    const one = await world(1);
+    // (Moo & Moon: over in 8 moves, under the daily reward's XP.dailyMinMoves.)
+    const one = await world(1, "moo");
     // (The Durable Object keeps a raid's settings in its record's overrides; the fixture's core was handed them directly. Its 8 moves
     // counted as a 12-minute game with enough (?xpgame=12): 120 XP.)
     one.rec.overrides = { ...one.rec.overrides, raid: true, xpGame: 12 };
@@ -271,8 +272,8 @@ describe("a match's end: saved once, a few players a wake, a failure kept and re
     // (12 minutes: 22 coins of the day's 30.)
     expect(grant?.coins).toMatchObject({ play: 22, bonus: 0, soloPay: "alone", today: { solo: 22 } });
     expect(grant?.rewards?.wait).toEqual({ levels: [2], crates: 1, keys: 1, bossPicks: 0 });
-    // Two people: coins, a boss token each (the window's first) and no SOLO_PAY.
-    const two = await world(2);
+    // Two people: coins, a boss token each (the window's first) and no SOLO_PAY. (Hollow: a win as short.)
+    const two = await world(2, "hollow");
     two.rec.overrides = { ...two.rec.overrides, raid: true, xpGame: 12 };
     two.lobby.queueResults(two.core, two.rec);
     for (let i = 0; i < 20 && two.rec.saveQueue?.length; i++) expect(await two.lobby.writeResults()).toBe(true);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_POWERS, BOSS_ROSTER, CHANDY_MOVES, adminFirst, isPlayable, menuBosses, mulberry32, type BossPowerState, type ChandyState, type DodgeLine } from "@chessroyale/core";
+import { BOSS_POWERS, BOSS_ROSTER, CHANDY_MOVES, adminFirst, isPlayable, menuBosses, mulberry32, type BossPowerState, type ChandyState, type DodgeLine } from "@chessroyale/core";
 import {
   CHANDY_FX,
   MatchRunner,
@@ -134,14 +134,12 @@ async function movesOf(seed: number, side: "w" | "b", test: string, opening: typ
 }
 
 describe("Chandy's sheet", () => {
-  it("is on the roster with Lock-on and Dodge, admins first; his numbers are Eric's", () => {
+  it("is on the roster with Lock-on and Dodge, met by everyone; his numbers are Eric's", () => {
     const def = BOSS_ROSTER.find((d) => d.id === "chandy")!;
     expect(def).toMatchObject({ name: "Chandy", kit: "Chandy", powers: { passive: "lockon", ultimate: "dodge" } });
-    expect(BOSS_ADMIN_FIRST).toContain("chandy");
-    expect(adminFirst(def)).toBe(true);
-    expect(isPlayable(def)).toBe(false);
-    expect(menuBosses({ admin: false, raid: true }).some((d) => d.id === "chandy")).toBe(false);
-    expect(menuBosses({ admin: true, raid: false }).some((d) => d.id === "chandy")).toBe(true);
+    expect(adminFirst(def)).toBe(false);
+    expect(isPlayable(def)).toBe(true);
+    for (const admin of [false, true]) for (const raid of [false, true]) expect(menuBosses({ admin, raid }).filter((b) => b.id === "chandy")).toHaveLength(1);
     // (L1: no lock before his first capture; a lock hunts 3 of his turns, lives at most 5; at most 2, the second 2 turns after the
     // first. A new unlock fires at once: Eric, Nov 16.)
     expect([S.huntTurns, S.liveTurns, S.maxLocks, S.secondAfter, S.fireOnUnlock]).toEqual([3, 5, 2, 2, true]);

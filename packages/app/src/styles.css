@@ -13673,17 +13673,19 @@ button.fd-logo {
 }
 .bs-spot .bs-fig {
   bottom: 12%;
-  /* (What a boss draws is on the spot (BossStage's placeOnStage); his frame's empty room may hang past it, so it's clipped there, sideways
-     only: it never makes a narrow phone scroll, and his head still rises over the spot. Dec 4.) */
-  overflow-x: clip;
   display: flex;
   justify-content: center;
   align-items: flex-end;
   pointer-events: none;
 }
-/* (Its box only carries the body's measures for tests, data-mid and data-sole: the figure is placed in the spot's box. Dec 4.) */
+/* (It carries the body's measures for tests, data-mid and data-sole. What a boss draws is on the spot (BossStage's placeOnStage); his
+   frame's empty room may hang past it, so it's clipped there, sideways only, and a narrow phone never scrolls: Dec 4. The box reaches a
+   spot's height over the spot, its sides and bottom the spot's, so a browser that clips its top too never cuts his head: a playtester's
+   iPhone showed Santa and the Stranger with no top to their heads. Jan 1.) */
 .bs-stand {
-  display: contents;
+  position: absolute;
+  inset: -100% 0 0;
+  overflow-x: clip;
 }
 /* (Its place and size from BossStage's placeOnStage: its body's middle on the platform's middle, its soles on the platform's line, Dec 4.) */
 .bs-sprite {
@@ -13707,7 +13709,7 @@ button.fd-logo {
   color: var(--fd-sub);
   opacity: 0.5;
 }
-/* The Hidden Boss on the stage: a silhouette, all dark, edged in violet. */
+/* The Hidden Boss, or a boss still locked (Eric, Jan 1), on the stage: a silhouette, all dark, edged in violet. */
 .bs-dark .bs-sprite {
   filter: brightness(0) drop-shadow(0 0 3px rgba(122, 79, 208, 0.9));
 }

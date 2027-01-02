@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOSS_ADMIN_FIRST, BOSS_POWERS, BOSS_ROSTER, adminFirst, isPlayable, menuBosses, mulberry32, type BossPowerState, type ZebraState } from "@chessroyale/core";
+import { BOSS_POWERS, BOSS_ROSTER, adminFirst, isPlayable, menuBosses, mulberry32, type BossPowerState, type ZebraState } from "@chessroyale/core";
 import {
   MatchRunner,
   POWER_FX,
@@ -96,19 +96,16 @@ const OUT = { ...S, doughReach: "out" as const };
 const QUIET_W = "r1bqkb1r/pp3ppp/2n1pn2/3p4/3P4/2N1PN2/PP3PPP/R1BQKB1R w KQkq - 0 7";
 
 describe("Don Dough's sheet", () => {
-  it("is on the roster with Rising Dough and Gold Plate, admins first", () => {
+  it("is on the roster with Rising Dough and Gold Plate, met by everyone", () => {
     const def = BOSS_ROSTER.find((d) => d.id === "zebra")!;
     expect(def).toMatchObject({
       name: "Don Dough",
       kit: "Don Dough",
       powers: { passive: "dough", ultimate: "goldplate" },
     });
-    expect(BOSS_ADMIN_FIRST).toContain("zebra");
-    expect(adminFirst(def)).toBe(true);
-    expect(isPlayable(def)).toBe(false);
-    expect(menuBosses({ admin: false, raid: true }).some((d) => d.id === "zebra")).toBe(false);
-    expect(menuBosses({ admin: false, raid: false }).some((d) => d.id === "zebra")).toBe(false);
-    expect(menuBosses({ admin: true, raid: false }).some((d) => d.id === "zebra")).toBe(true);
+    expect(adminFirst(def)).toBe(false);
+    expect(isPlayable(def)).toBe(true);
+    for (const admin of [false, true]) for (const raid of [false, true]) expect(menuBosses({ admin, raid }).filter((b) => b.id === "zebra")).toHaveLength(1);
   });
 
   it("has Eric's timers (Nov 12: pawn 8, knight and bishop 13, rook 16, queen 21), rook and queen rare, a few drops early on", () => {
