@@ -14,9 +14,10 @@ const LONGEST_OPENING = (JSON.parse(readFileSync(new URL("../packages/chess/data
 
 test("the board's coordinates sit in their own squares, either way up (Crowd 50 v 50: your team's side at the bottom)", async ({ page }) => {
   test.setTimeout(3 * 60_000);
-  // Your team is drawn as the match starts, about one in two each: new matches until both have come up.
+  // Your team is drawn as the match starts, about one in two each: new matches until both have come up, usually within three. (24, not 12:
+  // twelve of the same color in a row comes up once in about 2,000 runs, and did on Jan 2; 24, once in about 8 million.)
   const seen = new Set<string>();
-  for (let i = 0; i < 12 && seen.size < 2; i++) {
+  for (let i = 0; i < 24 && seen.size < 2; i++) {
     await page.goto("/?debug&mode=crowd&augments=0");
     await soloFromHome(page);
     await expect.poll(() => phase(page), { timeout: 30_000 }).toMatch(/play|watching/);
