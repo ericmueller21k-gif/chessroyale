@@ -1,5 +1,5 @@
 /**
- * Don Dough's boss token (Jan 2): the other tokens' coin (40 x 40) with its middle his vest's dark burgundy, his head on it as his
+ * Don Dough's boss token (Jan 2): the other tokens' coin (40 x 40), his head on it as his
  * portrait has it (facing our right): the charcoal fedora with its red band, an ear up behind it, his striped neck, the vest's
  * shoulders and the end of his bread roll. He blinks now and then. His colors: characters/zebra-rig.ts's palette.
  */
@@ -69,7 +69,7 @@ export const TOKEN_ZEBRA: Character = {
   palette: {
     k: "#120d14",
     // the coin, its middle his vest's shade (so the vest here is a step lighter than on him)
-    Y: "#f4b740", y: "#ffe08a", O: "#b97c10", N: "#4a1220", n: "#6e1f2e",
+    Y: "#f4b740", y: "#ffe08a", O: "#b97c10", N: "#1f2a44", n: "#34466e",
     // white fur, lit to shade, and the stripes
     h: "#ffffff", C: "#efeef4", c: "#d7d5df", d: "#a29fb2", s: "#231e29",
     e: "#0e0b12", t: "#fbf8f2", m: "#4a1420", g: "#f2c14e",

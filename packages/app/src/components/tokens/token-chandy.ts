@@ -1,5 +1,5 @@
 /**
- * Chandy's boss token (Jan 2): the other tokens' coin (40 x 40) with its middle the deep cyan of his rifle's energy, his head on it as
+ * Chandy's boss token (Jan 2): the other tokens' coin (40 x 40), his head on it as
  * his portrait has it (facing our right): the long alligator snout with its teeth, the scope lens over his near eye on its olive strap,
  * the three slashes of war paint and the sling across his chest. He blinks now and then. His colors: characters/chandy.ts's palette.
  */
@@ -54,8 +54,8 @@ export const TOKEN_CHANDY: Character = {
   foot: [20, 39],
   palette: {
     k: "#0d130b",
-    // the coin, its middle his energy's deep cyan
-    Y: "#f4b740", y: "#ffe08a", O: "#b97c10", N: "#0a5470", n: "#0f6a8c",
+    // the coin
+    Y: "#f4b740", y: "#ffe08a", O: "#b97c10", N: "#1f2a44", n: "#34466e",
     // his green, shade to light; his cream throat; the war paint; his iris and its slit
     b: "#2c4320", c: "#3f5e2b", d: "#567c37", e: "#76994a", v: "#9cba68",
     f: "#6d6a3e", g: "#9f9a64", h: "#c9c290", i: "#e6dfb2",

@@ -20,6 +20,3 @@ account, but like all those things that you mentioned should be visible to him."
 
 **Jan 2**, on that friend's phone, Santa's and the Stranger's heads were cut off on the boss screen: "they should have been hidden behind black
 anyway because they're locked". Locked bosses are silhouettes on the stage now, with room above their heads. 50 v 50's tutorial opens with how you're scored.
-
-Don Dough and Chandy also get their boss tokens (Jan 2): theirs were plain coins with a letter beside 18 drawn ones. The coins' middles are
-dark burgundy and deep cyan, from their own palettes, where every other coin's is navy, so the two stand apart side by side.
