@@ -863,7 +863,7 @@
       "paths": [
         "packages/app/src/App.tsx",
         "packages/app/src/wake-lock.ts",
-        "packages/app/src/screens/Home.tsx",
+        "packages/app/src/screens/Home.tsx", "packages/app/src/seen-once.ts",
         "packages/app/src/first-games.ts",
         "packages/app/src/cut-reward.ts",
         "packages/app/src/components/BotLevelBox.tsx",

@@ -107,7 +107,7 @@ and the tables keep `scoresheets` and `forge` (a forge: an etching bought or won
   `scoresheets.crate.notice`); after the quests card closes in that visit, or by itself as the visit's one pop-up. It says the two steps in order.
   With the crate shut its button is Open the crate, opened right there on home, whose card has "To the blacksmith"; with it opened, Go there.
   Both open Chess Town and, once it's drawn, walk you in at the town shop's door and up to him, his window opening by itself
-  (`town/spot.ts` `goToRoom(home, keeper)`, Town.tsx). Later, Go there, Escape or a tap outside closes it for good (POST
+  (`town/spot.ts` `goToRoom(home, keeper)`, Town.tsx). Later, Go there, Escape, a tap outside or 3 seconds on the screen (hub.md, "Notices show once") makes it seen for good (POST
   /api/locker/forge-crate/seen); the crate's opening does too, from home, the Shop or his picker, once the item is on screen, so a lost answer (OK, or Try again: the same item) brings it back.
 - **The Forge Crate** (`forge_crates`, one per account; core `FORGE_CRATE_ID`, `forgeCrateItems`, `rollForgeCrate`): under Ready to open
   while held (`Crates.tsx` `ForgeCrateRow`, its own art `ForgeCrateArt`). Opening it (POST /api/locker/open `{crate: "forge-crate"}`,

@@ -189,7 +189,7 @@ test("home's note after leaving a game shows once (Eric, Jan 1): three seconds o
   await page.route("**/api/me*", async (route) => {
     const res = await route.fetch();
     const body = await res.json();
-    if (body?.user) Object.assign(body, { leaves: { ...clean, marks: LEAVES.noteAt, lastAt: at, dodged: fresh ? { at, rp: 10 } : null }, modeLeaves: { crowd: clean, squads: clean } });
+    if (body?.user) Object.assign(body, { leaves: { ...clean, marks: LEAVES.noteAt, delaySec: 120, lastAt: at, dodged: fresh ? { at, rp: 10 } : null }, modeLeaves: { crowd: clean, squads: clean } });
     await route.fulfill({ response: res, json: body });
   });
   const note = page.locator(".fd-notice");

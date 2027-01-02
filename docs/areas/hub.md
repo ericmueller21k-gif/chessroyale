@@ -146,9 +146,13 @@ Lane: `hub`. Accounts and sign-in are on [accounts.md](accounts.md); matchmaking
     off with its line, as the other modes. Ranked's leave rules (L1, Nov 9; [ranked.md](ranked.md), "Leaving early"): a
     lockout greys 1 v 1's PLAY with its countdown in the line ("You left early: 1 v 1 opens in 4:32", one line from 320 px;
     `LeavesLine`, the only part drawn each second), PLAY back by itself as it ends; the delayed queue's line ("3 leaves in your
-    last 20: +2 min queue") leaves PLAY on. Home's note slot (the `fd-notice`, a pop-up fixed under the header that pushes nothing, dismissable for the tab; Eric, Nov 16) says "You left
+    last 20: +2 min queue") leaves PLAY on. Home's note slot (the `fd-notice`, a pop-up fixed under the header that pushes nothing, Eric, Nov 16; shown once, below) says "You left
     before the game started: −5 RP" after a dodge, or "Finish ranked games to clear your leaves." from 5 marks; another notice (a match
     that ended) goes first.
+  - **Notices show once** (Eric, Jan 1; [2027-01-02-seen-once.md](../decisions/2027-01-02-seen-once.md); `seen-once.ts`, `useSeenOnce`): an information
+    notice is seen for good by its X, or by `FRONT_DOOR.noticeSeenMs` (3 s) really on the screen (page visible, nothing over it). Nothing closes by itself:
+    a seen one is gone when its screen is next drawn. Seen belongs to the event's id, never its words, kept on the device by account (the newest 60) or by the server's own mark.
+    Not these: questions, errors, lines true now, a ban, a moderator's notice, a payment dispute. Tests: `test/seen-once.test.ts`, `e2e/home-ranked.spec.ts`.
   - **Searching while you browse** (Eric, Nov 10; [2026-11-10-search-on-home.md](../decisions/2026-11-10-search-on-home.md); `search.ts`, Home's `SearchRow`):
     a search on (1 v 1's, a 50 v 50 or Squads lobby stepped out of), the modes row keeps its box: a green ring, "Searching · 50 v 50", "Solo queue · 37 of
     100 in the lobby" (no "in the lobby" under 340 px), the time; the panel Cancel, Lobby, Start with bots (`searchSlots`), Cancel and bots asking in the
