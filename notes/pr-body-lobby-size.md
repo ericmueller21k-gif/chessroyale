@@ -4,7 +4,8 @@ A lobby saves everyone's fair play picks as one stored value that grows with the
 
 **Players see:** nothing.
 
-**Changed checks:** none. One new test file (5 seconds).
+**Changed checks:** one new test file (5 seconds), and one fix to a test this PR's run failed on, which the diff doesn't touch:
+- `solo-resume.test.ts`, "a bot's power-up pick": waits until the bot's pick shows → until it shows and is counted. Two bots finishing within 50 ms are counted in one redraw (`MARK_STEP_MS`), so a pick can show just before its mark. Run 400 times: failed before, passes after.
 
 Lane: light. Note: `docs/decisions/2027-01-02-lobby-save-size.md`; `docs/areas/fairplay.md`, one number.
 

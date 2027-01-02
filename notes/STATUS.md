@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 05:10Z: #2037 (the lobby size test) MERGED**, 67ac5701a36450115fda35b742106eb6be19df7f. It also fixed solo-resume.test's "a bot's power-up pick" (a pick can show up to 50 ms before its mark; the test
+  now waits for the mark; 400 runs: failed before, clean after). #2036 LIVE, looked at, Eric told. The lobby save helper (session_01JuCWRspa9sv2JH4kreQHK7) is archived; its branch stays.
+  Still to read: main's full runs on 542e3b2a3 and on this merge. Nothing else in flight; #2029 and the five test fixes wait for Eric.
+
 - **Jan 2, 04:45Z: #2036 (the board's resize) MERGED**, 542e3b2a333089edb68e9573ffd6323a068fdb68 (2,660/0/0); live look and one line to Eric when deployed. **#2037 open**: the lobby size
   test alone (3f6dc96c2, light); merge on green. Main's full run on 542e3b2a3 being watched. #2029 still merges cleanly, held for Eric.
 
