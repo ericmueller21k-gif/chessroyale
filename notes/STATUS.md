@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 02:37Z. #2033 LIVE and told** (his friend reloads; ranked 1 v 1 needs a confirmed email). #2034 live and told. **#2035 (the Cup's chest; the coordinates test's 24 draws) MERGED.** Main's full run on 6b1c3230e going; #2034's had one unlucky test
+  (12 black draws in a row), fixed in #2035. Nothing else is in flight; anti-cheat waits for Eric's input (#2029 held, still merges cleanly).
+
+
 - **Jan 2, 02:13Z. #2033 (open to players) MERGED**, 6b1c3230e (2,655 / 0 / 0). Next: live look, tell Eric his friend just reloads. The Cup chest's PR is open from my branch.
 
 
