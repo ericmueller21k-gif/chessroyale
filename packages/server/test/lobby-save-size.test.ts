@@ -15,7 +15,7 @@ import { Lobby } from "../src/lobby-do.ts";
  * 100 people, "start over" after the first cut, and nobody able to score, so everyone is tied and nobody goes out before the last cut.
  * docs/decisions/2027-01-02-lobby-save-size.md.
  */
-const MOST_BYTES = 4_000_000;
+const MOST_BYTES = 1_500_000;
 
 /** The Durable Object's storage, copying as the real one does (the structured clone), its keys listed in order. */
 function disk() {
@@ -92,7 +92,7 @@ async function play(people: number, settings: Partial<Settings>, evict = 0) {
     now = Math.max(now + 1, core.nextAlarm ?? now + 1000);
     const before = core.record.fairV;
     core.alarm();
-    if (core.record.fairV !== before || core.record.phase === "results") {
+    if (core.record.fairV !== before || (core.record.phase as string) === "results") {
       lobby.record = core.save();
       await lobby.store(lobby.record);
       if (evict && ++rounds % evict === 0) {
@@ -121,5 +121,61 @@ describe("a lobby's saved copy, at the longest match there can be", () => {
     const again = (await boot(full.d)).record!;
     expect(again).toEqual(JSON.parse(JSON.stringify(full.rec)));
     expect(JSON.stringify(again.fair)).toBe(JSON.stringify(full.rec.fair));
+  });
+
+  it("fair play's picks: one row a round, as before, and a round's row is never written again", () => {
+    const parts = [...full.d.store].filter(([k]) => k.startsWith("fair"));
+    expect(parts.map(([k]) => k)).toEqual(Array.from({ length: full.rec.fairV! }, (_, i) => `fair:${String(i + 1).padStart(6, "0")}`));
+    expect(full.d.biggest.fair).toBeLessThan(60_000);
+  });
+});
+
+describe("a lobby's saved copy across restarts", () => {
+  // (A short match: the cuts as ever, over after move 20.)
+  const short: Partial<Settings> = { crowdMoveLimit: 20 };
+
+  it("an object rebuilt from its storage after every third round ends the match the same, byte for byte", async () => {
+    const [whole, rebuilt] = [await play(20, short), await play(20, short, 3)];
+    expect(whole.picks).toBeGreaterThan(200);
+    // (Value by value: an object read back may list its own keys in another order.)
+    expect(Object.keys(rebuilt.rec).sort()).toEqual(Object.keys(whole.rec).sort());
+    for (const k of Object.keys(whole.rec) as (keyof LobbyRecord)[]) expect(JSON.stringify(rebuilt.rec[k]), k).toBe(JSON.stringify(whole.rec[k]));
+  }, 60_000);
+
+  it("a lobby saved before the change (one value, \"fair\") loads whole, goes on in parts, and loads whole again; closing deletes every key", async () => {
+    const { rec } = await play(4, { crowdMoveLimit: 6 });
+    const halfway = Object.fromEntries(Object.entries(rec.fair!).map(([id, moves]) => [id, moves.slice(0, 2)]));
+    const d = disk();
+    await d.storage.put({ lobby: { ...rec, fair: undefined, last: {}, fairV: 4 }, fair: halfway });
+    let lobby = await boot(d);
+    expect(lobby.record!.fair).toEqual(halfway);
+    lobby.record = { ...lobby.record!, fair: rec.fair, fairV: 5 };
+    await lobby.store(lobby.record);
+    expect([...d.store.keys()].filter((k) => k.startsWith("fair"))).toEqual(["fair", "fair:000005"]);
+    lobby = await boot(d);
+    expect(JSON.stringify(lobby.record!.fair)).toBe(JSON.stringify(rec.fair));
+    await lobby.close("results");
+    expect([...d.store.keys()]).toEqual([]);
+  });
+
+  it("picks taken out again (the Hidden Boss's phase 2 with no result) stay out after a restart", async () => {
+    const { rec, d, lobby } = await play(4, { crowdMoveLimit: 6 });
+    const cut = Object.fromEntries(Object.entries(rec.fair!).map(([id, moves], i) => [id, i ? moves : moves.slice(0, 1)]));
+    await lobby.store({ ...rec, fair: cut, fairV: rec.fairV! + 1 });
+    expect((await boot(d)).record!.fair).toEqual(cut);
+  });
+
+  it("a store that fails is made good by the next one: no pick is lost", async () => {
+    const { rec } = await play(4, { crowdMoveLimit: 6 });
+    const d = disk();
+    const lobby = await boot(d);
+    const put = d.storage.put;
+    const first = Object.fromEntries(Object.entries(rec.fair!).map(([id, moves]) => [id, moves.slice(0, 1)]));
+    d.storage.put = async () => Promise.reject(new Error("string or blob too big: SQLITE_TOOBIG"));
+    await expect(lobby.store({ ...rec, fair: first, fairV: 1 })).rejects.toThrow("SQLITE_TOOBIG");
+    expect(d.store.size).toBe(0);
+    d.storage.put = put;
+    await lobby.store(rec);
+    expect((await boot(d)).record!.fair).toEqual(rec.fair);
   });
 });

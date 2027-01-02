@@ -44,8 +44,8 @@ export interface FairMove {
   picks?: Record<string, number>;
   /**
    * The room's answers, for the room record: each move picked → how many, their ratings added up and the points it gave away. No names. One
-   * object for everybody in the position, their own pick in it (`rated`, their rating, takes it out again): a match's picks are one stored
-   * value of at most 2 MB, and a copy each would pass it (Jan 1).
+   * object for everybody in the position, their own pick in it (`rated`, their rating, takes it out again): a round's picks are one stored
+   * value, which holds it once (Jan 1).
    */
   room?: RoomAnswers;
   rated?: number;

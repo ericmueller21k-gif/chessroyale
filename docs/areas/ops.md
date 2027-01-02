@@ -278,6 +278,9 @@ Lane: `ops`. Step-by-step setup is in `DEPLOY.md`. The daily check, the playbook
     changed nothing (as `DuelGame.change`; `activeAt` left out of the comparison), and a hello wakes the engine container only once its
     seat is taken (past the guest and ban checks). A lobby core held across a wait that isn't storage is never stored (`lobby.staleCore`,
     a server error `Lobby.staleCore`): [2026-12-03-stale-core.md](../decisions/2026-12-03-stale-core.md).
+  - **A lobby's saved copy** (Jan 2, [2027-01-02-lobby-save-size.md](../decisions/2027-01-02-lobby-save-size.md)): one stored value may be 8 MB at most. `store()` in
+    `lobby-do.ts` keeps `lobby`, `last`, `etch` and `moves` whole, and each round's fair-play picks under a key of their own (`fair:<count>`, never rewritten). At the
+    longest 50 v 50 the biggest value is under 0.7 MB. A refused store writes nothing and leaves the alarm unset. Guard: `lobby-save-size.test.ts`.
   - **Rate limits:** per address, per account and (PLAY, new lobbies; friends' actions) per account again
     (`CAPACITY.rateLimits`, `limits.ts`), counted in each Worker instance's memory; past a limit, a friendly 429 with when to try again.
     The account is a key only for a cookie shaped like a session token (43 characters, as `randomToken` makes them; the

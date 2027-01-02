@@ -49,6 +49,21 @@ const library = openings as unknown as Opening[];
  */
 const PHASE2_FAIR_MS = 60_000;
 
+/** What one store added to fair play's picks: for each person it changed, their picks from number `from` on (everything after it replaced). */
+type FairMoves = NonNullable<LobbyRecord["fair"]>;
+type FairPart = Record<string, { from: number; moves: FairMoves[string] }>;
+/** Each person's picks past the `stored` count. Fewer than were stored (the Hidden Boss's phase 2 taken out, noResult): cut there, none added. */
+const fairPart = (fair: FairMoves, stored: ReadonlyMap<string, number>): FairPart =>
+  Object.fromEntries(
+    Object.entries(fair)
+      .filter(([id, moves]) => moves.length !== stored.get(id))
+      .map(([id, moves]) => {
+        const from = Math.min(stored.get(id) ?? 0, moves.length);
+        return [id, { from, moves: moves.slice(from) }];
+      }),
+  );
+const countsOf = (fair: FairMoves) => new Map(Object.entries(fair).map(([id, moves]) => [id, moves.length]));
+
 /**
  * One Durable Object per lobby. Holds the clock, the groups, the picks and the
  * draw; scoring comes from the host's browser. Uses WebSocket hibernation, so
@@ -90,10 +105,12 @@ export class Lobby extends DurableObject<Env> {
    */
   private phase2Flying = new Set<string>();
   /**
-   * Fair play: the record's `fair` (each person's picks with their signals) as last stored, by its count. Stored under
-   * its own key "fair" and only when a round added to it, so a pick or a chat line never rewrites it.
+   * Fair play: the record's `fair` (each person's picks with their signals) as last stored, by its count, and how many of each person's
+   * picks that was. Each round's new picks are a value of their own ("fair:<count>", never written again), so none grows with the match
+   * (Jan 2; docs/decisions/2027-01-02-lobby-save-size.md).
    */
   private fairStored = 0;
+  private fairCounts = new Map<string, number>();
   /** Scoresheets: the record's `etch` (each person's counted picks) as last stored, by its count (`etchV`); stored as `fair` is. */
   private etchStored = 0;
   /** Everyone's own judged moves (the record's `moves`) as last stored, by its count (`movesV`); stored as `fair` is. */
@@ -129,10 +146,15 @@ export class Lobby extends DurableObject<Env> {
         this.record.last = last;
         this.lastStored = new Map(Object.entries(last));
       }
-      const fair = await ctx.storage.get<LobbyRecord["fair"]>("fair");
-      if (this.record && fair) {
+      // (One value, "fair", from before Jan 2: the parts stored since go on from it.)
+      const fair = (await ctx.storage.get<LobbyRecord["fair"]>("fair")) ?? {};
+      for (const part of (await ctx.storage.list<FairPart>({ prefix: "fair:" })).values()) {
+        for (const [id, { from, moves }] of Object.entries(part)) fair[id] = [...(fair[id] ?? []).slice(0, from), ...moves];
+      }
+      if (this.record && Object.keys(fair).length) {
         this.record.fair = fair;
         this.fairStored = this.record.fairV ?? 0;
+        this.fairCounts = countsOf(fair);
       }
       const etch = await ctx.storage.get<LobbyRecord["etch"]>("etch");
       if (this.record && etch) {
@@ -527,7 +549,7 @@ export class Lobby extends DurableObject<Env> {
 
   /**
    * Stores the record: everything but `last`, `fair`, `etch` and `moves` under "lobby", `last` under "last" when any of it changed,
-   * `fair` under "fair" when a round added to it, and `etch` (scoresheets' counted picks) under "etch" and
+   * what a round added to `fair` under a key of its own (fairPart), and `etch` (scoresheets' counted picks) under "etch" and
    * `moves` (everyone's own judged moves) under "moves" the same.
    */
   private async store(rec: LobbyRecord) {
@@ -540,12 +562,15 @@ export class Lobby extends DurableObject<Env> {
     await this.ctx.storage.put({
       lobby: { ...rest, last: {} },
       ...(changed ? { last: last ?? {} } : {}),
-      ...(fairChanged ? { fair: fair ?? {} } : {}),
+      ...(fairChanged ? { [`fair:${String(rec.fairV).padStart(6, "0")}`]: fairPart(fair ?? {}, this.fairCounts) } : {}),
       ...(etchChanged ? { etch: etch ?? {} } : {}),
       ...(movesChanged ? { moves } : {}),
     });
     if (changed) this.lastStored = new Map(entries);
-    if (fairChanged) this.fairStored = rec.fairV ?? 0;
+    if (fairChanged) {
+      this.fairStored = rec.fairV ?? 0;
+      this.fairCounts = countsOf(fair ?? {});
+    }
     if (etchChanged) this.etchStored = rec.etchV ?? 0;
     if (movesChanged) this.movesStored = rec.movesV ?? 0;
     countCall(changed ? "lobby.persistWithLast" : "lobby.persist");
@@ -625,6 +650,7 @@ export class Lobby extends DurableObject<Env> {
       this.icons.clear();
       this.lastStored.clear();
       this.fairStored = 0;
+      this.fairCounts.clear();
       this.etchStored = 0;
       this.movesStored = 0;
       this.reservations = [];
