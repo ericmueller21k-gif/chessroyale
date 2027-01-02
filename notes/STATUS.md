@@ -18,6 +18,11 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, ~04:05Z: main's two reds read, #2036 open** (c4c840519, whole suite). 6b1c3230: (1) a real bug, a board keeps a half-way size when a resize ends at the
+  same width (Timber, 1023 -> 1024 px; OwnBoard.tsx observes anew); (2) languages-guard, the Weekly Cup: measured before the account answered, passed on the next
+  run, its fix is on claude/test-retries-guards (waits for Eric's yes; asked, don't repeat). 9235dfbac: 2,658 passed, 0 failed, 1 flaky (crowd.spec:531, no chat on the
+  screen between stages; fixed in #2036). On green: merge, live look, one plain line to Eric. Until then only #2036 merges.
+
 - **Jan 2, 03:05Z.** Helper "Lobby save under 2 MB" (session_01JuCWRspa9sv2JH4kreQHK7, claude/lobby-save-size, brief lobby-save-size.md) started: one message at the end, then full lane with an independent review.
   Main: 55d939ec8 red only for the unlucky coordinates test (fixed in #2035); 6b1c3230e 23 parts clean, 5 going; 9235dfbac waiting.
 
