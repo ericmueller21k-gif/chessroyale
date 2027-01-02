@@ -221,12 +221,13 @@ describe("a solo boss battle kept on the device, resumed (step 2)", () => {
       expect(g.done.has("bot0")).toBe(true);
       expect(g.standings().find((x) => x.id === "bot0")!.powerUps).toBe(1);
     };
-    await until(m, () => yourTurn(m) && m.moves.length === 1 && !!seen(m) && !!seen(m, "bot1"), "both bots' checks");
+    // (And bot0 counted: marks due within a step of each other are drawn together, progress.ts, so a pick can show that moment before its mark. Jan 2.)
+    await until(m, () => yourTurn(m) && m.moves.length === 1 && !!seen(m) && !!seen(m, "bot1") && m.done.has("bot0"), "both bots' checks");
     hidden(m);
     const k = structuredClone(loadKeptSolo()!);
     m.dispose();
     const r = resumed(k, [sharp]);
-    await until(r, () => yourTurn(r) && !!seen(r) && !!seen(r, "bot1"), "the same, resumed");
+    await until(r, () => yourTurn(r) && !!seen(r) && !!seen(r, "bot1") && r.done.has("bot0"), "the same, resumed");
     hidden(r);
     const move = new Map(k.kept.planned!.picks).get("bot0");
     expect(move).toBe(lines(board(r).fen, r.runner.crowdAllowed() ?? legalMoves(board(r).fen))[0]!.move);
