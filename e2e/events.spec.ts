@@ -227,7 +227,7 @@ test("a prize note with the secret chest still shut (Jan 2): OK only puts it awa
   });
   await page.route("**/api/events/chest/open", (r) => {
     chest = "opened";
-    return r.fulfill({ json: { ok: true, item: { def: "ride-cloud", color: "white", blemish: 0, seed: 1 } } });
+    return r.fulfill({ json: { ok: true, item: { def: "moon-ride", color: "white", blemish: 0, seed: 1 } } });
   });
   const note = page.locator(".ev-prize-note");
   const ok = note.getByRole("button", { name: "OK", exact: true });
