@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Lobby save size: settled, no match was at risk.** Measured worst case 1.6 MB (nobody able to score all match; a usual 50 v 50 is 0.66 MB). Cloudflare's Limits page (its "source
+  of truth") says 8 MB a value, the architecture page 2 MB: it fits under both. So no stored-data change: after #2036 merges, take ONLY the size test, commit a47b30e01 of
+  claude/lobby-save-size (light lane, its own small PR, with a short decision note). The storing fix (28c6ba96f) stays on the branch, unmerged, in case matches ever get longer.
+
 - **Jan 2, ~04:05Z: main's two reds read, #2036 open** (c4c840519, whole suite). 6b1c3230: (1) a real bug, a board keeps a half-way size when a resize ends at the
   same width (Timber, 1023 -> 1024 px; OwnBoard.tsx observes anew); (2) languages-guard, the Weekly Cup: measured before the account answered, passed on the next
   run, its fix is on claude/test-retries-guards (waits for Eric's yes; asked, don't repeat). 9235dfbac: 2,658 passed, 0 failed, 1 flaky (crowd.spec:531, no chat on the
