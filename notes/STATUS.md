@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 01:12Z.** #2034 (pop-ups show once, claude/seen-once 896f985fc) running beside #2033; the helper rests. Next small PR, ready locally (branch token-art in scratchpad/walkcards, built on both):
+  two boss tokens + the Cup's chest can't be lost by OK (body notes/pr-body-tokens-chest.md). Push it on claude/gallant-hamilton-laoi45 once #2033 and #2034 are merged.
+
+
 - **Jan 2, 00:55Z. #2033 (open to players) head 76864eda4**, full run going; all unit tests pass (14,029); first run's failures were old expectations plus 2 translated lines. Merge on green, live look, tell Eric (his friend reloads).
   Next PR after it: boss token pictures for Don Dough and Chandy (gray "D"/"C" on the Crates tab), drawn by a sub-agent in scratchpad/walkcards, branch token-art.
   Played as his friend on a computer (plain account, 50,000 coins): buying and opening crates, the champion buy screen, tower lobby: fine.
