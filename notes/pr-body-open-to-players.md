@@ -11,6 +11,7 @@ Eric, Jan 1: his friend, the first playtester, should see what admins see, witho
 - Timber's tail tap and Dash's yawn were heard as your move landed: silent now (Eric, Oct 10).
 - Don Dough's and Chandy's tiles blended into them in the dark theme: now gold and blue, from their own palettes.
 - The boss tutorial loads the shop's words before its room opens.
+- Two lines wrapped in translation with Bramble's two rides and the etching odds: shorter in Spanish, French, Portuguese and Russian.
 
 **Still off:** trading, real-money coins, Rush.
 
@@ -25,6 +26,11 @@ Eric, Jan 1: his friend, the first playtester, should see what admins see, witho
 - quests 3 → 4 (the Item Forger); `/api/me` 20/3 → 23/3 reads, `/api/quests` 9 → 10, `/api/1v1/play` 12 → 13: the blacksmith's own.
 - Seeds that now roll another boss name the one they used to get.
 - stranger.spec: his locked card's stage is dark.
+- e2e "admins first: no tile for a player" (Timber, Dash, Don Dough, Chandy, Bramble) → a player has his tile; Timber's and Dash's shops are in a player's town; town files 16 sidekicks → 18; /bosses 15 rows → 21; a guest's quests 3 → 4; the soundtrack's hidden songs: only the Hidden Boss's and the Stranger's.
+- Auto chess's card, for a player: the bot game → the choice of a bot or a person (home-ranked, testers).
+- boss-select.spec, a computer's two rows with 24 tiles: cards 90 px or more → 70 (the size admins already saw).
+- boss-bar-same.spec: learns Eric's two recorded exceptions, Bramble over his bar (Dec 28) and Chandy's rifle a little over his (Nov 18), 6 px at most at rest.
+- boss-bar.spec, a computer: Timber's and Dash's own strip stands mid-bar, clear of the status (was: every strip under the status).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
