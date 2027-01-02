@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { CROWD_PARTY_MAX, DEFAULT_SETTINGS, modeSettings } from "@chessroyale/core";
 import type { MatchChat } from "../chat.ts";
 import { useRedrawOn } from "../hooks.ts";
+import { useSeenOnce } from "../seen-once.ts";
 import type { PartyClient } from "../squads.ts";
 import { InviteSheet } from "../components/Friends.tsx";
 import { QueueScreen, type PartySlot, type QueueParty, type QueueView } from "./Queue.tsx";
@@ -74,10 +75,7 @@ export function CrowdPartyScreen({
   // (Why the last search stopped, when everyone was away (the server's CROWD_PARTY.awayStopMs, N5): on top of the screen, pushing nothing (eric.md), until its X or the next
   // Find match.)
   const awayStop = !searching && !asking && p?.stopped === "away";
-  const [stopGone, setStopGone] = useState(false);
-  useEffect(() => {
-    if (!awayStop) setStopGone(false);
-  }, [awayStop]);
+  const stop = useSeenOnce(awayStop ? [`away:${client.code}:${p?.stoppedAt ?? 0}`] : []);
   const party: QueueParty = {
     slots,
     leaderName: leading ? t("common.you") : (leader?.name ?? t("party.theLeader")),
@@ -98,7 +96,7 @@ export function CrowdPartyScreen({
   return (
     <>
       <QueueScreen match={lobby ?? idle} onCancel={onLeave} chat={searching && chat} party={party} />
-      {awayStop && !stopGone && <Notice notice={{ text: t("party.awayStop"), onDismiss: () => setStopGone(true) }} />}
+      {awayStop && stop.up && <Notice notice={{ id: stop.up, text: t("party.awayStop") }} one={stop} />}
       {sheet && !searching && !asking && <InviteSheet onClose={() => setSheet(false)} party={{ inParty, invited, full: inParty.size + invited.size >= CROWD_PARTY_MAX }} />}
     </>
   );

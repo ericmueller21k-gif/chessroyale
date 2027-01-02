@@ -180,6 +180,68 @@ test("ranked's leave rules (L1): a lockout greys 1 v 1's PLAY with its countdown
   await expect(play).toBeEnabled();
 });
 
+test("home's note after leaving a game shows once (Eric, Jan 1): three seconds on the screen or its X, and it's gone after a reload and after another screen; sooner, it's still there next time; a new leave shows a new one", async ({ page }) => {
+  await named(page, "Leaver");
+  // (The server's standing, faked: a leave made at `at`, the "You left" note's for its first half hour.)
+  const clean = { marks: 0, level: 0, lock: null, lockedUntil: null, delaySec: 0, nextDodge: { rp: 10, lockoutMin: 5 }, dodged: null, lastAt: null };
+  let at = Date.now() - 60_000;
+  let fresh = true;
+  await page.route("**/api/me*", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    if (body?.user) Object.assign(body, { leaves: { ...clean, marks: LEAVES.noteAt, lastAt: at, dodged: fresh ? { at, rp: 10 } : null }, modeLeaves: { crowd: clean, squads: clean } });
+    await route.fulfill({ response: res, json: body });
+  });
+  const note = page.locator(".fd-notice");
+  const play = page.getByRole("button", { name: "PLAY", exact: true });
+  const open = async () => {
+    await page.goto("/?mode=1v1&nolanding");
+    // (Your account is in: the line above PLAY reads from the same answer.)
+    await expect(page.locator(".fd-go > .fd-hint")).toHaveText(/leaves in your last 20/);
+  };
+  const seen = () => expect.poll(() => page.evaluate((id) => (localStorage.getItem("hunchess.seenOnce") ?? "").includes(id), `leave:1v1:${at}`), { timeout: 15_000 }).toBe(true);
+  const gone = async (why: string) => {
+    await expect(play).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(note, why).toHaveCount(0);
+  };
+
+  // Reloaded before three seconds: still there. Then it's seen, and stays where it is, another mode picked too.
+  await open();
+  await expect(note).toHaveText(/You left before the game started: −10 RP/);
+  await open();
+  await expect(note).toBeVisible();
+  const box = await note.boundingBox();
+  await seen();
+  await page.getByRole("radio", { name: /^50 v 50/ }).click();
+  await page.waitForTimeout(1_000);
+  expect(await note.boundingBox(), "nothing closes by itself, nothing moves").toEqual(box);
+  await open();
+  await gone("after a reload");
+  // The same leave in other words (half an hour on): not a new notice.
+  fresh = false;
+  await open();
+  await gone("the same leave, reworded");
+
+  // A new leave: a new notice. Seen, then another screen and back: gone.
+  [at, fresh] = [at + 1_000, true];
+  await open();
+  await expect(note).toBeVisible();
+  await seen();
+  await page.getByRole("button", { name: "Settings" }).first().click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.goBack();
+  await gone("after another screen");
+
+  // Its X at once: gone for good.
+  at += 1_000;
+  await open();
+  await note.getByRole("button", { name: "Dismiss" }).click();
+  await expect(note).toHaveCount(0);
+  await open();
+  await gone("after its X");
+});
+
 test("50 v 50's and Squads' ranks on home (R2, Dec 5): the line under your name reads the picked mode's rank; each mode's own leaves warn above PLAY, then lock it with a countdown, one line from 320 px", async ({ page }) => {
   await named(page, "Moder");
   // (The server's answer, faked: a Gold II 50 v 50 rank, Squads in placements; each mode's leave standing.)

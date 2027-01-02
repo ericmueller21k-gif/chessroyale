@@ -147,4 +147,6 @@ export const partyLockedLine = (name: string): string => `${name} is locked out 
 export interface RankedLeaves extends LeaveStanding {
   /** Their latest dodge, for home's note ("You left before the game started: −5 RP"): within LEAVES.noteMinutes, no game since. */
   dodged: { at: number; rp: number } | null;
+  /** When their latest mark in this mode was made (null: none): which leave home's note is about, so it shows once for each. */
+  lastAt: number | null;
 }

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useSeenOnce } from "../seen-once.ts";
 import { HIDDEN_ROOM } from "@chessroyale/core";
 import { OnTop } from "../back-steps.ts";
 import { Fit } from "../components/Fit.tsx";
@@ -66,8 +67,14 @@ export function HiddenCount({ client }: { client: HiddenRoomClient }) {
   );
 }
 
+/** Why your Battle Tower party is over, once for each (seen-once.ts). */
+export function PartyOverNote({ id, text, onOk }: { id: string; text: string; onOk: () => void }) {
+  const one = useSeenOnce([id]);
+  return one.up === null ? null : <RoomNote text={text} box={one.box} onOk={() => (one.close(), onOk())} />;
+}
+
 /** A small note with OK (the door's lines, "Sorry, not enough players."): Escape or OK closes it. */
-export function RoomNote({ text, onOk }: { text: string; onOk: () => void }) {
+export function RoomNote({ text, onOk, box }: { text: string; onOk: () => void; box?: (e: HTMLElement | null) => void }) {
   const ok = useRef<HTMLButtonElement>(null);
   const okRef = useRef(onOk);
   okRef.current = onOk;
@@ -84,7 +91,7 @@ export function RoomNote({ text, onOk }: { text: string; onOk: () => void }) {
   return (
     <div class="fd-sheet-scrim hb-note-scrim" onClick={(e) => e.target === e.currentTarget && onOk()}>
       <OnTop close={onOk} />
-      <div class="fd-sheet hb-note" role="alertdialog" aria-modal="true" aria-label={text}>
+      <div class="fd-sheet hb-note" role="alertdialog" aria-modal="true" aria-label={text} ref={box}>
         <p class="fd-sub hb-note-text">{text}</p>
         <button type="button" class="fd-btn primary" ref={ok} onClick={onOk}>
           {t("town.ok")}

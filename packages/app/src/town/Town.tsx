@@ -109,7 +109,7 @@ import { LeaveTownConfirm, TOWN_BACK_TO, type LeaveTo, setRequestWaiting } from 
 import type { TownPages } from "./TownChatTools.tsx";
 import { HiddenRoomClient, type RoomOutcome } from "./hidden-net.ts";
 import { keepHiddenFight } from "./hidden-fight.ts";
-import { RoomNote } from "./HiddenRoom.tsx";
+import { PartyOverNote, RoomNote } from "./HiddenRoom.tsx";
 import { Confirm } from "../components/MatchMenu.tsx";
 import { TOWER_WORDS, askFloor, enterTowerFloor, floorAfter, floorTookLife, livesOf, startOver, towerApi, type FloorPlay, type FloorStart, type RunKind, type TowerStripInfo } from "../tower.ts";
 import { enterPartyFloor, onPartyFloor, partyFloorInfo, partyMates, rejoinTowerParty, type PartyFloor } from "../tower-party.ts";
@@ -253,7 +253,7 @@ export function TownScreen({
   /** Back from a Battle Tower floor's match (PR 11b): the town opens straight in the tower, in the floor room or (a free leave) the lobby. */
   tower?: TowerBack | null;
   /** Your Battle Tower party is over and you didn't leave it (kicked, turned away, closed): why, till its OK. */
-  partyOver?: { text: string; onOk: () => void } | null;
+  partyOver?: { id: string; text: string; onOk: () => void } | null;
   /** Your party's floor is on its way in, this room still up (App.tsx `floorWaits`): who it waits for, and the way out of its match. */
   floorWait?: { names: () => readonly string[]; leave: () => void } | null;
   /**
@@ -1588,7 +1588,7 @@ export function TownScreen({
             (0 of 4), the summoning's freeze over it all; the tower's floor room's lives in its corner, always (Nov 20). */}
         {inside?.cards?.over?.(host) ?? null}
         {frozen && <div class="hb-freeze" aria-hidden="true" />}
-        {note ? <RoomNote text={note} onOk={() => setNote(null)} /> : partyOver && kicked !== "asking" && <RoomNote text={kicked === "life" ? t("notices.kickedFloorLife") : partyOver.text} onOk={() => (setKicked(null), partyOver.onOk())} />}
+        {note ? <RoomNote text={note} onOk={() => setNote(null)} /> : partyOver && kicked !== "asking" && <PartyOverNote id={partyOver.id} text={kicked === "life" ? t("notices.kickedFloorLife") : partyOver.text} onOk={() => (setKicked(null), partyOver.onOk())} />}
         {/* (His "now available in Boss Battle", once, after his farewell in the floor room: unlocks.ts showUnlockNotice.) */}
         <UnlockNotice />
         {towerAsk && (

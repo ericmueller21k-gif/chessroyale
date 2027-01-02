@@ -210,6 +210,7 @@ describe("50 v 50's party: friends only, by invite", () => {
     // N5: back, the party says why the search stopped, until the next Find match.
     expect(member(P.join("u-ann"))).toBe(ann);
     expect(P.view().stopped).toBe("away");
+    expect(P.view().stoppedAt, "when, so the party's screen says each once").toBeGreaterThan(0);
     // Everyone leaving: at once.
     P.core.message(ann, { t: "queue" });
     expect(P.view().state).toBe("queueing");

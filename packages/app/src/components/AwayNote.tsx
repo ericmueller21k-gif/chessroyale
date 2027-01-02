@@ -1,12 +1,14 @@
 import { t } from "../i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 import { useEscape } from "../hooks.ts";
+import { useSeenOnce } from "../seen-once.ts";
 import { FdButton } from "./FrontDoor.tsx";
 
 /**
  * "You've been dropped from the town": the pop-up on home after the town sent you out for being away (town/afk.ts; Eric, on #542:
  * "it just sends you a pop-up and just says like, you've been dropped out of the town… we don't want AFK players sitting in there").
- * The app's sheet (`fd-sheet`: from the foot on a phone, in the middle on a wide screen), one OK. Shown once per time out.
+ * The app's sheet (`fd-sheet`: from the foot on a phone, in the middle on a wide screen), one OK. Shown once per time out
+ * (seen-once.ts): its OK, or three seconds on the screen, and the next home hasn't got it.
  */
 
 let pending = false;
@@ -26,15 +28,16 @@ export function AwayNote() {
     sync();
     return () => void subs.delete(sync);
   }, []);
+  const one = useSeenOnce(on ? ["away"] : [], null, () => void (pending = false));
   const ok = () => {
-    pending = false;
+    one.close();
     setOn(false);
   };
   useEscape(ok, on);
   if (!on) return null;
   return (
     <div class="fd-sheet-scrim away-scrim" onClick={(e) => e.target === e.currentTarget && ok()}>
-      <div class="fd-sheet away-note" role="alertdialog" aria-modal="true" aria-labelledby="away-title" aria-describedby="away-text">
+      <div class="fd-sheet away-note" role="alertdialog" aria-modal="true" aria-labelledby="away-title" aria-describedby="away-text" ref={one.box}>
         <div class="fd-sheet-head">
           <h2 id="away-title">{t("notices.dropped")}</h2>
         </div>

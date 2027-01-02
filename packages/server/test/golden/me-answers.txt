@@ -144,7 +144,8 @@
    "rp": 0,
    "lockoutMin": 0
   },
-  "dodged": null
+  "dodged": null,
+  "lastAt": null
  },
  "crowdRank": {
   "rank": {
@@ -193,7 +194,8 @@
     "rp": 0,
     "lockoutMin": 0
    },
-   "dodged": null
+   "dodged": null,
+   "lastAt": null
   },
   "squads": {
    "marks": 0,
@@ -205,7 +207,8 @@
     "rp": 0,
     "lockoutMin": 0
    },
-   "dodged": null
+   "dodged": null,
+   "lastAt": null
   }
  },
  "beatSanta": false,
@@ -381,7 +384,8 @@
    "rp": 0,
    "lockoutMin": 0
   },
-  "dodged": null
+  "dodged": null,
+  "lastAt": null
  },
  "crowdRank": {
   "rank": {
@@ -430,7 +434,8 @@
     "rp": 0,
     "lockoutMin": 0
    },
-   "dodged": null
+   "dodged": null,
+   "lastAt": null
   },
   "squads": {
    "marks": 0,
@@ -442,7 +447,8 @@
     "rp": 0,
     "lockoutMin": 0
    },
-   "dodged": null
+   "dodged": null,
+   "lastAt": null
   }
  },
  "beatSanta": false,
@@ -748,7 +754,8 @@
   "dodged": {
    "at": 1797884880000,
    "rp": -7
-  }
+  },
+  "lastAt": 1797884880000
  },
  "crowdRank": {
   "rank": {
@@ -806,7 +813,8 @@
    "dodged": {
     "at": 1797885000000,
     "rp": 0
-   }
+   },
+   "lastAt": 1797885000000
   },
   "squads": {
    "marks": 1,
@@ -818,7 +826,8 @@
     "rp": 0,
     "lockoutMin": 5
    },
-   "dodged": null
+   "dodged": null,
+   "lastAt": 1797867000000
   }
  },
  "now": 1797885000000,
@@ -1232,7 +1241,8 @@
   "dodged": {
    "at": 1797884880000,
    "rp": -7
-  }
+  },
+  "lastAt": 1797884880000
  },
  "crowdRank": {
   "rank": {
@@ -1290,7 +1300,8 @@
    "dodged": {
     "at": 1797885000000,
     "rp": 0
-   }
+   },
+   "lastAt": 1797885000000
   },
   "squads": {
    "marks": 1,
@@ -1302,7 +1313,8 @@
     "rp": 0,
     "lockoutMin": 5
    },
-   "dodged": null
+   "dodged": null,
+   "lastAt": 1797867000000
   }
  },
  "now": 1797885000000,

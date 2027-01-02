@@ -24,7 +24,7 @@ import type { AcAccept, AcExit } from "./screens/AutoChess.tsx";
 import type { LeftHow } from "@chessroyale/chess";
 import type { ChallengeResult, MatchChallengesOption } from "@chessroyale/core";
 import type { Results, SoloMatch } from "./solo.ts";
-import { FriendsLayer, HomeScreen } from "./screens/Home.tsx";
+import { FriendsLayer, HomeScreen, type HomeNotice } from "./screens/Home.tsx";
 import { QuestsLayer } from "./components/QuestsOverlay.tsx";
 import { QueueLine, QueueScreen } from "./screens/Queue.tsx";
 import { PlayerProfileScreen } from "./screens/PlayerProfile.tsx";
@@ -43,7 +43,8 @@ import { TrialEnded } from "./components/TrialEnded.tsx";
 import { noteGameFinished } from "./first-games.ts";
 import { beforeSignOut, postFor, KEPT_ELSEWHERE, KEPT_ENDED, KEPT_NOT_LOADED, account, accountLoading, askForEmailCode, askWhose, askForfeitFirst, keptSoloOpen, leftSoloLive, limitedGuest, loadAccount, mustSignInToPlayOnline, needsEmailForRanked, offerKeptSolo, onAccountChange, playerName, recordSoloResult, refreshProfile, reofferKeptSolo, setTestXp, showClosed, takeKeptSolo } from "./account.ts";
 import { SoloKeep, clearKeptSolo, forfeitAsk, keptSoloFor, noteResuming, onKeptAnswers, takeCarriedResume, type KeptFight, type KeptSolo } from "./solo-kept.ts";
-import { duelExit, leavesNote, modeLeavesNote } from "./ranked.ts";
+import { duelExit, leaveNotices } from "./ranked.ts";
+import { STAYS, newEvent } from "./seen-once.ts";
 import { maiaEarly } from "./boss-brain.ts";
 import { adminTools } from "./admin-tools.ts";
 import { rushOnHome } from "./rush/HomeCard.tsx";
@@ -554,6 +555,7 @@ const duelQueueLink = /^\/1v1\/?$/.test(location.pathname);
 
 /** A lobby that has closed (a stale tab, an old link, or the match on screen): the note on the home screen. */
 interface EndedNote {
+  id: string;
   code: string;
   why: LobbyGone;
   /** Your result in it, if you played it (the server keeps it on your profile). */
@@ -573,6 +575,19 @@ function leftNote(how: LeftHow | null | undefined): string {
 }
 /** Why a match's lobby is gone. */
 const endedNote = (why: LobbyGone, how?: LeftHow | null): string => (why === "idle" ? t("notices.lobbyClosed") : why === "left" ? leftNote(how) : t("notices.matchEnded"));
+
+/**
+ * A note home shows, and the event it's about (seen-once.ts: it shows once for each): what just happened here, or an error or a refusal,
+ * which stays until its X. (A match's end is told once, its seat and its address dropped with it; its link opened again is told again.)
+ */
+interface SaidNote {
+  id: string;
+  text: string;
+}
+const justNow = (text: string): SaidNote => ({ id: newEvent(), text });
+const stays = (text: string): SaidNote => ({ id: `${STAYS}note`, text });
+/** A Squads lobby gone, in the server's words: over, or (your seat kept) a refusal as you came back. */
+const squadsOver = (code: string, why: string): SaidNote => (squadsSeat(code) ? stays(why) : justNow(why));
 
 /**
  * Back from Google: ?signin=google (or claim, failed, closed, young, paused: the effect that reads it). Read once, then tidied out of the address bar.
@@ -872,11 +887,8 @@ export function App() {
   const crowdHeld = useRef<PartyClient | null>(null);
   // (Boss Battle's online party is gone (Dec 17): an old party link lands on Boss Battle with "That party has closed.")
   /** Why your Battle Tower party is over, when you didn't leave it: said in the town, or at home. */
-  const [towerPartyNote, setTowerPartyNote] = useState<string | null>(null);
-  const [squadsNote, setSquadsNote] = useState<string | null>(() => (squadsLinkCode && !squadsRejoin ? t("notices.matchEnded") : bossPartyLinkCode ? t("notices.partyClosed") : null));
-  // Home's notes from ranked's leave rules this tab has dismissed (by their words and dodge: a new dodge's note shows again).
-  const [leavesDismissed, setLeavesDismissed] = useState<ReadonlySet<string>>(() => new Set());
-  const dismissLeaves = (text: string) => setLeavesDismissed((d) => new Set([...d, text]));
+  const [towerPartyNote, setTowerPartyNote] = useState<SaidNote | null>(null);
+  const [squadsNote, setSquadsNote] = useState<SaidNote | null>(() => (squadsLinkCode && !squadsRejoin ? justNow(t("notices.matchEnded")) : bossPartyLinkCode ? justNow(t("notices.partyClosed")) : null));
   /**
    * The lobby has closed: home (the address too, so reopening the app lands there) with a note, and your result if
    * you played (from the server, asked before this so the note shows whole, never growing a button a moment later).
@@ -890,7 +902,7 @@ export function App() {
     if (location.pathname !== "/") history.replaceState(null, "", "/");
     // (Home itself, where the note is: not the Boss raid screen a ?mode=raid link opened.)
     setRaidOpen(false);
-    setEnded({ code, why, result, how });
+    setEnded({ id: newEvent(), code, why, result, how });
   };
   // (Every way in's Sign in opens the landing's box at Sign in, Dec 24; anything else at Create your account.)
   const [landingIn, setLandingIn] = useState(false);
@@ -983,9 +995,9 @@ export function App() {
       askWhose({ capped: signinParam === "claim-capped" });
       goSignUp(false);
     }
-    if (signinParam === "young") setSquadsNote(t("signin.noAccount", { n: age ?? PLAYER_AGE.min }));
+    if (signinParam === "young") setSquadsNote(stays(t("signin.noAccount", { n: age ?? PLAYER_AGE.min })));
     // (PAUSE_SIGNIN, Dec 3: Google's start or its way back while signing in rests.)
-    if (signinParam === "paused") setSquadsNote(restLine("signin"));
+    if (signinParam === "paused") setSquadsNote(stays(restLine("signin")));
     for (const k of ["signin", "age", "days"]) q.delete(k);
     history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}`);
   }, []);
@@ -1045,7 +1057,7 @@ export function App() {
     const why = squads.gone;
     squads.dispose();
     setSquads(null);
-    setSquadsNote(why === "Banned" ? null : why);
+    setSquadsNote(why === "Banned" ? null : squadsOver(squads.code, why));
     if (location.pathname !== "/") history.replaceState(null, "", "/");
   });
   // Back into a Squads lobby you have a seat in (a reload, the app reopened): if it's still on.
@@ -1060,7 +1072,7 @@ export function App() {
       if (st?.open !== false && (st?.phase !== "results" || squadsLinkCode)) joinSquads(squadsRejoin, undefined, away);
       else {
         forgetSquads(squadsRejoin);
-        if (squadsLinkCode) setSquadsNote(t("notices.matchEnded"));
+        if (squadsLinkCode) setSquadsNote(justNow(t("notices.matchEnded")));
         if (location.pathname !== "/") history.replaceState(null, "", "/");
       }
       setRejoining(false);
@@ -1084,7 +1096,7 @@ export function App() {
         joinSquads(r.code);
       } else {
         history.replaceState(null, "", "/");
-        setSquadsNote("error" in r ? r.error : "Couldn't make a test lobby.");
+        setSquadsNote(stays("error" in r ? r.error : "Couldn't make a test lobby."));
       }
     });
   }, [config, profile]);
@@ -1178,7 +1190,7 @@ export function App() {
         // (The room's own word is the town's while you wait in it; else why you're back: away too long, or it ended without you.)
         // (Away: the town says what it cost, once your climb is read. Town.tsx `towerBack`.)
         const away = m.leftHow === "away";
-        if (!floorWaits && !away) setTowerPartyNote(endedNote(m.gone!, m.leftHow));
+        if (!floorWaits && !away) setTowerPartyNote(justNow(endedNote(m.gone!, m.leftHow)));
         return intoTower(m, unmet(m) && !away, floorWaits);
       }
       showEnded(m.code, m.gone!, result, m.leftHow);
@@ -1986,15 +1998,16 @@ export function App() {
       if (currentMatch() === m.code) setCurrentMatch(null);
       setAwayMatch(null);
       saveAwayLobby(null);
-      setSquadsNote(t("notices.lobbyClosed"));
+      setSquadsNote(justNow(t("notices.lobbyClosed")));
     } else if (m && (m.filledAt || m.started || (m.phase.kind !== "lobby" && m.phase.kind !== "loading"))) backToLobby(true);
     const c = awaySquads;
     if (c && (c.gone || c.error || c.left)) {
       const why = c.gone ?? c.error;
+      const over = !!c.gone;
       c.dispose();
       setAwaySquads(null);
       saveAwayLobby(null);
-      setSquadsNote(why === "Banned" ? null : why);
+      setSquadsNote(!why || why === "Banned" ? null : over ? squadsOver(c.code, why) : stays(why));
     } else if (c?.lobby && c.lobby.phase !== "waiting") backToLobby(true);
   });
   // Into another match or search meanwhile (an invite's lobby, a party's, a town game): the lobby's search ends.
@@ -2302,6 +2315,8 @@ export function App() {
   // (An old Boss Battle party link: the Boss Battle screen, its address plain.)
   useEffect(() => {
     if (bossPartyLinkCode) history.replaceState(null, "", `/boss${location.search}`);
+    // (An old Squads link: home, and home's address, or every reload would say again that its match has ended.)
+    if (squadsLinkCode && !squadsRejoin) history.replaceState(null, "", `/${location.search}`);
   }, []);
   // (A Boss Battle party this device still remembers from before Dec 17: forgotten without a word. Eric, Dec 30: "That party has closed."
   // came up on Boss Battle, and he had been in no party.)
@@ -2757,7 +2772,7 @@ export function App() {
     joinLobby(e.lobby, { party: { pass: e.pass, seat: e.seat, boss: "", difficulty: "normal" } });
   };
   useEffect(() => onEnterPartyFloor((e) => startPartyFloor(e)), []);
-  useEffect(() => onTowerPartyOver(setTowerPartyNote), []);
+  useEffect(() => onTowerPartyOver((why) => setTowerPartyNote(justNow(why))), []);
   /**
    * Opened at /tower (a reload during a floor's match, the app reopened): the floor kept on this device is rejoined where it was (PR 10's
    * restore); none (or one this device can't play on): the town, whose tower's clerk says Continue.
@@ -3500,7 +3515,7 @@ export function App() {
   /** A friend's Battle Tower party (their invite, Nov 20): into it, then the town's tower lobby, its clerk the party's card. */
   function joinTowerFromInvite(code: string, inTown: boolean): Promise<void> {
     return joinTowerParty(code).then((ok) => {
-      if (!ok) return setTowerPartyNote(t("notices.partyClosed"));
+      if (!ok) return setTowerPartyNote(justNow(t("notices.partyClosed")));
       if (inTown) return;
       goHome();
       setTowerBack({ lobby: true });
@@ -3516,7 +3531,7 @@ export function App() {
     // (An invite can outlive its lobby's start: ask first, so a stale one never costs you your party.)
     return lobbyStatus(code).then((s) => {
       // (No answer, offline: carry on as if it's open, as lobbyStatus's other callers do.)
-      if (s && (!s.open || s.phase !== "waiting")) return setSquadsNote(t("notices.lobbyStarted"));
+      if (s && (!s.open || s.phase !== "waiting")) return setSquadsNote(justNow(t("notices.lobbyStarted")));
       if (party) closeParty();
       joinLobby(code);
     });
@@ -3591,12 +3606,29 @@ export function App() {
   // ?nolanding (a test switch): straight to home, without the landing page.
   const noLanding = testParams().has("nolanding");
   const inviteCode = invite === "open" ? linkCode : undefined;
-  const notice = ended ? endedNote(ended.why, ended.how) : (squadsNote ?? towerPartyNote ?? undefined);
-  // Ranked's leave rules (L1): home's note after a dodge, or while finishing games would clear a delay; dismissed for the tab.
-  // (50 v 50's and Squads' own marks warn the same way before their locks: Dec 5.)
-  const leaves = leavesNote(profile?.leaves ?? null) ?? modeLeavesNote("crowd", profile?.modeLeaves?.crowd ?? null) ?? modeLeavesNote("squads", profile?.modeLeaves?.squads ?? null);
-  const leavesKey = `${leaves}|${profile?.leaves?.dodged?.at ?? ""}`;
-  const leavesShown = !notice && leaves && !leavesDismissed.has(leavesKey) ? leaves : null;
+  // What home has to say, the first that matters most: one at a time, each until it's seen (Home.tsx; seen-once.ts).
+  const notices: HomeNotice[] = [
+    ...(ended
+      ? [
+          {
+            id: ended.id,
+            text: endedNote(ended.why, ended.how),
+            onDismiss: () => setEnded(null),
+            onSeeResult: ended.result
+              ? () => {
+                  const playedAt = ended.result!.playedAt;
+                  setEnded(null);
+                  openProfile({ you: true, name: account().profile?.user.name ?? "", match: playedAt });
+                }
+              : undefined,
+          },
+        ]
+      : []),
+    ...(squadsNote ? [{ ...squadsNote, onDismiss: () => setSquadsNote(null) }] : []),
+    ...(towerPartyNote ? [{ ...towerPartyNote, onDismiss: () => setTowerPartyNote(null) }] : []),
+    // (Ranked's leave rules, L1: after a dodge, or while finishing games would clear a delay; 50 v 50's and Squads' own marks too, Dec 5.)
+    ...leaveNotices(profile),
+  ];
   // A guest's trial is over (Dec 14, trial.ts): this screen alone, its Sign up and Sign in opening the landing's box at their views.
   if (trialOver) return <TrialEnded onSignUp={() => goSignUp(true)} onSignIn={() => goSignUp(false)} />;
   /**
@@ -3997,7 +4029,7 @@ export function App() {
               seat={townSeat}
               stand={townStand}
               tower={towerBack}
-              partyOver={towerPartyNote ? { text: towerPartyNote, onOk: () => setTowerPartyNote(null) } : null}
+              partyOver={towerPartyNote ? { ...towerPartyNote, onOk: () => setTowerPartyNote(null) } : null}
               floorWait={floorWaits ? { names: () => floorMissing(match), leave } : null}
               fromWatch={fromWatchOnce}
               onBossChallenge={challengeFromTown}
@@ -4250,7 +4282,7 @@ export function App() {
         google={config.google}
         email={config.email}
         joinCode={inviteCode}
-        notice={notice}
+        notices={notices}
         failed={signinParam === "failed"}
         start={landingIn ? "in" : "up"}
         onGuest={() => {
@@ -4298,25 +4330,7 @@ export function App() {
         error={error}
         joinCode={mustSignInToPlayOnline() ? undefined : inviteCode}
         onInviteClosed={() => setInvite(null)}
-        notice={
-          leavesShown
-            ? { text: leavesShown, onDismiss: () => dismissLeaves(leavesKey) }
-            : !ended && notice
-            ? { text: notice, onDismiss: () => (squadsNote ? setSquadsNote(null) : setTowerPartyNote(null)) }
-            : ended && notice
-            ? {
-                text: notice,
-                onDismiss: () => setEnded(null),
-                onSeeResult: ended.result
-                  ? () => {
-                      const playedAt = ended.result!.playedAt;
-                      setEnded(null);
-                      openProfile({ you: true, name: account().profile?.user.name ?? "", match: playedAt });
-                    }
-                  : undefined,
-              }
-            : undefined
-        }
+        notices={notices}
         onlineLocked={mustSignInToPlayOnline()}
         onPlay={(mode, type) => leavingSearchFirst(() => void playNow(mode, type))}
         onSolo={(mode, opts) => leavingSearchFirst(() => void startSolo(mode, opts))}

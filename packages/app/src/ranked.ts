@@ -1,7 +1,7 @@
 import { rankShown } from "./rank-words.ts";
 import { t } from "./i18n/index.ts";
 import { LEAVES, RANKED_1V1, rankView, type ModeRankResult, type ModeSummary, type RankChange, type RankMode, type RankView, type RankedLeaves } from "@chessroyale/core";
-import { account } from "./account.ts";
+import { account, type Profile } from "./account.ts";
 import type { MatchExit } from "./components/MatchMenu.tsx";
 import type { DuelSession } from "./duel.ts";
 import { testSwitchesAllowed } from "./test-switches.ts";
@@ -268,6 +268,17 @@ export function modeLeaveCost(mode: RankMode, l: RankedLeaves | null, placed: bo
 export function yourModeLeaveCost(mode: RankMode): string | null {
   const m = yourModeRank(mode);
   return modeLeaveCost(mode, yourModeLeaves(mode), !!m && !m.rank.placement);
+}
+
+/**
+ * Home's notes from your leaves, 1 v 1's first, each with the id of the leave it's about (seen-once.ts): one notice for each leave, whatever
+ * it says by then, so a dodge's note seen isn't followed by the "clear your leaves" one until the next leave.
+ */
+export function leaveNotices(p: Pick<Profile, "leaves" | "modeLeaves"> | null): { id: string; text: string }[] {
+  const of = (mode: "1v1" | RankMode, l: RankedLeaves | null | undefined, text: string | null) =>
+    l && text ? [{ id: `leave:${mode}:${l.dodged?.at ?? l.lastAt ?? 0}`, text }] : [];
+  const { crowd = null, squads = null } = p?.modeLeaves ?? {};
+  return [...of("1v1", p?.leaves, leavesNote(p?.leaves ?? null)), ...of("crowd", crowd, modeLeavesNote("crowd", crowd)), ...of("squads", squads, modeLeavesNote("squads", squads))];
 }
 
 /** Home's note (its top slot) for a mode, from LEAVES.noteAt marks: finishing matches clears them. */

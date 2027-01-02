@@ -1,6 +1,7 @@
 import { asEnglish, t } from "../i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useSeenOnce } from "../seen-once.ts";
 import { BackStep } from "../back-steps.ts";
 import { FitWords } from "../components/Fit.tsx";
 import { SignIn } from "../components/SignIn.tsx";
@@ -256,7 +257,7 @@ export function LandingScreen({
   google,
   email,
   joinCode,
-  notice,
+  notices,
   failed,
   start,
   onGuest,
@@ -265,7 +266,8 @@ export function LandingScreen({
   email: boolean;
   joinCode?: string;
   /** An old link's lobby has closed ("That match has ended."). */
-  notice?: string;
+  /** What there is to say, the first that matters most: one at a time, each once (seen-once.ts). */
+  notices: readonly { id: string; text: string }[];
   failed?: boolean;
   /** The view the box opens at (Dec 24): Create your account, or Sign in from a Sign in button. */
   start?: "up" | "in";
@@ -273,6 +275,8 @@ export function LandingScreen({
 }) {
   // "Play as a guest" (Eric, Dec 3: "should not be encouraged ... it should be smaller option and we should capture how many click through
   // go that route"): counted for the day on the server (a number only: server funnel.ts), then the guest's way in as before.
+  const oneNotice = useSeenOnce(notices.map((n) => n.id));
+  const notice = notices.find((n) => n.id === oneNotice.up)?.text;
   const root = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = root.current;
@@ -309,7 +313,7 @@ export function LandingScreen({
           <Logo />
         </h1>
         {notice && (
-          <p class="landing-notice" role="status">
+          <p class="landing-notice" role="status" ref={oneNotice.box}>
             {notice}
           </p>
         )}
