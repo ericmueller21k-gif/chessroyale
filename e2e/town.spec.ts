@@ -1110,9 +1110,17 @@ test("the arrow keys: holding ArrowUp walks you up and the up key lights while i
   await expect(canvas(page)).toHaveAttribute("data-ready", "1", { timeout: 40_000 });
   await page.waitForTimeout(800); // (the first walk settles)
   const up = page.locator(".town-key-up");
-  // (The street town's start is just below the fountain; move onto column 24, a clear lane up to the gate, before holding up. Nov 13.)
-  await page.evaluate(() => (window as unknown as { __townWalk: (s: readonly [number, number]) => boolean }).__townWalk([24, 25]));
-  await expect.poll(() => you(page), { message: "onto the clear lane", timeout: 10_000 }).toEqual([24, 25]);
+  // (The street town's start is just below the fountain; move onto a clear lane up to the gate before holding up: column 24, or 25
+  // if someone stands there. Nov 13; Jan 2: with two more sidekicks in the town a bot stood at 24, 28, and you walk around people, never through.)
+  const lane = await page.evaluate(() => {
+    const w = window as unknown as { __townStill: () => void; __townBots: () => { at: string }[]; __townWalk: (s: readonly [number, number]) => boolean };
+    w.__townStill();
+    const taken = new Set(w.__townBots().map((b) => b.at));
+    const c = [24, 25].find((c) => [25, 26, 27, 28, 29].every((r) => !taken.has(`${c},${r}`))) ?? 24;
+    w.__townWalk([c, 25]);
+    return c;
+  });
+  await expect.poll(() => you(page), { message: "onto the clear lane", timeout: 10_000 }).toEqual([lane, 25]);
   const [, r0] = await you(page);
   await page.keyboard.down("ArrowUp");
   await expect(up, "the key lights while it's held").toHaveClass(/\bon\b/);
