@@ -52,3 +52,4 @@
 - **hopper.spec.ts:154 (phone), a second try on main's run of 177c31790 (Jan 1, run 53209884950, shard 16):** `.pm-carrot` not seen on the pull that ended the race (move 5; his spin came right after and its
   prize was right; the first try has no trace). Not proven: read how long the pull's moment is on screen before the spin's takes its place (`POWER_FX.carrot`, Hopper.tsx:129, the moments' order), and have the test
   read the event itself (`powers.events`) or the longer-lived sign for that last pull.
+- Weekly Cup's prize note: OK with its secret chest unopened may leave no other way to open the chest (read in the code by the pop-ups helper, Jan 2; not tried). Check `events/EventsUI.tsx` and give the chest a way back before a Cup pays one.
