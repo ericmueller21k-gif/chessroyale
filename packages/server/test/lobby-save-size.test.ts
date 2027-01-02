@@ -92,7 +92,7 @@ async function play(people: number, settings: Partial<Settings>, evict = 0) {
     now = Math.max(now + 1, core.nextAlarm ?? now + 1000);
     const before = core.record.fairV;
     core.alarm();
-    if (core.record.fairV !== before || core.record.phase === "results") {
+    if (core.record.fairV !== before || (core.record.phase as string) === "results") {
       lobby.record = core.save();
       await lobby.store(lobby.record);
       if (evict && ++rounds % evict === 0) {
