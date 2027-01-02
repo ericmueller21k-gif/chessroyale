@@ -2,7 +2,7 @@
 
 **Lane:** light (one condition), plus the events specs.
 
-**Tests.** New: the note comes back after OK, and closes for good once the chest is opened (`events.spec.ts`, phone and desktop). Changed checks: none.
+**Tests.** New: the note comes back after OK, and closes for good once the chest is opened (`events.spec.ts`, phone and desktop). Changed check: `crowd-play.spec.ts`, the board's coordinates: up to 12 new matches until both teams have come up → 24 (main's run drew black 12 times in a row, about 1 in 2,000).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 
