@@ -18,6 +18,12 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 00:25Z. Spikes answered** (claude/anticheat-spikes 20aa03ef1, notes/anticheat/spikes.md). (b) reading each move better: DEAD (best list 26 games at its own engines, 111 to 163 off it).
+  (a) a plain sum for "3 moves in 10": with version 1 it pools 23% within 20 games and 52% within 40 (9% and 21% without), honest 6.2 in 1,000; sent to a person instead, under 1 case a week.
+  Parked until Eric's anti-cheat input; then a final read on fresh people. **Look at in 1.1:** version 1 in a stress case (the judge's best move on the first 8 readable moves of every game) pools 960 in 1,000 honest; a sum that skips those moves, 0.4.
+  Pop-up helper: session_01JuCWRu1dCuhnBNjxAzCG9q (claude/seen-once).
+
+
 - **Jan 2, 00:20Z.** Eric (321, 322): open everything to players for his friend, "the first kind of real tester". PR #2033 (draft): six bosses, the Holiday Dungeon,
   Auto chess against people, the blacksmith. The friend's 50,000 coins are in (done once; NEVER again; his ledger row's reason is "beta tester", so what he gets from then on never trades).
   Eric (322): information pop-ups show once (X, or 3 s on screen): brief `seen-once.md`, branch claude/seen-once. He also wants it plain early in the 50 v 50 tutorial that you're scored on your own moves:
