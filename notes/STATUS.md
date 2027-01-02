@@ -18,6 +18,10 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 01:40Z. #2034 (pop-ups show once) MERGED**, 55d939ec8 (2,633 / 0 / 0). #2033 third run on 581fbdba7 (arrow-key test's lane fixed; the two boss tokens are in it now). After it: the Cup's chest (notes/patches/cup-chest.patch,
+  body notes/pr-body-cup-chest.md) on my branch. Played as the friend on a computer: crates, champion (bought one), dungeon, tower lobby all fine.
+
+
 - **Jan 2, 01:12Z.** #2034 (pop-ups show once, claude/seen-once 896f985fc) running beside #2033; the helper rests. Next small PR, ready locally (branch token-art in scratchpad/walkcards, built on both):
   two boss tokens + the Cup's chest can't be lost by OK (body notes/pr-body-tokens-chest.md). Push it on claude/gallant-hamilton-laoi45 once #2033 and #2034 are merged.
 
