@@ -18,6 +18,8 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 08:31Z: main's full run on ea5e735fe is CLEAN**: 2,661 passed, 0 failed, 0 retries. Nothing in flight. Waiting for Eric: the anti-cheat input (#2029 and the rest of 1.1), the test fixes.
+
 - **Jan 2, 07:55Z: #2039 (Visit asks as you tap) MERGED and LIVE**, ea5e735fe3d3f7dc8d0c5a4fa068dbf641a9d256; Eric told. Main's full run on it being watched. Nothing else in flight; the rest waits for Eric.
 
 - **Jan 2, 07:55Z: main's full run on 6c3be1187 (#2038) read**: 2,659 passed, 0 failed, 2 retries. (1) friends.spec "Visit": a REAL small bug (a tap while the list loads used an old square), fixed in
