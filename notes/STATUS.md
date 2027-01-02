@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 02:13Z. #2033 (open to players) MERGED**, 6b1c3230e (2,655 / 0 / 0). Next: live look, tell Eric his friend just reloads. The Cup chest's PR is open from my branch.
+
+
 - **Jan 2, 01:40Z. #2034 (pop-ups show once) MERGED**, 55d939ec8 (2,633 / 0 / 0). #2033 third run on 581fbdba7 (arrow-key test's lane fixed; the two boss tokens are in it now). After it: the Cup's chest (notes/patches/cup-chest.patch,
   body notes/pr-body-cup-chest.md) on my branch. Played as the friend on a computer: crates, champion (bought one), dungeon, tower lobby all fine.
 
