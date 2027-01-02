@@ -452,7 +452,9 @@ inventory only while they're friends. Both sides' open trades count toward `open
   - **The token pictures** are the drawings from `claude/boss-art` (`scripts/boss-art/out/token-<name>/`), copied into
     `components/tokens/` (only their import lines changed, and the `!`s the app's typecheck asks for), one chunk loaded the first time a
     token shows (`TokenArt.tsx`: 40 × 40 crisp; `animate` plays its idle, the result box's; a plain gold coin for a boss with none). Every
-    live boss, Timber, Dash, Birdie (Nov 23, from `claude/boss-art` at 0746234e) and Bramble (Dec 28) have one (Dash's is the art's `TOKEN_BLITZ`).
+    boss a player can meet has one (`test/token-words.test.ts`): the art branch's, Birdie's (Nov 23, from `claude/boss-art` at 0746234e), and
+    Bramble's (Dec 28), Don Dough's and Chandy's (Jan 2), drawn here (Dash's is the art's `TOKEN_BLITZ`). The coins' middles are navy, but Don
+    Dough's (his vest's dark burgundy) and Chandy's (his rifle's deep cyan).
   - **The crates** (`BOSS_CRATES` in core's crates.ts, beside `CRATES` but never in it, so the Crates tab can't open one free; Timber's and
     Dash's, Nov 3, and Birdie's, Nov 23, listed to admins and whoever holds one while they're in the game for admins first, and not in the FAQ; Dash's ride
     is Cheetah Shoes; Bramble's since Dec 28, for admins first too): Babur's
