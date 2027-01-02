@@ -18,6 +18,11 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 00:55Z. #2033 (open to players) head 76864eda4**, full run going; all unit tests pass (14,029); first run's failures were old expectations plus 2 translated lines. Merge on green, live look, tell Eric (his friend reloads).
+  Next PR after it: boss token pictures for Don Dough and Chandy (gray "D"/"C" on the Crates tab), drawn by a sub-agent in scratchpad/walkcards, branch token-art.
+  Played as his friend on a computer (plain account, 50,000 coins): buying and opening crates, the champion buy screen, tower lobby: fine.
+
+
 - **Jan 2, 00:25Z. Spikes answered** (claude/anticheat-spikes 20aa03ef1, notes/anticheat/spikes.md). (b) reading each move better: DEAD (best list 26 games at its own engines, 111 to 163 off it).
   (a) a plain sum for "3 moves in 10": with version 1 it pools 23% within 20 games and 52% within 40 (9% and 21% without), honest 6.2 in 1,000; sent to a person instead, under 1 case a week.
   Parked until Eric's anti-cheat input; then a final read on fresh people. **Look at in 1.1:** version 1 in a stress case (the judge's best move on the first 8 readable moves of every game) pools 960 in 1,000 honest; a sum that skips those moves, 0.4.
