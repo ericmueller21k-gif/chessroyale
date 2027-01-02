@@ -18,6 +18,9 @@ passes about 400 lines, move everything older than a few days to the top of the 
 
 ## Newest first
 
+- **Jan 2, 07:00Z: #2038 (the side figures' first frame) MERGED and LIVE**, 6c3be11876b4e5a7b07010cc087cbdbd0ef8621e; recorded on the live site at 1920 x 1080: one size and place from the first frame.
+  Eric told. Main's full run on it being watched. Nothing else in flight; #2029 (the faster way out), all anti-cheat work and the five test fixes (six with meet()'s wait) wait for Eric.
+
 - **Jan 2, 06:40Z: main's run on 67ac5701a (#2037) read**: 2,658 passed, 0 failed, 2 retries, both with their cause found and fixed in one PR (side figures, body `notes/pr-body-side-figures.md`):
   (1) board-edges hidden-four: a REAL glitch, a Boss Battle at 1920 px opened with the pawn and champion too big, then a snap (measured before the side menu's labels); (2) town.spec arrow keys: a bot still
   walking into the lane. Merge on green, live look, one line to Eric.
