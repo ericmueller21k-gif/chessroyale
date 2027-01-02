@@ -825,10 +825,14 @@ export function BossSide({ match, children }: { match: GameView; children?: Comp
  * Runs `fit` now, on a resize, and whenever what it measures changes size after it's drawn (Eric, Dec 7: on a Battle Tower floor's first
  * screen the God King was sized before his figure and your pawn had laid out, 1.7 where 1.45 fit, and ran past the window's right edge
  * until the next screen): the board, the dock's figures and the screen, watched by one ResizeObserver, a fit at most once a frame (never
- * inside the observer's own callback, so its writes don't loop it). Answers the cleanup.
+ * inside the observer's own callback, so its writes don't loop it). And once more as soon as the page is together, before it's drawn: the
+ * side menu round it takes its labels after this (FrontMenu.tsx useMenuLabels), which moves the board 76 px (Jan 2: at 1920 px your pawn and
+ * the champion were drawn at 1.7, then snapped to the 1.55 that fits). Answers the cleanup.
  */
 export function watchSides(el: HTMLElement | null, fit: () => void): () => void {
   fit();
+  let on = true;
+  queueMicrotask(() => on && fit());
   let raf = 0;
   const soon = () => {
     if (!raf) raf = requestAnimationFrame(() => ((raf = 0), fit()));
@@ -846,6 +850,7 @@ export function watchSides(el: HTMLElement | null, fit: () => void): () => void 
   // (The dock's figures may come in after the side: watched as they do, for the screen's first second.)
   const late = [200, 600, 1200].map((ms) => setTimeout(() => (watch(), soon()), ms));
   return () => {
+    on = false;
     removeEventListener("resize", soon);
     ro?.disconnect();
     late.forEach(clearTimeout);

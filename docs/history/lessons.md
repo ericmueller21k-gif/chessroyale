@@ -1946,3 +1946,10 @@ bar lay on top of each other. It looked like Timber's bar. It was the board: fro
 its labels, and the board measured its place on the `resize` event in that moment, at 256 px. Its place then ended at 440 px, the width it had before, so the
 `ResizeObserver` had no change to report, and the board and everything sized by it stayed at 256. Other bosses' boards end at a different width there, so the
 observer had corrected them. Recording every box through the failing test's own steps showed it; changing Timber's styles would have hidden it.
+
+## The figures that shrank as the battle opened (Jan 2, 2027)
+
+The same night, one more retry on main: your pawn and the champion were 204 px wide, then 186. The side menu's labels again. The boss's side measures its room in a layout effect, and
+the menu round the whole screen takes its labels in its own, which runs after every child's, so the board moved 76 px after it was measured. On December 8 a tower floor had opened with
+the God King too big, and the sizes were made to measure again a frame later: right in the end, and wrong for the first frame. Nobody had looked at that frame until two
+pictures of the same page were compared.
