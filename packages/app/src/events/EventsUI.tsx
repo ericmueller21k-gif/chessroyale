@@ -544,7 +544,7 @@ export function EventsPopup({
 /**
  * A prize you won, once it's paid (a pop-up note over home: it pushes nothing): "You won 12,000 coins in the Weekly Cup (2nd)." 1st's
  * says the secret chest is yours too, with Open it here (its ride shown in the note). OK closes it for good, and so do
- * three seconds on the screen, from the next home on (seen-once.ts).
+ * three seconds on the screen, from the next home on (seen-once.ts); with the chest still shut, neither does.
  */
 export function PrizeNote({ list }: { list: CupList | null }) {
   const [closed, setClosed] = useState(false);
@@ -618,7 +618,8 @@ export function PrizeNote({ list }: { list: CupList | null }) {
           class="fd-btn small"
           onClick={() => {
             setClosed(true);
-            one.close();
+            // (OK with the chest still shut only puts the note away: it's back next time, as nothing else opens the chest.)
+            if (!chest || ride) one.close();
           }}
         >
           {t("common.ok")}
