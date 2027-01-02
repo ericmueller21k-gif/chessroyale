@@ -216,6 +216,8 @@ for (const r of main) {
   console.log(`| ${r.name} | ${share.filter((x) => x[0]).length} people | ${pc(share[0]![0] / share.reduce((t, x) => t + x[0], 0))} | ${without.map((x) => x.toFixed(1)).join(" / ")} | ${without.map((bar) => games(at(c.flatMap((p, i) => cheatPicks[i]!.map((x) => run(p, x, bar).first)), 0.5))).join(" / ")} |`);
 }
 if (deeply.size) {
+  const has = all.flatMap((p) => p.games.flatMap((g) => g.places.flatMap((x) => [...x.move.values()].map((m) => +!!m.deep))));
+  console.log(`\nThe deep check has a number for ${pc(mean(has))} of the moves read; our judge's stands in for the rest.`);
   // (The longer search: 1 person in 8, so only what a game holds, beside the other readings of the same games.)
   const some = all.map((p) => p.games.some((g) => g.places.some((x) => x.move.get(x.own)!.more)));
   const three = [OURS, ...deepOnes, judgeReading("3. the same search at 6 million", (m) => m.more, false), judgeReading("3. at 6 million, fitted to its own numbers", (m) => m.more, true)];

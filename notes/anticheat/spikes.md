@@ -3,6 +3,78 @@
 Branch claude/anticheat-spikes. Scripts and full tables: `packages/sim/scripts/anticheat-real/spikes*.ts`, `spikes-*.txt`. Newest first.
 No live rule is changed.
 
+## Step 2b (Jan 2, 00:20Z): reading each move better doesn't save spikes. Dead by the kill line.
+
+**In short**
+- **No reading gets half of the 4-games-in-5 spike users under 25 games at 1 honest person in 1,000.** The best one takes 35 to 40 games for an
+  engine on its list, and 75 to 144 for the same engines at a depth that isn't on it.
+- **Even somebody who knew the exact engine and depth** would need 16 to 36 games past each game's first 8 moves, and is over 25 for 4 of the 9 Stockfish
+  settings. So there's little room for any better reading.
+- **A longer list isn't better.** It matches the cheater more often, and honest people too: with 2 settings on the list the bar is 22, with 7 it's 33.
+- **The deep check is the steadiest off the list** (half found in 70 to 120 games, where our judge takes over 200), and a search three times as long
+  adds almost nothing to it.
+- **An older engine of another family (Ethereal) gets past all of them:** over 200 games by every reading.
+
+### 1. Games until half are found, at 1 honest person in 1,000 over 100 games (range: the bar with other honest people drawn)
+| Read by | Stockfish 19, 60,000 (on the list) | Stockfish 16, 250,000 (on) | Stockfish 18 phone, 1 million (on) | Stockfish 19, 300,000 (**off**) | Stockfish 16, 1 million (**off**) | Ethereal 12 (**off**) |
+|---|---|---|---|---|---|---|
+| Our judge as now | over 200 (97 up) | over 200 (99 up) | over 200 (97 up) | over 200 (88 up) | over 200 (88 up) | over 200 |
+| The deep check as it runs today | 116 (61 to 190) | 114 (62 up) | 120 (65 up) | 85 (48 to 138) | 89 (50 to 144) | over 200 |
+| The deep check, its odds fitted to its own numbers | 90 (52 to 144) | 89 (52 to 145) | 93 (56 to 155) | 68 (41 to 103) | 72 (43 to 111) | over 200 |
+| Any engine on the list, counted once | 51 (29 to 101) | 53 (30 to 106) | 75 (35 to 176) | 90 (38 up) | 112 (42 up) | over 200 |
+| The list, one engine at a time | 35 (22 to 57) | 36 (23 to 59) | 40 (25 to 81) | 75 (35 up) | 144 (47 up) | over 200 |
+| The exact engine known (nobody has this) | 19 (15 to 24) | 16 (13 to 19) | 22 (17 to 26) | 36 (18 to 72) | 30 (15 to 38) | 19 (15 to 22) |
+
+- The deep check has no list, so "on" and "off" mean nothing to it.
+- **Within 20 games:** our judge finds 1%, the deep check 4 to 7%, the list 2 to 12%, the exact engine known 10 to 66%.
+- **A whole version left out** (all its settings), read by the others: 65 to 152 games counted once, 82 to over 200 one engine at a time.
+- **At 4 in 1,000:** the list one engine at a time needs 25 to 28 games on the list and 40 to 59 off it; the fitted deep check 38 to 57.
+
+### 2. What a game adds (natural log): a spike user's, and an honest person's
+| Read by | Stockfish 19, 60,000 | Stockfish 19, 300,000 (off) | Honest | Bar |
+|---|---|---|---|---|
+| Our judge as now | -0.02 | -0.01 | -0.54 | 17.6 |
+| The deep check as it runs today / fitted | 0.11 / 0.19 | 0.15 / 0.24 | -0.46 / -0.42 | 15.3 / 17.0 |
+| Any engine on the list | 0.73 | 0.54 | -0.45 | 35.1 |
+| The list, one engine at a time | 0.98 | 0.59 | -0.50 | 32.8 |
+| The exact engine known | 1.32 | 1.22 | -0.60 / -0.57 | 25.5 / 43.7 |
+
+The list does close most of the gap in a game's evidence. What it can't do is keep honest people's bar down: some people match one engine or
+another well above their usual for 40 games in a row.
+
+### 3. The longer search (24 people, the same games)
+| Read by | An honest game | A spike user's, Stockfish 19 | Stockfish 16 |
+|---|---|---|---|
+| Our judge as now | -0.52 | -0.05 | -0.04 |
+| The deep check, 2 million, fitted | -0.37 | 0.20 | 0.19 |
+| 6 million, fitted | -0.35 | 0.21 | 0.20 |
+
+### 4. Honest people who prepare
+- With their first 12 readable moves learned from a strong engine in every game, 600 to 940 in 1,000 would be flagged by every reading here. Our judge has the
+  least (596), the list one engine at a time the most (941), the deep check 822 to 863.
+- So a better reading is worse for them: it's better at seeing an engine's move, and a learned one is an engine's move.
+- The theory group can't be told: only 1 of them has engine choices on file (not flagged). The others' files have no moves to ask about.
+
+### 5. What it would cost our host
+| Read by | Seconds a game past its first 8 moves | A noticed player's last 10 games | 40 games |
+|---|---|---|---|
+| The deep check as live (7.6 s a position) | 108 | 18 minutes | 72 minutes |
+| The list (5 searches, 6.2 s a position) | 88 | 15 minutes | 59 minutes |
+
+With 6% of honest people noticed, 1,000 players a day at 10 games each would keep the list busy about 15 hours a day on one core. Reading only
+noticed players doesn't bring the games down either (38 for the best, from 35).
+
+### 6. Could be wrong
+- **The bar hangs on few people.** 24 to 32 of the 268 make the top careers, one of them 15 to 19%. Without that person the list one engine at a time
+  takes 27 games, and without the top 3 it takes 22. If some of them are cheaters nobody caught, the list is better than it looks for engines on it.
+  Off the list it would still miss the line.
+- **Without the evening-out of repeated games** every row is far worse (the best takes 110). That step favors the idea.
+- The last runner was stopped at 3.5 hours, so the deep check has its own number for 91% of the moves read, and our judge's stands in for the
+  rest. The deep rows are a little too slow because of it, not by enough to matter.
+- Cheaters are made from real people's games, with spikes placed at random. Somebody who picks the hard moments would be easier to see.
+
+Scripts: `spikes-ask.ts` (the runners), `spikes-moves.ts`, table in `spikes-moves.txt`. 38,046 positions, 268 people, 10 games each.
+
 ## Step 2a (Jan 1): 3 moves in 10, and honest people read too low
 
 **In short**
