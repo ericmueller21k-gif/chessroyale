@@ -212,6 +212,38 @@ test("home's bottom row: Boss Battle, Auto chess and Events side by side, the sa
   await expect.poll(() => sec.textContent(), { timeout: 2500 }).not.toBe(a);
 });
 
+test("a prize note with the secret chest still shut (Jan 2): OK only puts it away, and it's back on the next home; once opened, OK closes it for good", async ({ page }) => {
+  let chest = "ready";
+  let prizes = [{ event: "wc-2999-01-05", place: 1, coins: 24_000, chest: true }];
+  let seen = 0;
+  await page.route(
+    (u) => u.pathname === "/api/events",
+    (r) => r.fulfill({ json: { now: Date.now(), events: [], you: {}, refusal: null, prizes, chest, paused: false } }),
+  );
+  await page.route("**/api/events/prizes/seen", (r) => {
+    seen++;
+    prizes = [];
+    return r.fulfill({ json: { ok: true } });
+  });
+  await page.route("**/api/events/chest/open", (r) => {
+    chest = "opened";
+    return r.fulfill({ json: { ok: true, item: { def: "moon-ride", color: "white", blemish: 0, seed: 1 } } });
+  });
+  const note = page.locator(".ev-prize-note");
+  const ok = note.getByRole("button", { name: "OK", exact: true });
+  await page.goto("/?nolanding&noevents");
+  await ok.click();
+  await expect(note).toHaveCount(0);
+  await page.goto("/?nolanding&noevents");
+  await expect(note, "the chest is still to open").toBeVisible();
+  expect(seen, "the server isn't told it's seen").toBe(0);
+  await note.getByRole("button", { name: "Open the chest" }).click();
+  await expect(note.locator(".ev-ride")).toBeVisible();
+  await ok.click();
+  await expect(note).toHaveCount(0);
+  await expect.poll(() => seen).toBe(1);
+});
+
 test("the pop-up opens by itself on a signed-in account's first home visit of the week, only if it can enter (Dec 3), and Enter opens the event's page", async ({ page }) => {
   await page.goto("/?nolanding");
   await asSignedIn(page, "cuppop");

@@ -97,7 +97,7 @@ the build's calls: [docs/decisions/2026-12-03-weekly-cup-build.md](../decisions/
   It holds one ride drawn at random from the rides the winner doesn't own yet (any ride if they own them all), in its normal colors (never
   one of the five crate riders, which come only from a boss crate's rider tile: Eric, Dec 5; `cupChestRides`),
   never tradeable (`tradeable()` refuses the `weekly-chest` crate's items). Its contents stay hidden until it's opened from home's
-  prize note (`Open the chest`). The ledger moves it in and out with the coins (`eventChestIn` / `eventChestOut`).
+  prize note (`Open the chest`); OK on a note whose chest is still shut only puts it away till the next home (Jan 2), as nothing else opens it. The ledger moves it in and out with the coins (`eventChestIn` / `eventChestOut`).
 - **Home.** Boss Battle, Auto chess and Events side by side, a third wide each, the row the same height as before. The Events card's
   chip counts down to the next event (or says LIVE). Its pop-up has the quests overlay's look: the countdown to the second (days,
   hours, minutes and seconds; written straight into the page once a second), the 1st prize as a pile of gold and the secret chest,
